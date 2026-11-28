@@ -20,6 +20,8 @@
     shotPrior: 18,                         // shots of prior evidence for the shot-rate update
     shotWeight: 0.6,                       // how much a shot-rate change moves the goal rate
     otMinutes: 5,
+    trail: 1, lead: 1,                     // 3rd-period rate multipliers for the trailing / leading team
+    recentWindow: 600, recentPrior: 4, recentWeight: 0,   // extra weight on the last 10 minutes of shots
   };
 
   function poisson(l, n = 20) {
@@ -41,6 +43,16 @@
       };
       us *= Math.pow(upd(pre.usShots, st.shots.us), o.shotWeight);
       them *= Math.pow(upd(pre.themShots, st.shots.them), o.shotWeight);
+      if (o.recentWeight && st.recent) {                      // who's been pressing lately
+        const w = Math.min(t, o.recentWindow) / 3600;
+        const r = (prior60, seen) => (o.recentPrior + seen) / (o.recentPrior + prior60 * w);
+        us *= Math.pow(r(pre.usShots, st.recent.us), o.recentWeight);
+        them *= Math.pow(r(pre.themShots, st.recent.them), o.recentWeight);
+      }
+    }
+    // score effects: late, the team behind pushes and the team ahead sits back
+    if (st.period >= 3 && st.us !== st.them && (o.trail !== 1 || o.lead !== 1)) {
+      if (st.us > st.them) { us *= o.lead; them *= o.trail; } else { us *= o.trail; them *= o.lead; }
     }
     return [us, them];
   }
@@ -110,10 +122,17 @@
   // Walk the play-by-play to a state at elapsed game second `upTo` (Infinity = latest).
   // Returns {state, events: [{x, kind, team, text}], series: [[x, pUs]]} when pre is given.
   function walk(feed, team, pre, opts = {}) {
-    const us = side(feed, team), themSide = us === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
+    const us = opts.side || side(feed, team), themSide = us === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
     const A = { us: abbrOf(feed, us), them: abbrOf(feed, themSide) };
     const st = { period: 1, left: REG, us: 0, them: 0, pp: null, ppStack: [], en: { us: false, them: false },
-                 shots: { us: 0, them: 0 }, attempts: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!opts.playoff };
+                 shots: { us: 0, them: 0 }, attempts: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!opts.playoff,
+                 recent: { us: 0, them: 0 } };
+    const shotLog = [];   // [x, team] of shots on goal, for st.recent
+    const recentAt = (x) => {
+      const win = (opts.recentWindow || DEFAULTS.recentWindow);
+      st.recent = { us: 0, them: 0 };
+      for (const [sx, t] of shotLog) if (sx > x - win && sx <= x) st.recent[t]++;
+    };
     const events = [], series = [];
     const abs = (p) => (p.Period <= 3 ? (p.Period - 1) * REG + p.ClockSeconds : 3 * REG + (p.Period - 4) * REG + p.ClockSeconds);
     const sync = (x, period) => {
@@ -152,7 +171,7 @@
       if (p.Type === "Goal") {
         const t = who || (new RegExp("by " + A.us + "\\b").test(nar) ? "us" : "them");
         st[t]++;
-        st.attempts[t]++; st.shots[t]++;
+        st.attempts[t]++; st.shots[t]++; shotLog.push([x, t]);
         // a power-play goal ends the minor it was scored on
         const pp = st.ppStack.findIndex((q) => q.team === t && q.minor);
         if (pp >= 0 && /POWER-PLAY/.test(nar)) st.ppStack.splice(pp, 1);
@@ -162,7 +181,7 @@
       } else if (p.Type === "Shot") {
         const t = who || (p.Team === us ? "us" : "them");
         st.attempts[t]++;
-        if (/save /.test(nar)) st.shots[t]++;
+        if (/save /.test(nar)) { st.shots[t]++; shotLog.push([x, t]); }
       } else if (/(Start|End) of power play for (\w+)/.test(nar)) {
         for (const m of nar.matchAll(/(Start|End) of power play for (\w+)/g)) {
           const t = whoA(m[2]);
@@ -187,9 +206,11 @@
         // goes to OT, and a regular-season OT that ends tied stands as a tie
         if (st.period >= 3 && (st.us !== st.them || (st.period >= 4 && !opts.playoff))) st.final = true;
       }
+      recentAt(x);
       mark(x);
     }
-    return { state: st, events, series, abbr: A, side: us };
+    recentAt(st.elapsed);
+    return { state: st, events, series, abbr: A, side: us, shotLog };
   }
 
   const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side };
