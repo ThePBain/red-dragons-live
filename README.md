@@ -26,6 +26,12 @@ Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-l
 - **Update** (`update.py`): sheets, ratings, clock-sync new home replays, export
   (`export_site.py`), push. Runs at 6:38 AM and 11:45 PM (LaunchAgent `com.pbain.rink-update`).
 - Test a game day without a game: `site/index.html?today=2026-12-01&feed=sim.json`.
+- **Cloud season updates** (`.github/workflows/season.yml` in the private repo ThePBain/rink-tracker):
+  box scores, ratings, rebuild, publish (deploy key `SITE_DEPLOY_KEY`, write access to the site repo
+  only), new data committed back here. 6:38 AM, 1:45, 2:45, 5:15, 6:15 PM, 11:45 PM ET. The Mac
+  (`update.py`) pulls that data first, does replays and tags, and only refreshes stats itself if the
+  cloud's ratings are 2+ days old. On game days the cloud publishes `alerts/next-game.json` ~1-3 h
+  before puck drop; that push starts the alerts workflow, so a late GitHub schedule can't miss a game.
 - **Auto-publish**: `watch.py` runs every minute (LaunchAgent `com.pbain.rink-publish`); if the
   app code, tags, sheets, ratings or the alert tracker changed and have sat for 15 s, it runs
   `update.py --quick` (rebuild + push). The site stamps `version.json` and script URLs; open pages

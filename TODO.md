@@ -13,7 +13,7 @@ Worked through one at a time, in this order. Check off as each lands.
    (server.py, odds.js, tracker.py) agree on the same games.
 4. [x] **Quick publish offline-safe and faster**: cache the schedule page and Hudl list instead
    of fetching on every publish.
-5. [ ] **Season updates in the cloud**: box scores + ratings + publish on GitHub Actions, so the
+5. [x] **Season updates in the cloud**: box scores + ratings + publish on GitHub Actions, so the
    site stays current with the Mac off (Mac only for video and tagging).
 6. [ ] **Sharper odds**: fit power play, shot-update, empty-net effects on ~160 games; add score
    effects, recent momentum, and the goalie in net; check calibration.
