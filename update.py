@@ -59,8 +59,10 @@ def ratings():
 def video():
     import clocksync
     import hudl
+    import ratings
+    season_start = f"{ratings.SEASON[:4]}-08-01"          # only this season's replays
     for g in hudl.list_games(per_page=30):
-        if g["status"] != "Archived" or not g["seconds"]:
+        if g["status"] != "Archived" or not g["seconds"] or g["date"][:10] < season_start:
             continue
         if os.path.exists(os.path.join(HERE, "games", g["id"], "clockmap.json")):
             continue
