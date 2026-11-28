@@ -1,0 +1,43 @@
+# Season updates without the Mac: new box scores -> stat sheets, ratings refit, site rebuilt and
+# published to ThePBain/red-dragons-live (deploy key SITE_DEPLOY_KEY, write access to that repo only).
+# New sheets/ratings are committed back here so the Mac picks them up. The Mac still does
+# replays (clock sync) and tagging.
+name: Season update
+on:
+  schedule:
+    - cron: "38 11 * * *"   # 6:38 AM Eastern (standard time)
+    - cron: "0 23 * * *"    # 6:00 PM
+    - cron: "45 4 * * *"    # 11:45 PM
+  workflow_dispatch:
+concurrency:
+  group: season-update
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      RDL_CLOUD: "1"
+      RDL_TRACKER_DIR: site/alerts
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ThePBain/red-dragons-live
+          path: site
+          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
+      - name: Update sheets, ratings and the site
+        run: |
+          git config --global user.name "ThePBain"
+          git config --global user.email "ThePBain@users.noreply.github.com"
+          python3 update.py --cloud
+      - name: Save new data back to this repo
+        run: |
+          git add sheets data/ratings.json data/boxscores.json
+          if git diff --cached --quiet; then echo "no new data"; exit 0; fi
+          git commit -m "Cloud update $(date +%F)"
+          git pull --rebase --autostash
+          git push

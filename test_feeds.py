@@ -17,7 +17,8 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TRACKER = os.path.expanduser("~/cortland-tracker")
+import paths  # noqa: E402
+TRACKER = paths.TRACKER
 sys.path.insert(0, HERE)
 sys.path.insert(0, TRACKER)
 

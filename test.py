@@ -14,7 +14,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TRACKER = os.path.expanduser("~/cortland-tracker")
+import paths
+TRACKER = paths.TRACKER
 NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), "node")
 PY = sys.executable
 
@@ -32,6 +33,9 @@ def run(quick=False):
     failed = []
     for name, cmd, cwd, is_quick in SUITES:
         if quick and not is_quick:
+            continue
+        if not os.path.exists(os.path.join(cwd, cmd[-1])) and not cmd[-1].startswith("web/"):
+            print(f"  skip {name:14s} (not here)")
             continue
         t = time.time()
         r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)

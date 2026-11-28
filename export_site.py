@@ -21,7 +21,8 @@ import sys
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.expanduser("~/cortland-tracker"))
+import paths  # noqa: E402
+sys.path.insert(0, paths.TRACKER)
 
 import feeds         # noqa: E402
 import netcache      # noqa: E402
@@ -47,7 +48,7 @@ def us_side(feed):
 def schedule():
     """Cortland's schedule via the alert tracker's parser, with each game's feed folder."""
     import tracker
-    cfg = load(os.path.expanduser("~/cortland-tracker/config.json"), {})
+    cfg = load(os.path.join(paths.TRACKER, "config.json"), {})
     url = cfg.get("schedule_url", "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule")
     page = netcache.cached("schedule.html", lambda: ratings.get(url))
     out = []
@@ -161,9 +162,9 @@ _hudl_games = None
 def sync_alerts(out_dir):
     """Copy the goal-alert tracker into the site repo for the GitHub Actions workflow.
     The ntfy topic stays out (it's the NTFY_TOPIC repository secret)."""
-    src = os.path.expanduser("~/cortland-tracker")
-    if not os.path.exists(os.path.join(src, "tracker.py")):
-        return
+    src = paths.TRACKER
+    if paths.CLOUD or not os.path.exists(os.path.join(src, "tracker.py")):
+        return       # in the cloud the tracker copy *is* site/alerts already
     dst = os.path.join(out_dir, "alerts")
     os.makedirs(dst, exist_ok=True)
     shutil.copy(os.path.join(src, "tracker.py"), dst)
@@ -239,7 +240,7 @@ def build(out_dir):
                 json.dump(compact(feed), f, separators=(",", ":"))
             ot = any(p["Period"] > 3 for p in feed["Plays"])
             rec["final"] = {"us": int(feed["Game"][side]["Score"]), "them": int(feed["Game"][other]["Score"]), "ot": ot,
-                            "sheet": f"data/games/{name}", "source": "live feed" if "cortland-tracker" in path else "box score"}
+                            "sheet": f"data/games/{name}", "source": "box score" if os.sep + "sheets" + os.sep in path else "live feed"}
             for grp in ("Skaters",):
                 for r in feed["Stats"][side]["PlayerGroups"][grp]["Values"]:
                     n = r["Uni"]

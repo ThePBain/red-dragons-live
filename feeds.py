@@ -18,7 +18,8 @@ import hudl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAMES = os.path.join(HERE, "games")
-TRACKER_FEEDS = os.path.expanduser("~/cortland-tracker/feeds")
+import paths
+TRACKER_FEEDS = os.path.join(paths.TRACKER, "feeds")
 BOX_SHEETS = os.path.join(HERE, "sheets")
 ET = ZoneInfo("America/New_York")
 

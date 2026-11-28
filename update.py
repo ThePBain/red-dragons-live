@@ -95,9 +95,33 @@ def push():
     log("published")
 
 
+def sync():
+    """Start from what's on GitHub: the cloud job's new sheets/ratings (private repo) and the
+    published site (generated, so reset it). Offline: carry on with what's here."""
+    git = lambda repo, *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
+    if os.path.isdir(os.path.join(HERE, ".git")):
+        r = git(HERE, "pull", "-q", "--rebase", "--autostash")
+        if r.returncode != 0:
+            git(HERE, "rebase", "--abort")
+            log(f"couldn't pull the cloud's data (offline?): {r.stderr.strip()[:200]}")
+    if os.path.isdir(os.path.join(SITE, ".git")) and git(SITE, "fetch", "-q").returncode == 0:
+        git(SITE, "reset", "-q", "--hard", "origin/main")
+
+
+def stats_stale(days=2):
+    """True if the cloud hasn't refreshed ratings for `days` (then the Mac does it itself)."""
+    try:
+        with open(os.path.join(HERE, "data", "ratings.json")) as f:
+            updated = datetime.date.fromisoformat(json.load(f)["updated"])
+        return (datetime.date.today() - updated).days >= days
+    except Exception:
+        return True
+
+
 def backup():
     """Commit and push both projects to their private repos (tags, sheets, code)."""
-    for repo in (HERE, os.path.expanduser("~/cortland-tracker")):
+    import paths
+    for repo in (HERE, paths.TRACKER):
         if not os.path.isdir(os.path.join(repo, ".git")):
             continue
         git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
@@ -105,6 +129,7 @@ def backup():
         if not git("status", "--porcelain").stdout.strip():
             continue
         git("commit", "-m", f"Backup {datetime.date.today().isoformat()}")
+        git("pull", "-q", "--rebase", "--autostash")          # the cloud job may have pushed data
         r = git("push", "-q", "origin", "HEAD")
         log(f"backed up {os.path.basename(repo)}" if r.returncode == 0 else f"backup push failed for {repo}: {r.stderr.strip()[:200]}")
 
@@ -127,19 +152,24 @@ def _main():
     ap.add_argument("--no-push", action="store_true")
     ap.add_argument("--no-video", action="store_true")
     ap.add_argument("--quick", action="store_true", help="just rebuild the site from what's here and publish")
+    ap.add_argument("--cloud", action="store_true", help="GitHub Actions: sheets, ratings, publish (no video/backup)")
+    ap.add_argument("--all", action="store_true", help="on the Mac: also refresh sheets and ratings")
     a = ap.parse_args()
     log("update started" + (" (quick)" if a.quick else ""))
     import netcache
     netcache.REFRESH = not a.quick          # full runs always fetch fresh copies
-    if not a.quick:
+    if not a.cloud:
+        step("sync", sync)
+    # stats: the cloud job owns them; the Mac only steps in if the cloud has gone quiet
+    if a.cloud or (not a.quick and (a.all or stats_stale())):
         step("sheets", sheets)
         step("ratings", ratings)
-    if not a.no_video and not a.quick:
+    if not a.no_video and not a.quick and not a.cloud:
         step("video", video)
     ok = step("export", export)
     if ok and not a.no_push:
         ok = step("publish", push)
-    if not a.quick and not a.no_push:
+    if not a.quick and not a.no_push and not a.cloud:
         step("backup", backup)
     log("update done" if ok else "update done, but not published; will retry")
     return ok
