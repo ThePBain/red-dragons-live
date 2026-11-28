@@ -77,19 +77,22 @@ def export():
 def push():
     import test
     if not test.run(quick=True):          # never publish a broken model or app
-        log("tests failed; not publishing (run python3 test.py to see why)")
-        return
+        raise RuntimeError("tests failed; not publishing (run python3 test.py to see why)")
     if not os.path.isdir(os.path.join(SITE, ".git")):
         log("site/ is not a git repo yet; skipping publish")
         return
     git = lambda *a: subprocess.run(["git", "-C", SITE, *a], capture_output=True, text=True)
     git("add", "-A")
-    if not git("status", "--porcelain").stdout.strip():
+    waiting = git("rev-list", "--count", "@{u}..HEAD").stdout.strip() not in ("", "0")   # from a failed push
+    if not git("status", "--porcelain").stdout.strip() and not waiting:
         log("site unchanged; nothing to publish")
         return
-    git("commit", "-m", f"Update {datetime.date.today().isoformat()}")
+    if git("status", "--porcelain").stdout.strip():
+        git("commit", "-m", f"Update {datetime.date.today().isoformat()}")
     r = git("push", "-q", "origin", "HEAD")
-    log("published" if r.returncode == 0 else f"push failed: {r.stderr.strip()[:300]}")
+    if r.returncode != 0:
+        raise RuntimeError(f"push failed (offline?): {r.stderr.strip()[:300]}")   # the watcher retries
+    log("published")
 
 
 def backup():
@@ -113,9 +116,10 @@ def main():
         return
     open(lock, "w").close()
     try:
-        _main()
+        ok = _main()
     finally:
         os.remove(lock)
+    sys.exit(0 if ok else 1)
 
 
 def _main():
@@ -125,6 +129,8 @@ def _main():
     ap.add_argument("--quick", action="store_true", help="just rebuild the site from what's here and publish")
     a = ap.parse_args()
     log("update started" + (" (quick)" if a.quick else ""))
+    import netcache
+    netcache.REFRESH = not a.quick          # full runs always fetch fresh copies
     if not a.quick:
         step("sheets", sheets)
         step("ratings", ratings)
@@ -132,10 +138,11 @@ def _main():
         step("video", video)
     ok = step("export", export)
     if ok and not a.no_push:
-        step("publish", push)
+        ok = step("publish", push)
     if not a.quick and not a.no_push:
         step("backup", backup)
-    log("update done")
+    log("update done" if ok else "update done, but not published; will retry")
+    return ok
 
 
 if __name__ == "__main__":

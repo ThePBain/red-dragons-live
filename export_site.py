@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.expanduser("~/cortland-tracker"))
 
 import feeds         # noqa: E402
+import netcache      # noqa: E402
 import ratings       # noqa: E402
 import hudl          # noqa: E402
 
@@ -47,7 +48,8 @@ def schedule():
     """Cortland's schedule via the alert tracker's parser, with each game's feed folder."""
     import tracker
     cfg = load(os.path.expanduser("~/cortland-tracker/config.json"), {})
-    page = ratings.get(cfg.get("schedule_url", "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule"))
+    url = cfg.get("schedule_url", "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule")
+    page = netcache.cached("schedule.html", lambda: ratings.get(url))
     out = []
     for g in tracker.parse_schedule(page):
         opp = g["opponent"]
@@ -107,7 +109,7 @@ def tagged_for(date):
     global _hudl_games
     if _hudl_games is None:
         try:
-            _hudl_games = hudl.list_games(per_page=60)
+            _hudl_games = netcache.cached("hudl-games.json", lambda: hudl.list_games(per_page=60))
         except Exception:
             _hudl_games = []
     games = _hudl_games

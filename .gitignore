@@ -12,3 +12,4 @@ __pycache__/
 update.log
 .publish-state.json
 .update.lock
+data/cache/

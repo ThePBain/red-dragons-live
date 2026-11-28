@@ -29,7 +29,8 @@ def broadcast_date(bid):
     """Local (Eastern) date of a broadcast, e.g. '2026-11-21'. Cached list from Hudl."""
     if time.time() - _dates["at"] > 600 or bid not in _dates["map"]:
         try:
-            _dates["map"] = {g["id"]: g["date"] for g in hudl.list_games(per_page=60)}
+            import netcache
+            _dates["map"] = {g["id"]: g["date"] for g in netcache.cached("hudl-games.json", lambda: hudl.list_games(per_page=60))}
             _dates["at"] = time.time()
         except Exception:
             pass

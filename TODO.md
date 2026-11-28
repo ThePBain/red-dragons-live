@@ -11,7 +11,7 @@ Worked through one at a time, in this order. Check off as each lands.
    nothing changed. (Keep the conda env `rink`.)
 3. [x] **One test command** for both projects, and shared tests so the three feed readers
    (server.py, odds.js, tracker.py) agree on the same games.
-4. [ ] **Quick publish offline-safe and faster**: cache the schedule page and Hudl list instead
+4. [x] **Quick publish offline-safe and faster**: cache the schedule page and Hudl list instead
    of fetching on every publish.
 5. [ ] **Season updates in the cloud**: box scores + ratings + publish on GitHub Actions, so the
    site stays current with the Mac off (Mac only for video and tagging).
