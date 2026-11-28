@@ -1,5 +1,9 @@
 # Rink tracker + Red Dragons Live
 
+**Tests:** `python3 test.py` runs everything in both projects (odds model, tagger math, the four
+feed readers against every saved game, clock sync, goal alerts). Publishing runs the quick ones
+first and refuses to publish if they fail.
+
 Per-player game stats for Cortland women's hockey (the official feed for counting stats,
 the game stream for ice time and puck possession), live win odds, and a phone site that
 puts it all together: **https://thepbain.github.io/red-dragons-live/**

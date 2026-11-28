@@ -9,7 +9,7 @@ Worked through one at a time, in this order. Check off as each lands.
    configs, empty folders; drop the unused `stats.js` from the site; hide the test-only
    `?today=`/`?feed=` params behind a flag; stop the timestamp from forcing phone reloads when
    nothing changed. (Keep the conda env `rink`.)
-3. [ ] **One test command** for both projects, and shared tests so the three feed readers
+3. [x] **One test command** for both projects, and shared tests so the three feed readers
    (server.py, odds.js, tracker.py) agree on the same games.
 4. [ ] **Quick publish offline-safe and faster**: cache the schedule page and Hudl list instead
    of fetching on every publish.

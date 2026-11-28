@@ -75,6 +75,10 @@ def export():
 
 
 def push():
+    import test
+    if not test.run(quick=True):          # never publish a broken model or app
+        log("tests failed; not publishing (run python3 test.py to see why)")
+        return
     if not os.path.isdir(os.path.join(SITE, ".git")):
         log("site/ is not a git repo yet; skipping publish")
         return

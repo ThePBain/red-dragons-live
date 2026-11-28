@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Every test in both projects, one command:   python3 ~/rink-tracker/test.py   (--quick: the fast ones)
+
+  odds model        node test_odds.js          live odds on real games
+  tagger math       node test_stats.js         shifts, ice time, possession, faceoffs
+  feed readers      python3 test_feeds.py      all four readers agree on every saved game
+  clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
+  goal alerts       test_tracker.py            ~/cortland-tracker, under the Mac's Python 3.9
+  site scripts      node --check               the published app parses
+"""
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TRACKER = os.path.expanduser("~/cortland-tracker")
+NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), "node")
+PY = sys.executable
+
+SUITES = [   # (name, command, cwd, quick?)
+    ("site scripts", [NODE, "--check", "web/app.js"], HERE, True),
+    ("odds model", [NODE, "test_odds.js"], HERE, True),
+    ("tagger math", [NODE, "test_stats.js"], HERE, True),
+    ("feed readers", [PY, "test_feeds.py"], HERE, True),
+    ("clock sync", [PY, "test_clocksync.py"], HERE, False),
+    ("goal alerts", ["/usr/bin/python3", "test_tracker.py"], TRACKER, False),
+]
+
+
+def run(quick=False):
+    failed = []
+    for name, cmd, cwd, is_quick in SUITES:
+        if quick and not is_quick:
+            continue
+        t = time.time()
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+        ok = r.returncode == 0
+        print(f"  {'ok  ' if ok else 'FAIL'} {name:14s} {time.time() - t:5.1f}s")
+        if not ok:
+            failed.append(name)
+            print("       " + (r.stdout + r.stderr).strip().replace("\n", "\n       ")[-1500:])
+    print("all passed" if not failed else f"FAILED: {', '.join(failed)}")
+    return not failed
+
+
+if __name__ == "__main__":
+    sys.exit(0 if run(quick="--quick" in sys.argv) else 1)

@@ -88,6 +88,10 @@
   }
 
   // ---- reading the official feed ----
+  // "Period END." (Sidearm), "End of period." / "End of 1st overtime period." (box scores), but
+  // not "End of power play for POT.", which is also a Period play
+  const isPeriodEnd = (n) => !/power.play/i.test(n) && /\bperiod end\b|\bend of (?:the )?(?:\w+ )*period\b/i.test(n);
+  const isGameEnd = (n) => /\bgame end\b|\bend of game\b/i.test(n);
   const side = (feed, team) => {
     const g = feed.Game, m = (t) => ((t.Name || "") + " " + (t.Url || "")).toLowerCase().includes(team);
     return m(g.HomeTeam) ? "HomeTeam" : m(g.VisitingTeam) ? "VisitingTeam" : null;
@@ -134,6 +138,11 @@
     if (pre) series.push([0, prob(pre, st)[0]]);
     const whoA = (ab) => (ab === A.us ? "us" : ab === A.them ? "them" : null);
     for (const p of feed.Plays || []) {
+      // a shootout (logged as Goal plays at clock -1) decides standings only: the game ended tied
+      if (/shootout/i.test(p.Narrative || "") || (p.ClockSeconds ?? 0) < 0) {
+        if (!st.final) { st.final = true; mark(st.elapsed); }
+        continue;
+      }
       const x = abs(p);
       if (x > (opts.upTo ?? Infinity)) break;
       if (p.Period > st.period && pre) mark(x);
@@ -173,10 +182,10 @@
       } else if (p.Type === "Sub" && / at goalie for (\w+)/.test(nar) && !/no longer|EMPTY NET/.test(nar)) {
         const t = whoA(/ at goalie for (\w+)/.exec(nar)[1]);
         if (t) st.en[t] = false;
-      } else if (/Game END|Period END/.test(nar)) {
-        if (/Game END/.test(nar) || (st.period >= 3 && (st.us !== st.them || !opts.playoff && st.period >= 4))) {
-          if (st.period >= 3 && (st.us !== st.them || st.period >= 4)) st.final = true;
-        }
+      } else if (isGameEnd(nar) || isPeriodEnd(nar)) {
+        // same rules as the alert tracker: after the 3rd a decided game is over; a tied one
+        // goes to OT, and a regular-season OT that ends tied stands as a tie
+        if (st.period >= 3 && (st.us !== st.them || (st.period >= 4 && !opts.playoff))) st.final = true;
       }
       mark(x);
     }
