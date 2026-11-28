@@ -1,0 +1,188 @@
+// Live win probability for a hockey game, driven by the official live-stats feed.
+// Pure functions: used by the web app and by test_odds.js (node).
+//
+// Model: each team's remaining goals are Poisson. Starting rates (goals per 60 on neutral ice)
+// come from team ratings fitted to this season's results. During the game:
+//  - shots on goal update each team's rate (a Bayesian blend of the pre-game shot rate and the
+//    shots actually being generated), because shot volume is the best early read of who's
+//    carrying play;
+//  - power plays (and 5-on-3s), pulled goalies and 3-on-3 overtime change rates while they last;
+//  - regular-season games tied after 60 play 5 minutes of 3-on-3, then stand as a tie
+//    (a shootout decides standings points only); playoff overtime runs until a goal.
+(function (root) {
+  "use strict";
+  const REG = 1200;
+
+  const DEFAULTS = {
+    pp: 2.2, sh: 0.3, pp2: 3.6,            // goal-rate multipliers on a power play / 5-on-3
+    enFor: 1.6, enAgainst: 4.5,            // pulled goalie: attacking team / team that pulled
+    ot3v3: 1.6,                            // 3-on-3 overtime is more open
+    shotPrior: 18,                         // shots of prior evidence for the shot-rate update
+    shotWeight: 0.6,                       // how much a shot-rate change moves the goal rate
+    otMinutes: 5,
+  };
+
+  function poisson(l, n = 20) {
+    const out = [];
+    let p = Math.exp(-l);
+    for (let k = 0; k < n; k++) { out.push(p); p *= l / (k + 1); }
+    return out;
+  }
+
+  // Goal rates (per second) right now, given the pre-game rates and shots so far.
+  // pre: {us, them, usShots, themShots} per 60; st: game state.
+  function liveRates(pre, st, o = DEFAULTS) {
+    let us = pre.us / 3600, them = pre.them / 3600;
+    const t = Math.max(1, st.elapsed);                       // seconds of game played
+    if (pre.usShots && pre.themShots && st.shots) {
+      const upd = (prior60, seen) => {
+        const exp = prior60 * t / 3600;                       // shots we'd expect by now
+        return (o.shotPrior + seen) / (o.shotPrior + exp);    // >1 = generating more than expected
+      };
+      us *= Math.pow(upd(pre.usShots, st.shots.us), o.shotWeight);
+      them *= Math.pow(upd(pre.themShots, st.shots.them), o.shotWeight);
+    }
+    return [us, them];
+  }
+
+  // Probabilities [us win, tie, them win] from a state.
+  // st: {period, left (seconds left in period), us, them (score), pp: {team:'us'|'them', left, two:bool}|null,
+  //      en: {us:bool, them:bool}, shots: {us, them}, elapsed, final, playoff}
+  function prob(pre, st, o = DEFAULTS) {
+    const d = st.us - st.them;
+    if (st.final) return d > 0 ? [1, 0, 0] : d < 0 ? [0, 0, 1] : [0, 1, 0];
+    const [cu, ct] = liveRates(pre, st, o);
+    const otLen = st.playoff ? REG : o.otMinutes * 60;
+    if (st.period >= 4) return overtime(cu, ct, st.left, d, st.playoff, o);
+    const regLeft = (3 - st.period) * REG + st.left;
+    let lu = 0, lt = 0, used = 0;
+    if (st.pp && st.pp.left > 0) {
+      const ppT = Math.min(st.pp.left, regLeft), m = st.pp.two ? o.pp2 : o.pp;
+      if (st.pp.team === "us") { lu += cu * m * ppT; lt += ct * o.sh * ppT; }
+      else { lt += ct * m * ppT; lu += cu * o.sh * ppT; }
+      used = ppT;
+    }
+    // a pulled goalie lasts until a goal or the end (at most the next few minutes)
+    let mu = 1, mt = 1;
+    if (st.en && st.en.us) { mu *= o.enFor; mt *= o.enAgainst; }
+    if (st.en && st.en.them) { mt *= o.enFor; mu *= o.enAgainst; }
+    const rest = regLeft - used, enT = mu !== 1 || mt !== 1 ? Math.min(rest, 300) : 0;
+    lu += cu * mu * enT + cu * (rest - enT); lt += ct * mt * enT + ct * (rest - enT);
+    const PU = poisson(lu), PT = poisson(lt);
+    let w = 0, t = 0, l = 0;
+    for (let i = 0; i < PU.length; i++) for (let j = 0; j < PT.length; j++) {
+      const p = PU[i] * PT[j], x = d + i - j;
+      if (x > 0) w += p; else if (x < 0) l += p; else t += p;
+    }
+    const n = w + t + l; w /= n; t /= n; l /= n;
+    const ot = overtime(cu, ct, otLen, 0, st.playoff, o);
+    return [w + t * ot[0], t * ot[1], l + t * ot[2]];
+  }
+
+  function overtime(cu, ct, secs, d, playoff, o) {
+    if (d > 0) return [1, 0, 0];
+    if (d < 0) return [0, 0, 1];
+    if (playoff) { const s = cu / (cu + ct); return [s, 0, 1 - s]; }
+    const a = cu * o.ot3v3 * secs, b = ct * o.ot3v3 * secs, pg = 1 - Math.exp(-(a + b)), pu = a + b > 0 ? a / (a + b) : 0.5;
+    return [pg * pu, 1 - pg, pg * (1 - pu)];
+  }
+
+  // ---- reading the official feed ----
+  const side = (feed, team) => {
+    const g = feed.Game, m = (t) => ((t.Name || "") + " " + (t.Url || "")).toLowerCase().includes(team);
+    return m(g.HomeTeam) ? "HomeTeam" : m(g.VisitingTeam) ? "VisitingTeam" : null;
+  };
+  const abbrOf = (feed, sideName) => {
+    const id = feed.Game[sideName] && feed.Game[sideName].Id;
+    if (id) return id;
+    for (const p of feed.Plays || []) {
+      if ((p.Player || {}).Team !== sideName) continue;
+      const m = /(?:by|on \S+) ([A-Z]{2,5})\b/.exec(p.Narrative || "");
+      if (m) return m[1];
+    }
+    return null;
+  };
+
+  // Walk the play-by-play to a state at elapsed game second `upTo` (Infinity = latest).
+  // Returns {state, events: [{x, kind, team, text}], series: [[x, pUs]]} when pre is given.
+  function walk(feed, team, pre, opts = {}) {
+    const us = side(feed, team), themSide = us === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
+    const A = { us: abbrOf(feed, us), them: abbrOf(feed, themSide) };
+    const st = { period: 1, left: REG, us: 0, them: 0, pp: null, ppStack: [], en: { us: false, them: false },
+                 shots: { us: 0, them: 0 }, attempts: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!opts.playoff };
+    const events = [], series = [];
+    const abs = (p) => (p.Period <= 3 ? (p.Period - 1) * REG + p.ClockSeconds : 3 * REG + (p.Period - 4) * REG + p.ClockSeconds);
+    const sync = (x, period) => {
+      const prev = st.elapsed;
+      st.elapsed = x; st.period = period;
+      const plen = period <= 3 ? REG : (st.playoff ? REG : (opts.otMinutes || 5) * 60);
+      st.left = Math.max(0, period <= 3 ? period * REG - x : plen - (x - 3 * REG - (period - 4) * REG));
+      // power plays tick down
+      const dt = x - prev;
+      st.ppStack = st.ppStack.map((p) => ({ ...p, left: p.left - dt })).filter((p) => p.left > 0);
+      setPP();
+    };
+    const setPP = () => {
+      const u = st.ppStack.filter((p) => p.team === "us").length, t = st.ppStack.filter((p) => p.team === "them").length;
+      if (u === t) st.pp = null;
+      else {
+        const tm = u > t ? "us" : "them", list = st.ppStack.filter((p) => p.team === tm);
+        st.pp = { team: tm, left: Math.min(...list.map((p) => p.left)), two: Math.abs(u - t) >= 2 };
+      }
+    };
+    const mark = (x) => { if (pre) series.push([x, prob(pre, st)[0]]); };
+    if (pre) series.push([0, prob(pre, st)[0]]);
+    const whoA = (ab) => (ab === A.us ? "us" : ab === A.them ? "them" : null);
+    for (const p of feed.Plays || []) {
+      const x = abs(p);
+      if (x > (opts.upTo ?? Infinity)) break;
+      if (p.Period > st.period && pre) mark(x);
+      sync(x, p.Period);
+      const nar = p.Narrative || "", pl = p.Player || {};
+      const who = pl.Team === us ? "us" : pl.Team === themSide ? "them" : null;
+      if (p.Type === "Goal") {
+        const t = who || (new RegExp("by " + A.us + "\\b").test(nar) ? "us" : "them");
+        st[t]++;
+        st.attempts[t]++; st.shots[t]++;
+        // a power-play goal ends the minor it was scored on
+        const pp = st.ppStack.findIndex((q) => q.team === t && q.minor);
+        if (pp >= 0 && /POWER-PLAY/.test(nar)) st.ppStack.splice(pp, 1);
+        setPP();
+        events.push({ x, kind: "goal", team: t, text: nar, num: pl.UniformNumber, name: [pl.FirstName, pl.LastName].filter(Boolean).join(" ") });
+        if (st.period >= 4 && st.us !== st.them) st.final = true;
+      } else if (p.Type === "Shot") {
+        const t = who || (p.Team === us ? "us" : "them");
+        st.attempts[t]++;
+        if (/save /.test(nar)) st.shots[t]++;
+      } else if (/(Start|End) of power play for (\w+)/.test(nar)) {
+        for (const m of nar.matchAll(/(Start|End) of power play for (\w+)/g)) {
+          const t = whoA(m[2]);
+          if (!t) continue;
+          if (m[1] === "Start") st.ppStack.push({ team: t, left: 120, minor: true });
+          else { const i = st.ppStack.findIndex((q) => q.team === t); if (i >= 0) st.ppStack.splice(i, 1); }
+        }
+        setPP();
+        if (/Start/.test(nar)) events.push({ x, kind: "pp", team: st.pp ? st.pp.team : null, text: nar });
+      } else if (p.Type === "Penalty") {
+        events.push({ x, kind: "penalty", team: who, text: nar, num: pl.UniformNumber });
+      } else if (/EMPTY NET at goalie for (\w+)/.test(nar)) {
+        const t = whoA(/EMPTY NET at goalie for (\w+)/.exec(nar)[1]);
+        // late and not ahead = extra attacker; anything else is a delayed-penalty pull (seconds long)
+        const late = st.period >= 3 && st.left <= 420, ahead = t && st[t] > st[t === "us" ? "them" : "us"];
+        if (t && late && !ahead) { st.en[t] = true; events.push({ x, kind: "en", team: t, text: nar }); }
+      } else if (p.Type === "Sub" && / at goalie for (\w+)/.test(nar) && !/no longer|EMPTY NET/.test(nar)) {
+        const t = whoA(/ at goalie for (\w+)/.exec(nar)[1]);
+        if (t) st.en[t] = false;
+      } else if (/Game END|Period END/.test(nar)) {
+        if (/Game END/.test(nar) || (st.period >= 3 && (st.us !== st.them || !opts.playoff && st.period >= 4))) {
+          if (st.period >= 3 && (st.us !== st.them || st.period >= 4)) st.final = true;
+        }
+      }
+      mark(x);
+    }
+    return { state: st, events, series, abbr: A, side: us };
+  }
+
+  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side };
+  if (typeof module !== "undefined") module.exports = api; else root.RinkOdds = api;
+})(this);

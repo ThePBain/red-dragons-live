@@ -1,0 +1,51 @@
+# Game-day alerts for Cortland women's hockey, on GitHub's servers (no Mac needed).
+# Every 15 minutes a short job checks the schedule; when a game's window opens (20 min before
+# the start) it stays on and polls the home team's live stats feed every 20 s through the final,
+# sending goal / period / final alerts to ntfy with the live win odds.
+# The ntfy topic is the repository secret NTFY_TOPIC. Source: ~/cortland-tracker (synced by update.py).
+name: Game alerts
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "cloud = normal pass, test = send a test alert, dry = cloud pass that logs instead of sending, check = compute odds on the latest feed"
+        default: cloud
+concurrency:
+  group: game-alerts
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      TRACKER_CLOUD: "1"
+      TRACKER_CONFIG: alerts/config.json
+      TRACKER_STATE: alerts-state.json
+      RDL_LIVE_ODDS: alerts/live_odds.js
+      RDL_SEASON: data/season.json
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: alerts-state.json
+          key: alerts-state-${{ github.run_id }}
+          restore-keys: alerts-state-
+      - name: Follow today's game
+        run: |
+          case "${{ github.event.inputs.mode || 'cloud' }}" in
+            test) python3 alerts/tracker.py test ;;
+            dry)  python3 alerts/tracker.py cloud --dry-run ;;
+            check) python3 -c "import sys; sys.path.insert(0, 'alerts'); import tracker; f = tracker.fetch_feed('cortland', 'whockey', 'full'); print('odds on the latest Cortland feed:', tracker.live_odds(f, '2026-11-21'))" ;;
+            *)    python3 alerts/tracker.py cloud ;;
+          esac
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: alerts-state.json
+          key: alerts-state-${{ github.run_id }}

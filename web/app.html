@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Red Dragons">
+<title>Red Dragons Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: one phone-width column of panels. Live/next game first, then the player, schedule, ratings.
+   A game view (#g-<date>) replaces the column with that game's replay and lines. */
+:root{
+  --bg:#f5f2f2; --panel:#ffffff; --sunk:#f0ecec; --fg:#1d1718; --muted:#6c6164; --line:#e2dadb;
+  --cor:#c8102e; --cor-soft:#c8102e1f; --opp:#2c5f8a; --opp-soft:#2c5f8a1f; --tie:#a39a9d; --on-cor:#ffffff;
+  --good:#1f8a4c; --warn:#b7791f;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Barlow",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141011; --panel:#1e191a; --sunk:#181415; --fg:#f2ecec; --muted:#a59b9e; --line:#342c2e;
+  --cor:#ff4f63; --cor-soft:#ff4f6326; --opp:#74acd9; --opp-soft:#74acd926; --tie:#6f666a; --on-cor:#1a0508;
+  --good:#4cc485; --warn:#e3a94a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141011; --panel:#1e191a; --sunk:#181415; --fg:#f2ecec; --muted:#a59b9e; --line:#342c2e;
+  --cor:#ff4f63; --cor-soft:#ff4f6326; --opp:#74acd9; --opp-soft:#74acd926; --tie:#6f666a; --on-cor:#1a0508;
+  --good:#4cc485; --warn:#e3a94a; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);
+  padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(40px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.eyebrow{font:600 .72rem var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--cor)}
+h1{font:700 2rem/1 var(--display);margin:2px 0 0;letter-spacing:.01em;text-transform:uppercase}
+h2{font:600 .72rem var(--body);letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:0}
+h3{font:700 1.35rem/1.1 var(--display);text-transform:uppercase;margin:0}
+.rec{font:700 1.4rem var(--display);text-align:right;line-height:1}
+.rec small{display:block;font:500 .72rem var(--body);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.meta{font-size:.85rem;color:var(--muted);margin:0}
+.meta b{color:var(--fg);font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:6px;font:600 .7rem var(--body);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--sunk);color:var(--muted)}
+.pill.live{background:var(--cor);color:var(--on-cor)}
+.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pill.live::before{animation:none}}
+a{color:inherit}
+button,select{font:600 .88rem var(--body);border:1px solid var(--line);background:var(--sunk);color:var(--fg);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--opp);outline-offset:2px}
+.c-cor{color:var(--cor)} .c-opp{color:var(--opp)}
+
+/* scoreboard */
+.sb{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.side{display:flex;flex-direction:column;gap:2px;min-width:0}
+.side.r{text-align:right}
+.tn{font:700 1.45rem/1.05 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.ts{font-size:.76rem;color:var(--muted)}
+.mid{text-align:center;font-family:var(--display)}
+.score{font-size:3rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score .dash{color:var(--muted);margin:0 .12em;font-weight:500}
+.clk{font-size:1.1rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;text-transform:uppercase}
+.probs{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.big{display:flex;flex-direction:column}
+.big span{font:700 4.2rem/.9 var(--display);font-variant-numeric:tabular-nums;color:var(--cor)}
+.big small,.smalls small{font:600 .68rem var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.big small{margin-top:6px}
+.smalls{display:flex;gap:18px;text-align:right}
+.smalls div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.smalls b{font:700 1.7rem/1 var(--display);font-variant-numeric:tabular-nums}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);gap:2px}
+.bar>div{transition:width .3s}
+.bar.thin{height:6px;border-radius:3px}
+.swing{display:flex;gap:8px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
+.swing span{background:var(--sunk);border-radius:6px;padding:5px 9px;font-variant-numeric:tabular-nums}
+.swing b{color:var(--fg)}
+canvas.chart{width:100%;height:160px;display:block}
+.stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--sunk);border-radius:8px;padding:8px 10px;min-width:0}
+.stat b{display:block;font:700 1.35rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.stat small{font-size:.72rem;color:var(--muted)}
+.ppline{font-weight:600;font-size:.9rem}
+
+/* lists */
+.log{list-style:none;margin:0;padding:0;font-size:.88rem}
+.log li{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;gap:10px;padding:7px 0;border-top:1px solid var(--line);align-items:baseline}
+.log li:first-child{border-top:0}
+.log .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.log .p{font-variant-numeric:tabular-nums;font-weight:600}
+.games{display:flex;flex-direction:column}
+.game{display:grid;grid-template-columns:4.4em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.game:first-child{border-top:0}
+.game .d{font:600 .8rem var(--body);color:var(--muted);line-height:1.2}
+.game .o{font-weight:600;min-width:0}
+.game .o small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+.game .r{font:700 1.1rem var(--display);text-align:right;font-variant-numeric:tabular-nums;min-width:4.6em}
+.game .r small{display:block;font:500 .7rem var(--body);color:var(--muted)}
+.res-w{color:var(--good)} .res-l{color:var(--cor)} .res-t{color:var(--muted)}
+a.game:hover .o{text-decoration:underline}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.chips button{flex:0 0 auto;min-height:32px;padding:4px 10px;font-size:.82rem}
+.chips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.86rem}
+th{font:600 .68rem var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.us td{font-weight:600;color:var(--cor)}
+.note{font-size:.84rem;color:var(--muted);line-height:1.55;margin:0;max-width:65ch}
+.empty{color:var(--muted);font-size:.9rem;margin:0}
+.back{align-self:flex-start;text-decoration:none;font-weight:600;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600}
+@media (max-width:460px){.big span{font-size:3.4rem}.score{font-size:2.3rem}.tn{font-size:1.05rem}.smalls b{font-size:1.4rem}.smalls{gap:12px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header class="top">
+    <div><div class="eyebrow">Cortland women's hockey</div><h1>Red Dragons Live</h1></div>
+    <div class="rec" id="rec"></div>
+  </header>
+  <p class="empty" id="loading">Loading the season…</p>
+</div>
+<script src="odds.js"></script>
+<script src="stats.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

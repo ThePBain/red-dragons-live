@@ -1,0 +1,443 @@
+"use strict";
+// Red Dragons Live: season data from data/season.json (built on the Mac), live game state
+// straight from Sidearm's public live-stats feed (it allows cross-site requests).
+const O = window.RinkOdds;
+const $ = (s, el = document) => el.querySelector(s);
+// ?today=YYYY-MM-DD&feed=<url> pretends it's that game day and reads that feed (for testing)
+const QS = new URLSearchParams(location.search);
+const FEED = (folder) => QS.get("feed") || `https://sidearmstats.com/${folder}/whockey/game.json?detail=full`;
+const TEAM = "cortland";
+const POLL_LIVE = 20000, POLL_IDLE = 60000;
+// ?demo=YYYY-MM-DD replays that finished game through the live tracker (DEMO_SPEED game seconds per second)
+const DEMO = QS.get("demo"), DEMO_SPEED = Number(QS.get("speed")) || 30;
+let demoGame = null;
+
+let S = null;                 // season.json
+let live = null;              // {game, feed, walk, fetchedAt, clockAt, clockWall, error}
+let player = "10";
+try { player = localStorage.getItem("rdl-player") || "10"; } catch (e) {}
+
+// ---------- helpers ----------
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (p) => (p * 100).toFixed(p > 0.995 || p < 0.005 ? 1 : 0) + "%";
+const pct1 = (p) => (p * 100).toFixed(1) + "%";
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const PER = (p) => (p <= 3 ? ["", "1st", "2nd", "3rd"][p] : p === 4 ? "OT" : `${p - 3}OT`);
+const todayET = () => QS.get("today") || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const dateTxt = (d, opts = { weekday: "short", month: "short", day: "numeric" }) => new Date(d + "T12:00:00").toLocaleDateString("en-US", opts);
+const timeTxt = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const feedDate = (f) => { const [m, d, y] = (f.Game.Date || "").split("/").map(Number); return y ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; };
+const vs = (g) => (g.venue === "away" ? "at" : g.venue === "neutral" ? "vs" : "vs");
+const num = (v) => Number(String(v ?? 0).replace("+", "")) || 0;
+const signed = (n) => (n > 0 ? "+" + n : String(n));
+const startState = (g) => ({ period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!g.playoff });
+const pregame = (g) => O.prob(g.pre, startState(g));
+const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f.us}–${f.them}${f.ot ? " OT" : ""}`;
+const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
+
+// ---------- boot ----------
+async function boot() {
+  try {
+    const r = await fetch(`data/season.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || Date.now()}`, { cache: "no-cache" });
+    S = await r.json();
+  } catch (e) {
+    $("#loading").textContent = "Couldn't load the season data. Check your connection and reload.";
+    return;
+  }
+  render();
+  window.addEventListener("hashchange", render);
+  if (DEMO) startDemo(DEMO); else tickLive();
+  setInterval(() => { if (live && live.walk && !location.hash.startsWith("#g-")) renderLive(); }, 1000);
+}
+
+function record() {
+  let w = 0, l = 0, t = 0;
+  for (const g of S.games) if (g.final) g.final.us > g.final.them ? w++ : g.final.us < g.final.them ? l++ : t++;
+  return `${w}-${l}-${t}`;
+}
+
+// The game the front page is about: today's, else the next one, else the last one.
+function focusGame() {
+  if (demoGame) return demoGame;
+  const t = todayET();
+  return S.games.find((g) => g.date === t && !g.tbd) || S.games.find((g) => !g.final && !g.tbd && g.date >= t) || [...S.games].reverse().find((g) => g.final);
+}
+
+function render() {
+  $("#rec").innerHTML = `${record()}<small>${esc(S.season)}</small>`;
+  const app = $("#app");
+  app.querySelectorAll("section, .back, #loading").forEach((el) => el.remove());
+  const m = /^#g-(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
+  if (m) { window.scrollTo(0, 0); return renderGamePage(m[1]); }
+  app.insertAdjacentHTML("beforeend", `
+    <section class="panel" id="live"></section>
+    <section class="panel" id="player"></section>
+    <section class="panel" id="sched"></section>
+    <section class="panel" id="ratings"></section>
+    <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
+    <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
+  renderLive(); renderPlayer(); renderSchedule(); renderRatings();
+}
+
+// ---------- replay a finished game as if live ----------
+async function startDemo(date) {
+  const g = S.games.find((x) => x.date === date && x.final);
+  if (!g) return;
+  const sheet = await (await fetch(g.final.sheet)).json();
+  const absX = (p) => (p.Period <= 3 ? (p.Period - 1) * 1200 + p.ClockSeconds : 3600 + (p.Period - 4) * 1200 + p.ClockSeconds);
+  const endX = Math.max(3600, ...sheet.Plays.map(absX));
+  demoGame = { ...g, final: undefined, demo: true };
+  const us = O.side(sheet, TEAM), them = us === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
+  const t0 = Date.now();
+  const step = () => {
+    const x = Math.min(endX, ((Date.now() - t0) / 1000) * DEMO_SPEED);
+    const plays = sheet.Plays.filter((p) => absX(p) <= x);
+    const score = { HomeTeam: 0, VisitingTeam: 0 };
+    for (const p of plays) if (p.Type === "Goal") score[(p.Player || {}).Team === them ? them : (p.Player || {}).Team === us ? us : us]++;
+    const period = x >= 3600 ? 4 : Math.min(3, Math.floor(x / 1200) + 1);
+    const done = x >= endX;
+    const feed = { ...sheet, Plays: plays, Game: { ...sheet.Game, HasStarted: true, IsComplete: done, Period: period,
+      ClockSeconds: period <= 3 ? x - (period - 1) * 1200 : x - 3600,
+      HomeTeam: { ...sheet.Game.HomeTeam, Score: score.HomeTeam }, VisitingTeam: { ...sheet.Game.VisitingTeam, Score: score.VisitingTeam } } };
+    const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+    if (done) w.state.final = true;
+    live = { game: demoGame, feed, walk: w, fetchedAt: Date.now(), clockWall: Date.now() };
+    if (!location.hash.startsWith("#g-")) { renderLive(); if (Math.floor(x) % 60 < DEMO_SPEED / 2) renderPlayer(); }
+    if (!done) setTimeout(step, 500);
+  };
+  step();
+}
+
+// ---------- live ----------
+async function tickLive() {
+  const g = S && focusGame();
+  let wait = POLL_IDLE;
+  if (g && g.date === todayET() && g.folder && !g.final) {
+    try {
+      const r = await fetch(FEED(g.folder), { cache: "no-store" });
+      const feed = await r.json();
+      const ok = feedDate(feed) === g.date && O.side(feed, TEAM);
+      if (ok) {
+        const prevClock = live && live.feed ? `${live.feed.Game.Period}:${live.feed.Game.ClockSeconds}` : null;
+        const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+        const clockKey = `${feed.Game.Period}:${feed.Game.ClockSeconds}`;
+        live = { game: g, feed, walk: w, fetchedAt: Date.now(),
+                 clockWall: !live || clockKey !== prevClock ? Date.now() : live.clockWall };
+        wait = feed.Game.HasStarted ? POLL_LIVE : POLL_IDLE;
+      } else {
+        live = { game: g, waiting: true, fetchedAt: Date.now() };
+      }
+    } catch (e) {
+      live = { ...(live || {}), game: g, error: "Couldn't reach the live stats feed. Retrying." };
+    }
+    if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); }
+  }
+  setTimeout(tickLive, wait);
+}
+
+// Live state now: the feed's clock, plus an estimate of time run since it last changed
+// (the clock runs roughly 60% of real time with whistles), capped at 90 seconds.
+function liveNow() {
+  const w = live.walk, f = live.feed, st = { ...w.state, en: { ...w.state.en }, shots: { ...w.state.shots } };
+  if (st.final || !f.Game.HasStarted) return { st, est: 0 };
+  const period = Math.max(st.period, f.Game.Period || 1);
+  const plen = period <= 3 ? 1200 : (live.game.playoff ? 1200 : 300);
+  let clock = Math.max(f.Game.ClockSeconds || 0, period === st.period ? plen - st.left : 0);
+  const est = Math.min(90, 0.6 * (Date.now() - live.clockWall) / 1000);
+  clock = Math.min(plen, clock + est);
+  const base = period <= 3 ? (period - 1) * 1200 : 3600 + (period - 4) * plen;
+  const dt = base + clock - st.elapsed;
+  st.period = period; st.left = plen - clock; st.elapsed = base + clock;
+  if (st.pp) st.pp = { ...st.pp, left: st.pp.left - dt }; if (st.pp && st.pp.left <= 0) st.pp = null;
+  return { st, est };
+}
+
+function renderLive() {
+  const el = $("#live");
+  if (!el) return;
+  const g = focusGame();
+  if (!g) { el.innerHTML = `<p class="empty">No games on the schedule.</p>`; return; }
+  const isToday = g.date === todayET();
+  const haveLive = live && live.game === g && live.walk;
+  if (g.final && !haveLive) return renderFinalCard(el, g);
+  if (!haveLive || !live.feed.Game.HasStarted) return renderPregame(el, g, isToday);
+
+  const { st, est } = liveNow();
+  const w = live.walk, opp = g.opponent;
+  const [pw, pt, pl] = O.prob(g.pre, st);
+  const final = st.final;
+  const lastSeen = Math.round((Date.now() - live.fetchedAt) / 1000);
+  const clockTxt = final ? "Final" + (st.period >= 4 ? " · OT" : "") : st.left <= 0 ? `End ${PER(st.period)}` : `${PER(st.period)} · ${est > 5 ? "~" : ""}${mmss(st.left)}`;
+  const next = (team) => {
+    const s2 = { ...st, [team]: st[team] + 1, final: st.period >= 4 };
+    if (st.pp && st.pp.team === team) s2.pp = null;
+    return O.prob(g.pre, s2)[0];
+  };
+  el.innerHTML = `
+    <div class="between"><h2>${final ? "Final" : "Live"} · ${esc(dateTxt(g.date))}</h2>
+      <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : "Live"}</span></div>
+    ${scoreboard(g, st.us, st.them, clockTxt)}
+    ${probsBlock(pw, pt, pl, opp, g.playoff)}
+    ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
+    <canvas class="chart" id="liveChart" role="img" aria-label="Cortland win probability through the game"></canvas>
+    <div class="stats3">
+      <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
+      <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
+      <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays (COR–${esc(w.abbr.them || "OPP")})</small></div>
+    </div>
+    ${st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-cor" : "c-opp"}">${st.pp.team === "us" ? "Cortland" : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : ""}
+    ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
+    <ul class="log">${eventLog(w, g, true)}</ul>
+    ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
+      : `<p class="meta">From the official live stats · updated ${lastSeen}s ago${est > 5 && !final ? " · clock estimated between updates" : ""}</p>`}`;
+  drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
+}
+
+function renderPregame(el, g, isToday) {
+  const [pw, pt, pl] = pregame(g);
+  const opp = g.opponent, rr = g.oppRating;
+  const waiting = isToday && live && live.waiting;
+  el.innerHTML = `
+    <div class="between"><h2>${isToday ? "Today" : "Next game"} · ${esc(dateTxt(g.date))}${g.tba ? "" : " · " + esc(timeTxt(g.start))}</h2>
+      ${isToday ? `<span class="pill">${waiting ? "Waiting for live stats" : "Game day"}</span>` : ""}</div>
+    ${scoreboard(g, 0, 0, g.tba ? "TBA" : timeTxt(g.start))}
+    ${probsBlock(pw, pt, pl, opp, g.playoff)}
+    <div class="stats3">
+      <div class="stat"><b>${g.pre.us.toFixed(1)}–${g.pre.them.toFixed(1)}</b><small>expected goals</small></div>
+      <div class="stat"><b>${Math.round(g.pre.usShots)}–${Math.round(g.pre.themShots)}</b><small>expected shots</small></div>
+      <div class="stat"><b>${rr ? esc(rr.record) : "–"}</b><small>${esc(opp)} record</small></div>
+    </div>
+    <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>`;
+}
+
+function renderFinalCard(el, g) {
+  el.innerHTML = `
+    <div class="between"><h2>Last game · ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
+    ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
+    <div class="row"><a class="back" href="?demo=${g.date}">Watch it in the live tracker →</a>
+    <a class="back" href="#g-${g.date}">Odds chart and everyone's stats →</a></div>`;
+}
+
+function scoreboard(g, us, them, clock) {
+  const rr = g.oppRating;
+  return `<div class="sb">
+    <div class="side"><span class="tn c-cor">Cortland</span><span class="ts">${g.venue === "home" ? "Home" : g.venue === "away" ? "Away" : "Neutral"} · ${record()}</span></div>
+    <div class="mid"><div class="score">${us}<span class="dash">–</span>${them}</div><div class="clk">${esc(clock)}</div></div>
+    <div class="side r"><span class="tn c-opp">${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}</span><span class="ts">${rr ? esc(rr.record) : ""}</span></div>
+  </div>`;
+}
+
+function probsBlock(pw, pt, pl, opp, playoff) {
+  return `<div class="probs">
+      <div class="big"><span>${pct(pw)}</span><small>Cortland wins</small></div>
+      <div class="smalls">${playoff && pt < 0.0005 ? "" : `<div><b>${pct(pt)}</b><small>Tie</small></div>`}
+        <div><b class="c-opp">${pct(pl)}</b><small>${esc(opp)} wins</small></div></div>
+    </div>
+    <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`;
+}
+
+function ppSummary(events) {
+  const n = { us: 0, them: 0 };
+  for (const e of events) if (e.kind === "pp" && e.team) n[e.team]++;
+  return `${n.us}–${n.them}`;
+}
+
+function eventLog(w, g, newestFirst) {
+  const at = (x) => { let v = w.series.length ? w.series[0][1] : 0.5; for (const [t, p] of w.series) if (t <= x + 0.01) v = p; return v; };
+  const name = (t) => (t === "us" ? "Cortland" : g.opponent);
+  const rows = w.events.filter((e) => e.kind !== "penalty").map((e) => {
+    const per = e.x >= 3600 ? 4 + Math.floor((e.x - 3600) / 1200) : Math.floor(e.x / 1200) + 1;
+    const plen = per <= 3 ? 1200 : (g.playoff ? 1200 : 300);
+    const within = per <= 3 ? e.x - (per - 1) * 1200 : e.x - 3600 - (per - 4) * 1200;
+    let txt = e.kind === "goal" ? `${name(e.team)} goal${e.name ? " (" + e.name + (e.num ? " #" + e.num : "") + ")" : ""}`
+      : e.kind === "pp" ? `${e.team ? name(e.team) + " power play" : "Power play"}` : e.kind === "en" ? `${name(e.team)} pulls the goalie` : e.text;
+    return `<li><span class="t">${PER(per)} ${mmss(plen - within)}</span><span class="${e.team === "us" ? "c-cor" : e.team === "them" ? "c-opp" : ""}">${esc(txt)}</span><span class="p" title="Cortland win odds after this">${pct(at(e.x))}</span></li>`;
+  });
+  if (!rows.length) return `<li><span></span><span class="empty">Goals and power plays show up here with the odds at that moment.</span><span></span></li>`;
+  return (newestFirst ? rows.reverse() : rows).join("");
+}
+
+// ---------- chart ----------
+function drawChart(cv, series, events, endX) {
+  if (!cv) return;
+  const r = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  cv.width = Math.round(W * r); cv.height = Math.round(H * r);
+  const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
+  const cs = getComputedStyle(document.documentElement), col = (n) => cs.getPropertyValue(n).trim();
+  const padL = 38, padT = 16, padB = 14, T = Math.max(3600, endX || 3600);
+  const X = (x) => padL + (x / T) * (W - padL - 6), Y = (p) => padT + (1 - p) * (H - padT - padB);
+  g.font = "500 11px Barlow,system-ui,sans-serif"; g.textBaseline = "middle";
+  [0, 0.25, 0.5, 0.75, 1].forEach((v) => {
+    g.strokeStyle = col("--line"); g.lineWidth = 1; g.setLineDash(v === 0.5 ? [4, 4] : []);
+    g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(W - 6, Y(v)); g.stroke();
+    g.fillStyle = col("--muted"); g.textAlign = "right"; g.fillText(v * 100 + "%", padL - 6, Y(v));
+  });
+  g.setLineDash([]); g.textAlign = "left"; g.textBaseline = "alphabetic";
+  const labels = T > 3600 ? ["1st", "2nd", "3rd", "OT"] : ["1st", "2nd", "3rd"];
+  labels.forEach((s, i) => {
+    if (i) { g.strokeStyle = col("--line"); g.beginPath(); g.moveTo(X(i * 1200), padT); g.lineTo(X(i * 1200), H - padB); g.stroke(); }
+    g.fillStyle = col("--muted"); g.fillText(s, X(i * 1200) + 5, 11);
+  });
+  if (!series.length) return;
+  g.beginPath(); series.forEach(([x, p], i) => (i ? g.lineTo(X(x), Y(p)) : g.moveTo(X(x), Y(p))));
+  g.strokeStyle = col("--cor"); g.lineWidth = 2.25; g.lineJoin = "round"; g.stroke();
+  const last = series[series.length - 1];
+  g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = col("--cor-soft"); g.fill();
+  for (const e of events) {
+    if (e.kind !== "goal") continue;
+    g.fillStyle = col(e.team === "us" ? "--cor" : "--opp"); g.strokeStyle = col("--panel"); g.lineWidth = 2;
+    g.beginPath(); g.arc(X(e.x), H - padB + 5, 4.5, 0, 7); g.fill(); g.stroke();
+  }
+  g.fillStyle = col("--cor"); g.beginPath(); g.arc(X(last[0]), Y(last[1]), 4, 0, 7); g.fill();
+}
+
+// ---------- player ----------
+function renderPlayer() {
+  const el = $("#player");
+  if (!el) return;
+  const nums = Object.keys(S.players).sort((a, b) => +a - +b);
+  if (!S.players[player]) player = nums.includes("10") ? "10" : nums[0];
+  const p = S.players[player] || {}, name = S.roster[player] || "#" + player;
+  // tagged games
+  const tagged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary);
+  const tsum = (k) => tagged.reduce((n, g) => n + (g.video.tags[player].summary[k] || 0), 0);
+  const toi = tagged.length ? tsum("toi") / tagged.length : null;
+  const est = S.est_toi && S.est_toi[player] && S.est_toi[player].goals ? S.est_toi[player] : null;
+  const poss = tagged.length ? tagged.reduce((n, g) => n + ((g.video.tags[player].summary.possession || {}).time || 0), 0) / tagged.length : null;
+  // live line
+  let liveLine = "";
+  if (live && live.walk && live.feed.Game.HasStarted) {
+    const side = O.side(live.feed, TEAM);
+    const row = live.feed.Stats[side].PlayerGroups.Skaters.Values.find((r) => r.Uni === player);
+    if (row) liveLine = `<p class="meta"><span class="pill live">Live</span> today: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${row.PlusMinus || 0}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
+  }
+  const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
+  el.innerHTML = `
+    <div class="between"><h2>Player</h2></div>
+    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" data-num="${n}" class="${n === player ? "on" : ""}">#${n} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
+    <h3>#${esc(player)} ${esc(name)}</h3>
+    ${liveLine}
+    <div class="stats3">
+      <div class="stat"><b>${p.g ?? 0}–${p.a ?? 0}</b><small>goals – assists (${p.gp ?? 0} gp)</small></div>
+      <div class="stat"><b>${p.sog ?? 0}</b><small>shots on goal · ${p.att ?? 0} att</small></div>
+      <div class="stat"><b>${signed(p.pm ?? 0)}</b><small>+/- · ${p.pim ?? 0} PIM · ${p.blk ?? 0} blk</small></div>
+      ${toi != null ? `<div class="stat"><b>${mmss(toi)}</b><small>ice time / game (${tagged.length} tagged)</small></div>`
+        : est ? `<div class="stat"><b>~${est.toi.toFixed(0)} min</b><small>est. ice time / game (±${est.se.toFixed(0)})</small></div>`
+        : `<div class="stat"><b>–</b><small>ice time / game</small></div>`}
+      <div class="stat"><b>${poss == null ? "–" : poss.toFixed(1) + "s"}</b><small>with the puck / game</small></div>
+      <div class="stat"><b>${p.fow + p.fol ? Math.round((100 * p.fow) / (p.fow + p.fol)) + "%" : "–"}</b><small>faceoffs ${p.fow ?? 0}-${p.fol ?? 0}</small></div>
+    </div>
+    ${est && toi == null ? `<p class="note">Estimated from the box scores: she was on the ice for ${est.on} of the ${est.goals} goals in Cortland's games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
+    <div class="tbl"><table>
+      <thead><tr><th>Game</th><th>G</th><th>A</th><th>SOG</th><th>+/-</th><th>TOI</th><th>Puck</th></tr></thead>
+      <tbody>${byGame.map(({ g, line }) => {
+        const t = g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary;
+        return `<tr><td><a href="#g-${g.date}">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))} ${vs(g)} ${esc(g.opponent)}</a></td>
+          <td>${line ? line.g : "–"}</td><td>${line ? line.a : "–"}</td><td>${line ? line.sog : "–"}</td><td>${line ? signed(line.pm) : "–"}</td>
+          <td>${t ? mmss(t.toi) : "–"}</td><td>${t && t.possession ? t.possession.time.toFixed(1) + "s" : "–"}</td></tr>`;
+      }).join("")}</tbody></table></div>`;
+  const sel = el.querySelector(".chips .on");
+  if (sel) sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.offsetLeft - 8;
+  el.querySelectorAll("[data-num]").forEach((b) => (b.onclick = () => {
+    player = b.dataset.num; try { localStorage.setItem("rdl-player", player); } catch (e) {}
+    renderPlayer(); const on = el.querySelector(".chips .on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
+  }));
+}
+
+// ---------- schedule ----------
+function renderSchedule() {
+  const el = $("#sched");
+  const t = todayET();
+  const up = S.games.filter((g) => !g.final), done = S.games.filter((g) => g.final).reverse();
+  const row = (g) => {
+    if (g.final) {
+      const pw = pregame(g)[0];
+      return `<a class="game" href="#g-${g.date}"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+        <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)} · ${g.final.source}</small></span>
+        <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay →</small></span></a>`;
+    }
+    if (g.tbd) return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+      <span class="o">${esc(g.opponent)}<small>opponent not set yet</small></span><span class="r">–</span></div>`;
+    const [pw, pt, pl] = pregame(g);
+    return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}<br>${g.tba ? "TBA" : esc(timeTxt(g.start))}</span>
+      <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>${g.oppRating ? esc(g.oppRating.record) : ""}${g.date === t ? " · today" : ""}</small>
+        <div class="bar thin" aria-hidden="true" style="margin-top:5px"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div></span>
+      <span class="r">${pct(pw)}<small>to win</small></span></div>`;
+  };
+  el.innerHTML = `<h2>Schedule</h2>
+    <div class="games">${up.map(row).join("") || `<p class="empty">No games left on the schedule.</p>`}</div>
+    ${done.length ? `<h2>Results</h2><div class="games">${done.map(row).join("")}</div>` : ""}`;
+}
+
+// ---------- ratings ----------
+function renderRatings() {
+  const el = $("#ratings");
+  const R = S.ratings, opps = new Set(S.games.map((g) => g.team));
+  const rows = Object.entries(R.teams).filter(([t, r]) => r.gp >= 3 || opps.has(t) || t === "Cortland")
+    .sort((a, b) => (b[1].gf60 - b[1].ga60) - (a[1].gf60 - a[1].ga60));
+  const bt = R.backtest, best = Math.min(...Object.values(bt.by_weight));
+  el.innerHTML = `<div class="between"><h2>Team ratings</h2><span class="meta">${R.games} games · updated ${esc(dateTxt(R.updated, { month: "short", day: "numeric" }))}</span></div>
+    <div class="tbl"><table><thead><tr><th>Team</th><th>Record</th><th>Goals for /60</th><th>against /60</th><th>Net</th></tr></thead><tbody>
+    ${rows.map(([t, r]) => `<tr class="${t === "Cortland" ? "us" : ""}"><td>${esc(t)}${opps.has(t) && t !== "Cortland" ? "" : ""}</td><td>${esc(r.record)}</td><td>${r.gf60.toFixed(2)}</td><td>${r.ga60.toFixed(2)}</td><td>${signed(+(r.gf60 - r.ga60).toFixed(2))}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note">Expected goals against an average team on neutral ice, from every game Cortland's opponents have played this season (box scores from each school's site). Tested by predicting each game from only the games before it: ${bt.games} games, log loss ${best.toFixed(3)} with ratings vs ${bt.no_ratings.toFixed(3)} without (lower is better).</p>`;
+}
+
+function modelNote() {
+  const R = S.ratings;
+  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), pulled goalies, and 3-on-3 overtime. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
+}
+
+// ---------- one game ----------
+async function renderGamePage(date) {
+  const g = S.games.find((x) => x.date === date && x.final);
+  const app = $("#app");
+  app.insertAdjacentHTML("beforeend", `<a class="back" href="#">← Season</a><section class="panel" id="gamePanel"><p class="empty">Loading the game…</p></section><section class="panel" id="gameLines"></section>`);
+  if (!g) { $("#gamePanel").innerHTML = `<p class="empty">No finished game on ${esc(date)}.</p>`; return; }
+  let feed;
+  try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { $("#gamePanel").innerHTML = `<p class="empty">Couldn't load this game's stats.</p>`; return; }
+  const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+  const st = w.state, [pw] = pregame(g);
+  const end = Math.max(3600, st.elapsed);
+  $("#gamePanel").innerHTML = `
+    <div class="between"><h2>${esc(dateTxt(g.date))} · ${g.venue === "home" ? "Home" : "Away"}</h2><span class="pill">${esc(g.final.source)}</span></div>
+    ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
+    <p class="meta">Opening odds: <b>Cortland ${pct1(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
+    <canvas class="chart" id="gameChart" role="img" aria-label="Cortland win probability through the game"></canvas>
+    <div class="stats3">
+      <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
+      <div class="stat"><b>${st.attempts.us}–${st.attempts.them}</b><small>shot attempts</small></div>
+      <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays</small></div>
+    </div>
+    <ul class="log">${eventLog(w, g, false)}</ul>`;
+  drawChart($("#gameChart"), w.series, w.events, end);
+  const side = O.side(feed, TEAM);
+  const rows = feed.Stats[side].PlayerGroups.Skaters.Values.slice().sort((a, b) => num(b.Points) - num(a.Points) || num(b.Shots) - num(a.Shots));
+  const tags = (g.video && g.video.tags) || {};
+  $("#gameLines").innerHTML = `<h2>Cortland players</h2><div class="tbl"><table>
+    <thead><tr><th>Player</th><th>G</th><th>A</th><th>SOG</th><th>Att</th><th>+/-</th><th>Blk</th><th>FO</th><th>TOI</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="${r.Uni === player ? "us" : ""}"><td>#${esc(r.Uni)} ${esc(r.Name)}</td><td>${num(r.Goals)}</td><td>${num(r.Assists)}</td><td>${num(r.Shots)}</td><td>${num(r.ShotAttempts)}</td><td>${esc(r.PlusMinus || 0)}</td><td>${num(r.BlockShot)}</td><td>${num(r.FaceoffWon) + num(r.FaceoffLost) ? num(r.FaceoffWon) + "-" + num(r.FaceoffLost) : ""}</td><td>${tags[r.Uni] && tags[r.Uni].summary ? mmss(tags[r.Uni].summary.toi) : ""}</td></tr>`).join("")}</tbody></table></div>
+    ${Object.keys(tags).length ? `<p class="note">TOI comes from shifts tagged on the replay.</p>` : ""}`;
+  window.onresize = () => drawChart($("#gameChart"), w.series, w.events, end);
+}
+
+window.addEventListener("resize", () => { if (live && live.walk && !location.hash.startsWith("#g-")) renderLive(); });
+
+// ---------- stay current: reload when a new version is published ----------
+// The Mac publishes changes within a minute or two; GitHub serves them within a few more.
+const VERSION = (document.querySelector('meta[name="rdl-version"]') || {}).content;
+async function checkVersion() {
+  if (!VERSION) return;
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+    const { v } = await r.json();
+    if (v && v !== VERSION) {
+      if (document.visibilityState === "visible") location.reload();
+      else document.addEventListener("visibilitychange", () => location.reload(), { once: true });
+    }
+  } catch (e) { /* offline: try again later */ }
+}
+setInterval(checkVersion, 120000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkVersion(); });
+boot();

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Daily refresh of Red Dragons Live: stat sheets, ratings, new replays' clock maps, publish.
+     Install: cp this ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.pbain.rink-update.plist
+     The 23:45 run puts same-night games on the site; alerts themselves run on GitHub Actions. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.pbain.rink-update</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/caffeinate</string><string>-i</string>
+    <string>/usr/bin/python3</string><string>/Users/pbain/rink-tracker/update.py</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>38</integer></dict>
+    <dict><key>Hour</key><integer>23</integer><key>Minute</key><integer>45</integer></dict>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
+  <key>StandardOutPath</key><string>/Users/pbain/rink-tracker/update.out</string>
+  <key>StandardErrorPath</key><string>/Users/pbain/rink-tracker/update.out</string>
+  <key>WorkingDirectory</key><string>/Users/pbain/rink-tracker</string>
+</dict>
+</plist>

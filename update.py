@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""One step that brings everything up to date and publishes the phone site.
+
+  1. stat sheets for every played Cortland game (box scores; the live-feed copy wins when saved)
+  2. crawl new box scores for the ratings, refit
+  3. clock-sync any home replay on Hudl that doesn't have a clock map yet
+  4. rebuild site/ (season.json, game sheets, app files)
+  5. commit + push site/ to GitHub Pages if anything changed
+
+Run by hand, by the daily LaunchAgent, and by the goal-alert tracker after each final.
+  python3 update.py [--no-push] [--no-video] [--quiet]
+"""
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+import time
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = os.path.join(HERE, "site")
+LOG = os.path.join(HERE, "update.log")
+os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")
+sys.path.insert(0, HERE)
+
+
+def log(msg):
+    line = f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}"
+    print(line, flush=True)
+    with open(LOG, "a") as f:
+        f.write(line + "\n")
+
+
+def step(name, fn):
+    try:
+        fn()
+        return True
+    except Exception as e:      # one failing step shouldn't stop the rest
+        log(f"{name} failed: {e}")
+        with open(LOG, "a") as f:
+            traceback.print_exc(file=f)
+        return False
+
+
+def sheets():
+    import boxscore
+    saved = boxscore.backfill(refresh_days=3)
+    log(f"stat sheets: {len(saved)} fetched")
+
+
+def ratings():
+    import ratings as R
+    R.crawl(verbose=False)
+    R.cmd_fit()
+
+
+def video():
+    import clocksync
+    import hudl
+    for g in hudl.list_games(per_page=30):
+        if g["status"] != "Archived" or not g["seconds"]:
+            continue
+        if os.path.exists(os.path.join(HERE, "games", g["id"], "clockmap.json")):
+            continue
+        log(f"clock-syncing {g['date'][:10]} {g['title']} ({g['id']})")
+        data = clocksync.build(g["id"])
+        log(f"  {data['kept']} clock readings kept of {data['frames']} frames")
+
+
+def export():
+    import export_site
+    export_site.build(SITE)
+
+
+def push():
+    if not os.path.isdir(os.path.join(SITE, ".git")):
+        log("site/ is not a git repo yet; skipping publish")
+        return
+    git = lambda *a: subprocess.run(["git", "-C", SITE, *a], capture_output=True, text=True)
+    git("add", "-A")
+    if not git("status", "--porcelain").stdout.strip():
+        log("site unchanged; nothing to publish")
+        return
+    git("commit", "-m", f"Update {datetime.date.today().isoformat()}")
+    r = git("push", "-q", "origin", "HEAD")
+    log("published" if r.returncode == 0 else f"push failed: {r.stderr.strip()[:300]}")
+
+
+def main():
+    lock = os.path.join(HERE, ".update.lock")
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 3 * 3600:
+        log("another update is running; skipping")
+        return
+    open(lock, "w").close()
+    try:
+        _main()
+    finally:
+        os.remove(lock)
+
+
+def _main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-push", action="store_true")
+    ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--quick", action="store_true", help="just rebuild the site from what's here and publish")
+    a = ap.parse_args()
+    log("update started" + (" (quick)" if a.quick else ""))
+    if not a.quick:
+        step("sheets", sheets)
+        step("ratings", ratings)
+    if not a.no_video and not a.quick:
+        step("video", video)
+    ok = step("export", export)
+    if ok and not a.no_push:
+        step("publish", push)
+    log("update done")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Build the public site's data: season.json + one compact sheet per played game.
+
+Everything the phone app needs that it can't read live:
+  - the schedule (with each game's live-feed folder, so the app can follow it),
+  - pre-game expected goals/shots from ratings.json for every game,
+  - official player stats for every played game (sheets: live feed or box score),
+  - your tagged ice time / possession per game (games/<id>/shifts-<n>.json),
+  - team ratings + how well they would have predicted games already played.
+
+  python3 export_site.py [--out site]
+"""
+import argparse
+import glob
+import json
+import math
+import os
+import re
+import shutil
+import sys
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.expanduser("~/cortland-tracker"))
+
+import feeds         # noqa: E402
+import ratings       # noqa: E402
+import hudl          # noqa: E402
+
+TEAM = "cortland"
+
+
+def load(p, default=None):
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def us_side(feed):
+    g = feed["Game"]
+    return "HomeTeam" if TEAM in (g["HomeTeam"].get("Name", "") + g["HomeTeam"].get("Url", "")).lower() else "VisitingTeam"
+
+
+def schedule():
+    """Cortland's schedule via the alert tracker's parser, with each game's feed folder."""
+    import tracker
+    cfg = load(os.path.expanduser("~/cortland-tracker/config.json"), {})
+    page = ratings.get(cfg.get("schedule_url", "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule"))
+    out = []
+    for g in tracker.parse_schedule(page):
+        opp = g["opponent"]
+        exhibition = "exhibition" in opp.lower()
+        clean = re.sub(r"\s*\(Exhibition\)|^#[\d/]+\s*", "", opp).strip()
+        key = tracker.norm(clean) if hasattr(tracker, "norm") else clean.lower()
+        folder = cfg.get("home_folder") if g["venue"] == "home" else next(
+            (v for k, v in cfg.get("known_folders", {}).items() if k in key or key in k), None)
+        rank = re.match(r"#(\d+)", opp)
+        out.append({"id": g["id"], "start": g["start"], "date": g["start"][:10], "opponent": clean,
+                    "team": ratings.canon(clean), "rank": int(rank.group(1)) if rank else None,
+                    "venue": g["venue"], "folder": folder, "exhibition": exhibition, "tba": g.get("tba", False),
+                    "playoff": bool(re.search(r"SUNYAC|NCAA", clean))})
+    return out
+
+
+def game_line(feed, side, num):
+    for grp in ("Skaters", "Goalies"):
+        for r in feed["Stats"][side]["PlayerGroups"][grp]["Values"]:
+            if r["Uni"] == str(num):
+                return grp, r
+    return None, None
+
+
+def pre_rates(R, team, home):
+    """Expected goals and shots per 60 for Cortland and the opponent."""
+    m = R["model"]
+    gm, sm = tuple(m["goals"]), tuple(m["shots"])
+    w, pct = R["blend_goal_weight"], R["shooting_pct"]
+    hf = 1.0 if home == "home" else 0.0 if home == "away" else 0.5
+    us = ratings.blended(gm, sm, pct, w, "Cortland", team, hf)
+    them = ratings.blended(gm, sm, pct, w, team, "Cortland", 1 - hf)
+    return {"us": round(us, 3), "them": round(them, 3),
+            "usShots": round(ratings.expect(sm, "Cortland", team, hf), 2),
+            "themShots": round(ratings.expect(sm, team, "Cortland", 1 - hf), 2)}
+
+
+def compact(feed):
+    """What the app needs from a sheet: game header, player lines, plays (no photos/ids)."""
+    g = feed["Game"]
+    keep_p = ("Team", "FirstName", "LastName", "UniformNumber")
+    return {
+        "Game": {k: g.get(k) for k in ("Date", "Period", "ClockSeconds", "IsComplete", "Rules")} |
+                {s: {k: g[s].get(k) for k in ("Id", "Name", "Score")} for s in ("HomeTeam", "VisitingTeam")},
+        "Stats": {s: {"PlayerGroups": {grp: {"Values": feed["Stats"][s]["PlayerGroups"][grp]["Values"]}
+                                       for grp in ("Skaters", "Goalies")}} for s in ("HomeTeam", "VisitingTeam")},
+        "Plays": [{"Type": p["Type"], "Period": p["Period"], "ClockSeconds": p["ClockSeconds"], "Narrative": p["Narrative"],
+                   "Team": p.get("Team"),
+                   "Player": {k: (p.get("Player") or {}).get(k) for k in keep_p} if p.get("Player") else None,
+                   "InvolvedPlayers": [{k: x.get(k) for k in keep_p} for x in p.get("InvolvedPlayers") or []]}
+                  for p in feed["Plays"]],
+    }
+
+
+def tagged_for(date):
+    """Tag files for the broadcast on this date: {num: tags} (+ clock map for the app's math)."""
+    global _hudl_games
+    if _hudl_games is None:
+        try:
+            _hudl_games = hudl.list_games(per_page=60)
+        except Exception:
+            _hudl_games = []
+    games = _hudl_games
+    for b in games:
+        if feeds.datetime.fromisoformat(b["date"]).astimezone(feeds.ET).date().isoformat() != date:
+            continue
+        gd = os.path.join(HERE, "games", b["id"])
+        tags = {f[7:-5]: load(os.path.join(gd, f)) for f in (os.listdir(gd) if os.path.isdir(gd) else [])
+                if f.startswith("shifts-")}
+        tags = {k: v for k, v in tags.items() if v and v.get("shifts")}
+        cm = load(os.path.join(gd, "clockmap.json"))
+        return b["id"], tags, cm
+    return None, {}, None
+
+
+def stamp(out_dir):
+    """Version the site so open phones notice an update: version.json holds a hash of everything
+    published, and index.html loads the scripts with ?v=<hash> so browsers can't serve stale code."""
+    import hashlib
+    h = hashlib.sha1()
+    for root, dirs, files in sorted(os.walk(out_dir)):
+        dirs[:] = sorted(d for d in dirs if d not in (".git",))
+        for f in sorted(files):
+            if f in ("version.json", "index.html"):
+                continue
+            with open(os.path.join(root, f), "rb") as fh:
+                h.update(f.encode() + fh.read())
+    with open(os.path.join(HERE, "web", "app.html")) as fh:
+        h.update(fh.read().encode())
+    v = h.hexdigest()[:12]
+    page_path = os.path.join(out_dir, "index.html")
+    with open(page_path) as fh:
+        page = fh.read()
+    page = re.sub(r'src="(odds|stats|app)\.js(\?v=[0-9a-f]+)?"', rf'src="\1.js?v={v}"', page)
+    page = page.replace("<head>", f'<head>\n<meta name="rdl-version" content="{v}">', 1) if "rdl-version" not in page else \
+        re.sub(r'(name="rdl-version" content=")[0-9a-f]+', rf"\g<1>{v}", page)
+    with open(page_path, "w") as fh:
+        fh.write(page)
+    old = load(os.path.join(out_dir, "version.json"), {})
+    if old.get("v") != v:
+        with open(os.path.join(out_dir, "version.json"), "w") as fh:
+            json.dump({"v": v, "built": datetime.now().isoformat(timespec="seconds")}, fh)
+    return v
+
+
+_hudl_games = None
+
+
+def sync_alerts(out_dir):
+    """Copy the goal-alert tracker into the site repo for the GitHub Actions workflow.
+    The ntfy topic stays out (it's the NTFY_TOPIC repository secret)."""
+    src = os.path.expanduser("~/cortland-tracker")
+    if not os.path.exists(os.path.join(src, "tracker.py")):
+        return
+    dst = os.path.join(out_dir, "alerts")
+    os.makedirs(dst, exist_ok=True)
+    shutil.copy(os.path.join(src, "tracker.py"), dst)
+    cfg = load(os.path.join(src, "config.json"), {})
+    cfg.pop("ntfy_topic", None)
+    with open(os.path.join(dst, "config.json"), "w") as f:
+        json.dump(cfg, f, indent=2)
+    with open(os.path.join(HERE, "tools", "live_odds.js")) as f:
+        js = f.read().replace('require("../web/odds.js")', 'require("../odds.js")')
+    with open(os.path.join(dst, "live_odds.js"), "w") as f:
+        f.write(js)
+    wf = os.path.join(out_dir, ".github", "workflows")
+    os.makedirs(wf, exist_ok=True)
+    shutil.copy(os.path.join(HERE, "cloud", "alerts.yml"), os.path.join(wf, "alerts.yml"))
+
+
+def estimate_toi(sheets, skaters):
+    """Ice time estimated from on-ice lists at goals: the share of goals a skater was on the ice
+    for estimates the share of the game she plays (the standard estimate when TOI isn't published).
+    Works for every game with a stat sheet, home or away. Returns {num: {on, goals, toi, se}}."""
+    on, n = {}, 0
+    for date, p in sheets.items():
+        f = load(p)
+        if not f:
+            continue
+        side = us_side(f)
+        ab = f["Game"][side].get("Id") or "COR"
+        goalies = {r["Uni"] for r in f["Stats"][side]["PlayerGroups"]["Goalies"]["Values"]}
+        for pl in f["Plays"]:
+            if pl["Type"] != "Goal":
+                continue
+            m = re.search(rf"On ice for {re.escape(ab)}: ([\d, ]+)", pl["Narrative"])
+            if not m:
+                continue
+            n += 1
+            for x in {y.strip() for y in m.group(1).split(",")} - goalies - {""}:
+                on[x] = on.get(x, 0) + 1
+    out = {}
+    for x in skaters:
+        k = on.get(x, 0)
+        share = k / n if n else 0
+        out[x] = {"on": k, "goals": n, "toi": round(60 * share, 1),
+                  "se": round(60 * math.sqrt(share * (1 - share) / n), 1) if n else None}
+    return out
+
+
+def build(out_dir):
+    R = load(ratings.OUT)
+    if not R:
+        sys.exit("no ratings.json yet: run  python3 ratings.py crawl && python3 ratings.py fit")
+    os.makedirs(os.path.join(out_dir, "data", "games"), exist_ok=True)
+    sched = schedule()
+    sheets = feeds.all_sheets()
+    season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": "Cortland", "season": ratings.SEASON,
+              "ratings": {k: R[k] for k in ("updated", "games", "shooting_pct", "blend_goal_weight", "home_goal_factor", "backtest")}
+              | {"teams": R["teams"]},
+              "games": [], "players": {}, "roster": {}, "lines": {}}
+    totals = {}
+    for g in sched:
+        if g["exhibition"]:
+            continue
+        rec = dict(g)
+        rec["pre"] = pre_rates(R, g["team"], g["venue"]) if g["team"] in R["teams"] or True else None
+        rec["oppRating"] = R["teams"].get(g["team"])
+        rec["tbd"] = g["team"] not in R["teams"] and g["playoff"]   # playoff slot, opponent not known yet
+        path = sheets.get(g["date"])
+        feed = load(path) if path else None
+        if feed and (feed["Game"]["HomeTeam"]["Score"] or feed["Game"]["VisitingTeam"]["Score"] or feed["Game"].get("IsComplete")):
+            side = us_side(feed)
+            other = "VisitingTeam" if side == "HomeTeam" else "HomeTeam"
+            name = os.path.basename(path)
+            with open(os.path.join(out_dir, "data", "games", name), "w") as f:
+                json.dump(compact(feed), f, separators=(",", ":"))
+            ot = any(p["Period"] > 3 for p in feed["Plays"])
+            rec["final"] = {"us": int(feed["Game"][side]["Score"]), "them": int(feed["Game"][other]["Score"]), "ot": ot,
+                            "sheet": f"data/games/{name}", "source": "live feed" if "cortland-tracker" in path else "box score"}
+            for grp in ("Skaters",):
+                for r in feed["Stats"][side]["PlayerGroups"][grp]["Values"]:
+                    n = r["Uni"]
+                    season["roster"][n] = r["Name"]
+                    t = totals.setdefault(n, {"gp": 0, "g": 0, "a": 0, "sog": 0, "att": 0, "pm": 0, "pim": 0, "fow": 0, "fol": 0, "blk": 0, "ppg": 0})
+                    t["gp"] += 1
+                    for k, f_ in (("g", "Goals"), ("a", "Assists"), ("sog", "Shots"), ("att", "ShotAttempts"), ("pim", "PenaltyMins"),
+                                  ("fow", "FaceoffWon"), ("fol", "FaceoffLost"), ("blk", "BlockShot"), ("ppg", "PowerPlayGoals")):
+                        t[k] += int(str(r.get(f_) or 0).lstrip("+") or 0)
+                    t["pm"] += int(str(r.get("PlusMinus") or 0).replace("+", "") or 0)
+                    iv = lambda k: int(str(r.get(k) or 0).replace("+", "") or 0)
+                    season["lines"].setdefault(n, {})[g["date"]] = {
+                        "g": iv("Goals"), "a": iv("Assists"), "sog": iv("Shots"), "att": iv("ShotAttempts"),
+                        "pm": iv("PlusMinus"), "pim": iv("PenaltyMins"), "blk": iv("BlockShot"),
+                        "fow": iv("FaceoffWon"), "fol": iv("FaceoffLost")}
+            bid, tags, cm = tagged_for(g["date"])
+            if tags and cm:
+                rec["video"] = {"broadcast": bid,
+                                "tags": {n: {"summary": v.get("summary"), "shifts": len(v.get("shifts") or []),
+                                             "saved": v.get("saved")} for n, v in tags.items()}}
+            elif cm:
+                rec["video"] = {"broadcast": bid}
+        season["games"].append(rec)
+    season["players"] = totals
+    season["est_toi"] = estimate_toi(sheets, set(totals))
+    with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
+        json.dump(season, f, separators=(",", ":"))
+    for src, dst in (("odds.js", "odds.js"), ("stats.js", "stats.js"), ("app.js", "app.js"), ("app.html", "index.html")):
+        shutil.copy(os.path.join(HERE, "web", src), os.path.join(out_dir, dst))
+    sync_alerts(out_dir)
+    stamp(out_dir)
+    played = [g for g in season["games"] if g.get("final")]
+    print(f"season.json: {len(season['games'])} games ({len(played)} played), {len(totals)} players, "
+          f"{sum(1 for g in played if g.get('video', {}).get('tags'))} with tags")
+    return season
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=os.path.join(HERE, "site"))
+    build(ap.parse_args().out)

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift Tagger</title>
+<style>
+  :root {
+    --bg: #0f1114; --panel: #171a1f; --panel2: #1e2228; --line: #2a2f37;
+    --text: #e8eaed; --dim: #9aa1ab; --red: #d22630; --red-soft: #d2263033;
+    --green: #2fbf71; --amber: #f0b429; --blue: #4ea1ff; --them: #f08a3c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; letter-spacing: .02em; }
+  header h1 span { color: var(--red); }
+  select, input, button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  input#player { width: 58px; text-align: center; font-weight: 600; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  .saved { color: var(--dim); font-size: 12px; margin-left: auto; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; padding: 14px 16px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .stage { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 16/9; }
+  video { width: 100%; height: 100%; display: block; }
+  .hud { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+  .clock { background: #000b; padding: 4px 10px; border-radius: 6px; font: 600 16px ui-monospace, Menlo, monospace; }
+  .badge { padding: 6px 14px; border-radius: 6px; font-weight: 800; font-size: 18px; letter-spacing: .05em; background: #000b; color: var(--dim); border: 2px solid #444; }
+  .badge.on { background: var(--red); color: #fff; border-color: #fff; }
+  .badge.puck { background: var(--amber); color: #111; border-color: #fff; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { flex: 1; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  .tabs button.active { color: var(--text); border-color: var(--dim); background: #2a2f37; }
+  .touch { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .touch .when { cursor: pointer; }
+  .touch .when:hover { color: var(--blue); }
+  .touch.out .when::after { content: " ⚠"; color: var(--amber); }
+  .oc { display: flex; gap: 2px; }
+  .oc button { padding: 0 5px; font-size: 11px; color: var(--dim); }
+  .oc button.on { background: var(--amber); color: #111; border-color: var(--amber); }
+  .oc button.auto { border-color: var(--amber); color: var(--amber); }
+  .rv-q { font-size: 16px; font-weight: 600; margin: 4px 0 8px; }
+  .rv-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rv-btns button.yes { border-color: var(--red); }
+  .rv-btns button.sel { background: var(--red); color: #fff; }
+  .rv-btns button.nosel { background: #3a3f47; }
+  .hint { font-size: 12px; color: var(--amber); margin-top: 6px; }
+  .sugg { font-size: 12px; color: var(--blue); margin-top: 6px; }
+  .shift .chk { color: var(--amber); font-size: 11px; }
+  label.chk { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 13px; cursor: pointer; }
+  .flash { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: #000c; padding: 10px 18px; border-radius: 8px; font-size: 18px; font-weight: 700; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .flash.show { opacity: 1; transition: none; }
+  canvas#timeline { width: 100%; height: 64px; display: block; margin-top: 8px; border-radius: 6px; background: var(--panel); cursor: pointer; }
+  .controls { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .controls .sp { flex: 1; }
+  .keys { color: var(--dim); font-size: 12px; margin-top: 8px; line-height: 1.8; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, Menlo, monospace; color: var(--text); }
+  aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0 0 8px; font-weight: 600; }
+  .big { display: flex; gap: 14px; }
+  .big div { flex: 1; }
+  .big b { display: block; font: 700 24px ui-monospace, Menlo, monospace; }
+  .big small { color: var(--dim); font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 3px 0; }
+  td:last-child { text-align: right; font-weight: 600; }
+  td.dim { color: var(--dim); }
+  .checks div { font-size: 12px; padding: 6px 8px; margin-top: 6px; border-radius: 6px; background: #f0b42922; border-left: 3px solid var(--amber); cursor: pointer; }
+  .shiftlist { max-height: 340px; overflow-y: auto; }
+  .shift { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .shift .n { color: var(--dim); font-size: 11px; }
+  .shift .when { cursor: pointer; }
+  .shift .when:hover { color: var(--blue); }
+  .shift .len { font-weight: 600; }
+  .shift.open { color: var(--red); }
+  .shift button { padding: 1px 6px; font-size: 12px; }
+  .nudge { display: none; grid-column: 2 / -1; gap: 4px; flex-wrap: wrap; }
+  .shift.sel .nudge { display: flex; }
+  .empty { color: var(--dim); font-size: 13px; }
+  .note { color: var(--dim); font-size: 12px; }
+  .err { background: #d2263022; border: 1px solid var(--red); padding: 10px; border-radius: 6px; margin: 14px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shift <span>Tagger</span></h1>
+  <select id="game"></select>
+  <label>Player # <input id="player" value="10" inputmode="numeric"></label>
+  <span id="pname" class="note"></span>
+  <select id="quality" title="Video quality"></select>
+  <span class="saved" id="saved"></span>
+  <a href="/report.html" id="reportlink" style="color:var(--dim);text-decoration:none">Report →</a>
+</header>
+<div id="error" class="err" hidden></div>
+<main>
+  <section>
+    <div class="stage">
+      <video id="video" playsinline></video>
+      <div class="hud"><span class="clock" id="clock">–</span><span class="badge" id="badge">OFF</span></div>
+      <div class="flash" id="flash"></div>
+    </div>
+    <canvas id="timeline"></canvas>
+    <div class="controls">
+      <button id="toggle" title="S">Toggle shift (S)</button>
+      <button id="puck" title="Hold F">Hold: has puck (F)</button>
+      <button data-seek="-5">−5s</button><button data-seek="5">+5s</button>
+      <button id="prevp">◀ Period</button><button id="nextp">Period ▶</button>
+      <button id="prevs">◀ Shift</button><button id="nexts">Shift ▶</button>
+      <label class="chk" title="O"><input type="checkbox" id="onlyshifts"> Her shifts only (O)</label>
+      <span class="sp"></span>
+      <select id="speed"><option>1</option><option selected>1.5</option><option>2</option><option>3</option></select>
+    </div>
+    <div class="keys">
+      <kbd>Space</kbd> play/pause · <kbd>S</kbd> she goes on / comes off · <kbd>←</kbd><kbd>→</kbd> 5 s ·
+      <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 1 s · <kbd>J</kbd><kbd>L</kbd> 30 s · <kbd>N</kbd>/<kbd>P</kbd> next/prev period ·
+      <kbd>Z</kbd> undo · <kbd>1</kbd>–<kbd>4</kbd> speed · tag when her skates cross the boards<br>
+      Possession: hold <kbd>F</kbd> while she has the puck, then how it ended: <kbd>Q</kbd> pass · <kbd>W</kbd> shot ·
+      <kbd>E</kbd> lost it · <kbd>R</kbd> dump/clear · <kbd>[</kbd><kbd>]</kbd> prev/next shift · <kbd>O</kbd> play her shifts only<br>
+      Lineup review: <kbd>V</kbd> start/stop · <kbd>Y</kbd> she's on · <kbd>N</kbd> she's off · <kbd>Enter</kbd> take the suggestion ·
+      <kbd>,</kbd><kbd>.</kbd> prev/next faceoff · <kbd>D</kbd> draft shifts from answers
+    </div>
+  </section>
+  <aside>
+    <div class="card" id="reviewcard">
+      <h2>Lineup review</h2>
+      <div id="review"></div>
+    </div>
+    <div class="card">
+      <h2>Ice time</h2>
+      <div class="big">
+        <div><b id="toi">0:00</b><small>TOI</small></div>
+        <div><b id="nshifts">0</b><small>shifts</small></div>
+        <div><b id="avg">0:00</b><small>avg shift</small></div>
+      </div>
+      <table id="toitable" style="margin-top:8px"></table>
+    </div>
+    <div class="card" id="oncard">
+      <h2>While she's on the ice</h2>
+      <table id="ontable"></table>
+      <div class="checks" id="checks"></div>
+    </div>
+    <div class="card">
+      <h2>Puck possession</h2>
+      <div class="big">
+        <div><b id="ptime">0:00</b><small>with the puck</small></div>
+        <div><b id="pcount">0</b><small>touches</small></div>
+        <div><b id="pavg">0.0s</b><small>avg touch</small></div>
+      </div>
+      <table id="ptable" style="margin-top:8px"></table>
+      <div class="checks" id="pchecks"></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><button data-tab="shifts" class="active">Shifts</button><button data-tab="touches">Touches</button></div>
+      <div class="shiftlist" id="shifts"></div>
+      <div class="shiftlist" id="touches" hidden></div>
+    </div>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script src="stats.js"></script>
+<script src="tagger.js"></script>
+</body>
+</html>

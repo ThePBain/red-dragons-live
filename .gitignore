@@ -1,0 +1,14 @@
+# the public site has its own repo (ThePBain/red-dragons-live)
+site/
+# rebuildable or bulky
+games/*/eval/
+games/*/check/
+games/*/bug/
+tools/ocr
+tools/players
+__pycache__/
+# runtime
+*.out
+update.log
+.publish-state.json
+.update.lock

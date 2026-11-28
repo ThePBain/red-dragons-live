@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Every minute: if anything the site is built from changed, rebuild and publish (watch.py). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.pbain.rink-publish</string>
+  <key>ProgramArguments</key>
+  <array><string>/usr/bin/python3</string><string>/Users/pbain/rink-tracker/watch.py</string></array>
+  <key>StartInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
+  <key>StandardOutPath</key><string>/Users/pbain/rink-tracker/publish.out</string>
+  <key>StandardErrorPath</key><string>/Users/pbain/rink-tracker/publish.out</string>
+  <key>WorkingDirectory</key><string>/Users/pbain/rink-tracker</string>
+</dict>
+</plist>

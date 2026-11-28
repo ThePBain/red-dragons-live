@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Team ratings from real results, for the live odds model.
+
+1. Crawl: Cortland's and every opponent's Sidearm schedule page -> each played game's box
+   score -> final score and shots for both teams. Box scores are cached (they never change).
+2. Fit: goals ~ Poisson(exp(base + attack[team] - defence[opp] + home)), the standard
+   hockey/soccer rating model, with a pull toward average so a team with three games isn't
+   rated off three games. The same model on shots gives shot-based ratings; the two are
+   blended with a weight picked by how well each predicts games it hasn't seen.
+3. Write ratings.json: every team's expected goals for/against per 60 on neutral ice, home
+   edge, and the backtest.
+
+  python3 ratings.py crawl      # fetch new box scores (polite: cached, ~1 request/s)
+  python3 ratings.py fit        # fit + backtest + write ratings.json
+Stdlib only.
+"""
+import html
+import json
+import math
+import os
+import re
+import sys
+import time
+import urllib.request
+from datetime import date
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(HERE, "data", "boxscores.json")
+OUT = os.path.join(HERE, "data", "ratings.json")
+SEASON = "2026-27"
+UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
+CORTLAND_SITE = "https://cortlandreddragons.com"
+PATHS = ("/sports/womens-ice-hockey/schedule/{s}", "/sports/whockey/schedule/{s}",
+         "/sports/womens-hockey/schedule/{s}")
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def clean(s):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
+
+
+# ---------------------------------------------------------------- team names
+
+ALIASES = {
+    "hws": "William Smith", "william smith": "William Smith", "hobart william smith": "William Smith",
+    "hobart and william smith": "William Smith", "hobart and william smith colleges": "William Smith",
+    "plattsburgh": "Plattsburgh", "potsdam": "Potsdam", "canton": "Canton", "oswego": "Oswego",
+    "buffalo": "Buffalo State", "buffalo st": "Buffalo State", "morrisville": "Morrisville",
+    "cortland": "Cortland", "utica": "Utica", "elmira": "Elmira", "nazareth": "Nazareth",
+    "manhattanville": "Manhattanville", "albertus magnus": "Albertus Magnus", "alvernia": "Alvernia",
+    "hamilton": "Hamilton", "williams": "Williams", "st john fisher": "St. John Fisher",
+    "sjfc": "St. John Fisher", "chatham": "Chatham", "hilbert": "Hilbert", "curry": "Curry",
+    "suffolk": "Suffolk", "neumann": "Neumann", "wilkes": "Wilkes", "king s": "King's",
+    "of new england": "New England", "u new england": "New England", "new england": "New England",
+    "une": "New England", "norwich": "Norwich", "middlebury": "Middlebury",
+}
+
+
+def canon(name):
+    n = name.lower()
+    n = re.sub(r"\(.*?\)|#\s*[\d/]+|\bno\.?\s*\d+\b", " ", n)
+    n = re.sub(r"\b(suny|university|college|state university of new york at|the)\b", " ", n)
+    n = re.sub(r"\bst\.?$|\bstate\b", " st", n)
+    n = re.sub(r"[^a-z0-9 ]+", " ", n)
+    n = re.sub(r"\s+", " ", n).strip()
+    for key in sorted(ALIASES, key=len, reverse=True):
+        # single words only match at the start ("oswego st"), never the end ("roger williams")
+        if n == key or n.startswith(key + " ") or (" " in key and n.endswith(" " + key)):
+            return ALIASES[key]
+    return n.title()
+
+
+# ---------------------------------------------------------------- crawling
+
+def team_sites():
+    """{canonical team: site root} from Cortland's schedule (it links every opponent)."""
+    page = get(CORTLAND_SITE + PATHS[0].format(s=SEASON))
+    sites = {"Cortland": CORTLAND_SITE}
+    for li in re.findall(r'<li[^>]*class="[^"]*sidearm-schedule-game [^"]*"[^>]*>.*?</li>\s*(?=<li|</ul>)', page, re.S):
+        opp = re.search(r'sidearm-schedule-game-opponent-name[^>]*>(.*?)</div>', li, re.S)
+        link = re.search(r'href="(https?://(?!cortlandreddragons)[^"/]+)', li)
+        if opp and link and "sunyac" not in link.group(1) and "ncaa.com" not in link.group(1) \
+                and canon(clean(opp.group(1))) not in ("Tbd", "Tba"):
+            sites.setdefault(canon(clean(opp.group(1))), link.group(1).replace("http://", "https://"))
+    return sites
+
+
+def opponent_sites(page, own):
+    """{canonical team: site root} linked from a Sidearm schedule page."""
+    out = {}
+    starts = [m.start() for m in re.finditer(r'<li[^>]*class="[^"]*sidearm-schedule-game ', page)]
+    for li in (page[a:b] for a, b in zip(starts, starts[1:] + [len(page)])):
+        opp = re.search(r'sidearm-schedule-game-opponent-name[^>]*>(.*?)</div>', li, re.S)
+        link = re.search(r'href="(https?://[^"/]+)', li)
+        if not (opp and link):
+            continue
+        host = link.group(1).replace("http://", "https://")
+        if any(x in host for x in ("sunyac", "ncaa.com", "uchc", "nescac", "cha", own)):
+            continue
+        name = canon(clean(opp.group(1)))
+        if name not in ("Tbd", "Tba") and not re.search(r"round|semifinal|final|tournament|classic|consolation", name, re.I):
+            out.setdefault(name, host)
+    return out
+
+
+def schedule_boxscores(site, want_page=False):
+    """[(boxscore url, is_exhibition)] for played games on one team's schedule."""
+    for path in PATHS:
+        try:
+            page = get(site + path.format(s=SEASON))
+        except Exception:
+            continue
+        # split on where each game starts (games can contain nested <li> link lists)
+        starts = [m.start() for m in re.finditer(r'<li[^>]*class="[^"]*sidearm-schedule-game ', page)]
+        lis = [page[a:b] for a, b in zip(starts, starts[1:] + [len(page)])]
+        if not lis:
+            continue
+        out = []
+        for li in lis:
+            box = re.search(r'href="([^"]*/boxscore/\d+)"', li)
+            if box:
+                url = box.group(1) if box.group(1).startswith("http") else site.rstrip("/") + box.group(1)
+                out.append((html.unescape(url), "exhibition" in clean(li).lower()))
+        return (out, page) if want_page else out
+    return ([], "") if want_page else []
+
+
+def parse_box(page):
+    """Final score + shots from a box score page."""
+    head = re.search(r"<h[23][^>]*>([^<]*-VS-[^<]*)</h[23]>", page)
+    m = re.match(r"\s*(.*?)\s*\(.*?\)\s*-VS-\s*(.*?)\s*\(", html.unescape(head.group(1))) if head else None
+    if not m:
+        return None
+    visitor, home = m.group(1), m.group(2)
+    tables = {clean(c.group(1)): tb for tb in re.findall(r"<table.*?</table>", page, re.S)
+              if (c := re.search(r"<caption[^>]*>(.*?)</caption>", tb, re.S))}
+    sc = tables.get("Team Score By Period")
+    if not sc:
+        return None
+    rows = [[clean(x) for x in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)] for r in re.findall(r"<tr.*?</tr>", sc, re.S)]
+    header = rows[0]
+    ot = any(h.upper().startswith("OT") for h in header[1:-1])
+    so = any("SO" in h.upper() for h in header[1:-1])
+    try:
+        gv, gh = int(rows[1][-1]), int(rows[2][-1])
+    except (ValueError, IndexError):
+        return None
+    if so:   # a shootout "goal" isn't a goal for the rating model
+        gv, gh = sum(int(x or 0) for x in rows[1][1:-2]), sum(int(x or 0) for x in rows[2][1:-2])
+
+    def shots_against(team):
+        tb = tables.get(f"{team} - Goalkeeping")
+        if not tb:
+            return None
+        for r in re.findall(r"<tr.*?</tr>", tb, re.S):
+            c = [clean(x) for x in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)]
+            if c and c[1] == "Totals" or (len(c) > 1 and c[0] == "" and c[1] == "Totals"):
+                try:
+                    return int(c[-1]) + int(c[4])     # saves + goals against
+                except ValueError:
+                    return None
+        return None
+    dm = re.search(r"(\d{1,2})/(\d{1,2})/(\d{4})", page)
+    d = f"{dm.group(3)}-{int(dm.group(1)):02d}-{int(dm.group(2)):02d}" if dm else ""
+    neutral = bool(re.search(r"neutral", page[:20000], re.I) and False)
+    return {"date": d, "home": canon(home), "away": canon(visitor), "gh": gh, "ga": gv,
+            "sh": shots_against(visitor), "sa": shots_against(home), "ot": ot, "so": so,
+            "neutral": neutral, "names": [home, visitor]}
+
+
+def crawl(verbose=True, depth=2, max_sites=80):
+    """Cortland's opponents (depth 1) and their opponents (depth 2), so teams from other
+    conferences connect through more than one or two games."""
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {"games": {}, "skip": []}
+    sites = team_sites()
+    level = {t: 1 for t in sites}
+    level["Cortland"] = 0
+    queue = sorted(sites.items(), key=lambda kv: level[kv[0]])
+    done = set()
+    new = 0
+    while queue:
+        team, site = queue.pop(0)
+        if site in done:
+            continue
+        done.add(site)
+        try:
+            boxes, page = schedule_boxscores(site, want_page=True)
+        except Exception as e:
+            print(f"  {team}: schedule failed ({e})")
+            continue
+        if level[team] < depth and page:
+            host = re.sub(r"^https?://(www\.)?", "", site)
+            for t2, s2 in opponent_sites(page, host).items():
+                if t2 not in level and len(level) < max_sites:
+                    level[t2] = level[team] + 1
+                    sites[t2] = s2
+                    queue.append((t2, s2))
+        if verbose:
+            print(f"{team:18s} {site:40s} {len(boxes)} box scores")
+        for url, exhibition in boxes:
+            key = re.sub(r"^https?://(www\.)?", "", url)
+            if key in cache["games"] or key in cache["skip"]:
+                continue
+            if exhibition:
+                cache["skip"].append(key)
+                continue
+            try:
+                g = parse_box(get(url))
+            except Exception as e:
+                print(f"    {url}: {e}")
+                continue
+            time.sleep(0.8)
+            if g:
+                cache["games"][key] = g
+                new += 1
+            else:
+                cache["skip"].append(key)
+    json.dump(cache, open(CACHE + ".tmp", "w"), indent=1)
+    os.replace(CACHE + ".tmp", CACHE)
+    print(f"{new} new box scores, {len(cache['games'])} cached")
+    return cache
+
+
+def unique_games(cache):
+    """The same game appears on both teams' sites: keep one copy."""
+    seen, out = set(), []
+    for g in sorted(cache["games"].values(), key=lambda g: g["date"]):
+        k = (g["date"], frozenset((g["home"], g["away"])), frozenset((g["gh"], g["ga"])))
+        if k in seen or g["home"] == g["away"]:
+            continue
+        seen.add(k)
+        out.append(g)
+    return out
+
+
+# ---------------------------------------------------------------- the model
+
+def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200):
+    """Penalized Poisson ratings. Returns (base, home, attack{}, defence{})."""
+    teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
+    att = {t: 0.0 for t in teams}
+    dfn = {t: 0.0 for t in teams}
+    obs = []   # (scorer, defender, is_home, goals)
+    for g in games:
+        if g.get(key[0]) is None or g.get(key[1]) is None:
+            continue
+        obs.append((g["home"], g["away"], 0.0 if g.get("neutral") else 1.0, g[key[0]]))
+        obs.append((g["away"], g["home"], 0.0, g[key[1]]))
+    if not obs:
+        return 0.0, 0.0, att, dfn
+    base = math.log(max(0.1, sum(o[3] for o in obs) / len(obs)))
+    home = 0.0
+    lam_pen = 1 / prior_sd ** 2
+
+    def rate(o):
+        return math.exp(base + att[o[0]] - dfn[o[1]] + home * o[2])
+
+    for _ in range(iters):
+        # Newton step per parameter group (cheap; the problem is tiny)
+        r = [rate(o) for o in obs]
+        base += sum(o[3] - x for o, x in zip(obs, r)) / max(1e-9, sum(r))
+        r = [rate(o) for o in obs]
+        num = sum((o[3] - x) * o[2] for o, x in zip(obs, r)) - home * 25
+        den = sum(x * o[2] for o, x in zip(obs, r)) + 25    # home edge: mild prior toward 0
+        home += num / den
+        for t in teams:
+            idx = [i for i, o in enumerate(obs) if o[0] == t]
+            r = [rate(obs[i]) for i in idx]
+            g = sum(obs[i][3] - x for i, x in zip(idx, r)) - lam_pen * att[t]
+            h = sum(r) + lam_pen
+            att[t] += g / h
+        for t in teams:
+            idx = [i for i, o in enumerate(obs) if o[1] == t]
+            r = [rate(obs[i]) for i in idx]
+            g = -sum(obs[i][3] - x for i, x in zip(idx, r)) - lam_pen * dfn[t]
+            h = sum(r) + lam_pen
+            dfn[t] += g / h
+        # keep attack/defence centred (identifiability)
+        ma, md = sum(att.values()) / len(att), sum(dfn.values()) / len(dfn)
+        for t in teams:
+            att[t] -= ma
+            dfn[t] -= md
+        base += ma - md
+    return base, home, att, dfn
+
+
+def expect(model, team, opp, home_flag):
+    base, home, att, dfn = model
+    return math.exp(base + att.get(team, 0) - dfn.get(opp, 0) + home * home_flag)
+
+
+def blended(goal_m, shot_m, shoot_pct, w, team, opp, home_flag):
+    """Expected goals: geometric blend of goal-based and shot-based (x league shooting %) rates."""
+    g = expect(goal_m, team, opp, home_flag)
+    s = expect(shot_m, team, opp, home_flag) * shoot_pct
+    return math.exp(w * math.log(g) + (1 - w) * math.log(s))
+
+
+def outcome_probs(lh, la):
+    """P(home win, tie after 60, away win) for independent Poisson goals."""
+    def pois(l):
+        p, out = math.exp(-l), []
+        for k in range(15):
+            out.append(p)
+            p *= l / (k + 1)
+        return out
+    ph, pa = pois(lh), pois(la)
+    w = t = l = 0.0
+    for i, a in enumerate(ph):
+        for j, b in enumerate(pa):
+            if i > j:
+                w += a * b
+            elif i < j:
+                l += a * b
+            else:
+                t += a * b
+    return w, t, l
+
+
+def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0)):
+    """Predict each game from only the games before it. Log loss per weight (lower is better)."""
+    dates = sorted({g["date"] for g in games})
+    results = {w: [] for w in weights}
+    base_ll = []
+    for d in dates:
+        past = [g for g in games if g["date"] < d]
+        today = [g for g in games if g["date"] == d]
+        if len(past) < 20:
+            continue
+        gm, sm = fit(past, ("gh", "ga"), iters=60), fit(past, ("sh", "sa"), iters=60)
+        tot_g = sum(g["gh"] + g["ga"] for g in past)
+        tot_s = sum((g["sh"] or 0) + (g["sa"] or 0) for g in past if g["sh"] and g["sa"]) or 1
+        pct = tot_g / tot_s if tot_s > 1 else 0.09
+        for g in today:
+            actual = 0 if g["gh"] > g["ga"] else 2 if g["gh"] < g["ga"] else 1
+            if g["ot"] and not g["so"]:
+                actual = 1           # judge the 60-minute result
+            for w in weights:
+                lh = blended(gm, sm, pct, w, g["home"], g["away"], 1)
+                la = blended(gm, sm, pct, w, g["away"], g["home"], 0)
+                p = outcome_probs(lh, la)
+                results[w].append(-math.log(max(1e-6, p[actual])))
+            avg = tot_g / (2 * len(past))
+            p0 = outcome_probs(avg * 1.05, avg / 1.05)
+            base_ll.append(-math.log(max(1e-6, p0[actual])))
+    n = len(base_ll)
+    return {"games": n, "no_ratings": sum(base_ll) / max(1, n),
+            "by_weight": {str(w): sum(v) / max(1, len(v)) for w, v in results.items()}}
+
+
+def cmd_fit():
+    cache = json.load(open(CACHE))
+    games = unique_games(cache)
+    bt = backtest(games)
+    w = float(min(bt["by_weight"], key=bt["by_weight"].get)) if bt["games"] >= 15 else 0.5
+    gm, sm = fit(games, ("gh", "ga")), fit(games, ("sh", "sa"))
+    tot_g = sum(g["gh"] + g["ga"] for g in games)
+    tot_s = sum(g["sh"] + g["sa"] for g in games if g["sh"] and g["sa"])
+    pct = tot_g / tot_s if tot_s else 0.09
+    teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
+    rec = {t: [0, 0, 0, 0, 0] for t in teams}     # W L T GF GA (60-min ties count as T only if no OT winner)
+    for g in games:
+        for t, gf, ga in ((g["home"], g["gh"], g["ga"]), (g["away"], g["ga"], g["gh"])):
+            r = rec[t]
+            r[0 if gf > ga else 1 if gf < ga else 2] += 1
+            r[3] += gf
+            r[4] += ga
+    out = {"updated": date.today().isoformat(), "games": len(games), "teams": {}, "shooting_pct": round(pct, 4),
+           "blend_goal_weight": w, "home_goal_factor": round(math.exp(gm[1]), 3), "backtest": bt}
+    for t in teams:
+        # neutral-ice goals for/against per 60 vs an average opponent
+        gf = blended(gm, sm, pct, w, t, "__avg__", 0.5)
+        ga = math.exp(w * math.log(expect(gm, "__avg__", t, 0.5)) + (1 - w) * math.log(expect(sm, "__avg__", t, 0.5) * pct))
+        out["teams"][t] = {"gf60": round(gf, 3), "ga60": round(ga, 3), "gp": sum(rec[t][:3]),
+                           "record": f"{rec[t][0]}-{rec[t][1]}-{rec[t][2]}", "goals": [rec[t][3], rec[t][4]],
+                           "attack": round(w * gm[2][t] + (1 - w) * sm[2][t], 3),
+                           "defence": round(w * gm[3][t] + (1 - w) * sm[3][t], 3)}
+    out["model"] = {"goals": [gm[0], gm[1], gm[2], gm[3]], "shots": [sm[0], sm[1], sm[2], sm[3]]}
+    json.dump(out, open(OUT, "w"), indent=1)
+    print(f"{len(games)} games, {len(teams)} teams; shooting {pct:.1%}; home goals x{math.exp(gm[1]):.2f}; "
+          f"goal/shot blend {w}")
+    print(f"backtest ({bt['games']} games, log loss, lower is better): no ratings {bt['no_ratings']:.3f}; " +
+          ", ".join(f"w={k} {v:.3f}" for k, v in bt["by_weight"].items()))
+    for t, r in sorted(out["teams"].items(), key=lambda kv: kv[1]["gf60"] - kv[1]["ga60"], reverse=True)[:25]:
+        print(f"  {t:18s} {r['record']:>7s}  GF/60 {r['gf60']:.2f}  GA/60 {r['ga60']:.2f}  ({r['gp']} gp)")
+    return out
+
+
+def matchup(team, opp, home, ratings=None):
+    """Expected goals per 60 for (team, opp) with team at home (True), away (False) or neutral (None)."""
+    R = ratings or json.load(open(OUT))
+    m = R["model"]
+    gm, sm = tuple(m["goals"]), tuple(m["shots"])
+    w, pct = R["blend_goal_weight"], R["shooting_pct"]
+    hf = 0.5 if home is None else 1.0 if home else 0.0
+    return (blended(gm, sm, pct, w, team, opp, hf), blended(gm, sm, pct, w, opp, team, 1.0 - hf if home is not None else 0.5))
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "crawl":
+        crawl()
+    elif cmd == "fit":
+        cmd_fit()
+    else:
+        print(__doc__)

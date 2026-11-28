@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Report</title>
+<style>
+  :root {
+    --bg: #0f1114; --panel: #171a1f; --panel2: #1e2228; --line: #2a2f37; --grid: #23272e;
+    --text: #e8eaed; --dim: #9aa1ab; --muted: #6b727c; --red: #e0353f; --amber: #f0b429;
+    --for: #2fbf71; --against: #f08a3c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header h1 span { color: var(--red); }
+  header a { color: var(--dim); margin-left: auto; text-decoration: none; }
+  header a:hover { color: var(--text); }
+  input, button, select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  input#player { width: 58px; text-align: center; font-weight: 600; }
+  button { cursor: pointer; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+  h3 { margin: 0; font-size: 20px; }
+  .note { color: var(--dim); font-size: 13px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .tile { background: var(--panel2); border-radius: 8px; padding: 10px 12px; }
+  .tile b { display: block; font: 700 22px ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  .tile small { color: var(--dim); font-size: 12px; }
+  .tile i { color: var(--muted); font-style: normal; font-size: 11px; display: block; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .tip { position: absolute; pointer-events: none; background: #000e; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12px; white-space: nowrap; opacity: 0; transform: translate(-50%, -100%); }
+  .tip.show { opacity: 1; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th { text-align: right; font-weight: 600; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--panel2); }
+  tbody tr.sel { background: #e0353f1f; }
+  td.na { color: var(--muted); }
+  .detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .detail-head a { color: var(--dim); font-size: 13px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 14px; }
+  .kv { width: auto; min-width: 240px; }
+  .kv td { padding: 4px 0; border: 0; }
+  .kv td:last-child { padding-left: 24px; }
+  .kv td:first-child { color: var(--dim); }
+  .kv td:last-child { font-weight: 600; }
+  .recap { background: var(--panel2); border-radius: 8px; padding: 10px 12px; margin-top: 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .recap p { margin: 0; flex: 1; }
+  .warn { color: var(--amber); font-size: 13px; margin-top: 8px; }
+  .warn a, .detail-head a { color: var(--dim); }
+  .warn a:hover, .detail-head a:hover { color: var(--text); }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--dim); margin-top: 6px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+  .legend span.tri::before { width: 0; height: 0; border-radius: 0; background: none; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid var(--c); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Game <span>Report</span></h1>
+  <label>Player # <input id="player" value="10" inputmode="numeric"></label>
+  <span id="pname" class="note"></span>
+  <a href="/" id="tagger-link">Shift tagger →</a>
+</header>
+<main>
+  <section class="card">
+    <h2 id="season-title">Season</h2>
+    <div class="tiles" id="tiles"><p class="note">Loading games…</p></div>
+    <p class="note" id="season-note"></p>
+  </section>
+  <section class="charts">
+    <div class="card"><h2>Ice time per game</h2><div class="chart" id="chart-toi"></div></div>
+    <div class="card"><h2>Puck possession per game</h2><div class="chart" id="chart-poss"></div></div>
+  </section>
+  <section class="card">
+    <h2>Game log</h2>
+    <div class="scroll"><table id="log"></table></div>
+  </section>
+  <section class="card" id="detail" hidden></section>
+</main>
+<script src="stats.js"></script>
+<script src="report.js"></script>
+</body>
+</html>
