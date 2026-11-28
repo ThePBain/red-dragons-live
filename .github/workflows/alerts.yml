@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "cloud = normal pass, test = send a test alert, dry = cloud pass that logs instead of sending"
+        description: "cloud = normal pass, test = send a test alert, dry = cloud pass that logs instead of sending, check = compute odds on the latest feed"
         default: cloud
 concurrency:
   group: game-alerts
@@ -41,6 +41,7 @@ jobs:
           case "${{ github.event.inputs.mode || 'cloud' }}" in
             test) python3 alerts/tracker.py test ;;
             dry)  python3 alerts/tracker.py cloud --dry-run ;;
+            check) python3 -c "import sys; sys.path.insert(0, 'alerts'); import tracker; f = tracker.fetch_feed('cortland', 'whockey', 'full'); print('odds on the latest Cortland feed:', tracker.live_odds(f, '2026-11-21'))" ;;
             *)    python3 alerts/tracker.py cloud ;;
           esac
       - uses: actions/cache/save@v4
