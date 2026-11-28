@@ -263,10 +263,18 @@ def build(out_dir):
         season["games"].append(rec)
     season["players"] = totals
     season["est_toi"] = estimate_toi(sheets, set(totals))
+    # keep the old timestamp if nothing else changed, so phones don't reload for nothing
+    old = load(os.path.join(out_dir, "data", "season.json"), {})
+    if old and {k: v for k, v in old.items() if k != "updated"} == \
+            json.loads(json.dumps({k: v for k, v in season.items() if k != "updated"})):
+        season["updated"] = old["updated"]
     with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
-        json.dump(season, f, separators=(",", ":"))
-    for src, dst in (("odds.js", "odds.js"), ("stats.js", "stats.js"), ("app.js", "app.js"), ("app.html", "index.html")):
+        json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
+    for src, dst in (("odds.js", "odds.js"), ("app.js", "app.js"), ("app.html", "index.html")):
         shutil.copy(os.path.join(HERE, "web", src), os.path.join(out_dir, dst))
+    for retired in ("stats.js", "sim.json"):          # files the site no longer uses
+        if os.path.exists(os.path.join(out_dir, retired)):
+            os.remove(os.path.join(out_dir, retired))
     sync_alerts(out_dir)
     stamp(out_dir)
     played = [g for g in season["games"] if g.get("final")]

@@ -2,9 +2,9 @@
 
 Worked through one at a time, in this order. Check off as each lands.
 
-1. [ ] **Back up the code**: `~/rink-tracker` and `~/cortland-tracker` in private GitHub repos
+1. [x] **Back up the code**: `~/rink-tracker` and `~/cortland-tracker` in private GitHub repos
    (the public repo stays the site only). Secrets stay out (ntfy topic).
-2. [ ] **Cleanup**: remove the jersey-reading experiment (`players.py`, `tools/players*`, eval
+2. [x] **Cleanup**: remove the jersey-reading experiment (`players.py`, `tools/players*`, eval
    frames), old preview copies (`/Users/Shared/rink-preview`, scratch site), stale preview
    configs, empty folders; drop the unused `stats.js` from the site; hide the test-only
    `?today=`/`?feed=` params behind a flag; stop the timestamp from forcing phone reloads when

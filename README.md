@@ -80,10 +80,10 @@ Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-l
    because she probably changed on the fly; nudging the end clears the mark). Changes on
    the fly that start mid-play still need watching; the goal warnings catch some.
 
-   *Automatic number reading was tried and dropped* (`tools/players.swift`, `players.py`,
-   conda env `rink` with EasyOCR): player detection and team-by-jersey-colour work, but on
-   Cortland's white home jerseys only ~20% of players show a legible number in a frame
-   and EasyOCR read 3 of 14 correctly. `players.py eval` re-runs that measurement.
+   *Automatic number reading was tried and dropped* (code removed 2026-11-28; it's in the
+   git history; conda env `rink` with EasyOCR kept): player detection and team-by-jersey-colour
+   worked, but on Cortland's white home jerseys only ~20% of players show a legible number in a
+   frame and EasyOCR read 3 of 14 correctly.
 
 Why tag 3 and 4 by hand first: a single wide broadcast camera at D3 resolution makes
 jersey numbers a few pixels tall and players overlap in every board battle. Fully
