@@ -3,9 +3,10 @@
 // straight from Sidearm's public live-stats feed (it allows cross-site requests).
 const O = window.RinkOdds;
 const $ = (s, el = document) => el.querySelector(s);
-// ?today=YYYY-MM-DD&feed=<url> pretends it's that game day and reads that feed (for testing)
+// On a local preview only: ?today=YYYY-MM-DD&feed=<url> pretends it's that game day and reads that feed
 const QS = new URLSearchParams(location.search);
-const FEED = (folder) => QS.get("feed") || `https://sidearmstats.com/${folder}/whockey/game.json?detail=full`;
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const FEED = (folder) => (LOCAL && QS.get("feed")) || `https://sidearmstats.com/${folder}/whockey/game.json?detail=full`;
 const TEAM = "cortland";
 const POLL_LIVE = 20000, POLL_IDLE = 60000;
 // ?demo=YYYY-MM-DD replays that finished game through the live tracker (DEMO_SPEED game seconds per second)
@@ -23,7 +24,7 @@ const pct = (p) => (p * 100).toFixed(p > 0.995 || p < 0.005 ? 1 : 0) + "%";
 const pct1 = (p) => (p * 100).toFixed(1) + "%";
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const PER = (p) => (p <= 3 ? ["", "1st", "2nd", "3rd"][p] : p === 4 ? "OT" : `${p - 3}OT`);
-const todayET = () => QS.get("today") || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const todayET = () => (LOCAL && QS.get("today")) || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const dateTxt = (d, opts = { weekday: "short", month: "short", day: "numeric" }) => new Date(d + "T12:00:00").toLocaleDateString("en-US", opts);
 const timeTxt = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 const feedDate = (f) => { const [m, d, y] = (f.Game.Date || "").split("/").map(Number); return y ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; };
