@@ -75,11 +75,12 @@ function render() {
     <section class="panel" id="live"></section>
     <section class="panel" id="player"></section>
     <section class="panel" id="sched"></section>
+    <section class="panel" id="team"></section>
     <section class="panel" id="scorecard"></section>
     <section class="panel" id="ratings"></section>
     <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
     <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
-  renderLive(); renderPlayer(); renderSchedule(); renderScorecard(); renderRatings();
+  renderLive(); renderPlayer(); renderSchedule(); renderTeam(); renderScorecard(); renderRatings();
 }
 
 // ---------- replay a finished game as if live ----------
@@ -210,7 +211,8 @@ function renderPregame(el, g, isToday) {
       <div class="stat"><b>${Math.round(g.pre.usShots)}–${Math.round(g.pre.themShots)}</b><small>expected shots</small></div>
       <div class="stat"><b>${rr ? esc(rr.record) : "–"}</b><small>${esc(opp)} record</small></div>
     </div>
-    <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>`;
+    <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>
+    ${scoutingBlock(g)}`;
 }
 
 function renderFinalCard(el, g) {
@@ -373,6 +375,53 @@ function renderSchedule() {
     ${done.length ? `<h2>Results</h2><div class="games">${done.map(row).join("")}</div>` : ""}`;
 }
 
+// ---------- scouting and team stats ----------
+const pctOr = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
+const formChips = (last) => last.map((x) => `<span class="pill" title="${esc(dateTxt(x.date, { month: "short", day: "numeric" }))} ${x.home ? "vs" : "at"} ${esc(x.opp)}" style="${x.gf > x.ga ? "background:var(--good);color:var(--panel)" : x.gf < x.ga ? "background:var(--cor-soft);color:var(--cor)" : ""}">${x.gf > x.ga ? "W" : x.gf < x.ga ? "L" : "T"} ${x.gf}-${x.ga}</span>`).join(" ");
+
+function scoutingBlock(g) {
+  const t = S.scouting && S.scouting[g.team];
+  if (!t) return "";
+  return `<details><summary>Scouting ${esc(g.opponent)}</summary>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <div class="row">${formChips(t.last5)}</div>
+      <div class="stats3">
+        <div class="stat"><b>${t.gf.toFixed(1)}–${t.ga.toFixed(1)}</b><small>goals for–against / game</small></div>
+        <div class="stat"><b>${Math.round(t.sf)}–${Math.round(t.sa)}</b><small>shots for–against / game</small></div>
+        <div class="stat"><b>${pctOr(t.pp.pct)} · ${pctOr(t.pk.pct)}</b><small>power play · penalty kill</small></div>
+      </div>
+      <div class="tbl"><table><thead><tr><th>Top scorers</th><th>G</th><th>A</th><th>SOG</th></tr></thead><tbody>
+        ${t.top.slice(0, 4).map((p) => `<tr><td>#${esc(p.num)} ${esc(p.name)}</td><td>${p.g}</td><td>${p.a}</td><td>${p.sog}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${t.goalies.length ? `<p class="meta">Goalies: ${t.goalies.map((k) => `<b>#${esc(k.num)} ${esc(k.name)}</b> ${k.sv != null ? k.sv.toFixed(3) : "–"} in ${k.gp} gp`).join(" · ")}</p>` : ""}
+      <p class="note">From ${t.gp} box score${t.gp > 1 ? "s" : ""} of their season.</p>
+    </div></details>`;
+}
+
+function renderTeam() {
+  const el = $("#team");
+  const t = S.teamStats;
+  if (!el || !t) { if (el) el.remove(); return; }
+  const sp = t.shots_by_period || {};
+  el.innerHTML = `<div class="between"><h2>Cortland team stats</h2><span class="meta">${t.gp} games</span></div>
+    <div class="row">${formChips(t.last5)}</div>
+    <div class="stats3">
+      <div class="stat"><b>${t.gf.toFixed(1)}–${t.ga.toFixed(1)}</b><small>goals for–against / game</small></div>
+      <div class="stat"><b>${Math.round(t.sf)}–${Math.round(t.sa)}</b><small>shots for–against / game</small></div>
+      <div class="stat"><b>${pctOr(t.faceoffs.pct)}</b><small>faceoffs won</small></div>
+      <div class="stat"><b>${pctOr(t.pp.pct)}</b><small>power play (${t.pp.goals} of ${t.pp.opp})</small></div>
+      <div class="stat"><b>${pctOr(t.pk.pct)}</b><small>penalty kill (${t.pk.opp - t.pk.against} of ${t.pk.opp})</small></div>
+      <div class="stat"><b>${["1", "2", "3"].map((k) => sp[k] ?? "–").join(" · ")}</b><small>shots on goal by period</small></div>
+    </div>
+    <div class="tbl"><table><thead><tr><th>When…</th><th>Record</th></tr></thead><tbody>
+      <tr><td>Cortland scores first</td><td>${t.scoring_first.for}</td></tr>
+      <tr><td>Opponent scores first</td><td>${t.scoring_first.against}</td></tr>
+      <tr><td>Leading after two</td><td>${t.after_two.lead}</td></tr>
+      <tr><td>Tied after two</td><td>${t.after_two.tied}</td></tr>
+      <tr><td>Trailing after two</td><td>${t.after_two.trail}</td></tr>
+    </tbody></table></div>`;
+}
+
 // ---------- scorecard: how the opening odds have held up ----------
 function renderScorecard() {
   const el = $("#scorecard");
@@ -419,7 +468,7 @@ function renderRatings() {
 
 function modelNote() {
   const R = S.ratings;
-  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), pulled goalies, and 3-on-3 overtime. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
+  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), a team leading in the 3rd (×1.1) and pulled goalies (×2.5 for the attacking team, ×2 against). Those in-game settings were fitted to ${S.calibration ? S.calibration.games : "150+"} D3 women's games, keeping only changes that predicted better on both halves of the games. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
 }
 
 // ---------- one game ----------

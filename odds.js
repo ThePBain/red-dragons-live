@@ -13,14 +13,16 @@
   "use strict";
   const REG = 1200;
 
+  // Fitted 2026-11-28 on 156 D3 women's games (tools/calibrate.js): a setting moved only where it
+  // predicted better on both halves of the games. pp/sh kept at standard values (the data split).
   const DEFAULTS = {
     pp: 2.2, sh: 0.3, pp2: 3.6,            // goal-rate multipliers on a power play / 5-on-3
-    enFor: 1.6, enAgainst: 4.5,            // pulled goalie: attacking team / team that pulled
-    ot3v3: 1.6,                            // 3-on-3 overtime is more open
-    shotPrior: 18,                         // shots of prior evidence for the shot-rate update
+    enFor: 2.5, enAgainst: 2,              // pulled goalie: attacking team / team that pulled
+    ot3v3: 1,                              // 3-on-3 overtime scored no faster than regulation here
+    shotPrior: 50,                         // shots of prior evidence for the shot-rate update
     shotWeight: 0.6,                       // how much a shot-rate change moves the goal rate
     otMinutes: 5,
-    trail: 1, lead: 1,                     // 3rd-period rate multipliers for the trailing / leading team
+    trail: 1, lead: 1.1,                   // 3rd-period rate multipliers for the trailing / leading team
     recentWindow: 600, recentPrior: 4, recentWeight: 0,   // extra weight on the last 10 minutes of shots
   };
 
