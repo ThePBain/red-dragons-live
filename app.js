@@ -302,6 +302,7 @@ function renderPlayer() {
   const tagged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary);
   const tsum = (k) => tagged.reduce((n, g) => n + (g.video.tags[player].summary[k] || 0), 0);
   const toi = tagged.length ? tsum("toi") / tagged.length : null;
+  const est = S.est_toi && S.est_toi[player] && S.est_toi[player].goals ? S.est_toi[player] : null;
   const poss = tagged.length ? tagged.reduce((n, g) => n + ((g.video.tags[player].summary.possession || {}).time || 0), 0) / tagged.length : null;
   // live line
   let liveLine = "";
@@ -320,10 +321,13 @@ function renderPlayer() {
       <div class="stat"><b>${p.g ?? 0}–${p.a ?? 0}</b><small>goals – assists (${p.gp ?? 0} gp)</small></div>
       <div class="stat"><b>${p.sog ?? 0}</b><small>shots on goal · ${p.att ?? 0} att</small></div>
       <div class="stat"><b>${signed(p.pm ?? 0)}</b><small>+/- · ${p.pim ?? 0} PIM · ${p.blk ?? 0} blk</small></div>
-      <div class="stat"><b>${toi == null ? "–" : mmss(toi)}</b><small>ice time / game${tagged.length ? ` (${tagged.length} tagged)` : " · tag a game"}</small></div>
+      ${toi != null ? `<div class="stat"><b>${mmss(toi)}</b><small>ice time / game (${tagged.length} tagged)</small></div>`
+        : est ? `<div class="stat"><b>~${est.toi.toFixed(0)} min</b><small>est. ice time / game (±${est.se.toFixed(0)})</small></div>`
+        : `<div class="stat"><b>–</b><small>ice time / game</small></div>`}
       <div class="stat"><b>${poss == null ? "–" : poss.toFixed(1) + "s"}</b><small>with the puck / game</small></div>
       <div class="stat"><b>${p.fow + p.fol ? Math.round((100 * p.fow) / (p.fow + p.fol)) + "%" : "–"}</b><small>faceoffs ${p.fow ?? 0}-${p.fol ?? 0}</small></div>
     </div>
+    ${est && toi == null ? `<p class="note">Estimated from the box scores: she was on the ice for ${est.on} of the ${est.goals} goals in Cortland's games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
     <div class="tbl"><table>
       <thead><tr><th>Game</th><th>G</th><th>A</th><th>SOG</th><th>+/-</th><th>TOI</th><th>Puck</th></tr></thead>
       <tbody>${byGame.map(({ g, line }) => {
