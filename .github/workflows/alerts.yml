@@ -7,6 +7,10 @@ name: Game alerts
 on:
   schedule:
     - cron: "*/15 * * * *"
+  # every site publish also starts a pass; on game days the season job publishes a marker a
+  # couple of hours ahead, so a late or skipped schedule can't miss a game
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
@@ -42,7 +46,7 @@ jobs:
             test) python3 alerts/tracker.py test ;;
             dry)  python3 alerts/tracker.py cloud --dry-run ;;
             check) python3 -c "import sys; sys.path.insert(0, 'alerts'); import tracker; f = tracker.fetch_feed('cortland', 'whockey', 'full'); print('odds on the latest Cortland feed:', tracker.live_odds(f, '2026-11-21'))" ;;
-            *)    python3 alerts/tracker.py cloud ;;
+            *)    python3 alerts/tracker.py cloud --lookahead 75 ;;
           esac
       - uses: actions/cache/save@v4
         if: always()
