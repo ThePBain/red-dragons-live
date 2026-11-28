@@ -74,7 +74,8 @@ function render() {
     <section class="panel" id="player"></section>
     <section class="panel" id="sched"></section>
     <section class="panel" id="ratings"></section>
-    <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>`);
+    <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
+    <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
   renderLive(); renderPlayer(); renderSchedule(); renderRatings();
 }
 
