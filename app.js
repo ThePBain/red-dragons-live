@@ -38,7 +38,7 @@ const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-
 // ---------- boot ----------
 async function boot() {
   try {
-    const r = await fetch("data/season.json", { cache: "no-cache" });
+    const r = await fetch(`data/season.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || Date.now()}`, { cache: "no-cache" });
     S = await r.json();
   } catch (e) {
     $("#loading").textContent = "Couldn't load the season data. Check your connection and reload.";
@@ -422,4 +422,21 @@ async function renderGamePage(date) {
 }
 
 window.addEventListener("resize", () => { if (live && live.walk && !location.hash.startsWith("#g-")) renderLive(); });
+
+// ---------- stay current: reload when a new version is published ----------
+// The Mac publishes changes within a minute or two; GitHub serves them within a few more.
+const VERSION = (document.querySelector('meta[name="rdl-version"]') || {}).content;
+async function checkVersion() {
+  if (!VERSION) return;
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+    const { v } = await r.json();
+    if (v && v !== VERSION) {
+      if (document.visibilityState === "visible") location.reload();
+      else document.addEventListener("visibilitychange", () => location.reload(), { once: true });
+    }
+  } catch (e) { /* offline: try again later */ }
+}
+setInterval(checkVersion, 120000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkVersion(); });
 boot();
