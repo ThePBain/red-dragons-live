@@ -75,13 +75,14 @@ function render() {
     <section class="panel" id="live"></section>
     <section class="panel" id="player"></section>
     <section class="panel" id="sched"></section>
+    <section class="panel" id="d3" hidden></section>
     <section class="panel" id="race"></section>
     <section class="panel" id="team"></section>
     <section class="panel" id="scorecard"></section>
     <section class="panel" id="ratings"></section>
     <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
     <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
-  renderLive(); renderPlayer(); renderSchedule(); renderRace(); renderTeam(); renderScorecard(); renderRatings();
+  renderLive(); renderPlayer(); loadScoreboard(); renderSchedule(); renderRace(); renderTeam(); renderScorecard(); renderRatings();
 }
 
 // ---------- replay a finished game as if live ----------
@@ -374,6 +375,61 @@ function renderSchedule() {
   el.innerHTML = `<h2>Schedule</h2>
     <div class="games">${up.map(row).join("") || `<p class="empty">No games left on the schedule.</p>`}</div>
     ${done.length ? `<h2>Results</h2><div class="games">${done.map(row).join("")}</div>` : ""}`;
+}
+
+// ---------- D3 scoreboard: today's games, live from each game's feed ----------
+let board = null, boardTimer = null;
+const words = (s) => (s || "").toLowerCase().replace(/\(.*?\)|university|college|state|the|of|\./g, " ").split(/\s+/).filter((w) => w.length > 2);
+const sameTeam = (a, b) => { const A = words(a), B = words(b); return A.some((w) => B.includes(w)); };
+
+async function loadScoreboard() {
+  try { board = await (await fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); }
+  catch (e) { return; }
+  if (!board || board.date !== todayET() || !board.games.length) return;
+  pollBoard();
+}
+
+async function pollBoard() {
+  clearTimeout(boardTimer);
+  const feeds = {};
+  await Promise.all([...new Set(board.games.map((g) => g.folder).filter(Boolean))].map(async (f) => {
+    try { feeds[f] = await (await fetch(`https://sidearmstats.com/${f}/whockey/game.json`, { cache: "no-store" })).json(); } catch (e) {}
+  }));
+  for (const g of board.games) {
+    const f = g.folder && feeds[g.folder], G = f && f.Game;
+    g.live = null;
+    if (G && feedDate(f) === board.date) {
+      const h = G.HomeTeam || {}, v = G.VisitingTeam || {};
+      const straight = sameTeam(h.Name, g.home) && sameTeam(v.Name, g.away), flipped = sameTeam(h.Name, g.away) && sameTeam(v.Name, g.home);
+      if (straight || flipped) {
+        const hs = +h.Score || 0, vs_ = +v.Score || 0;
+        g.live = { home: straight ? hs : vs_, away: straight ? vs_ : hs, period: G.Period, clock: G.ClockSeconds,
+                   started: G.HasStarted, done: G.IsComplete || (G.Period >= 3 && G.ClockSeconds >= 1200 && hs !== vs_) };
+      }
+    }
+  }
+  renderBoard();
+  boardTimer = setTimeout(pollBoard, 60000);
+}
+
+const short = (n) => (n || "").replace(/^University of /, "").replace(/ (University|College)$/, "").replace(/ University /, " ");
+
+function renderBoard() {
+  const el = $("#d3");
+  if (!el || !board) return;
+  el.hidden = false;
+  const status = (g) => {
+    const L = g.live;
+    if (!L || !L.started) return "";
+    if (L.done) return `<small>Final</small>`;
+    const left = Math.max(0, (L.period <= 3 ? 1200 : 300) - (L.clock || 0));
+    return `<small class="c-cor">${PER(L.period)} ${mmss(left)}</small>`;
+  };
+  el.innerHTML = `<div class="between"><h2>D3 women's hockey today</h2><span class="meta">${board.games.length} games · live</span></div>
+    <div class="games">${board.games.map((g) => `<div class="game"><span class="d">${esc(g.time || "")}</span>
+      <span class="o">${esc(short(g.away))}<br>${esc(short(g.home))}${g.site ? `<small>at ${esc(short(g.site))}</small>` : ""}</span>
+      <span class="r">${g.live && g.live.started ? `${g.live.away}<br>${g.live.home}` : "–"}${status(g)}</span></div>`).join("")}</div>
+    <p class="note">Every Division III women's game with live stats today, scores straight from each game's official feed.</p>`;
 }
 
 // ---------- conference race ----------
