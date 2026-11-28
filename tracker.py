@@ -747,7 +747,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
             if need_full(light, full) or time.time() - full_at > FULL_REFRESH:
                 full, full_at = fetch_feed(folder, sport, "full"), time.time()
                 archive_feed(game, full)
-            for alert in enrich(process(full, engine, team, time.time()), full, game, cfg):
+            for alert in enrich(process(full, engine, team, time.time()), full, game, cfg) + focus_plays(full, cfg, engine):
                 notifier.deliver(alert)
             save_json(state_path, state)
             if engine.get("final"):
@@ -837,6 +837,65 @@ def player_line(feed, team_match, number):
     return None
 
 
+def focus_plays(feed, cfg, gs):
+    """New alerts about the followed player (cfg focus_player) that the score engine doesn't send:
+    her penalties. Starts from what the feed already shows, so a restart doesn't replay old ones."""
+    me = str(cfg.get("focus_player") or "")
+    if not me:
+        return []
+    g = feed.get("Game", {})
+    side = next((s for s in SIDES if cfg["team_match"] in (g.get(s, {}).get("Name") or "").lower()), None)
+    seen = gs.setdefault("focus_seen", None)
+    ids = [p.get("Id") for p in feed.get("Plays", []) if p.get("Type") == "Penalty"
+           and (p.get("Player") or {}).get("Team") == side and (p.get("Player") or {}).get("UniformNumber") == me]
+    if seen is None:                      # first look at this game: remember, don't alert
+        gs["focus_seen"] = ids
+        return []
+    out = []
+    for p in feed.get("Plays", []):
+        if p.get("Id") in ids and p.get("Id") not in seen:
+            pl = p.get("Player") or {}
+            what = re.sub(r".* for ", "", p.get("Narrative") or "").rstrip(".").title()
+            label = period_label(int(p.get("Period") or 1), 3)
+            out.append({"title": f"#{me} {pl.get('FirstName', '')} {pl.get('LastName', '')}: penalty".replace("  ", " "),
+                        "message": f"{what} · {label} {clock_text(int(p.get('Period') or 1), int(p.get('ClockSeconds') or 0), {}, 3)}",
+                        "priority": 3, "tags": ["rotating_light"]})
+            seen.append(p.get("Id"))
+    return out
+
+
+def focus_goal_flag(feed, cfg):
+    """('scores' | 'assist' | None, name) for the most recent goal, from the followed player's view."""
+    me = str(cfg.get("focus_player") or "")
+    goals = [p for p in feed.get("Plays", []) if p.get("Type") == "Goal" and not is_shootout(p)]
+    if not me or not goals:
+        return None, None
+    p = goals[-1]
+    g = feed.get("Game", {})
+    side = next((s for s in SIDES if cfg["team_match"] in (g.get(s, {}).get("Name") or "").lower()), None)
+    pl = p.get("Player") or {}
+    if pl.get("Team") == side and pl.get("UniformNumber") == me:
+        return "scores", f"{pl.get('FirstName', '')} {pl.get('LastName', '')}".strip()
+    am = re.search(r"assist(?:ed)? by ([^;]*)", p.get("Narrative") or "", re.I)
+    for x in p.get("InvolvedPlayers") or []:
+        if x.get("Team") == side and x.get("UniformNumber") == me and am and (x.get("LastName") or "?") in am.group(1):
+            return "assist", f"{x.get('FirstName', '')} {x.get('LastName', '')}".strip()
+    return None, None
+
+
+def season_line(number):
+    """'Season: 0G 1A, 12 SOG, +2' from the published season data, or None."""
+    season = load_json(os.environ.get("RDL_SEASON") or os.path.join(RINK, "site", "data", "season.json"), {})
+    p = (season.get("players") or {}).get(str(number))
+    if not p:
+        return None
+    est = (season.get("est_toi") or {}).get(str(number))
+    line = f"Season ({p['gp']} gp): {p['g']}G {p['a']}A, {p['sog']} SOG, +/- {p['pm']:+d}"
+    if est and est.get("goals"):
+        line += f", ~{est['toi']:.0f} min/game"
+    return line
+
+
 def enrich(alerts, feed, game, cfg):
     """Add Red Dragons Live to alerts: win odds, the followed player's line, a tap-through."""
     if not alerts:
@@ -860,6 +919,16 @@ def enrich(alerts, feed, game, cfg):
             pl = player_line(feed, cfg["team_match"], me)
             if pl:
                 extra.append(pl)
+            if final:
+                sl = season_line(me)
+                if sl:
+                    extra.append(sl)
+        if "goal" in a["title"].lower() and not final and not a["title"].startswith(("End of", "Score correction")):
+            flag, who = focus_goal_flag(feed, cfg)
+            if flag:
+                a["title"] = (f"{who} scores! " if flag == "scores" else f"{who} assist! ") + a["title"]
+                a["priority"] = 5
+                a["tags"] = ["star"] + list(a.get("tags") or [])
         if extra:
             a["message"] = (a.get("message") or "").rstrip() + "\n" + "\n".join(extra)
         stats = a.get("click")

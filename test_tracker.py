@@ -201,6 +201,46 @@ class Enrich(unittest.TestCase):
             tracker.live_odds = saved
 
 
+class Focus(unittest.TestCase):
+    """The followed player: her goals and assists are called out, her penalties get an alert."""
+
+    def test_her_goal_is_called_out(self):
+        feed = sample("cortland-potsdam-2026-02-25.json")
+        cfg = {"team_match": "cortland", "focus_player": "7"}          # Aneborn scored 3
+        saved = tracker.live_odds
+        try:
+            tracker.live_odds = lambda *a: None
+            out = tracker.enrich([{"title": "Cortland goal! Cortland 4, Potsdam 1", "message": "x"}], feed,
+                                 {"date": "2026-02-25"}, cfg)
+            # the last goal of the game was Karakas's, so Aneborn is not flagged on it
+            self.assertFalse(out[0]["title"].startswith("Fanny"))
+            upto = [p for p in feed["Plays"]]
+            last_aneborn = max(i for i, p in enumerate(upto) if p["Type"] == "Goal" and (p.get("Player") or {}).get("UniformNumber") == "7"
+                               and (p.get("Player") or {}).get("Team") == "HomeTeam")
+            feed2 = dict(feed, Plays=upto[: last_aneborn + 1])
+            out = tracker.enrich([{"title": "Cortland goal! Cortland 3, Potsdam 1", "message": "x"}], feed2,
+                                 {"date": "2026-02-25"}, cfg)
+            self.assertTrue(out[0]["title"].startswith("Fanny Aneborn scores!"), out[0]["title"])
+            self.assertEqual(out[0]["priority"], 5)
+        finally:
+            tracker.live_odds = saved
+
+    def test_her_penalty_alerts_once_and_not_on_restart(self):
+        feed = sample("cortland-potsdam-2026-02-25.json")
+        cfg = {"team_match": "cortland", "focus_player": "15"}         # Diem: high sticking in the 3rd
+        pen = next(i for i, p in enumerate(feed["Plays"]) if p["Type"] == "Penalty"
+                   and (p.get("Player") or {}).get("UniformNumber") == "15")
+        before, after = dict(feed, Plays=feed["Plays"][:pen]), feed
+        gs = {}
+        self.assertEqual(tracker.focus_plays(before, cfg, gs), [])     # first look: nothing yet
+        alerts = tracker.focus_plays(after, cfg, gs)
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("penalty", alerts[0]["title"])
+        self.assertIn("High Sticking", alerts[0]["message"])
+        self.assertEqual(tracker.focus_plays(after, cfg, gs), [])      # not again
+        self.assertEqual(tracker.focus_plays(after, cfg, {}), [])       # joining late: old penalties stay quiet
+
+
 class Cloud(unittest.TestCase):
     """cmd_cloud: follow a game whose window is open; resume if the job (not the game) ran out."""
 
