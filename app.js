@@ -33,6 +33,7 @@ const num = (v) => Number(String(v ?? 0).replace("+", "")) || 0;
 const signed = (n) => (n > 0 ? "+" + n : String(n));
 const startState = (g) => ({ period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!g.playoff });
 const pregame = (g) => O.prob(g.pre, startState(g));
+const pregameThen = (g) => O.prob(g.preThen || g.pre, startState(g));   // what the model said before the game
 const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f.us}–${f.them}${f.ot ? " OT" : ""}`;
 const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
 
@@ -74,10 +75,11 @@ function render() {
     <section class="panel" id="live"></section>
     <section class="panel" id="player"></section>
     <section class="panel" id="sched"></section>
+    <section class="panel" id="scorecard"></section>
     <section class="panel" id="ratings"></section>
     <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
     <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
-  renderLive(); renderPlayer(); renderSchedule(); renderRatings();
+  renderLive(); renderPlayer(); renderSchedule(); renderScorecard(); renderRatings();
 }
 
 // ---------- replay a finished game as if live ----------
@@ -353,7 +355,7 @@ function renderSchedule() {
   const up = S.games.filter((g) => !g.final), done = S.games.filter((g) => g.final).reverse();
   const row = (g) => {
     if (g.final) {
-      const pw = pregame(g)[0];
+      const pw = pregameThen(g)[0];
       return `<a class="game" href="#g-${g.date}"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
         <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)} · ${g.final.source}</small></span>
         <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay →</small></span></a>`;
@@ -369,6 +371,36 @@ function renderSchedule() {
   el.innerHTML = `<h2>Schedule</h2>
     <div class="games">${up.map(row).join("") || `<p class="empty">No games left on the schedule.</p>`}</div>
     ${done.length ? `<h2>Results</h2><div class="games">${done.map(row).join("")}</div>` : ""}`;
+}
+
+// ---------- scorecard: how the opening odds have held up ----------
+function renderScorecard() {
+  const el = $("#scorecard");
+  const done = S.games.filter((g) => g.final && g.preThen);
+  if (!done.length) { el.innerHTML = `<h2>How the odds have done</h2><p class="empty">Graded after each game.</p>`; return; }
+  let brier = 0, coin = 0, ll = 0, favWins = 0, favGames = 0;
+  const rows = done.map((g) => {
+    const p = pregameThen(g), f = g.final;
+    const res = f.us > f.them ? 0 : f.us < f.them ? 2 : 1;
+    brier += p.reduce((s, q, i) => s + (q - (i === res ? 1 : 0)) ** 2, 0);
+    coin += [1 / 3, 1 / 3, 1 / 3].reduce((s, q, i) => s + (q - (i === res ? 1 : 0)) ** 2, 0);
+    ll -= Math.log(Math.max(1e-6, p[res]));
+    const fav = p[0] >= p[2] ? 0 : 2;
+    if (Math.max(p[0], p[2]) >= 0.55) { favGames++; if (res === fav) favWins++; }
+    const called = res === fav;
+    return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+      <span class="o">${vs(g)} ${esc(g.opponent)}<small>said Cortland ${pct(p[0])} · ${esc(g.preThenSource || "")}</small></span>
+      <span class="r ${resCls(f)}">${resultTxt(f)}<small>${called ? "called it" : "upset"}</small></span></div>`;
+  });
+  const n = done.length;
+  el.innerHTML = `<div class="between"><h2>How the odds have done</h2><span class="meta">${n} game${n > 1 ? "s" : ""}</span></div>
+    <div class="stats3">
+      <div class="stat"><b>${favWins}/${favGames}</b><small>favourites (55%+) that won</small></div>
+      <div class="stat"><b>${(brier / n).toFixed(3)}</b><small>Brier score (coin flip ${(coin / n).toFixed(3)}; lower is better)</small></div>
+      <div class="stat"><b>${(ll / n).toFixed(2)}</b><small>log loss (coin flip ${Math.log(3).toFixed(2)})</small></div>
+    </div>
+    <div class="games">${rows.reverse().join("")}</div>
+    <p class="note">Each game is graded on the opening odds the model had before it was played: the odds actually published, or, for games before the site existed, rebuilt from only the games played before that date.</p>`;
 }
 
 // ---------- ratings ----------
