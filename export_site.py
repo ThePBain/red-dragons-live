@@ -296,6 +296,12 @@ def build(out_dir):
     upcoming = {g["team"] for g in season["games"] if not g.get("final") and not g.get("tbd")}
     season["scouting"] = {t: st for t in sorted(upcoming) if (st := scouting.team_stats(t, pbp))}
     try:
+        import scoreboard
+        with open(os.path.join(out_dir, "data", "scoreboard.json"), "w") as f:
+            json.dump(scoreboard.build(), f, separators=(",", ":"), sort_keys=True)
+    except Exception as e:
+        print(f"  scoreboard skipped: {e}", file=sys.stderr)
+    try:
         import standings
         season["standings"] = standings.build()
     except Exception as e:      # the race panel is a bonus; never block a publish over it

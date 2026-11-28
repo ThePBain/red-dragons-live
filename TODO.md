@@ -22,5 +22,5 @@ Worked through one at a time, in this order. Check off as each lands.
 9. [x] **Kate alerts**: when she scores, assists or takes a penalty; postgame recap with her line.
 10. [x] **Opponent scouting + team stats**: their top scorers, PP%, goalie, form; Cortland's
     PP/PK, shots by period, faceoffs, record by score state.
-11. [ ] **Tag from iPad/phone**: the tagger on the site, saving tags without the Mac.
-12. [ ] **All-D3 live scoreboard**: the original bigger idea, from the crawler's 60+ schools.
+11. [ ] **Tag from iPad/phone** (waiting on you: it needs somewhere the site can save to, which means a GitHub access token in the browser or a small hosted database; I didn't create either without asking): the tagger on the site, saving tags without the Mac.
+12. [x] **All-D3 live scoreboard**: the original bigger idea, from the crawler's 60+ schools.
