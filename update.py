@@ -88,6 +88,20 @@ def push():
     log("published" if r.returncode == 0 else f"push failed: {r.stderr.strip()[:300]}")
 
 
+def backup():
+    """Commit and push both projects to their private repos (tags, sheets, code)."""
+    for repo in (HERE, os.path.expanduser("~/cortland-tracker")):
+        if not os.path.isdir(os.path.join(repo, ".git")):
+            continue
+        git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
+        git("add", "-A")
+        if not git("status", "--porcelain").stdout.strip():
+            continue
+        git("commit", "-m", f"Backup {datetime.date.today().isoformat()}")
+        r = git("push", "-q", "origin", "HEAD")
+        log(f"backed up {os.path.basename(repo)}" if r.returncode == 0 else f"backup push failed for {repo}: {r.stderr.strip()[:200]}")
+
+
 def main():
     lock = os.path.join(HERE, ".update.lock")
     if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 3 * 3600:
@@ -115,6 +129,8 @@ def _main():
     ok = step("export", export)
     if ok and not a.no_push:
         step("publish", push)
+    if not a.quick and not a.no_push:
+        step("backup", backup)
     log("update done")
 
 
