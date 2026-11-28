@@ -76,6 +76,24 @@ def export():
     export_site.build(SITE)
 
 
+def game_day_marker():
+    """Cloud only: if a game starts within 3 hours, publish site/alerts/next-game.json so the push
+    starts the alerts workflow even if GitHub's 15-minute schedule is running late."""
+    import export_site
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for g in export_site.schedule():
+        if g.get("tba") or g.get("exhibition"):
+            continue
+        start = datetime.datetime.fromisoformat(g["start"])
+        if datetime.timedelta(0) < start - now <= datetime.timedelta(hours=3):
+            with open(os.path.join(SITE, "alerts", "next-game.json"), "w") as f:
+                json.dump({"game": g["id"], "start": g["start"], "opponent": g["opponent"],
+                           "marked": now.isoformat(timespec="minutes")}, f)
+            from zoneinfo import ZoneInfo
+            log(f"game today: {g['opponent']} at {start.astimezone(ZoneInfo('America/New_York')):%-I:%M %p}; nudging the alerts workflow")
+            return
+
+
 def push():
     import test
     if not test.run(quick=True):          # never publish a broken model or app
@@ -169,6 +187,8 @@ def _main():
     if not a.no_video and not a.quick and not a.cloud:
         step("video", video)
     ok = step("export", export)
+    if ok and a.cloud:
+        step("game-day marker", game_day_marker)
     if ok and not a.no_push:
         ok = step("publish", push)
     if not a.quick and not a.no_push and not a.cloud:

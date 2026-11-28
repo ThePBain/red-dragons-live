@@ -6,7 +6,10 @@ name: Season update
 on:
   schedule:
     - cron: "38 11 * * *"   # 6:38 AM Eastern (standard time)
-    - cron: "0 23 * * *"    # 6:00 PM
+    - cron: "45 18 * * *"   # 1:45 PM  (game-day nudges: ~1 h before 3-4 PM puck drops)
+    - cron: "45 19 * * *"   # 2:45 PM
+    - cron: "15 22 * * *"   # 5:15 PM  (~1 h before 6:30-7 PM puck drops)
+    - cron: "15 23 * * *"   # 6:15 PM
     - cron: "45 4 * * *"    # 11:45 PM
   workflow_dispatch:
 concurrency:
