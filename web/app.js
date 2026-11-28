@@ -75,12 +75,13 @@ function render() {
     <section class="panel" id="live"></section>
     <section class="panel" id="player"></section>
     <section class="panel" id="sched"></section>
+    <section class="panel" id="race"></section>
     <section class="panel" id="team"></section>
     <section class="panel" id="scorecard"></section>
     <section class="panel" id="ratings"></section>
     <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
     <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
-  renderLive(); renderPlayer(); renderSchedule(); renderTeam(); renderScorecard(); renderRatings();
+  renderLive(); renderPlayer(); renderSchedule(); renderRace(); renderTeam(); renderScorecard(); renderRatings();
 }
 
 // ---------- replay a finished game as if live ----------
@@ -373,6 +374,20 @@ function renderSchedule() {
   el.innerHTML = `<h2>Schedule</h2>
     <div class="games">${up.map(row).join("") || `<p class="empty">No games left on the schedule.</p>`}</div>
     ${done.length ? `<h2>Results</h2><div class="games">${done.map(row).join("")}</div>` : ""}`;
+}
+
+// ---------- conference race ----------
+function renderRace() {
+  const el = $("#race"), R = S.standings;
+  if (!R) { el.remove(); return; }
+  const rec = (r) => r.map((x) => (Number.isInteger(x) ? x : x.toFixed(0))).join("-");
+  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  el.innerHTML = `<div class="between"><h2>SUNYAC race</h2><span class="meta">${R.games_left} conference games left</span></div>
+    <div class="tbl"><table class="tight"><thead><tr><th>Team</th><th>Now</th><th>Proj.</th><th>1st</th><th>Top 2</th><th>Top 4</th></tr></thead><tbody>
+    ${R.table.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${esc(r.team)}</td><td>${rec(r.now)}</td><td>${rec(r.proj)}</td>
+      <td>${p(r.first)}</td><td>${p(r.top2)}</td><td>${p(r.top4)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note">Conference games only, the rest of the season played out ${R.sims.toLocaleString()} times with the team ratings. Assumes 2 points for a win and 1 for a tie, with ties in the table broken by wins; the real tiebreakers and playoff format may differ.</p>`;
 }
 
 // ---------- scouting and team stats ----------

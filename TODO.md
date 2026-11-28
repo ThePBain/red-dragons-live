@@ -18,7 +18,7 @@ Worked through one at a time, in this order. Check off as each lands.
 6. [x] **Sharper odds**: fit power play, shot-update, empty-net effects on ~160 games; add score
    effects, recent momentum, and the goalie in net; check calibration.
 7. [x] **Model scorecard** on the site: grade each game's odds afterwards.
-8. [ ] **Standings and playoff odds**: simulate the rest of the season (SUNYAC, NCAA).
+8. [x] **Standings and playoff odds**: simulate the rest of the season (SUNYAC, NCAA).
 9. [x] **Kate alerts**: when she scores, assists or takes a penalty; postgame recap with her line.
 10. [x] **Opponent scouting + team stats**: their top scorers, PP%, goalie, form; Cortland's
     PP/PK, shots by period, faceoffs, record by score state.
