@@ -111,10 +111,18 @@ def push():
         return
     if git("status", "--porcelain").stdout.strip():
         git("commit", "-m", f"Update {datetime.date.today().isoformat()}")
-    r = git("push", "-q", "origin", "HEAD")
-    if r.returncode != 0:
-        raise RuntimeError(f"push failed (offline?): {r.stderr.strip()[:300]}")   # the watcher retries
-    log("published")
+    for attempt in range(3):
+        r = git("push", "-q", "origin", "HEAD")
+        if r.returncode == 0:
+            log("published")
+            return
+        # someone else (the Mac or the cloud job) published first: the site is fully generated,
+        # so put this build on top of theirs and push again
+        if git("fetch", "-q", "origin").returncode != 0:
+            break
+        git("reset", "-q", "--soft", "origin/main")
+        git("commit", "-q", "-m", f"Update {datetime.date.today().isoformat()}")
+    raise RuntimeError(f"push failed (offline?): {r.stderr.strip()[:300]}")   # the watcher retries
 
 
 def sync():
@@ -193,8 +201,8 @@ def _main():
         step("game-day marker", game_day_marker)
     if ok and not a.no_push:
         ok = step("publish", push)
-    if not a.quick and not a.no_push and not a.cloud:
-        step("backup", backup)
+    if not a.no_push and not a.cloud:
+        step("backup", backup)       # every Mac publish: the cloud job builds from these repos
     log("update done" if ok else "update done, but not published; will retry")
     return ok
 
