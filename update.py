@@ -54,6 +54,8 @@ def ratings():
     import ratings as R
     R.crawl(verbose=False)
     R.cmd_fit()
+    import pbp
+    pbp.main()          # full play-by-play for new games (team stats, scouting, model fitting)
 
 
 def video():

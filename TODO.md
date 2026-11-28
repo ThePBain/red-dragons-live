@@ -15,12 +15,12 @@ Worked through one at a time, in this order. Check off as each lands.
    of fetching on every publish.
 5. [x] **Season updates in the cloud**: box scores + ratings + publish on GitHub Actions, so the
    site stays current with the Mac off (Mac only for video and tagging).
-6. [ ] **Sharper odds**: fit power play, shot-update, empty-net effects on ~160 games; add score
+6. [x] **Sharper odds**: fit power play, shot-update, empty-net effects on ~160 games; add score
    effects, recent momentum, and the goalie in net; check calibration.
-7. [ ] **Model scorecard** on the site: grade each game's odds afterwards.
+7. [x] **Model scorecard** on the site: grade each game's odds afterwards.
 8. [ ] **Standings and playoff odds**: simulate the rest of the season (SUNYAC, NCAA).
-9. [ ] **Kate alerts**: when she scores, assists or takes a penalty; postgame recap with her line.
-10. [ ] **Opponent scouting + team stats**: their top scorers, PP%, goalie, form; Cortland's
+9. [x] **Kate alerts**: when she scores, assists or takes a penalty; postgame recap with her line.
+10. [x] **Opponent scouting + team stats**: their top scorers, PP%, goalie, form; Cortland's
     PP/PK, shots by period, faceoffs, record by score state.
 11. [ ] **Tag from iPad/phone**: the tagger on the site, saving tags without the Mac.
 12. [ ] **All-D3 live scoreboard**: the original bigger idea, from the crawler's 60+ schools.

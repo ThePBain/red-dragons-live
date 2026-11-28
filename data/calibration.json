@@ -1,0 +1,160 @@
+{
+ "games": 156,
+ "snapshots": 2184,
+ "outOfSample": {
+  "defaults": 0.38569653852183894,
+  "fitted": 0.3836158277291969
+ },
+ "all": {
+  "defaults": {
+   "logloss": 0.3856965385218376,
+   "brier": 0.211400556627508,
+   "n": 2184
+  },
+  "fitted": {
+   "logloss": 0.381293557395827,
+   "brier": 0.21083527796619686,
+   "n": 2184
+  },
+  "pregameOnly": {
+   "logloss": 0.3861693108334189,
+   "brier": 0.21119983662193817,
+   "n": 2184
+  }
+ },
+ "params": {
+  "pp": 2.2,
+  "sh": 0.3,
+  "pp2": 3.6,
+  "enFor": 2.5,
+  "enAgainst": 2,
+  "ot3v3": 1,
+  "shotPrior": 50,
+  "shotWeight": 0.6,
+  "otMinutes": 5,
+  "trail": 1,
+  "lead": 1.1,
+  "recentWindow": 600,
+  "recentPrior": 4,
+  "recentWeight": 0
+ },
+ "changed": {
+  "enFor": [
+   1.6,
+   2.5
+  ],
+  "enAgainst": [
+   4.5,
+   2
+  ],
+  "ot3v3": [
+   1.6,
+   1
+  ],
+  "shotPrior": [
+   18,
+   50
+  ],
+  "lead": [
+   1,
+   1.1
+  ]
+ },
+ "calibration": [
+  {
+   "range": "0-10%",
+   "n": 638,
+   "predicted": 0.018,
+   "actual": 0.005
+  },
+  {
+   "range": "10-20%",
+   "n": 188,
+   "predicted": 0.148,
+   "actual": 0.085
+  },
+  {
+   "range": "20-30%",
+   "n": 141,
+   "predicted": 0.24,
+   "actual": 0.191
+  },
+  {
+   "range": "30-40%",
+   "n": 103,
+   "predicted": 0.346,
+   "actual": 0.184
+  },
+  {
+   "range": "40-50%",
+   "n": 66,
+   "predicted": 0.455,
+   "actual": 0.455
+  },
+  {
+   "range": "50-60%",
+   "n": 72,
+   "predicted": 0.551,
+   "actual": 0.569
+  },
+  {
+   "range": "60-70%",
+   "n": 83,
+   "predicted": 0.655,
+   "actual": 0.542
+  },
+  {
+   "range": "70-80%",
+   "n": 114,
+   "predicted": 0.754,
+   "actual": 0.763
+  },
+  {
+   "range": "80-90%",
+   "n": 153,
+   "predicted": 0.855,
+   "actual": 0.882
+  },
+  {
+   "range": "90-100%",
+   "n": 626,
+   "predicted": 0.986,
+   "actual": 0.989
+  }
+ ],
+ "fitHalves": {
+  "A": {
+   "pp": 1.6,
+   "sh": 0.15,
+   "pp2": 3.6,
+   "enFor": 2.5,
+   "enAgainst": 2,
+   "ot3v3": 1,
+   "shotPrior": 50,
+   "shotWeight": 0,
+   "otMinutes": 5,
+   "trail": 1,
+   "lead": 1.1,
+   "recentWindow": 600,
+   "recentPrior": 4,
+   "recentWeight": 0
+  },
+  "B": {
+   "pp": 3.5,
+   "sh": 0.8,
+   "pp2": 3.6,
+   "enFor": 2.5,
+   "enAgainst": 2,
+   "ot3v3": 1.3,
+   "shotPrior": 50,
+   "shotWeight": 1.2,
+   "otMinutes": 5,
+   "trail": 1.1,
+   "lead": 1.1,
+   "recentWindow": 600,
+   "recentPrior": 4,
+   "recentWeight": 0
+  }
+ },
+ "updated": "2026-11-28"
+}

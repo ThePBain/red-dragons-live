@@ -153,7 +153,9 @@ def parse_box(page):
         gv, gh = sum(int(x or 0) for x in rows[1][1:-2]), sum(int(x or 0) for x in rows[2][1:-2])
 
     def shots_against(team):
-        tb = tables.get(f"{team} - Goalkeeping")
+        # captions can drop or reformat ranking marks ("#  Albertus Magnus"), so match on the canonical name
+        tb = tables.get(f"{team} - Goalkeeping") or next(
+            (t for cap, t in tables.items() if cap.endswith("- Goalkeeping") and canon(cap[:-len("- Goalkeeping")]) == canon(team)), None)
         if not tb:
             return None
         for r in re.findall(r"<tr.*?</tr>", tb, re.S):
@@ -220,9 +222,22 @@ def crawl(verbose=True, depth=2, max_sites=80):
                 new += 1
             else:
                 cache["skip"].append(key)
+    # games cached without shot totals (a parsing gap, since fixed): read them once more
+    fixed = 0
+    for key, g in cache["games"].items():
+        if (g.get("sh") is None or g.get("sa") is None) and not g.get("shots_retried"):
+            try:
+                g2 = parse_box(get("https://" + key))
+                time.sleep(0.8)
+            except Exception:
+                g2 = None
+            if g2 and g2.get("sh") is not None and g2.get("sa") is not None:
+                g.update(sh=g2["sh"], sa=g2["sa"])
+                fixed += 1
+            g["shots_retried"] = True
     json.dump(cache, open(CACHE + ".tmp", "w"), indent=1)
     os.replace(CACHE + ".tmp", CACHE)
-    print(f"{new} new box scores, {len(cache['games'])} cached")
+    print(f"{new} new box scores, {len(cache['games'])} cached" + (f", shots filled in for {fixed}" if fixed else ""))
     return cache
 
 
@@ -240,7 +255,10 @@ def unique_games(cache):
 
 # ---------------------------------------------------------------- the model
 
-def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200):
+FEW_GAMES = 0   # extra pull toward average for teams with few games: prior x (1 + FEW_GAMES / games played)
+
+
+def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None):
     """Penalized Poisson ratings. Returns (base, home, attack{}, defence{})."""
     teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
     att = {t: 0.0 for t in teams}
@@ -254,6 +272,8 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200):
     if not obs:
         return 0.0, 0.0, att, dfn
     base = math.log(max(0.1, sum(o[3] for o in obs) / len(obs)))
+    few = FEW_GAMES if few is None else few
+    gp = {t: sum(1 for o in obs if o[0] == t) for t in teams}
     home = 0.0
     lam_pen = 1 / prior_sd ** 2
 
@@ -271,14 +291,16 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200):
         for t in teams:
             idx = [i for i, o in enumerate(obs) if o[0] == t]
             r = [rate(obs[i]) for i in idx]
-            g = sum(obs[i][3] - x for i, x in zip(idx, r)) - lam_pen * att[t]
-            h = sum(r) + lam_pen
+            lp = lam_pen * (1 + few / max(1, gp[t]))
+            g = sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * att[t]
+            h = sum(r) + lp
             att[t] += g / h
         for t in teams:
             idx = [i for i, o in enumerate(obs) if o[1] == t]
             r = [rate(obs[i]) for i in idx]
-            g = -sum(obs[i][3] - x for i, x in zip(idx, r)) - lam_pen * dfn[t]
-            h = sum(r) + lam_pen
+            lp = lam_pen * (1 + few / max(1, gp[t]))
+            g = -sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * dfn[t]
+            h = sum(r) + lp
             dfn[t] += g / h
         # keep attack/defence centred (identifiability)
         ma, md = sum(att.values()) / len(att), sum(dfn.values()) / len(dfn)
@@ -322,7 +344,7 @@ def outcome_probs(lh, la):
     return w, t, l
 
 
-def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0)):
+def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35):
     """Predict each game from only the games before it. Log loss per weight (lower is better)."""
     dates = sorted({g["date"] for g in games})
     results = {w: [] for w in weights}
@@ -332,7 +354,7 @@ def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0)):
         today = [g for g in games if g["date"] == d]
         if len(past) < 20:
             continue
-        gm, sm = fit(past, ("gh", "ga"), iters=60), fit(past, ("sh", "sa"), iters=60)
+        gm, sm = fit(past, ("gh", "ga"), prior_sd, iters=60), fit(past, ("sh", "sa"), prior_sd, iters=60)
         tot_g = sum(g["gh"] + g["ga"] for g in past)
         tot_s = sum((g["sh"] or 0) + (g["sa"] or 0) for g in past if g["sh"] and g["sa"]) or 1
         pct = tot_g / tot_s if tot_s > 1 else 0.09
@@ -353,12 +375,27 @@ def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0)):
             "by_weight": {str(w): sum(v) / max(1, len(v)) for w, v in results.items()}}
 
 
+PRIOR_SDS = (0.7, 1.0, 1.4, 2.0, 2.8)
+FEW_GAMES_TRIES = (0, 2, 4)
+
+
 def cmd_fit():
     cache = json.load(open(CACHE))
     games = unique_games(cache)
-    bt = backtest(games)
+    # pick how hard to pull teams toward average (prior_sd) and the goals/shots mix by which
+    # predicted unseen games best (each game predicted from earlier games only)
+    global FEW_GAMES
+    trials = {}
+    for few in FEW_GAMES_TRIES:
+        FEW_GAMES = few
+        for sd_ in PRIOR_SDS:
+            trials[(sd_, few)] = backtest(games, prior_sd=sd_)
+    (sd, few), bt = min(trials.items(), key=lambda kv: min(kv[1]["by_weight"].values()))
+    FEW_GAMES = few
     w = float(min(bt["by_weight"], key=bt["by_weight"].get)) if bt["games"] >= 15 else 0.5
-    gm, sm = fit(games, ("gh", "ga")), fit(games, ("sh", "sa"))
+    bt["prior_sd"], bt["few_games"] = sd, few
+    bt["by_prior_sd"] = {f"{k[0]}/{k[1]}": round(min(v["by_weight"].values()), 4) for k, v in trials.items()}
+    gm, sm = fit(games, ("gh", "ga"), sd), fit(games, ("sh", "sa"), sd)
     tot_g = sum(g["gh"] + g["ga"] for g in games)
     tot_s = sum(g["sh"] + g["sa"] for g in games if g["sh"] and g["sa"])
     pct = tot_g / tot_s if tot_s else 0.09
@@ -371,6 +408,7 @@ def cmd_fit():
             r[3] += gf
             r[4] += ga
     out = {"updated": date.today().isoformat(), "games": len(games), "teams": {}, "shooting_pct": round(pct, 4),
+           "prior_sd": sd, "few_games": few,
            "blend_goal_weight": w, "home_goal_factor": round(math.exp(gm[1]), 3), "backtest": bt}
     for t in teams:
         # neutral-ice goals for/against per 60 vs an average opponent
@@ -383,12 +421,33 @@ def cmd_fit():
     out["model"] = {"goals": [gm[0], gm[1], gm[2], gm[3]], "shots": [sm[0], sm[1], sm[2], sm[3]]}
     json.dump(out, open(OUT, "w"), indent=1)
     print(f"{len(games)} games, {len(teams)} teams; shooting {pct:.1%}; home goals x{math.exp(gm[1]):.2f}; "
-          f"goal/shot blend {w}")
+          f"goal/shot blend {w}; prior sd {sd}, few-games pull {few}")
     print(f"backtest ({bt['games']} games, log loss, lower is better): no ratings {bt['no_ratings']:.3f}; " +
           ", ".join(f"w={k} {v:.3f}" for k, v in bt["by_weight"].items()))
     for t, r in sorted(out["teams"].items(), key=lambda kv: kv[1]["gf60"] - kv[1]["ga60"], reverse=True)[:25]:
         print(f"  {t:18s} {r['record']:>7s}  GF/60 {r['gf60']:.2f}  GA/60 {r['ga60']:.2f}  ({r['gp']} gp)")
     return out
+
+
+def model_before(date_iso, games=None):
+    """Ratings fitted only on games before `date_iso` (what the model knew that morning), in the
+    same shape as ratings.json's model fields. Uses the chosen prior settings in ratings.json."""
+    R_ = json.load(open(OUT))
+    games = games or unique_games(json.load(open(CACHE)))
+    past = [g for g in games if g["date"] < date_iso]
+    if len(past) < 10:
+        return None
+    global FEW_GAMES
+    saved, FEW_GAMES = FEW_GAMES, R_.get("few_games", 0)
+    try:
+        sd = R_.get("prior_sd", 0.35)
+        gm, sm = fit(past, ("gh", "ga"), sd), fit(past, ("sh", "sa"), sd)
+    finally:
+        FEW_GAMES = saved
+    tot_g = sum(g["gh"] + g["ga"] for g in past)
+    tot_s = sum(g["sh"] + g["sa"] for g in past if g["sh"] and g["sa"])
+    return {"model": {"goals": list(gm), "shots": list(sm)}, "blend_goal_weight": R_["blend_goal_weight"],
+            "shooting_pct": tot_g / tot_s if tot_s else R_["shooting_pct"], "games_before": len(past)}
 
 
 def matchup(team, opp, home, ratings=None):

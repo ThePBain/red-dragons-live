@@ -33,6 +33,7 @@ const num = (v) => Number(String(v ?? 0).replace("+", "")) || 0;
 const signed = (n) => (n > 0 ? "+" + n : String(n));
 const startState = (g) => ({ period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!g.playoff });
 const pregame = (g) => O.prob(g.pre, startState(g));
+const pregameThen = (g) => O.prob(g.preThen || g.pre, startState(g));   // what the model said before the game
 const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f.us}–${f.them}${f.ot ? " OT" : ""}`;
 const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
 
@@ -74,10 +75,12 @@ function render() {
     <section class="panel" id="live"></section>
     <section class="panel" id="player"></section>
     <section class="panel" id="sched"></section>
+    <section class="panel" id="team"></section>
+    <section class="panel" id="scorecard"></section>
     <section class="panel" id="ratings"></section>
     <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
     <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
-  renderLive(); renderPlayer(); renderSchedule(); renderRatings();
+  renderLive(); renderPlayer(); renderSchedule(); renderTeam(); renderScorecard(); renderRatings();
 }
 
 // ---------- replay a finished game as if live ----------
@@ -208,7 +211,8 @@ function renderPregame(el, g, isToday) {
       <div class="stat"><b>${Math.round(g.pre.usShots)}–${Math.round(g.pre.themShots)}</b><small>expected shots</small></div>
       <div class="stat"><b>${rr ? esc(rr.record) : "–"}</b><small>${esc(opp)} record</small></div>
     </div>
-    <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>`;
+    <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>
+    ${scoutingBlock(g)}`;
 }
 
 function renderFinalCard(el, g) {
@@ -353,7 +357,7 @@ function renderSchedule() {
   const up = S.games.filter((g) => !g.final), done = S.games.filter((g) => g.final).reverse();
   const row = (g) => {
     if (g.final) {
-      const pw = pregame(g)[0];
+      const pw = pregameThen(g)[0];
       return `<a class="game" href="#g-${g.date}"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
         <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)} · ${g.final.source}</small></span>
         <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay →</small></span></a>`;
@@ -369,6 +373,83 @@ function renderSchedule() {
   el.innerHTML = `<h2>Schedule</h2>
     <div class="games">${up.map(row).join("") || `<p class="empty">No games left on the schedule.</p>`}</div>
     ${done.length ? `<h2>Results</h2><div class="games">${done.map(row).join("")}</div>` : ""}`;
+}
+
+// ---------- scouting and team stats ----------
+const pctOr = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
+const formChips = (last) => last.map((x) => `<span class="pill" title="${esc(dateTxt(x.date, { month: "short", day: "numeric" }))} ${x.home ? "vs" : "at"} ${esc(x.opp)}" style="${x.gf > x.ga ? "background:var(--good);color:var(--panel)" : x.gf < x.ga ? "background:var(--cor-soft);color:var(--cor)" : ""}">${x.gf > x.ga ? "W" : x.gf < x.ga ? "L" : "T"} ${x.gf}-${x.ga}</span>`).join(" ");
+
+function scoutingBlock(g) {
+  const t = S.scouting && S.scouting[g.team];
+  if (!t) return "";
+  return `<details><summary>Scouting ${esc(g.opponent)}</summary>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <div class="row">${formChips(t.last5)}</div>
+      <div class="stats3">
+        <div class="stat"><b>${t.gf.toFixed(1)}–${t.ga.toFixed(1)}</b><small>goals for–against / game</small></div>
+        <div class="stat"><b>${Math.round(t.sf)}–${Math.round(t.sa)}</b><small>shots for–against / game</small></div>
+        <div class="stat"><b>${pctOr(t.pp.pct)} · ${pctOr(t.pk.pct)}</b><small>power play · penalty kill</small></div>
+      </div>
+      <div class="tbl"><table><thead><tr><th>Top scorers</th><th>G</th><th>A</th><th>SOG</th></tr></thead><tbody>
+        ${t.top.slice(0, 4).map((p) => `<tr><td>#${esc(p.num)} ${esc(p.name)}</td><td>${p.g}</td><td>${p.a}</td><td>${p.sog}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${t.goalies.length ? `<p class="meta">Goalies: ${t.goalies.map((k) => `<b>#${esc(k.num)} ${esc(k.name)}</b> ${k.sv != null ? k.sv.toFixed(3) : "–"} in ${k.gp} gp`).join(" · ")}</p>` : ""}
+      <p class="note">From ${t.gp} box score${t.gp > 1 ? "s" : ""} of their season.</p>
+    </div></details>`;
+}
+
+function renderTeam() {
+  const el = $("#team");
+  const t = S.teamStats;
+  if (!el || !t) { if (el) el.remove(); return; }
+  const sp = t.shots_by_period || {};
+  el.innerHTML = `<div class="between"><h2>Cortland team stats</h2><span class="meta">${t.gp} games</span></div>
+    <div class="row">${formChips(t.last5)}</div>
+    <div class="stats3">
+      <div class="stat"><b>${t.gf.toFixed(1)}–${t.ga.toFixed(1)}</b><small>goals for–against / game</small></div>
+      <div class="stat"><b>${Math.round(t.sf)}–${Math.round(t.sa)}</b><small>shots for–against / game</small></div>
+      <div class="stat"><b>${pctOr(t.faceoffs.pct)}</b><small>faceoffs won</small></div>
+      <div class="stat"><b>${pctOr(t.pp.pct)}</b><small>power play (${t.pp.goals} of ${t.pp.opp})</small></div>
+      <div class="stat"><b>${pctOr(t.pk.pct)}</b><small>penalty kill (${t.pk.opp - t.pk.against} of ${t.pk.opp})</small></div>
+      <div class="stat"><b>${["1", "2", "3"].map((k) => sp[k] ?? "–").join(" · ")}</b><small>shots on goal by period</small></div>
+    </div>
+    <div class="tbl"><table><thead><tr><th>When…</th><th>Record</th></tr></thead><tbody>
+      <tr><td>Cortland scores first</td><td>${t.scoring_first.for}</td></tr>
+      <tr><td>Opponent scores first</td><td>${t.scoring_first.against}</td></tr>
+      <tr><td>Leading after two</td><td>${t.after_two.lead}</td></tr>
+      <tr><td>Tied after two</td><td>${t.after_two.tied}</td></tr>
+      <tr><td>Trailing after two</td><td>${t.after_two.trail}</td></tr>
+    </tbody></table></div>`;
+}
+
+// ---------- scorecard: how the opening odds have held up ----------
+function renderScorecard() {
+  const el = $("#scorecard");
+  const done = S.games.filter((g) => g.final && g.preThen);
+  if (!done.length) { el.innerHTML = `<h2>How the odds have done</h2><p class="empty">Graded after each game.</p>`; return; }
+  let brier = 0, coin = 0, ll = 0, favWins = 0, favGames = 0;
+  const rows = done.map((g) => {
+    const p = pregameThen(g), f = g.final;
+    const res = f.us > f.them ? 0 : f.us < f.them ? 2 : 1;
+    brier += p.reduce((s, q, i) => s + (q - (i === res ? 1 : 0)) ** 2, 0);
+    coin += [1 / 3, 1 / 3, 1 / 3].reduce((s, q, i) => s + (q - (i === res ? 1 : 0)) ** 2, 0);
+    ll -= Math.log(Math.max(1e-6, p[res]));
+    const fav = p[0] >= p[2] ? 0 : 2;
+    if (Math.max(p[0], p[2]) >= 0.55) { favGames++; if (res === fav) favWins++; }
+    const called = res === fav;
+    return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+      <span class="o">${vs(g)} ${esc(g.opponent)}<small>said Cortland ${pct(p[0])} · ${esc(g.preThenSource || "")}</small></span>
+      <span class="r ${resCls(f)}">${resultTxt(f)}<small>${called ? "called it" : "upset"}</small></span></div>`;
+  });
+  const n = done.length;
+  el.innerHTML = `<div class="between"><h2>How the odds have done</h2><span class="meta">${n} game${n > 1 ? "s" : ""}</span></div>
+    <div class="stats3">
+      <div class="stat"><b>${favWins}/${favGames}</b><small>favourites (55%+) that won</small></div>
+      <div class="stat"><b>${(brier / n).toFixed(3)}</b><small>Brier score (coin flip ${(coin / n).toFixed(3)}; lower is better)</small></div>
+      <div class="stat"><b>${(ll / n).toFixed(2)}</b><small>log loss (coin flip ${Math.log(3).toFixed(2)})</small></div>
+    </div>
+    <div class="games">${rows.reverse().join("")}</div>
+    <p class="note">Each game is graded on the opening odds the model had before it was played: the odds actually published, or, for games before the site existed, rebuilt from only the games played before that date.</p>`;
 }
 
 // ---------- ratings ----------
@@ -387,7 +468,7 @@ function renderRatings() {
 
 function modelNote() {
   const R = S.ratings;
-  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), pulled goalies, and 3-on-3 overtime. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
+  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), a team leading in the 3rd (×1.1) and pulled goalies (×2.5 for the attacking team, ×2 against). Those in-game settings were fitted to ${S.calibration ? S.calibration.games : "150+"} D3 women's games, keeping only changes that predicted better on both halves of the games. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
 }
 
 // ---------- one game ----------

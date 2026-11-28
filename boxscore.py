@@ -69,8 +69,21 @@ def parse(page, date=None):
 
     # rosters: number <-> name for both teams, from the individual stats tables
     rosters, lines = {}, {}
+    def canon_name(x):
+        import ratings
+        return ratings.canon(x)
+
+    def team_table(team, suffix_re):
+        """A team's table by caption; captions sometimes name the team differently from the
+        page heading ("Wesleyan University" vs "Wesleyan"), so fall back to normalized names."""
+        hit = next((rows for cap, rows in T if re.fullmatch(re.escape(team) + suffix_re, cap)), None)
+        if hit is None:
+            hit = next((rows for cap, rows in T if (m := re.fullmatch(r"(.+?)" + suffix_re, cap))
+                        and canon_name(m.group(1)) == canon_name(team)), [])
+        return hit
+
     for side, team in (("VisitingTeam", visitor), ("HomeTeam", home)):
-        rows = next((rows for cap, rows in T if re.fullmatch(re.escape(team) + r" \d+", cap)), [])
+        rows = team_table(team, r" \d+")
         rosters[side], lines[side] = {}, []
         for c in rows[2:]:
             if len(c) < 8 or not c[1].isdigit():
@@ -222,7 +235,7 @@ def parse(page, date=None):
 
     goalie_names, goalie_rows = {}, {}
     for side, team in (("VisitingTeam", visitor), ("HomeTeam", home)):
-        rows = next((rows for cap, rows in T if cap == f"{team} - Goalkeeping"), [])
+        rows = team_table(team, r" - Goalkeeping")
         goalie_rows[side] = []
         for c in rows[1:]:
             if not c[0].isdigit():

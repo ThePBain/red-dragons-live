@@ -218,6 +218,11 @@ def build(out_dir):
     os.makedirs(os.path.join(out_dir, "data", "games"), exist_ok=True)
     sched = schedule()
     sheets = feeds.all_sheets()
+    all_games = ratings.unique_games(load(ratings.CACHE, {"games": {}}))
+    # prediction log: the opening odds each game had on the last publish before it started
+    pred_path = os.path.join(HERE, "data", "predictions.json")
+    predictions = load(pred_path, {})
+    now_iso = datetime.now().astimezone().isoformat()
     season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": "Cortland", "season": ratings.SEASON,
               "ratings": {k: R[k] for k in ("updated", "games", "shooting_pct", "blend_goal_weight", "home_goal_factor", "backtest")}
               | {"teams": R["teams"]},
@@ -229,10 +234,23 @@ def build(out_dir):
         rec = dict(g)
         rec["pre"] = pre_rates(R, g["team"], g["venue"]) if g["team"] in R["teams"] or True else None
         rec["oppRating"] = R["teams"].get(g["team"])
+        if not g["playoff"] or g["team"] in R["teams"]:
+            if g["start"] > now_iso and g["date"] >= datetime.now().date().isoformat():
+                predictions[g["id"]] = {"pre": rec["pre"], "at": now_iso[:16], "opponent": g["opponent"]}
         rec["tbd"] = g["team"] not in R["teams"] and g["playoff"]   # playoff slot, opponent not known yet
         path = sheets.get(g["date"])
         feed = load(path) if path else None
         if feed and (feed["Game"]["HomeTeam"]["Score"] or feed["Game"]["VisitingTeam"]["Score"] or feed["Game"].get("IsComplete")):
+            # scorecard: what the model would have said that morning (ratings from earlier games only),
+            # or the odds actually published before the game once we have them
+            logged = predictions.get(g["id"])
+            if logged:
+                rec["preThen"], rec["preThenSource"] = logged["pre"], "published before the game"
+            else:
+                before = ratings.model_before(g["date"], all_games)
+                if before:
+                    rec["preThen"] = pre_rates(before, g["team"], g["venue"])
+                    rec["preThenSource"] = f"rebuilt from the {before['games_before']} games before it"
             side = us_side(feed)
             other = "VisitingTeam" if side == "HomeTeam" else "HomeTeam"
             name = os.path.basename(path)
@@ -265,7 +283,18 @@ def build(out_dir):
                 rec["video"] = {"broadcast": bid}
         season["games"].append(rec)
     season["players"] = totals
+    with open(pred_path, "w") as f:
+        json.dump(predictions, f, indent=1, sort_keys=True)
     season["est_toi"] = estimate_toi(sheets, set(totals))
+    cal = load(os.path.join(HERE, "data", "calibration.json"))
+    if cal:
+        season["calibration"] = {k: cal[k] for k in ("games", "snapshots", "outOfSample", "calibration", "updated")}
+    # team stats and scouting cards from every converted box score
+    import scouting
+    pbp = scouting.load_feeds()
+    season["teamStats"] = scouting.team_stats("Cortland", pbp)
+    upcoming = {g["team"] for g in season["games"] if not g.get("final") and not g.get("tbd")}
+    season["scouting"] = {t: st for t in sorted(upcoming) if (st := scouting.team_stats(t, pbp))}
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
     old = load(os.path.join(out_dir, "data", "season.json"), {})
     if old and {k: v for k, v in old.items() if k != "updated"} == \
