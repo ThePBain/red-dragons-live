@@ -1,0 +1,275 @@
+"""Replays real feeds from samples/ through the alert logic.  Run: python3 test_tracker.py"""
+
+import copy
+import json
+import os
+import unittest
+
+import tracker
+
+SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
+
+
+def sample(name):
+    with open(os.path.join(SAMPLES, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def replay(feed, team="cortland", join_at=0, linger=True):
+    """Alert titles a live run would have produced, polling once per play."""
+    gs, t, out = {}, 1_000_000.0, []
+    snaps = list(tracker.snapshots(feed))
+    for k, snap in enumerate(snaps):
+        if k < join_at:
+            continue
+        t += tracker.LIGHT_POLL
+        tracker.note_activity(gs, snap, t)
+        out += [a["title"] for a in tracker.process(snap, gs, team, t)]
+    while linger and not gs.get("final") and t < 1_000_000 + 10_000 * 60:
+        t += tracker.LIGHT_POLL
+        tracker.note_activity(gs, snaps[-1], t)
+        out += [a["title"] for a in tracker.process(snaps[-1], gs, team, t)]
+    return out
+
+
+class Replays(unittest.TestCase):
+    def test_home_win(self):
+        self.assertEqual(replay(sample("cortland-potsdam-2026-02-25.json")), [
+            "Potsdam goal: Cortland 0, Potsdam 1",
+            "Cortland goal! Cortland 1, Potsdam 1",
+            "End of 1st: Cortland 1, Potsdam 1",
+            "Cortland goal! Cortland 2, Potsdam 1",
+            "Cortland goal! Cortland 3, Potsdam 1",
+            "End of 2nd: Cortland 3, Potsdam 1",
+            "Cortland goal! Cortland 4, Potsdam 1",
+            "FINAL: Cortland 4, Potsdam 1",
+        ])
+
+    def test_road_game_from_cortland_side(self):
+        titles = replay(sample("cortland-at-oswego-2026-02-28.json"))
+        self.assertEqual(titles[0], "Cortland goal! Cortland 1, Oswego State 0")
+        self.assertEqual(titles[-1], "FINAL: Cortland 2, Oswego State 1")
+
+    def test_overtime_goal_ends_game(self):
+        titles = replay(sample("nazareth-wilkes-ot-2026-03-21.json"), team="nazareth")
+        self.assertEqual(titles[-2:], ["Nazareth goal! Nazareth 2, Wilkes 1", "FINAL: Nazareth 2, Wilkes 1"])
+
+    def test_shootout_is_a_tie_with_a_winner(self):
+        feed = sample("canton-buffstate-shootout-2026-02-21.json")
+        gs, t = {}, 0.0
+        alerts = []
+        for snap in tracker.snapshots(feed):
+            t += 20
+            tracker.note_activity(gs, snap, t)
+            alerts += tracker.process(snap, gs, "canton", t)
+        final = alerts[-1]
+        self.assertEqual(final["title"], "FINAL: Canton 3, Buffalo State 3")
+        self.assertIn("Buffalo State won the shootout 3-2", final["message"])
+        # shootout attempts are logged as Goal plays but must not count as goals
+        self.assertEqual(sum("goal" in a["title"] for a in alerts), 6)
+
+    def test_joining_late_does_not_replay_old_goals(self):
+        titles = replay(sample("cortland-potsdam-2026-02-25.json"), join_at=80)
+        self.assertEqual(titles[0], "Live: Cortland 3, Potsdam 1")
+        self.assertEqual(titles[1:], ["End of 2nd: Cortland 3, Potsdam 1",
+                                      "Cortland goal! Cortland 4, Potsdam 1",
+                                      "FINAL: Cortland 4, Potsdam 1"])
+
+    def test_feed_that_never_logs_the_end_still_finishes(self):
+        feed = sample("cortland-potsdam-2026-02-25.json")
+        last_end = max(i for i, p in enumerate(feed["Plays"]) if tracker.is_period_end(p["Narrative"]))
+        feed["Plays"] = feed["Plays"][:last_end]
+        titles = replay(feed)
+        self.assertEqual(titles[-1], "FINAL: Cortland 4, Potsdam 1")
+
+    def test_tie_after_short_overtime_without_shootout(self):
+        feed = sample("canton-buffstate-shootout-2026-02-21.json")
+        feed["Plays"] = [p for p in feed["Plays"] if not tracker.is_shootout(p) and int(p["Period"]) < 5]
+        titles = replay(feed, team="canton")
+        self.assertEqual(titles[-2:], ["End of OT: Canton 3, Buffalo State 3", "FINAL: Canton 3, Buffalo State 3"])
+
+    def _through_first_cortland_goal(self):
+        snaps = list(tracker.snapshots(sample("cortland-potsdam-2026-02-25.json")))
+        gs = {}
+        for k, snap in enumerate(snaps[:21]):  # through Aneborn's first goal (1-1)
+            tracker.note_activity(gs, snap, k * 20.0)
+            tracker.process(snap, gs, "cortland", k * 20.0)
+        reviewed = copy.deepcopy(snaps[21])
+        reviewed["Game"]["HomeTeam"]["Score"] = 0
+        return gs, snaps[21], reviewed
+
+    def test_goal_taken_off_the_board(self):
+        gs, _, reviewed = self._through_first_cortland_goal()
+        self.assertEqual(tracker.process(reviewed, gs, "cortland", 1000.0), [])
+        later = 1000.0 + tracker.CORRECTION_HOLD
+        titles = [a["title"] for a in tracker.process(reviewed, gs, "cortland", later)]
+        self.assertEqual(titles, ["Score correction: Cortland 0, Potsdam 1"])
+
+    def test_goal_deleted_and_reentered_sends_nothing(self):
+        # live at Holy Cross 2026-10-18: the scorer pulled a goal and re-entered it 20s later
+        gs, restored, reviewed = self._through_first_cortland_goal()
+        self.assertEqual(tracker.process(reviewed, gs, "cortland", 1000.0), [])
+        self.assertEqual(tracker.process(restored, gs, "cortland", 1020.0), [])
+        self.assertEqual(tracker.process(restored, gs, "cortland", 1200.0), [])
+
+    def test_single_assist_has_no_blank_name(self):
+        goals = tracker.goal_list(sample("cortland-at-oswego-2026-02-28.json")["Plays"])
+        self.assertEqual(goals[0]["assists"], ["Emma McLean"])
+
+
+class Archive(unittest.TestCase):
+    """follow_game saves each game's stat sheet, and keeps it current for a while after the final."""
+
+    def test_stat_sheet_saved_and_refreshed_after_final(self):
+        import tempfile
+        feed = sample("cortland-potsdam-2026-02-25.json")
+        snaps = list(tracker.snapshots(feed))
+        corrected = copy.deepcopy(feed)
+        corrected["Game"]["Notes"] = "assist fixed after the game"
+        pos = {"i": 0, "after_final": 0}
+
+        class Clock:  # fake time so the 60-minute post-game tail runs instantly
+            now = 1_000_000.0
+            def time(self): return Clock.now
+            def sleep(self, s): Clock.now += s
+
+        def fake_fetch(folder, sport, detail):
+            if pos["i"] >= len(snaps):           # game over: the scorer edits the sheet
+                pos["after_final"] += 1
+                return corrected
+            snap = snaps[pos["i"]]
+            if detail == "game":
+                pos["i"] += 1
+            return snap
+
+        class Quiet:
+            def deliver(self, alert): pass
+            def flush(self): pass
+
+        saved = dict(fetch_feed=tracker.fetch_feed, time=tracker.time, FEEDS_DIR=tracker.FEEDS_DIR, log=tracker.log,
+                     publish_site=tracker.publish_site)
+        published = []
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                tracker.fetch_feed, tracker.time, tracker.FEEDS_DIR = fake_fetch, Clock(), tmp
+                tracker.log = lambda msg: None
+                tracker.publish_site = lambda: published.append(True)   # never start the real update in tests
+                game = {"id": "t1", "date": "2026-02-25", "start": "2026-02-25T19:00:00-05:00", "tba": False,
+                        "venue": "home", "opponent": "Potsdam (SUNYAC First Round)"}
+                state = {}
+                done = tracker.follow_game({"sport": "whockey", "team_match": "cortland", "home_folder": "cortland"},
+                                           game, state, Quiet(), folder="cortland",
+                                           deadline=tracker.datetime(2100, 1, 1, tzinfo=tracker.TZ),
+                                           state_path=os.path.join(tmp, "state.json"))
+                self.assertTrue(done)
+                path = os.path.join(tmp, "2026-02-25-potsdam-sunyac-first-round.json")
+                self.assertTrue(os.path.exists(path))
+                with open(path, encoding="utf-8") as f:
+                    sheet = json.load(f)
+                self.assertEqual(sheet["Game"]["Notes"], "assist fixed after the game")  # post-final edit kept
+                self.assertEqual(len(sheet["Plays"]), len(feed["Plays"]))
+                self.assertGreaterEqual(pos["after_final"], tracker.ARCHIVE_TAIL // tracker.ARCHIVE_EVERY)
+                self.assertEqual(published, [True])                     # site update handed off once
+            finally:
+                for k, v in saved.items():
+                    setattr(tracker, k, v)
+
+
+class Enrich(unittest.TestCase):
+    """Alerts carry Red Dragons Live: win odds, the followed player's line, a tap-through."""
+
+    def test_goal_and_period_end_alerts(self):
+        feed = sample("cortland-potsdam-2026-02-25.json")
+        game = {"date": "2026-02-25", "opponent": "Potsdam"}
+        cfg = {"team_match": "cortland", "focus_player": "7"}
+        out = tracker.enrich([{"title": "Cortland goal! Cortland 1, Potsdam 1", "message": "Aneborn", "click": "https://stats"},
+                              {"title": "End of 3rd: Cortland 4, Potsdam 1", "message": "Shots"}], feed, game, cfg)
+        self.assertEqual(out[0]["click"], tracker.SITE_URL)
+        self.assertEqual(out[0]["actions"][0]["url"], "https://stats")
+        self.assertIn("#7 F. ANEBORN: 3G 0A", out[1]["message"])
+        if tracker.live_odds(feed, "2026-02-25") is not None:     # node + ~/rink-tracker present
+            self.assertIn("Win odds: Cortland", out[0]["message"])
+
+    def test_odds_failure_never_blocks_an_alert(self):
+        saved = tracker.live_odds
+        try:
+            tracker.live_odds = lambda *a: (_ for _ in ()).throw(RuntimeError("no node"))
+            out = tracker.enrich([{"title": "Cortland goal!", "message": "x"}], sample("cortland-potsdam-2026-02-25.json"),
+                                 {"date": "2026-02-25"}, {"team_match": "cortland"})
+            self.assertEqual(out[0]["message"], "x")
+        finally:
+            tracker.live_odds = saved
+
+
+class Cloud(unittest.TestCase):
+    """cmd_cloud: follow a game whose window is open; resume if the job (not the game) ran out."""
+
+    def run_cloud(self, start_in_min, final, max_minutes=340):
+        import tempfile, types
+        now = tracker.datetime.now(tracker.TZ)
+        game = {"id": "g1", "start": (now + tracker.timedelta(minutes=start_in_min)).isoformat(), "tba": False,
+                "date": now.date().isoformat(), "venue": "home", "opponent": "Potsdam"}
+        calls = []
+
+        def fake_follow(cfg, g, state, notifier, folder=None, deadline=None, state_path=None):
+            calls.append(deadline)
+            state["games"].setdefault(g["id"], {})["done"] = True
+            return final
+        saved = dict(load_schedule=tracker.load_schedule, follow_game=tracker.follow_game, STATE_PATH=tracker.STATE_PATH,
+                     log=tracker.log, time=tracker.time)
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                tracker.load_schedule = lambda cfg: [game]
+                tracker.follow_game = fake_follow
+                tracker.STATE_PATH = os.path.join(tmp, "state.json")
+                tracker.log = lambda m: None
+                tracker.time = types.SimpleNamespace(time=__import__("time").time, sleep=lambda s: None)
+                args = types.SimpleNamespace(dry_run=True, lookahead=25, max_minutes=max_minutes)
+                tracker.cmd_cloud({"ntfy_topic": "x"}, args)
+                return calls, tracker.load_json(tracker.STATE_PATH, {})
+            finally:
+                for k, v in saved.items():
+                    setattr(tracker, k, v)
+
+    def test_far_away_game_is_left_alone(self):
+        calls, _ = self.run_cloud(start_in_min=120, final=True)
+        self.assertEqual(calls, [])
+
+    def test_game_about_to_start_is_followed(self):
+        calls, state = self.run_cloud(start_in_min=30, final=True)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(state["games"]["g1"]["done"])
+
+    def test_job_cutoff_mid_game_is_resumed_next_run(self):
+        calls, state = self.run_cloud(start_in_min=-60, final=False, max_minutes=30)
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(state["games"]["g1"]["done"])
+
+
+class Parsing(unittest.TestCase):
+    def test_schedule_page(self):
+        with open(os.path.join(SAMPLES, "cortland-schedule-2026-27.html"), encoding="utf-8") as f:
+            games = tracker.parse_schedule(f.read())
+        self.assertEqual(len(games), 34)
+        first = games[0]
+        self.assertEqual((first["start"], first["venue"], first["opponent"]),
+                         ("2026-10-17T13:00:00-04:00", "away", "Nazareth (Exhibition)"))
+        alvernia = next(g for g in games if g["opponent"] == "Alvernia")
+        self.assertEqual((alvernia["start"], alvernia["venue"]), ("2026-10-30T15:00:00-04:00", "home"))
+        # the page's JSON-LD is out of order; these went wrong when matched by position
+        potsdam_away = next(g for g in games if g["opponent"] == "Potsdam" and g["venue"] == "away")
+        self.assertEqual(potsdam_away["start"], "2026-11-13T15:00:00-05:00")
+        mville = [g["start"] for g in games if g["opponent"] == "Manhattanville"]
+        self.assertEqual(mville, ["2027-01-08T19:00:00-05:00", "2027-01-09T14:00:00-05:00"])
+        self.assertEqual(len({g["start"] for g in games}), len(games))  # no two games share a start
+
+    def test_period_end_wording(self):
+        self.assertTrue(tracker.is_period_end("Period END."))
+        self.assertTrue(tracker.is_period_end("End of period."))
+        self.assertTrue(tracker.is_period_end("End of 1st overtime period."))
+        self.assertFalse(tracker.is_period_end("End of power play for POT."))
+        self.assertFalse(tracker.is_period_end("Start of 2nd period."))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
