@@ -8,6 +8,9 @@ const QS = new URLSearchParams(location.search);
 const FEED = (folder) => QS.get("feed") || `https://sidearmstats.com/${folder}/whockey/game.json?detail=full`;
 const TEAM = "cortland";
 const POLL_LIVE = 20000, POLL_IDLE = 60000;
+// ?demo=YYYY-MM-DD replays that finished game through the live tracker (DEMO_SPEED game seconds per second)
+const DEMO = QS.get("demo"), DEMO_SPEED = Number(QS.get("speed")) || 30;
+let demoGame = null;
 
 let S = null;                 // season.json
 let live = null;              // {game, feed, walk, fetchedAt, clockAt, clockWall, error}
@@ -43,7 +46,7 @@ async function boot() {
   }
   render();
   window.addEventListener("hashchange", render);
-  tickLive();
+  if (DEMO) startDemo(DEMO); else tickLive();
   setInterval(() => { if (live && live.walk && !location.hash.startsWith("#g-")) renderLive(); }, 1000);
 }
 
@@ -55,6 +58,7 @@ function record() {
 
 // The game the front page is about: today's, else the next one, else the last one.
 function focusGame() {
+  if (demoGame) return demoGame;
   const t = todayET();
   return S.games.find((g) => g.date === t && !g.tbd) || S.games.find((g) => !g.final && !g.tbd && g.date >= t) || [...S.games].reverse().find((g) => g.final);
 }
@@ -72,6 +76,35 @@ function render() {
     <section class="panel" id="ratings"></section>
     <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>`);
   renderLive(); renderPlayer(); renderSchedule(); renderRatings();
+}
+
+// ---------- replay a finished game as if live ----------
+async function startDemo(date) {
+  const g = S.games.find((x) => x.date === date && x.final);
+  if (!g) return;
+  const sheet = await (await fetch(g.final.sheet)).json();
+  const absX = (p) => (p.Period <= 3 ? (p.Period - 1) * 1200 + p.ClockSeconds : 3600 + (p.Period - 4) * 1200 + p.ClockSeconds);
+  const endX = Math.max(3600, ...sheet.Plays.map(absX));
+  demoGame = { ...g, final: undefined, demo: true };
+  const us = O.side(sheet, TEAM), them = us === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
+  const t0 = Date.now();
+  const step = () => {
+    const x = Math.min(endX, ((Date.now() - t0) / 1000) * DEMO_SPEED);
+    const plays = sheet.Plays.filter((p) => absX(p) <= x);
+    const score = { HomeTeam: 0, VisitingTeam: 0 };
+    for (const p of plays) if (p.Type === "Goal") score[(p.Player || {}).Team === them ? them : (p.Player || {}).Team === us ? us : us]++;
+    const period = x >= 3600 ? 4 : Math.min(3, Math.floor(x / 1200) + 1);
+    const done = x >= endX;
+    const feed = { ...sheet, Plays: plays, Game: { ...sheet.Game, HasStarted: true, IsComplete: done, Period: period,
+      ClockSeconds: period <= 3 ? x - (period - 1) * 1200 : x - 3600,
+      HomeTeam: { ...sheet.Game.HomeTeam, Score: score.HomeTeam }, VisitingTeam: { ...sheet.Game.VisitingTeam, Score: score.VisitingTeam } } };
+    const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+    if (done) w.state.final = true;
+    live = { game: demoGame, feed, walk: w, fetchedAt: Date.now(), clockWall: Date.now() };
+    if (!location.hash.startsWith("#g-")) { renderLive(); if (Math.floor(x) % 60 < DEMO_SPEED / 2) renderPlayer(); }
+    if (!done) setTimeout(step, 500);
+  };
+  step();
 }
 
 // ---------- live ----------
@@ -141,7 +174,7 @@ function renderLive() {
   };
   el.innerHTML = `
     <div class="between"><h2>${final ? "Final" : "Live"} · ${esc(dateTxt(g.date))}</h2>
-      <span class="pill ${final ? "" : "live"}">${final ? "Final" : "Live"}</span></div>
+      <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : "Live"}</span></div>
     ${scoreboard(g, st.us, st.them, clockTxt)}
     ${probsBlock(pw, pt, pl, opp, g.playoff)}
     ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
@@ -154,7 +187,8 @@ function renderLive() {
     ${st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-cor" : "c-opp"}">${st.pp.team === "us" ? "Cortland" : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : ""}
     ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
     <ul class="log">${eventLog(w, g, true)}</ul>
-    <p class="meta">From the official live stats · updated ${lastSeen}s ago${est > 5 && !final ? " · clock estimated between updates" : ""}</p>`;
+    ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
+      : `<p class="meta">From the official live stats · updated ${lastSeen}s ago${est > 5 && !final ? " · clock estimated between updates" : ""}</p>`}`;
   drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
 }
 
@@ -179,7 +213,8 @@ function renderFinalCard(el, g) {
   el.innerHTML = `
     <div class="between"><h2>Last game · ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
-    <a class="back" href="#g-${g.date}">Replay the odds and see everyone's stats →</a>`;
+    <div class="row"><a class="back" href="?demo=${g.date}">Watch it in the live tracker →</a>
+    <a class="back" href="#g-${g.date}">Odds chart and everyone's stats →</a></div>`;
 }
 
 function scoreboard(g, us, them, clock) {
@@ -363,7 +398,7 @@ async function renderGamePage(date) {
   $("#gamePanel").innerHTML = `
     <div class="between"><h2>${esc(dateTxt(g.date))} · ${g.venue === "home" ? "Home" : "Away"}</h2><span class="pill">${esc(g.final.source)}</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
-    <p class="meta">Opening odds: <b>Cortland ${pct1(pw)}</b> · the line below is the model replayed through the real play-by-play.</p>
+    <p class="meta">Opening odds: <b>Cortland ${pct1(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
     <canvas class="chart" id="gameChart" role="img" aria-label="Cortland win probability through the game"></canvas>
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
