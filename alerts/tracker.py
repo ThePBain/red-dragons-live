@@ -907,7 +907,9 @@ def enrich(alerts, feed, game, cfg):
         log(f"odds unavailable: {e}")
         odds = None
     me = cfg.get("focus_player", "10")
-    opp = game.get("opponent") or "Opponent"
+    g = feed.get("Game", {})
+    them = next((g[x].get("Name") for x in SIDES if cfg["team_match"] not in (g.get(x, {}).get("Name") or "").lower()), None)
+    opp = them or game.get("opponent") or "Opponent"          # the feed's own name for them
     out = []
     for a in alerts:
         a = dict(a)
