@@ -31,7 +31,7 @@ def _int(v):
         return 0
 
 
-def team_stats(team, feeds):
+def team_stats(team, feeds, skaters=False):
     games, scorers, goalies = [], {}, {}
     pp = {"opp": 0, "goals": 0}
     pk = {"opp": 0, "against": 0}
@@ -90,7 +90,7 @@ def team_stats(team, feeds):
         key = "lead" if at2[0] > at2[1] else "trail" if at2[0] < at2[1] else "tied"
         after2[key][res] += 1
         for r in feed["Stats"][us]["PlayerGroups"]["Skaters"]["Values"]:
-            s = scorers.setdefault(r["Name"], {"name": r["Name"], "num": r["Uni"], "gp": 0, "g": 0, "a": 0, "sog": 0})
+            s = scorers.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "g": 0, "a": 0, "sog": 0})
             s["gp"] += 1
             s["g"] += _int(r.get("Goals"))
             s["a"] += _int(r.get("Assists"))
@@ -101,7 +101,7 @@ def team_stats(team, feeds):
             sv, gax = _int(r.get("Saves")), _int(r.get("GoalsAllowed"))
             if sv + gax == 0:
                 continue
-            k = goalies.setdefault(r["Name"], {"name": r["Name"], "num": r["Uni"], "gp": 0, "saves": 0, "ga": 0})
+            k = goalies.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "saves": 0, "ga": 0})
             k["gp"] += 1
             k["saves"] += sv
             k["ga"] += gax
@@ -123,6 +123,8 @@ def team_stats(team, feeds):
         "pk": {"against": pk["against"], "opp": pk["opp"], "pct": round(1 - pk["against"] / pk["opp"], 3) if pk["opp"] else None},
         "last5": [{"date": x["date"], "opp": x["opp"], "gf": x["gf"], "ga": x["ga"], "home": x["home"]} for x in games[-5:]],
         "top": top, "goalies": gl,
+        **({"skaters": sorted(scorers.values(), key=lambda s: (-(s["g"] + s["a"]), -s["g"], -s["sog"], s["name"]))}
+           if skaters else {}),
         "shots_by_period": {str(k): round(v / n, 1) for k, v in sorted(shots_by_period.items()) if k <= 4},
         "faceoffs": {"won": fo[0], "lost": fo[1], "pct": round(fo[0] / sum(fo), 3) if sum(fo) else None},
         "scoring_first": {k: wlt(v) for k, v in first_goal.items()},

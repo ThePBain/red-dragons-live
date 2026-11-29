@@ -135,13 +135,56 @@ table.tight th{font-size:.62rem;letter-spacing:.03em}
 .back{align-self:flex-start;text-decoration:none;font-weight:600;color:var(--muted)}
 details summary{cursor:pointer;font-weight:600}
 @media (max-width:460px){.big span{font-size:3.4rem}.score{font-size:2.3rem}.tn{font-size:1.05rem}.smalls b{font-size:1.4rem}.smalls{gap:12px}}
+
+/* tabs along the bottom, like a phone app */
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);
+  padding:2px max(6px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+@supports (backdrop-filter:blur(8px)){nav.tabs{background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(12px)}}
+nav.tabs .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:680px;margin:0 auto}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;
+  font:600 .64rem var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-decoration:none;border-radius:10px}
+nav.tabs a svg{width:23px;height:23px}
+nav.tabs a.on{color:var(--cor)}
+nav.tabs a:active{background:var(--sunk)}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:50%;min-height:0}
+.iconbtn svg{width:20px;height:20px}
+.hdr-r{display:flex;align-items:flex-end;gap:12px}
+/* team names that open a team page */
+a.tl{color:inherit;text-decoration:underline dotted;text-decoration-color:var(--tie);text-underline-offset:3px}
+a.tl:hover{text-decoration-style:solid}
+a.more{font-size:.84rem;font-weight:600;color:var(--opp);text-decoration:none;align-self:flex-start}
+/* Today tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--sunk);border-radius:8px;padding:9px 10px;text-decoration:none;color:inherit;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tile b{font:700 1.35rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.tile small{font-size:.72rem;color:var(--muted);line-height:1.3}
+.tile:active{background:var(--line)}
+/* Teams tab */
+input.search{font:500 1rem var(--body);width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--sunk);color:var(--fg);min-height:44px}
+input.search:focus{outline:2px solid var(--opp);outline-offset:1px}
+h4.grp{margin:8px 0 0;font:600 .66rem var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tlist{display:flex;flex-direction:column}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit;min-height:48px}
+.tlist .trow:first-child{border-top:0}
+.trow b{font-weight:600}
+.trow small{display:block;font-size:.76rem;color:var(--muted)}
+.trow .r{font:700 1rem var(--display);text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.trow .r small{font:500 .64rem var(--body)}
+/* long lists: first rows, then "Show all" */
+.clip .x{display:none}
+.clip.open .x{display:grid}
+.clip.open tr.x{display:table-row}
+button.showall{align-self:flex-start;min-height:34px;padding:5px 12px;font-size:.82rem}
+@media (max-width:460px){.tiles b{font-size:1.15rem}}
 </style>
 </head>
 <body>
 <div class="wrap" id="app">
   <header class="top">
     <div><div class="eyebrow">Cortland women's hockey</div><h1>Red Dragons Live</h1></div>
-    <div class="rec" id="rec"></div>
+    <div class="hdr-r"><button class="iconbtn" id="findbtn" aria-label="Search teams and players"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <div class="rec" id="rec"></div></div>
   </header>
   <p class="empty" id="loading">Loading the season…</p>
 </div>

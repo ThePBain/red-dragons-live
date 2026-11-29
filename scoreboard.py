@@ -98,7 +98,7 @@ def build(day=None):
                 prev.update(folder=folder, link=link)
             continue
         out.append({"id": g.get("id"), "start": info.get("datetime_utc"), "time": info.get("time"),
-                    "home": home, "away": away, "site": site, "folder": folder, "link": link, "_key": key})
+                    "home": home, "away": away, "home_team": ratings.canon(home), "away_team": ratings.canon(away), "site": site, "folder": folder, "link": link, "_key": key})
     with open(os.path.join(netcache.DIR, "scoreboard-folders.json"), "w") as f:
         json.dump(known, f)
     for x in out:

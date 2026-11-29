@@ -22,12 +22,16 @@ OUT = os.path.join(HERE, "data", "pbp")
 def main():
     os.makedirs(OUT, exist_ok=True)
     cache = json.load(open(ratings.CACHE))
-    games = ratings.unique_games(cache)
-    by_key = {k: v for k, v in cache["games"].items()}
-    wanted = []
-    for g in games:   # unique games -> one URL each
-        key = next(k for k, v in by_key.items() if v is g or v == g)
-        wanted.append((key, g))
+    # one URL per game (the same game is cached from both schools' sites); same rule as ratings.unique_games
+    seen, wanted = set(), []
+    for key, g in sorted(cache["games"].items(), key=lambda kv: kv[1]["date"]):
+        names = g.get("names") or [g["home"], g["away"]]
+        home, away = ratings.canon(names[0]), ratings.canon(names[1])
+        k = (g["date"], frozenset((home, away)), frozenset((g["gh"], g["ga"])))
+        if k in seen or home == away:
+            continue
+        seen.add(k)
+        wanted.append((key, dict(g, home=home, away=away)))
     done = fail = 0
     for key, g in wanted:
         path = os.path.join(OUT, hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")

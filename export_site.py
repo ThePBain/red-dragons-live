@@ -311,6 +311,11 @@ def build(out_dir):
         season["ncaa"] = ncaa.build()
     except Exception as e:      # same for the NCAA projection
         print(f"  NCAA projection skipped: {e}", file=sys.stderr)
+    try:
+        import teams
+        teams.build(out_dir, ncaa_out=season.get("ncaa"), feeds=pbp)
+    except Exception as e:      # team pages too
+        print(f"  team pages skipped: {e}", file=sys.stderr)
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
     old = load(os.path.join(out_dir, "data", "season.json"), {})
     if old and {k: v for k, v in old.items() if k != "updated"} == \

@@ -81,5 +81,22 @@ class Bracket(unittest.TestCase):
             self.assertGreater(field[h], field[v])
 
 
+class TeamPages(unittest.TestCase):
+    def test_player_merging(self):
+        import teams
+        rows = [{"name": "C. JOHNSON", "num": "31", "gp": 5, "g": 1, "a": 0, "sog": 4},
+                {"name": ". CHRISTMAS JOHNSON", "num": "31", "gp": 1, "g": 0, "a": 1, "sog": 1},
+                {"name": "M. KADRLIK", "num": "3", "gp": 9, "g": 2, "a": 2, "sog": 31},     # sisters: same name,
+                {"name": "M. KADRLIK", "num": "18", "gp": 9, "g": 2, "a": 0, "sog": 10}]   # different numbers
+        out = {s["num"]: s for s in teams.merge_players(rows)}
+        self.assertEqual(out["31"]["name"], "C. JOHNSON")
+        self.assertEqual((out["31"]["gp"], out["31"]["g"], out["31"]["a"]), (6, 1, 1))
+        self.assertEqual((out["3"]["gp"], out["18"]["gp"]), (9, 9))
+
+    def test_slugs_are_unique(self):
+        import teams
+        self.assertEqual(len({teams.slug(t) for t in ncaa.TEAMS}), len(ncaa.TEAMS))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

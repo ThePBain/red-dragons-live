@@ -403,9 +403,9 @@ class Season:
         return (home if h > a else away), g
 
 
-def conference_table(conf, games):
+def conference_table(conf, games, rule=None):
     """Teams in standings order from finished conference games (dicts with gh/ga/ot/so)."""
-    rule = CONF_RULES[conf]
+    rule = rule or CONF_RULES[conf]
     members = CONFERENCES[conf]
     tally = {t: [0, 0, 0, 0, 0] for t in members}       # reg W, OT/SO W, OT/SO L, T, L
     h2h = {}
