@@ -26,6 +26,16 @@ sys.path.insert(0, paths.TRACKER)
 
 MEMBERS = ["Buffalo State", "Canton", "Cortland", "Morrisville", "Oswego", "Plattsburgh", "Potsdam", "William Smith"]
 SIMS = 10000
+# Assumed playoff format (stated on the site): top 6; 1 and 2 get byes; first round 3v6 and 4v5;
+# semifinals reseeded (1 plays the lowest seed left); higher seed hosts; overtime until a goal.
+PLAYOFF_TEAMS = 6
+
+
+def playoff_win(rates, home, away):
+    """P(home wins) in a playoff game: regulation Poisson, then sudden-death overtime."""
+    lh, la = rates(home, away)
+    w, t, l = ratings.outcome_probs(lh, la)
+    return w + t * lh / (lh + la)
 
 
 def remaining_games(sites):
@@ -89,6 +99,16 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
         p["date"] == g["date"] and {p["home"], p["away"]} == {g["home"], g["away"]} for p in played)]
     rates = [(ratings.blended(gm, sm, pct, w, g["home"], g["away"], 1.0), ratings.blended(gm, sm, pct, w, g["away"], g["home"], 0.0))
              for g in todo]
+    pair = lambda h, a: (ratings.blended(gm, sm, pct, w, h, a, 1.0), ratings.blended(gm, sm, pct, w, a, h, 0.0))
+    pw_cache = {}
+
+    def pwin(h, a):
+        if (h, a) not in pw_cache:
+            pw_cache[(h, a)] = playoff_win(pair, h, a)
+        return pw_cache[(h, a)]
+
+    reach = {t: {"playoffs": 0, "semis": 0, "final": 0, "champion": 0} for t in MEMBERS}
+    seed_count = {t: [0] * len(MEMBERS) for t in MEMBERS}
     finish = {t: [0] * len(MEMBERS) for t in MEMBERS}
     pts_sum = {t: 0.0 for t in MEMBERS}
     rec_sum = {t: [0.0, 0.0, 0.0] for t in MEMBERS}
@@ -110,6 +130,23 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
             else:
                 rec[g["home"]][2] += 1; rec[g["away"]][2] += 1
         order = sorted(MEMBERS, key=lambda t: (-(2 * rec[t][0] + rec[t][2]), -rec[t][0], rnd.random()))
+        # the playoffs, under the assumed format
+        seeds = order[:PLAYOFF_TEAMS]
+        for i, t in enumerate(order):
+            seed_count[t][i] += 1
+        for t in seeds:
+            reach[t]["playoffs"] += 1
+        play = lambda hi, lo: hi if rnd.random() < pwin(hi, lo) else lo     # higher seed hosts
+        r1 = [play(seeds[2], seeds[5]), play(seeds[3], seeds[4])]
+        left = sorted(r1, key=seeds.index)
+        semis = [(seeds[0], left[1]), (seeds[1], left[0])]                  # 1 plays the lowest seed left
+        for a, b in semis:
+            reach[a]["semis"] += 1
+            reach[b]["semis"] += 1
+        finalists = sorted([play(a, b) for a, b in semis], key=seeds.index)
+        for t in finalists:
+            reach[t]["final"] += 1
+        reach[play(finalists[0], finalists[1])]["champion"] += 1
         for i, t in enumerate(order):
             finish[t][i] += 1
             pts_sum[t] += 2 * rec[t][0] + rec[t][2]
@@ -124,7 +161,51 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
                       "first": round(f[0] / sims, 3), "top2": round(sum(f[:2]) / sims, 3),
                       "top4": round(sum(f[:4]) / sims, 3), "top6": round(sum(f[:6]) / sims, 3)})
     table.sort(key=lambda r: (-r["proj_points"], r["team"]))
-    return {"members": MEMBERS, "sims": sims, "games_left": len(todo), "games_played": len(played), "table": table}
+    for r in table:
+        r["playoffs"] = {k: round(v / sims, 3) for k, v in reach[r["team"]].items()}
+    # the most likely bracket: teams in order of average finish, with exact odds for each matchup
+    avg_pos = {t: sum(i * c for i, c in enumerate(seed_count[t])) / sims for t in MEMBERS}
+    seeds = sorted(MEMBERS, key=lambda t: avg_pos[t])[:PLAYOFF_TEAMS]
+    bracket = projected_bracket(seeds, pwin)
+    return {"members": MEMBERS, "sims": sims, "games_left": len(todo), "games_played": len(played), "table": table,
+            "bracket": bracket, "format": "Top 6; seeds 1-2 get byes; 3v6 and 4v5; semis reseeded; higher seed hosts; OT until a goal"}
+
+
+def projected_bracket(seeds, pwin):
+    """Odds for each slot of the bracket if the season ends with these seeds."""
+    s = seeds
+    q1 = [(s[2], s[5], pwin(s[2], s[5])), (s[3], s[4], pwin(s[3], s[4]))]
+    semi_reach = {}            # (slot, team) -> probability
+    final_reach, champ = {}, {}
+    # enumerate the four first-round outcomes, then semis and final exactly
+    for w1, p1 in ((s[2], q1[0][2]), (s[5], 1 - q1[0][2])):
+        for w2, p2 in ((s[3], q1[1][2]), (s[4], 1 - q1[1][2])):
+            pr = p1 * p2
+            low, high = sorted([w1, w2], key=s.index)[::-1]
+            semis = [(s[0], low), (s[1], high)]
+            for slot, (a, b) in enumerate(semis):
+                semi_reach[(slot, b)] = semi_reach.get((slot, b), 0) + pr
+            pa = pwin(s[0], low)
+            pb = pwin(s[1], high)
+            for fa, qa in ((s[0], pa), (low, 1 - pa)):
+                for fb, qb in ((s[1], pb), (high, 1 - pb)):
+                    pf = pr * qa * qb
+                    final_reach[fa] = final_reach.get(fa, 0) + pf
+                    final_reach[fb] = final_reach.get(fb, 0) + pf
+                    hi, lo = sorted([fa, fb], key=s.index)
+                    pc = pwin(hi, lo)
+                    champ[hi] = champ.get(hi, 0) + pf * pc
+                    champ[lo] = champ.get(lo, 0) + pf * (1 - pc)
+    r = lambda x: round(x, 3)
+    return {
+        "seeds": s,
+        "first_round": [{"home": a, "away": b, "home_win": r(p), "home_seed": s.index(a) + 1, "away_seed": s.index(b) + 1}
+                        for a, b, p in q1],
+        "semis": [{"seed_team": s[0], "seed": 1, "opponents": {t: r(p) for (slot, t), p in semi_reach.items() if slot == 0}},
+                  {"seed_team": s[1], "seed": 2, "opponents": {t: r(p) for (slot, t), p in semi_reach.items() if slot == 1}}],
+        "final": {t: r(p) for t, p in sorted(final_reach.items(), key=lambda kv: -kv[1])},
+        "champion": {t: r(p) for t, p in sorted(champ.items(), key=lambda kv: -kv[1])},
+    }
 
 
 def build(sites=None):
@@ -140,4 +221,10 @@ if __name__ == "__main__":
     for r in out["table"]:
         print(f"  {r['team']:14s} now {r['now'][0]}-{r['now'][1]}-{r['now'][2]} ({r['points']} pts, {r['left']} left)  "
               f"proj {r['proj'][0]}-{r['proj'][1]}-{r['proj'][2]} ({r['proj_points']} pts)  "
-              f"1st {r['first']:.0%}  top2 {r['top2']:.0%}  top4 {r['top4']:.0%}  top6 {r['top6']:.0%}")
+              f"1st {r['first']:.0%}  top2 {r['top2']:.0%}  top4 {r['top4']:.0%}  "
+              f"| playoffs {r['playoffs']['playoffs']:.0%} semis {r['playoffs']['semis']:.0%} final {r['playoffs']['final']:.0%} champ {r['playoffs']['champion']:.0%}")
+    b = out["bracket"]
+    print("projected seeds:", ", ".join(f"{i + 1} {t}" for i, t in enumerate(b["seeds"])))
+    for m in b["first_round"]:
+        print(f"  first round: ({m['home_seed']}) {m['home']} {m['home_win']:.0%} vs ({m['away_seed']}) {m['away']}")
+    print("  champion if seeded like this:", {t: f"{p:.0%}" for t, p in b["champion"].items()})
