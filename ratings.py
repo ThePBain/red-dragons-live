@@ -390,6 +390,28 @@ def prior_means(scale):
     return ({t: v * scale for t, v in a.items()}, {t: v * scale for t, v in d.items()})
 
 
+def rating_sd(games, model, key, prior_sd, few=None):
+    """How unsure each team's attack and defence are (standard deviation, log scale): the curvature
+    of the fit at its best values. Few games or weak information -> wide."""
+    base, home, att, dfn = model
+    few = FEW_GAMES if few is None else few
+    lam_pen = 1 / prior_sd ** 2
+    h_att, h_def, gp = {}, {}, {}
+    for g in games:
+        if g.get(key[0]) is None or g.get(key[1]) is None:
+            continue
+        for us, them, flag in ((g["home"], g["away"], 0.0 if g.get("neutral") else 1.0), (g["away"], g["home"], 0.0)):
+            r = math.exp(base + att.get(us, 0) - dfn.get(them, 0) + home * flag)
+            h_att[us] = h_att.get(us, 0) + r
+            h_def[them] = h_def.get(them, 0) + r
+            gp[us] = gp.get(us, 0) + 1
+    out = {}
+    for t in att:
+        lp = lam_pen * (1 + few / max(1, gp.get(t, 0)))
+        out[t] = (1 / math.sqrt(h_att.get(t, 0) + lp), 1 / math.sqrt(h_def.get(t, 0) + lp))
+    return out
+
+
 def expect(model, team, opp, home_flag):
     base, home, att, dfn = model
     return math.exp(base + att.get(team, 0) - dfn.get(opp, 0) + home * home_flag)
@@ -455,47 +477,27 @@ def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35, scale=(0
             "by_weight": {str(w): sum(v) / max(1, len(v)) for w, v in results.items()}}
 
 
-PRIOR_SDS = (0.7, 1.0, 1.4, 2.0, 2.8)
+PRIOR_SDS = (0.5, 0.7, 1.0, 1.4, 2.0, 2.8)
+# chosen by tools/evaluate.py --tune on two full seasons (both picked these; see cmd_fit)
+SETTINGS = {"prior_sd": 0.5, "few_games": 4, "prior_scale": [1.0, 1.0], "blend_goal_weight": 0.5,
+            # rating uncertainty in season simulations: tested from five dates last season
+            # (tools/evaluate_season.py); it didn't predict final standings better, so it's off
+            "spread": 0.0}
 FEW_GAMES_TRIES = (0, 2, 4)
 SCALE_TRIES = [(g, s) for g in (0, 0.3, 0.5, 0.7, 0.85, 1.0) for s in (0, 0.25, 0.5, 0.75, 1.0) if (g, s) != (0, 0)]   # up to 100% of last season
 
 
-def cmd_fit():
-    cache = json.load(open(CACHE))
-    games = unique_games(cache)
-    # pick how hard to pull teams toward average (prior_sd) and the goals/shots mix by which
-    # predicted unseen games best (each game predicted from earlier games only)
-    global FEW_GAMES
-    trials = {}
-    for few in FEW_GAMES_TRIES:
-        FEW_GAMES = few
-        for sd_ in PRIOR_SDS:
-            trials[(sd_, few)] = backtest(games, prior_sd=sd_)
-    best = lambda bt: min(bt["by_weight"].values())
-    (sd, few), bt = min(trials.items(), key=lambda kv: best(kv[1]))
-    FEW_GAMES = few
-    # then: how much of last season to start from (goal model, shot model); 0 means ignore it
-    scale = (0, 0)
-    scales = {scale: bt}
-    for s in SCALE_TRIES:
-        scales[s] = backtest(games, prior_sd=sd, scale=s)
-    scale, bt = min(scales.items(), key=lambda kv: best(kv[1]))
-    if scale != (0, 0):          # with a better starting point the right pull toward it can differ
-        for sd_ in PRIOR_SDS:
-            if sd_ != sd:
-                b2 = backtest(games, prior_sd=sd_, scale=scale)
-                if best(b2) < best(bt):
-                    sd, bt = sd_, b2
-    w = float(min(bt["by_weight"], key=bt["by_weight"].get)) if bt["games"] >= 15 else 0.5
-    bt["prior_sd"], bt["few_games"], bt["prior_scale"] = sd, few, list(scale)
-    bt["by_prior_sd"] = {f"{k[0]}/{k[1]}": round(best(v), 4) for k, v in trials.items()}
-    bt["by_scale"] = {f"{k[0]}/{k[1]}": round(best(v), 4) for k, v in scales.items()}
-    gm = fit(games, ("gh", "ga"), sd, mean=prior_means(scale[0]))
-    sm = fit(games, ("sh", "sa"), sd, mean=prior_means(scale[1]))
+def fit_all(games, sd, scale, w, prior=None):
+    """Ratings from `games` in ratings.json's shape (model, teams with uncertainty, shooting %).
+    `prior` = (goal prior means, shot prior means) to use instead of last season's."""
+    pg, ps = prior if prior else (prior_means(scale[0]), prior_means(scale[1]))
+    gm = fit(games, ("gh", "ga"), sd, mean=pg)
+    sm = fit(games, ("sh", "sa"), sd, mean=ps)
     tot_g = sum(g["gh"] + g["ga"] for g in games)
     tot_s = sum(g["sh"] + g["sa"] for g in games if g["sh"] and g["sa"])
     pct = tot_g / tot_s if tot_s else 0.09
     teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
+    gsd, ssd = rating_sd(games, gm, ("gh", "ga"), sd), rating_sd(games, sm, ("sh", "sa"), sd)
     rec = {t: [0, 0, 0, 0, 0] for t in teams}     # W L T GF GA (60-min ties count as T only if no OT winner)
     for g in games:
         for t, gf, ga in ((g["home"], g["gh"], g["ga"]), (g["away"], g["ga"], g["gh"])):
@@ -504,8 +506,8 @@ def cmd_fit():
             r[3] += gf
             r[4] += ga
     out = {"updated": date.today().isoformat(), "games": len(games), "teams": {}, "shooting_pct": round(pct, 4),
-           "prior_sd": sd, "few_games": few, "prior_scale": list(scale),
-           "blend_goal_weight": w, "home_goal_factor": round(math.exp(gm[1]), 3), "backtest": bt}
+           "prior_sd": sd, "few_games": FEW_GAMES, "prior_scale": list(scale),
+           "blend_goal_weight": w, "home_goal_factor": round(math.exp(gm[1]), 3)}
     for t in teams:
         # neutral-ice goals for/against per 60 vs an average opponent
         gf = blended(gm, sm, pct, w, t, "__avg__", 0.5)
@@ -513,7 +515,35 @@ def cmd_fit():
         out["teams"][t] = {"gf60": round(gf, 3), "ga60": round(ga, 3), "gp": sum(rec[t][:3]),
                            "record": f"{rec[t][0]}-{rec[t][1]}-{rec[t][2]}", "goals": [rec[t][3], rec[t][4]],
                            "attack": round(w * gm[2][t] + (1 - w) * sm[2][t], 3),
-                           "defence": round(w * gm[3][t] + (1 - w) * sm[3][t], 3)}
+                           "defence": round(w * gm[3][t] + (1 - w) * sm[3][t], 3),
+                           # uncertainty of the blended (goals + shots) attack and defence, log scale
+                           "sd": [round(math.hypot(w * gsd[t][0], (1 - w) * ssd[t][0]), 3),
+                                  round(math.hypot(w * gsd[t][1], (1 - w) * ssd[t][1]), 3)]}
+    out["model"] = {"goals": [gm[0], gm[1], gm[2], gm[3]], "shots": [sm[0], sm[1], sm[2], sm[3]]}
+    out["_gm"], out["_sm"] = gm, sm
+    return out
+
+
+def cmd_fit():
+    cache = json.load(open(CACHE))
+    games = unique_games(cache)
+    # Settings are fixed, not re-tuned daily on this season's small sample: tools/evaluate.py --tune
+    # picked these independently on 2025-26 (942 games) and 2026-27, predicting every game from
+    # earlier games only. The backtest below just reports how they're doing this season.
+    global FEW_GAMES
+    sd, few, scale, w = SETTINGS["prior_sd"], SETTINGS["few_games"], tuple(SETTINGS["prior_scale"]), SETTINGS["blend_goal_weight"]
+    FEW_GAMES = few
+    bt = backtest(games, prior_sd=sd, scale=scale)
+    bt["prior_sd"], bt["few_games"], bt["prior_scale"] = sd, few, list(scale)
+    ev = os.path.join(HERE, "data", "evaluation-2025-26.json")
+    if os.path.exists(ev):           # the honest out-of-sample test (frozen settings, a season it never saw)
+        e = json.load(open(ev))
+        bt["validation"] = {"season": e["season"], **{k: e["models"]["current model (frozen settings)"][k]
+                                                       for k in ("games", "log_loss", "brier", "favorite_wins")},
+                            "no_ratings": e["models"]["no ratings (league average + home ice)"]["log_loss"]}
+    out = fit_all(games, sd, scale, w)
+    out["backtest"] = bt
+    gm, sm, pct, teams = out.pop("_gm"), out.pop("_sm"), out["shooting_pct"], sorted(out["teams"])
     out["model"] = {"goals": [gm[0], gm[1], gm[2], gm[3]], "shots": [sm[0], sm[1], sm[2], sm[3]]}
     json.dump(out, open(OUT, "w"), indent=1)
     print(f"{len(games)} games, {len(teams)} teams; shooting {pct:.1%}; home goals x{math.exp(gm[1]):.2f}; "

@@ -146,10 +146,18 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
     finish = {t: [0] * len(MEMBERS) for t in MEMBERS}
     pts_sum = {t: 0.0 for t in MEMBERS}
     rec_sum = {t: [0.0, 0.0, 0.0] for t in MEMBERS}
+    spread = ratings.SETTINGS.get("spread", 0)
+    sd = {t: (R["teams"].get(t, {}).get("sd") or (0.15, 0.15)) for t in MEMBERS}
     for _ in range(sims):
+        # rating uncertainty: this simulated season's true strengths around the ratings
+        mult = {t: (math.exp(rnd.gauss(0, sd[t][0] * spread)), math.exp(rnd.gauss(0, sd[t][1] * spread))) for t in MEMBERS} \
+            if spread else None
         rec = {t: list(v) for t, v in base.items()}
         h2h = dict(h2h0)
         for g, (lh, la) in zip(todo, rates):
+            if mult:
+                (ah, dh), (aa, da) = mult[g["home"]], mult[g["away"]]
+                lh, la = lh * ah / da, la * aa / dh
             h, a = poisson(lh, rnd), poisson(la, rnd)
             ot = False
             if h == a:   # 5 minutes of 3-on-3, then a shootout that doesn't change points
@@ -168,7 +176,16 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
             seed_count[t][i] += 1
         for t in seeds:
             reach[t]["playoffs"] += 1
-        play = lambda hi, lo: hi if rnd.random() < pwin(hi, lo) else lo     # higher seed hosts
+        def play(hi, lo):              # higher seed hosts; overtime until a goal
+            if not mult:
+                return hi if rnd.random() < pwin(hi, lo) else lo
+            lh, la = pair(hi, lo)
+            (ah, dh), (aa, da) = mult[hi], mult[lo]
+            lh, la = lh * ah / da, la * aa / dh
+            h, a = poisson(lh, rnd), poisson(la, rnd)
+            if h == a:
+                return hi if rnd.random() < lh / (lh + la) else lo
+            return hi if h > a else lo
         r1 = [play(seeds[2], seeds[5]), play(seeds[3], seeds[4])]
         left = sorted(r1, key=seeds.index)
         semis = [(seeds[0], left[1]), (seeds[1], left[0])]                  # 1 plays the lowest seed left

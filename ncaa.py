@@ -351,12 +351,24 @@ def conf_points(rule, reg_w, ot_w, ot_l, ties):
 class Season:
     """Fast game simulation from the fitted ratings."""
 
-    def __init__(self, R, rnd):
+    def __init__(self, R, rnd, spread=0.0):
         m = R["model"]
         self.gm, self.sm = tuple(m["goals"]), tuple(m["shots"])
         self.w, self.pct = R["blend_goal_weight"], R["shooting_pct"]
         self.rnd = rnd
         self._rates, self._pwin = {}, {}
+        # rating uncertainty: each simulated season draws every team's true strength around its
+        # rating (sd from ratings.json x spread); 0 treats the ratings as exactly right
+        self.sd = {t: tuple(r.get("sd") or (0.15, 0.15)) for t, r in R.get("teams", {}).items()}
+        self.spread = spread
+        self.delta = {}
+
+    def draw(self):
+        """New true strengths for one simulated season."""
+        if not self.spread:
+            return
+        g = self.rnd.gauss
+        self.delta = {t: (math.exp(g(0, sa * self.spread)), math.exp(g(0, sd_ * self.spread))) for t, (sa, sd_) in self.sd.items()}
 
     def rates(self, home, away, neutral=False):
         k = (home, away, neutral)
@@ -364,10 +376,20 @@ class Season:
             hf, af = (0.5, 0.5) if neutral else (1.0, 0.0)
             self._rates[k] = (ratings.blended(self.gm, self.sm, self.pct, self.w, home, away, hf),
                               ratings.blended(self.gm, self.sm, self.pct, self.w, away, home, af))
-        return self._rates[k]
+        lh, la = self._rates[k]
+        if self.delta:
+            (ah, dh), (aa, da) = self.delta.get(home, (1, 1)), self.delta.get(away, (1, 1))
+            return lh * ah / da, la * aa / dh
+        return lh, la
 
     def pwin(self, home, away, neutral=False):
-        """P(home side wins) in a playoff game (sudden-death overtime)."""
+        """P(home side wins) in a playoff game (sudden-death overtime), at the ratings themselves."""
+        if self.delta:
+            saved, self.delta = self.delta, {}
+            try:
+                return self.pwin(home, away, neutral)
+            finally:
+                self.delta = saved
         k = (home, away, neutral)
         if k not in self._pwin:
             lh, la = self.rates(home, away, neutral)
@@ -609,7 +631,7 @@ RULES = {
 def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     today = today or date.today().isoformat()
     rnd = random.Random(seed)
-    S = Season(R, rnd)
+    S = Season(R, rnd, spread=ratings.SETTINGS.get("spread", 0))
     todo = [g for g in remaining if g["date"] >= today and not g["post"]]
     now_npi = npi(played)
     stat = {t: Counter() for t in TEAMS}
@@ -618,6 +640,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     FOCUS = "Cortland"
     outcomes = []          # per simulation: (each remaining game's result, Cortland's season)
     for _ in range(sims):
+        S.draw()                       # this season's true strengths (rating uncertainty)
         season = list(played)
         sim_games = []
         for g in todo:
@@ -673,11 +696,12 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     field = {t: mean_npi[t] for t in list(auto) + large}
     br = build_bracket(field)
     sub = random.Random(seed + 1)
-    S2 = Season(R, sub)
+    S2 = Season(R, sub, spread=ratings.SETTINGS.get("spread", 0))
     S2._rates, S2._pwin = S._rates, S._pwin
     odds = {t: Counter() for t in field}
     n2 = 20000
     for _ in range(n2):
+        S2.draw()
         for t, r in play_ncaa(br, mean_npi, S2).items():
             odds[t][r] += 1
     path = {t: {"quarters": round(sum(v for k, v in odds[t].items() if k >= 2) / n2, 3),

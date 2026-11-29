@@ -125,6 +125,36 @@ def push():
     raise RuntimeError(f"push failed (offline?): {r.stderr.strip()[:300]}")   # the watcher retries
 
 
+def resolve_autostash(git):
+    """git reports success even when putting local edits back on top of the cloud's commit
+    conflicts, leaving conflict markers in files. Data files are generated, so settle them here;
+    a conflict in code stops the run before anything broken is published."""
+    bad = git(HERE, "diff", "--name-only", "--diff-filter=U").stdout.split()
+    if not bad:
+        return
+    stage = lambda n, f: json.loads(git(HERE, "show", f":{n}:{f}").stdout or "{}")   # 2 cloud, 3 ours
+    code = [f for f in bad if not (f.endswith(".json") and f.startswith(("data/", "sheets/")))]
+    if code:
+        raise RuntimeError(f"merge conflict in {', '.join(code)}: fix by hand, nothing published")
+    for f in bad:
+        cloud, mine = stage(2, f), stage(3, f)
+        if f == "data/predictions.json":       # logged pregame odds: newest entry per game
+            merged = dict(cloud)
+            for k, v in mine.items():
+                if k not in merged or v.get("at", "") > merged[k].get("at", ""):
+                    merged[k] = v
+        elif f == "data/boxscores.json":       # crawl cache: every game either side has
+            merged = {"games": {**cloud.get("games", {}), **mine.get("games", {})},
+                      "skip": sorted(set(cloud.get("skip", [])) | set(mine.get("skip", [])))}
+        else:                                  # anything else generated: the cloud's copy (rebuilt later)
+            merged = cloud
+        with open(os.path.join(HERE, f), "w") as fh:
+            json.dump(merged, fh, indent=1, sort_keys=f == "data/predictions.json")
+    git(HERE, "reset", "-q")
+    git(HERE, "stash", "drop")
+    log(f"settled data conflicts with the cloud's update: {', '.join(bad)}")
+
+
 def sync():
     """Start from what's on GitHub: the cloud job's new sheets/ratings (private repo) and the
     published site (generated, so reset it). Offline: carry on with what's here."""
@@ -134,6 +164,7 @@ def sync():
         if r.returncode != 0:
             git(HERE, "rebase", "--abort")
             log(f"couldn't pull the cloud's data (offline?): {r.stderr.strip()[:200]}")
+        resolve_autostash(git)
     if os.path.isdir(os.path.join(SITE, ".git")) and git(SITE, "fetch", "-q").returncode == 0:
         git(SITE, "reset", "-q", "--hard", "origin/main")
 

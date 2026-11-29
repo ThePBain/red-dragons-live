@@ -99,6 +99,20 @@ class WhatMatters(unittest.TestCase):
         self.assertNotIn(("Hamline", "Bethel"), names)
 
 
+class HonestAccuracy(unittest.TestCase):
+    def test_last_season_out_of_sample(self):
+        # every 2025-26 game predicted from earlier games only, settings as they are now; a change
+        # that makes this worse than 0.76 (or no better than ignoring last season) fails the publish
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import evaluate
+        games = evaluate.season_games("2025-26")
+        S = dict(ncaa.ratings.SETTINGS)
+        now = evaluate.score(evaluate.walk(games, "2025-26", S, "current"))
+        old = evaluate.score(evaluate.walk(games, "2025-26", dict(S, prior_scale=[0, 0]), "no carry-over"))
+        self.assertLess(now["log_loss"], 0.76)
+        self.assertLess(now["log_loss"], old["log_loss"])
+
+
 class TeamPages(unittest.TestCase):
     def test_player_merging(self):
         import teams
