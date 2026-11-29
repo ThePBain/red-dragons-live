@@ -59,10 +59,48 @@ ALIASES = {
     "une": "New England", "norwich": "Norwich", "middlebury": "Middlebury",
 }
 
+# the rest of Division III (names as schedule pages and box scores write them)
+ALIASES.update({
+    "johnson wales": "Jwu", "johnson and wales": "Jwu", "jwu": "Jwu", "johnson wales providence": "Jwu",
+    "western new england": "Western New Eng", "wne": "Western New Eng", "western new eng": "Western New Eng",
+    "connecticut": "Connecticut Col", "conn": "Connecticut Col", "conn col": "Connecticut Col",
+    "connecticut col": "Connecticut Col",
+    "keene": "Keene St", "plymouth": "Plymouth St", "umass boston": "Umass Boston", "massachusetts boston": "Umass Boston",
+    "southern maine": "Southern Maine", "southern me": "Southern Maine", "usm": "Southern Maine",
+    "vermont st castleton": "Vermont St Castleton", "vtsu castleton": "Vermont St Castleton",
+    "castleton": "Vermont St Castleton", "vermont castleton": "Vermont St Castleton",
+    "new england college": "New England College", "nec": "New England College",
+    "anna maria": "Anna Maria", "framingham": "Framingham St", "salem": "Salem St", "worcester": "Worcester St",
+    "mass liberal arts": "Mass Liberal Arts", "mcla": "Mass Liberal Arts", "massachusetts liberal arts": "Mass Liberal Arts",
+    "rivier": "Rivier", "salve regina": "Salve Regina", "augsburg": "Augsburg", "bethel": "Bethel",
+    "saint benedict": "Saint Benedict", "st benedict": "Saint Benedict", "csb": "Saint Benedict",
+    "concordia m head": "Concordia Moorhead", "concordia moorhead": "Concordia Moorhead", "concordia mhd": "Concordia Moorhead",
+    "concordia minn": "Concordia Moorhead", "concordia wisconsin": "Concordia Wisconsin", "concordia wis": "Concordia Wisconsin",
+    "cuw": "Concordia Wisconsin", "gustavus": "Gustavus Adolphus", "gustavus adolphus": "Gustavus Adolphus",
+    "hamline": "Hamline", "saint mary s": "Saint Mary's", "st mary s": "Saint Mary's", "smu": "Saint Mary's",
+    "st catherine": "St. Catherine", "saint catherine": "St. Catherine", "st kate s": "St. Catherine",
+    "st olaf": "St. Olaf", "saint olaf": "St. Olaf", "st scholastica": "St. Scholastica", "saint scholastica": "St. Scholastica",
+    "css": "St. Scholastica", "adrian": "Adrian", "aurora": "Aurora", "dubuque": "Dubuque", "lake forest": "Lake Forest",
+    "lawrence": "Lawrence", "marian": "Marian", "msoe": "Msoe", "milwaukee engineering": "Msoe",
+    "milwaukee school of engineering": "Msoe", "st norbert": "St. Norbert", "saint norbert": "St. Norbert",
+    "snc": "St. Norbert", "trine": "Trine", "beloit": "Beloit",
+    "wisconsin eau claire": "Wisconsin-Eau Claire", "uw eau claire": "Wisconsin-Eau Claire", "eau claire": "Wisconsin-Eau Claire",
+    "wisconsin river falls": "Wisconsin-River Falls", "uw river falls": "Wisconsin-River Falls", "river falls": "Wisconsin-River Falls",
+    "uwrf": "Wisconsin-River Falls",
+    "wisconsin stevens point": "Wisconsin-Stevens Point", "uw stevens point": "Wisconsin-Stevens Point",
+    "stevens point": "Wisconsin-Stevens Point", "uwsp": "Wisconsin-Stevens Point",
+    "wisconsin superior": "Wisconsin-Superior", "uw superior": "Wisconsin-Superior", "superior": "Wisconsin-Superior",
+    "endicott": "Endicott", "nichols": "Nichols", "hood": "Hood", "arcadia": "Arcadia", "stevenson": "Stevenson",
+    "lebanon valley": "Lebanon Valley", "lvc": "Lebanon Valley", "amherst": "Amherst", "bowdoin": "Bowdoin",
+    "colby": "Colby", "trinity": "Trinity", "wesleyan": "Wesleyan", "keene st": "Keene St",
+})
+
 
 def canon(name):
+    if re.search(r"new england college|^\W*nec\W*$", name or "", re.I):    # not UNE ("college" is dropped below)
+        return "New England College"
     n = name.lower()
-    n = re.sub(r"\(.*?\)|#\s*[\d/]+|\bno\.?\s*\d+\b", " ", n)
+    n = re.sub(r"\(.*?\)|#\s*[\d/]+|\bno\.?\s*\d+\b|\brv\b", " ", n)
     n = re.sub(r"\b(suny|university|college|state university of new york at|the)\b", " ", n)
     n = re.sub(r"\bst\.?$|\bstate\b", " st", n)
     n = re.sub(r"[^a-z0-9 ]+", " ", n)
@@ -174,7 +212,7 @@ def parse_box(page):
             "neutral": neutral, "names": [home, visitor]}
 
 
-def crawl(verbose=True, depth=2, max_sites=80):
+def crawl(verbose=True, depth=2, max_sites=140):
     """Cortland's opponents (depth 1) and their opponents (depth 2), so teams from other
     conferences connect through more than one or two games."""
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
@@ -182,6 +220,12 @@ def crawl(verbose=True, depth=2, max_sites=80):
     sites = team_sites()
     level = {t: 1 for t in sites}
     level["Cortland"] = 0
+    # every Division III team (ncaa.py finds their sites), so the national projection has ratings for all
+    d3 = os.path.join(HERE, "data", "d3-sites.json")
+    if os.path.exists(d3):
+        for t, s in json.load(open(d3)).items():
+            if t not in sites:
+                sites[t], level[t] = s, 1
     queue = sorted(sites.items(), key=lambda kv: level[kv[0]])
     done = set()
     new = 0
@@ -245,6 +289,8 @@ def unique_games(cache):
     """The same game appears on both teams' sites: keep one copy."""
     seen, out = set(), []
     for g in sorted(cache["games"].values(), key=lambda g: g["date"]):
+        if g.get("names"):          # names are re-read so alias fixes apply to games cached earlier
+            g = dict(g, home=canon(g["names"][0]), away=canon(g["names"][1]))
         k = (g["date"], frozenset((g["home"], g["away"])), frozenset((g["gh"], g["ga"])))
         if k in seen or g["home"] == g["away"]:
             continue
