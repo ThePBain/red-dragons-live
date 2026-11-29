@@ -40,7 +40,7 @@ TZ = ZoneInfo("America/New_York")  # schedule times are Eastern
 UA = "Mozilla/5.0 (Macintosh) cortland-tracker/1.0"
 SIDES = ("HomeTeam", "VisitingTeam")
 
-LIGHT_POLL = 20          # seconds between feed checks once today's game is in the feed
+LIGHT_POLL = float(os.environ.get("TRACKER_POLL") or 20)   # seconds between feed checks during a game (env: rehearsals)
 PREGAME_POLL = 60        # seconds between checks while waiting for the feed to show today's game
 FULL_REFRESH = 120       # refetch the full play-by-play at least this often during a game
 SCAN_EVERY = 300         # seconds between checks of the known feeds when the home school's feed is unknown
@@ -103,7 +103,8 @@ def fetch_json(url, timeout=20):
 
 def feed_url(folder, sport, detail):
     # detail=game is ~4 KB (scores, period, last 5 plays); detail=full adds play-by-play and stats
-    return f"https://sidearmstats.com/{folder}/{sport}/game.json?detail={detail}"
+    base = os.environ.get("TRACKER_FEED_BASE") or "https://sidearmstats.com"   # env: game-day rehearsals
+    return f"{base}/{folder}/{sport}/game.json?detail={detail}"
 
 
 def fetch_feed(folder, sport, detail):
