@@ -8105,6 +8105,102 @@
     "Mercyhurst",
     "Robert Morris"
    ]
+  },
+  "nazathletics.com/sports/womens-ice-hockey/stats/2026-27/-11-plattsburgh-state/boxscore/10924": {
+   "date": "2026-11-28",
+   "home": "Plattsburgh",
+   "away": "Nazareth",
+   "gh": 4,
+   "ga": 2,
+   "sh": 31,
+   "sa": 29,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Plattsburgh St.",
+    "Nazareth"
+   ]
+  },
+  "gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/nazareth-university/boxscore/19243": {
+   "date": "2026-11-28",
+   "home": "Plattsburgh",
+   "away": "Nazareth",
+   "gh": 4,
+   "ga": 2,
+   "sh": 31,
+   "sa": 29,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Plattsburgh St.",
+    "Nazareth"
+   ]
+  },
+  "sabreathletics.com/sports/womens-ice-hockey/stats/2026-27/augsburg/boxscore/12154": {
+   "date": "2026-11-28",
+   "home": "Augsburg",
+   "away": "Marian",
+   "gh": 3,
+   "ga": 1,
+   "sh": 32,
+   "sa": 14,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#6/8 Augsburg",
+    "Marian"
+   ]
+  },
+  "athletics.snc.edu/sports/womens-ice-hockey/stats/2026-27/st-olaf-college/boxscore/22028": {
+   "date": "2026-11-28",
+   "home": "St. Olaf",
+   "away": "St. Norbert",
+   "gh": 3,
+   "ga": 1,
+   "sh": 15,
+   "sa": 31,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Olaf",
+    "St. Norbert"
+   ]
+  },
+  "athletics.stolaf.edu/sports/womens-ice-hockey/stats/2026-27/st-norbert-college/boxscore/21206": {
+   "date": "2026-11-28",
+   "home": "St. Olaf",
+   "away": "St. Norbert",
+   "gh": 3,
+   "ga": 1,
+   "sh": 15,
+   "sa": 31,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Olaf",
+    "St. Norbert"
+   ]
+  },
+  "athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/conn-college/boxscore/27807": {
+   "date": "2026-11-28",
+   "home": "Connecticut Col",
+   "away": "Wesleyan",
+   "gh": 1,
+   "ga": 0,
+   "sh": 27,
+   "sa": 22,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Connecticut Col.",
+    "Wesleyan"
+   ]
   }
  },
  "skip": [
