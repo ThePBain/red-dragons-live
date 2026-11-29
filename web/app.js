@@ -86,6 +86,7 @@ try { lastTab = localStorage.getItem("rdl-tab") || "today"; } catch (e) {}
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (/^g-\d{4}-\d{2}-\d{2}$/.test(h)) return { page: "game", date: h.slice(2), tab: "cortland" };
+  if (h.startsWith("live/")) return { page: "live", id: h.slice(5), tab: "today" };
   if (h.startsWith("t/")) { const [slug, num] = h.slice(2).split("/"); return { page: "team", slug, num, tab: "teams" }; }
   if (TABS.some((t) => t[0] === h)) return { page: h, tab: h };
   return { page: lastTab, tab: lastTab };
@@ -119,6 +120,7 @@ function render() {
   const add = (html) => app.insertAdjacentHTML("beforeend", html);
   if (r.page === "game") return renderGamePage(r.date);
   if (r.page === "team") return renderTeamPage(r.slug, r.num);
+  if (r.page === "live") return renderOtherGame(r.id);
   if (r.page === "today") {
     add(`<section class="panel" id="live"></section>
       <section class="panel" id="snapshot"></section>
@@ -131,8 +133,8 @@ function render() {
       <section class="panel" id="sched"></section>`);
     renderPlayer(); renderTeam(); renderSchedule();
   } else if (r.page === "standings") {
-    add(`<section class="panel" id="race"></section><section class="panel" id="ncaa"></section>`);
-    renderRace(); renderNcaa();
+    add(`<section class="panel" id="matters"></section><section class="panel" id="race"></section><section class="panel" id="ncaa"></section>`);
+    renderMatters(); renderRace(); renderNcaa();
   } else if (r.page === "teams") {
     add(`<section class="panel" id="teamlist"></section>`);
     renderTeamList();
@@ -222,6 +224,70 @@ function drawTeamResults() {
   box.querySelectorAll('a[data-team="cortland"]').forEach((a) => (a.onclick = () => {
     if (S.players[a.dataset.num]) { player = a.dataset.num; try { localStorage.setItem("rdl-player", player); } catch (e) {} }
   }));
+}
+
+// ---------- live tracker for any D3 game ----------
+let otherTimer = null;
+async function renderOtherGame(id) {
+  clearTimeout(otherTimer);
+  const app = $("#app");
+  app.insertAdjacentHTML("beforeend", `<a class="back" href="#today">← Today</a><section class="panel" id="og"><p class="empty">Loading the game…</p></section>`);
+  if (!board) {
+    try { board = await (await fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); } catch (e) {}
+  }
+  const g = board && board.games.find((x) => String(x.id) === id);
+  const el = $("#og");
+  if (!g || !g.folder) { el.innerHTML = `<p class="empty">That game isn't on today's list any more.</p>`; return; }
+  const names = { us: disp(g.home_team) || short(g.home), them: disp(g.away_team) || short(g.away) };
+  const tick = async () => {
+    if (route().page !== "live" || route().id !== id || !$("#og")) return;
+    let feed = null;
+    try { feed = await (await fetch(`https://sidearmstats.com/${g.folder}/whockey/game.json?detail=full`, { cache: "no-store" })).json(); } catch (e) {}
+    const ok = feed && feedDate(feed) === board.date && (sameTeam(feed.Game.HomeTeam.Name, g.home) || sameTeam(feed.Game.VisitingTeam.Name, g.home));
+    drawOther(g, ok ? feed : null, names);
+    otherTimer = setTimeout(tick, ok && feed.Game.HasStarted && !feed.Game.IsComplete ? POLL_LIVE : POLL_IDLE);
+  };
+  tick();
+}
+
+function drawOther(g, feed, names) {
+  const el = $("#og");
+  if (!el) return;
+  const pre = g.pre;
+  const startSt = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false };
+  const homeSide = feed && sameTeam(feed.Game.HomeTeam.Name, g.home) ? "HomeTeam" : "VisitingTeam";
+  const w = feed && feed.Game.HasStarted ? O.walk(feed, null, pre, { side: homeSide }) : null;
+  const st = w ? w.state : startSt;
+  if (w && feed.Game.IsComplete) st.final = true;
+  const [pw, pt, pl] = pre ? O.prob(pre, st) : [null, null, null];
+  const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(feed.Game.Period)} · ${mmss((feed.Game.Period <= 3 ? 1200 : 300) - (feed.Game.ClockSeconds || 0))}`;
+  const side = (key, label, rec) => `<div class="side ${key === "them" ? "r" : ""}"><span class="tn ${key === "us" ? "c-cor" : "c-opp"}">${tlink(key === "us" ? g.home_team : g.away_team, label)}</span><span class="ts">${key === "us" ? (g.site ? "Neutral" : "Home") : (g.site ? "Neutral" : "Away")}</span></div>`;
+  el.innerHTML = `
+    <div class="between"><h2>${w ? (st.final ? "Final" : "Live") : "Today"}${g.site ? " · at " + esc(short(g.site)) : ""}</h2>
+      ${w && !st.final ? `<span class="pill live">Live</span>` : w ? `<span class="pill">Final</span>` : ""}</div>
+    <div class="sb">${side("us", names.us)}
+      <div class="mid"><div class="score">${st.us}<span class="dash">–</span>${st.them}</div><div class="clk">${esc(clock)}</div></div>
+      ${side("them", names.them)}</div>
+    ${pre ? `<div class="probs">
+        <div class="big"><span>${pct(pw)}</span><small>${esc(names.us)} wins</small></div>
+        <div class="smalls">${st.final && st.us !== st.them ? "" : `<div><b>${pct(pt)}</b><small>Tie</small></div>`}
+          <div><b class="c-opp">${pct(pl)}</b><small>${esc(names.them)} wins</small></div></div>
+      </div>
+      <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`
+      : `<p class="note">No odds for this game: one of the teams isn't in the ratings (not a Division III women's program we track).</p>`}
+    ${w && pre ? `<canvas class="chart" id="ogChart" role="img" aria-label="${esc(names.us)} win probability through the game"></canvas>` : ""}
+    ${w ? `<div class="stats3">
+      <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
+      <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
+      <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays</small></div>
+    </div>
+    <ul class="log">${eventLog(w, g, true, names)}</ul>` : pre ? `<div class="stats3">
+      <div class="stat"><b>${pre.us.toFixed(1)}–${pre.them.toFixed(1)}</b><small>expected goals</small></div>
+      <div class="stat"><b>${Math.round(pre.usShots)}–${Math.round(pre.themShots)}</b><small>expected shots</small></div>
+      <div class="stat"><b>${esc(g.time || "–")}</b><small>start</small></div></div>
+      <p class="meta">This page follows the game by itself once the official live stats start.</p>` : ""}
+    <p class="meta">${w ? "From the official live stats · refreshes every 20 seconds. " : ""}Odds are for ${esc(names.us)} (left) using the same model as Cortland's games.</p>`;
+  if (w && pre) drawChart($("#ogChart"), w.series.concat(st.final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
 }
 
 // ---------- one team ----------
@@ -461,9 +527,9 @@ function ppSummary(events) {
   return `${n.us}–${n.them}`;
 }
 
-function eventLog(w, g, newestFirst) {
+function eventLog(w, g, newestFirst, names) {
   const at = (x) => { let v = w.series.length ? w.series[0][1] : 0.5; for (const [t, p] of w.series) if (t <= x + 0.01) v = p; return v; };
-  const name = (t) => (t === "us" ? "Cortland" : g.opponent);
+  const name = (t) => (names ? names[t] : t === "us" ? "Cortland" : g.opponent);
   const rows = w.events.filter((e) => e.kind !== "penalty").map((e) => {
     const per = e.x >= 3600 ? 4 + Math.floor((e.x - 3600) / 1200) : Math.floor(e.x / 1200) + 1;
     const plen = per <= 3 ? 1200 : (g.playoff ? 1200 : 300);
@@ -639,11 +705,13 @@ function renderBoard() {
     const left = Math.max(0, (L.period <= 3 ? 1200 : 300) - (L.clock || 0));
     return `<small class="c-cor">${PER(L.period)} ${mmss(left)}</small>`;
   };
+  const isUs = (g) => g.home_team === "Cortland" || g.away_team === "Cortland";
   el.innerHTML = `<div class="between"><h2>D3 women's hockey today</h2><span class="meta">${board.games.length} games · live</span></div>
     <div class="games">${board.games.map((g) => `<div class="game"><span class="d">${esc(g.time || "")}</span>
       <span class="o">${tlink(g.away_team, short(g.away))}<br>${tlink(g.home_team, short(g.home))}${g.site ? `<small>at ${esc(short(g.site))}</small>` : ""}</span>
-      <span class="r">${g.live && g.live.started ? `${g.live.away}<br>${g.live.home}` : "–"}${status(g)}</span></div>`).join("")}</div>
-    <p class="note">Every Division III women's game with live stats today, scores straight from each game's official feed.</p>`;
+      <span class="r">${g.live && g.live.started ? `${g.live.away}<br>${g.live.home}` : "–"}${status(g)}
+        ${g.folder ? `<a class="watch" href="${isUs(g) ? "#today" : "#live/" + encodeURIComponent(g.id)}">${g.live && g.live.started && !g.live.done ? "Watch" : g.live && g.live.done ? "Recap" : "Odds"} →</a>` : ""}</span></div>`).join("")}</div>
+    <p class="note">Every Division III women's game with live stats today, scores straight from each game's official feed. Tap Watch for live win odds, shots and goals.</p>`;
 }
 
 // ---------- conference race ----------
@@ -704,6 +772,38 @@ function bracketBlock(R) {
       <p style="margin:0 0 6px"><b>Tiebreakers (assumed):</b> ${esc(R.rules.tiebreak_assumed)}. SUNYAC's tiebreaker policy isn't published anywhere I could reach, so this is the usual college hockey order.</p>
       <p style="margin:0">Sources: ${R.rules.sources.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`).join(" · ")}</p>
     </div></details>` : ""}`;
+}
+
+// ---------- what matters for Cortland ----------
+function renderMatters() {
+  const el = $("#matters"), M = S.ncaa && S.ncaa.what_matters;
+  if (!el) return;
+  if (!M) { el.remove(); return; }
+  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const d = (s) => esc(dateTxt(s, { weekday: "short", month: "short", day: "numeric" }));
+  const ord = (n) => n + (["th", "st", "nd", "rd"][n] || "th");
+  const label = (g, r) => (r === "tie" ? "Tie" : r === "Cortland" ? "Cortland wins" : g.own ? `${disp(r)} wins` : `${disp(r)} wins`);
+  const delta = (x, base) => { const v = Math.round((x - base) * 100); return v ? `<small class="${v > 0 ? "up" : "down"}">${v > 0 ? "+" : ""}${v}</small>` : ""; };
+  const games = M.games.map((g) => `<div class="kg">
+      <div class="between"><span><b>${tlink(g.away)} at ${tlink(g.home)}</b><small class="meta"> · ${d(g.date)}${g.conf ? " · SUNYAC" : ""}</small></span>
+        ${g.own ? `<span class="pill">Cortland game</span>` : ""}</div>
+      <div class="ifs">${g.if.map((o) => `<div class="if"><span>${esc(label(g, o.result))}</span>
+        <span><b>${p(o.field)}</b>${delta(o.field, M.base.field)}<small>NCAA</small></span>
+        <span><b>${p(o.top2)}</b>${delta(o.top2, M.base.top2)}<small>SUNYAC top 2</small></span></div>`).join("")}</div>
+    </div>`).join("");
+  const maxF = Math.max(...M.by_finish.map((r) => r.field), 0.01);
+  el.innerHTML = `<div class="between"><h2>What matters for Cortland</h2><span class="meta">now: ${p(M.base.field)} NCAA · ${p(M.base.top2)} top 2</span></div>
+    ${games ? `<p class="note">The games in the next ${M.days} days that move Cortland's chances most: Cortland's NCAA chance and its chance of a top-2 SUNYAC seed (a bye and a home semifinal) after each result, with the change from today. Other teams' games matter through the NCAA Power Index: when a team loses, every team that played it gets a weaker strength of schedule, and conference rivals of Cortland's at-large competitors move too.</p>${games}` : `<p class="empty">No games in the next ${M.days} days move Cortland's chances much.</p>`}
+    <h2 style="margin-top:4px">If Cortland finishes…</h2>
+    <div class="tbl"><table class="tight"><thead><tr><th>SUNYAC finish</th><th>How likely</th><th>NCAA chance</th><th></th></tr></thead><tbody>
+      ${M.by_finish.map((r) => `<tr><td>${ord(r.seed)}${r.seed > 6 ? " (out of the playoffs)" : r.seed <= 2 ? " (bye)" : ""}</td><td>${p(r.chance)}</td><td>${p(r.field)}</td>
+        <td style="width:35%"><div class="bar thin"><div style="width:${(r.field / maxF) * 100}%;background:var(--cor)"></div></div></td></tr>`).join("")}
+    </tbody></table></div>
+    <h2 style="margin-top:4px">If Cortland wins…</h2>
+    <div class="tbl"><table class="tight"><thead><tr><th>Of ${M.games_left} regular-season games left</th><th>How likely</th><th>NCAA chance</th></tr></thead><tbody>
+      ${M.by_wins.map((r) => `<tr><td>${r.wins} win${r.wins === 1 ? "" : "s"}</td><td>${p(r.chance)}</td><td>${p(r.field)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note">All from the same ${S.ncaa.sims.toLocaleString()} simulated seasons as the brackets below: each simulated season is sorted by what happened in it. NCAA chance includes winning the SUNYAC's automatic bid.</p>`;
 }
 
 // ---------- NCAA tournament projection ----------
@@ -864,7 +964,7 @@ function renderRatings() {
 
 function modelNote() {
   const R = S.ratings;
-  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), a team leading in the 3rd (×1.1) and pulled goalies (×2.5 for the attacking team, ×2 against). Those in-game settings were fitted to ${S.calibration ? S.calibration.games : "150+"} D3 women's games, keeping only changes that predicted better on both halves of the games. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
+  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores${R.prior_scale && (R.prior_scale[0] || R.prior_scale[1]) ? `, starting each team from last season's results (every 2025-26 D3 game, carried over at ${Math.round(R.prior_scale[0] * 100)}% strength for goals and ${Math.round(R.prior_scale[1] * 100)}% for shots, the amount that predicted this season's games best) and moving away from that as this season's games come in` : ""}: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), a team leading in the 3rd (×1.1) and pulled goalies (×2.5 for the attacking team, ×2 against). Those in-game settings were fitted to ${S.calibration ? S.calibration.games : "150+"} D3 women's games, keeping only changes that predicted better on both halves of the games. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
 }
 
 // ---------- one game ----------

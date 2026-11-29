@@ -77,6 +77,16 @@ def clean(name):
     return re.sub(r"^\(?(?:#|No\.)\s*\d+\)?\s*|\(RV\)\s*", "", (name or "").strip())
 
 
+def pre_rates(R, us, them, hf):
+    """Expected goals and shots per 60 for `us` against `them` (hf: 1 home, 0.5 neutral)."""
+    m = R["model"]
+    gm, sm = tuple(m["goals"]), tuple(m["shots"])
+    w, pct = R["blend_goal_weight"], R["shooting_pct"]
+    return {"us": round(ratings.blended(gm, sm, pct, w, us, them, hf), 3),
+            "them": round(ratings.blended(gm, sm, pct, w, them, us, 1 - hf), 3),
+            "usShots": round(ratings.expect(sm, us, them, hf), 2), "themShots": round(ratings.expect(sm, them, us, 1 - hf), 2)}
+
+
 def build(day=None):
     day = day or datetime.now(ET).date()
     known = netcache.cached("scoreboard-folders.json", lambda: {}, max_age=10 ** 9)
@@ -101,8 +111,12 @@ def build(day=None):
                     "home": home, "away": away, "home_team": ratings.canon(home), "away_team": ratings.canon(away), "site": site, "folder": folder, "link": link, "_key": key})
     with open(os.path.join(netcache.DIR, "scoreboard-folders.json"), "w") as f:
         json.dump(known, f)
+    R = json.load(open(ratings.OUT))
     for x in out:
         del x["_key"]
+        # pregame expected goals and shots (home team's view) for the live tracker on the phone
+        if x["home_team"] in R["teams"] and x["away_team"] in R["teams"]:
+            x["pre"] = pre_rates(R, x["home_team"], x["away_team"], 0.5 if x["site"] else 1.0)
     out.sort(key=lambda x: (x["start"] or "", x["home"]))
     return {"date": day.isoformat(), "games": out}
 

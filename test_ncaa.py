@@ -81,6 +81,24 @@ class Bracket(unittest.TestCase):
             self.assertGreater(field[h], field[v])
 
 
+class WhatMatters(unittest.TestCase):
+    def test_finds_real_effects_and_ignores_noise(self):
+        rnd = random.Random(5)
+        todo = [{"date": "2026-12-01", "home": "Williams", "away": "Cortland", "conf": False},
+                {"date": "2026-12-02", "home": "Oswego", "away": "Potsdam", "conf": True},     # matters
+                {"date": "2026-12-03", "home": "Hamline", "away": "Bethel", "conf": True}]     # doesn't
+        outs = []
+        for _ in range(6000):
+            res = bytes(rnd.choice((0, 0, 1, 2, 2)) for _ in todo)
+            p_field = 0.3 + (0.2 if res[0] == 2 else 0) + (0.1 if res[1] == 2 else 0)
+            outs.append((res, {"field": rnd.random() < p_field, "aq": False, "seed": 2, "wins": 0}))
+        m = ncaa.what_matters(todo, outs, "Cortland", "2026-11-30")
+        names = [(g["home"], g["away"]) for g in m["games"]]
+        self.assertIn(("Williams", "Cortland"), names)          # Cortland's own games always listed
+        self.assertIn(("Oswego", "Potsdam"), names)
+        self.assertNotIn(("Hamline", "Bethel"), names)
+
+
 class TeamPages(unittest.TestCase):
     def test_player_merging(self):
         import teams

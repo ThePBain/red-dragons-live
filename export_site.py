@@ -224,7 +224,7 @@ def build(out_dir):
     predictions = load(pred_path, {})
     now_iso = datetime.now().astimezone().isoformat()
     season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": "Cortland", "season": ratings.SEASON,
-              "ratings": {k: R[k] for k in ("updated", "games", "shooting_pct", "blend_goal_weight", "home_goal_factor", "backtest")}
+              "ratings": {k: R.get(k) for k in ("updated", "games", "shooting_pct", "blend_goal_weight", "home_goal_factor", "backtest", "prior_scale")}
               | {"teams": R["teams"]},
               "games": [], "players": {}, "roster": {}, "lines": {}}
     totals = {}

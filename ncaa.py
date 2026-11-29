@@ -28,7 +28,7 @@ import netcache    # noqa: E402
 import ratings     # noqa: E402
 import standings   # noqa: E402
 
-SIMS = 4000
+SIMS = 6000
 SITES = os.path.join(HERE, "data", "d3-sites.json")
 # checked by hand: links on other schools' pages pointed these at the wrong school
 SITE_FIXES = {"Endicott": "https://ecgulls.com", "Worcester St": None}
@@ -611,6 +611,8 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     stat = {t: Counter() for t in TEAMS}
     npi_sum = Counter()
     champs = {c: Counter() for c in AQ_CONFERENCES}
+    FOCUS = "Cortland"
+    outcomes = []          # per simulation: (each remaining game's result, Cortland's season)
     for _ in range(sims):
         season = list(played)
         sim_games = []
@@ -624,6 +626,8 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
             members = set(CONFERENCES[c])
             cg = [g for g in season if g["home"] in members and g["away"] in members and g.get("conf")]
             order, _ = conference_table(c, cg)
+            if FOCUS in members:
+                focus_seed = order.index(FOCUS) + 1
             n = {"six_byes2_reseed": 6, "five_byes3": 5, "four": 4, "eight_one_site": 8, "eight_series": 8}[CONF_RULES[c]["format"]]
             champ, pg = conference_tournament(c, order[:n], S)
             aq[c] = champ
@@ -647,6 +651,10 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
         for t, r in reach.items():
             for k in range(1, r + 1):
                 stat[t][("field", "quarters", "semis", "final", "champion")[k - 1]] += 1
+        res = bytes(0 if g["gh"] > g["ga"] else 2 if g["gh"] < g["ga"] else 1 for g in sim_games)
+        wins = sum(1 for g in sim_games if FOCUS in (g["home"], g["away"]) and
+                   (g["gh"] > g["ga"] if g["home"] == FOCUS else g["ga"] > g["gh"]))
+        outcomes.append((res, {"field": FOCUS in field, "aq": FOCUS in auto, "seed": focus_seed, "wins": wins}))
     mean_npi = {t: npi_sum[t] / sims for t in TEAMS}
     table = []
     for t in TEAMS:
@@ -686,8 +694,73 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
         "finals_site": "Plattsburgh (Stafford Ice Arena)",
     }
     return {"sims": sims, "games_played": len(played), "games_left": len(todo), "table": table, "bracket": bracket,
+            "what_matters": what_matters(todo, outcomes, FOCUS, today),
             "conference_champions": {c: {t: round(n / sims, 3) for t, n in champs[c].most_common(5)} for c in AQ_CONFERENCES},
             "rules": RULES, "conference_rules": {c: r["verified"] for c, r in CONF_RULES.items()}}
+
+
+def what_matters(todo, outcomes, focus, today, days=21, show=8):
+    """How the rest of the season moves one team's chances, from the simulations themselves.
+
+    Key games: each remaining game in the next `days` days, split by its result; the swing is the
+    gap in the team's NCAA chance (and SUNYAC top-2 chance) between the best and worst result.
+    What-ifs: the team's NCAA chance by where it finishes in the conference, and by how many of its
+    remaining games it wins."""
+    from datetime import date as _d, timedelta
+    n = len(outcomes)
+    if not n:
+        return None
+    horizon = (_d.fromisoformat(today) + timedelta(days=days)).isoformat()
+    base = {"field": sum(o[1]["field"] for o in outcomes) / n, "top2": sum(o[1]["seed"] <= 2 for o in outcomes) / n}
+    games = []
+    for i, g in enumerate(todo):
+        if g["date"] > horizon:
+            continue
+        own = focus in (g["home"], g["away"])
+        by = {}
+        for res, f in outcomes:
+            b = by.setdefault(res[i], [0, 0, 0])
+            b[0] += 1
+            b[1] += f["field"]
+            b[2] += f["seed"] <= 2
+        rows = {r: {"chance": c / n, "field": round(fl / c, 3), "top2": round(t2 / c, 3)} for r, (c, fl, t2) in by.items() if c >= 0.03 * n}
+        if 0 not in by or 2 not in by or by[0][0] < 0.08 * n or by[2][0] < 0.08 * n:
+            continue
+        # home win vs away win, and only differences well beyond simulation noise (3.5 standard errors:
+        # about 150 games get tested, so a looser bar lets flukes through)
+        (n1, f1, t1), (n2, f2, t2) = by[0], by[2]
+        def gap(a, na, b_, nb):
+            pa, pb = a / na, b_ / nb
+            se = math.sqrt(max(pa * (1 - pa), 1e-4) / na + max(pb * (1 - pb), 1e-4) / nb)
+            return abs(pa - pb), abs(pa - pb) > 3.5 * se
+        (sw_f, ok_f), (sw_t, ok_t) = gap(f1, n1, f2, n2), gap(t1, n1, t2, n2)
+        swing = max(sw_f if ok_f else 0, sw_t if ok_t else 0)
+        if not own and swing < 0.03:
+            continue
+        name = {0: g["home"], 1: "tie", 2: g["away"]}
+        games.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),
+                      "swing": round(swing if not own else max(sw_f, sw_t), 3),
+                      "if": [dict(result=name[r], **{k: v[k] for k in ("field", "top2")}, chance=round(v["chance"], 3))
+                             for r, v in sorted(rows.items())]})
+    games.sort(key=lambda x: (-x["swing"], x["date"]))
+    by_seed = {}
+    for _, f in outcomes:
+        b = by_seed.setdefault(f["seed"], [0, 0, 0])
+        b[0] += 1
+        b[1] += f["field"]
+        b[2] += f["aq"]
+    by_wins = {}
+    for _, f in outcomes:
+        b = by_wins.setdefault(f["wins"], [0, 0])
+        b[0] += 1
+        b[1] += f["field"]
+    left = sum(1 for g in todo if focus in (g["home"], g["away"]))
+    return {"team": focus, "base": {k: round(v, 3) for k, v in base.items()}, "games": games[:show], "days": days,
+            "by_finish": [{"seed": s, "chance": round(c / n, 3), "field": round(fl / c, 3), "aq": round(aq / c, 3)}
+                          for s, (c, fl, aq) in sorted(by_seed.items()) if c >= 0.01 * n],
+            "by_wins": [{"wins": w, "chance": round(c / n, 3), "field": round(fl / c, 3)}
+                        for w, (c, fl) in sorted(by_wins.items()) if c >= 0.01 * n],
+            "games_left": left}
 
 
 def check(season="2025-26", selection="2026-03-08"):

@@ -304,11 +304,13 @@ def unique_games(cache):
 FEW_GAMES = 0   # extra pull toward average for teams with few games: prior x (1 + FEW_GAMES / games played)
 
 
-def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None):
-    """Penalized Poisson ratings. Returns (base, home, attack{}, defence{})."""
+def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
+    """Penalized Poisson ratings. Returns (base, home, attack{}, defence{}).
+    `mean` = (attack{}, defence{}) to pull each team toward (last season), else toward average."""
     teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
-    att = {t: 0.0 for t in teams}
-    dfn = {t: 0.0 for t in teams}
+    mu_a, mu_d = mean or ({}, {})
+    att = {t: mu_a.get(t, 0.0) for t in teams}
+    dfn = {t: mu_d.get(t, 0.0) for t in teams}
     obs = []   # (scorer, defender, is_home, goals)
     for g in games:
         if g.get(key[0]) is None or g.get(key[1]) is None:
@@ -338,14 +340,14 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None):
             idx = [i for i, o in enumerate(obs) if o[0] == t]
             r = [rate(obs[i]) for i in idx]
             lp = lam_pen * (1 + few / max(1, gp[t]))
-            g = sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * att[t]
+            g = sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * (att[t] - mu_a.get(t, 0.0))
             h = sum(r) + lp
             att[t] += g / h
         for t in teams:
             idx = [i for i, o in enumerate(obs) if o[1] == t]
             r = [rate(obs[i]) for i in idx]
             lp = lam_pen * (1 + few / max(1, gp[t]))
-            g = -sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * dfn[t]
+            g = -sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * (dfn[t] - mu_d.get(t, 0.0))
             h = sum(r) + lp
             dfn[t] += g / h
         # keep attack/defence centred (identifiability)
@@ -355,6 +357,31 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None):
             dfn[t] -= md
         base += ma - md
     return base, home, att, dfn
+
+
+LAST_SEASON = os.path.join(HERE, "data", "ncaa-fixtures", "2025-26.json")
+_last = None
+
+
+def last_season():
+    """Last season's goal ratings (attack{}, defence{}) from every D3 result (schedule pages)."""
+    global _last
+    if _last is None:
+        try:
+            games = json.load(open(LAST_SEASON))
+            _, _, a, d = fit(games, ("gh", "ga"), 1.0, iters=80, few=0)
+            _last = (a, d)
+        except (OSError, ValueError):
+            _last = ({}, {})
+    return _last
+
+
+def prior_means(scale):
+    """Starting point for this season: last season's ratings x scale (0 = everyone average)."""
+    if not scale:
+        return None
+    a, d = last_season()
+    return ({t: v * scale for t, v in a.items()}, {t: v * scale for t, v in d.items()})
 
 
 def expect(model, team, opp, home_flag):
@@ -390,7 +417,7 @@ def outcome_probs(lh, la):
     return w, t, l
 
 
-def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35):
+def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35, scale=(0, 0)):
     """Predict each game from only the games before it. Log loss per weight (lower is better)."""
     dates = sorted({g["date"] for g in games})
     results = {w: [] for w in weights}
@@ -400,7 +427,8 @@ def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35):
         today = [g for g in games if g["date"] == d]
         if len(past) < 20:
             continue
-        gm, sm = fit(past, ("gh", "ga"), prior_sd, iters=60), fit(past, ("sh", "sa"), prior_sd, iters=60)
+        gm = fit(past, ("gh", "ga"), prior_sd, iters=60, mean=prior_means(scale[0]))
+        sm = fit(past, ("sh", "sa"), prior_sd, iters=60, mean=prior_means(scale[1]))
         tot_g = sum(g["gh"] + g["ga"] for g in past)
         tot_s = sum((g["sh"] or 0) + (g["sa"] or 0) for g in past if g["sh"] and g["sa"]) or 1
         pct = tot_g / tot_s if tot_s > 1 else 0.09
@@ -423,6 +451,7 @@ def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35):
 
 PRIOR_SDS = (0.7, 1.0, 1.4, 2.0, 2.8)
 FEW_GAMES_TRIES = (0, 2, 4)
+SCALE_TRIES = [(g, s) for g in (0, 0.3, 0.5, 0.7, 0.85, 1.0) for s in (0, 0.25, 0.5, 0.75, 1.0) if (g, s) != (0, 0)]   # up to 100% of last season
 
 
 def cmd_fit():
@@ -436,12 +465,27 @@ def cmd_fit():
         FEW_GAMES = few
         for sd_ in PRIOR_SDS:
             trials[(sd_, few)] = backtest(games, prior_sd=sd_)
-    (sd, few), bt = min(trials.items(), key=lambda kv: min(kv[1]["by_weight"].values()))
+    best = lambda bt: min(bt["by_weight"].values())
+    (sd, few), bt = min(trials.items(), key=lambda kv: best(kv[1]))
     FEW_GAMES = few
+    # then: how much of last season to start from (goal model, shot model); 0 means ignore it
+    scale = (0, 0)
+    scales = {scale: bt}
+    for s in SCALE_TRIES:
+        scales[s] = backtest(games, prior_sd=sd, scale=s)
+    scale, bt = min(scales.items(), key=lambda kv: best(kv[1]))
+    if scale != (0, 0):          # with a better starting point the right pull toward it can differ
+        for sd_ in PRIOR_SDS:
+            if sd_ != sd:
+                b2 = backtest(games, prior_sd=sd_, scale=scale)
+                if best(b2) < best(bt):
+                    sd, bt = sd_, b2
     w = float(min(bt["by_weight"], key=bt["by_weight"].get)) if bt["games"] >= 15 else 0.5
-    bt["prior_sd"], bt["few_games"] = sd, few
-    bt["by_prior_sd"] = {f"{k[0]}/{k[1]}": round(min(v["by_weight"].values()), 4) for k, v in trials.items()}
-    gm, sm = fit(games, ("gh", "ga"), sd), fit(games, ("sh", "sa"), sd)
+    bt["prior_sd"], bt["few_games"], bt["prior_scale"] = sd, few, list(scale)
+    bt["by_prior_sd"] = {f"{k[0]}/{k[1]}": round(best(v), 4) for k, v in trials.items()}
+    bt["by_scale"] = {f"{k[0]}/{k[1]}": round(best(v), 4) for k, v in scales.items()}
+    gm = fit(games, ("gh", "ga"), sd, mean=prior_means(scale[0]))
+    sm = fit(games, ("sh", "sa"), sd, mean=prior_means(scale[1]))
     tot_g = sum(g["gh"] + g["ga"] for g in games)
     tot_s = sum(g["sh"] + g["sa"] for g in games if g["sh"] and g["sa"])
     pct = tot_g / tot_s if tot_s else 0.09
@@ -454,7 +498,7 @@ def cmd_fit():
             r[3] += gf
             r[4] += ga
     out = {"updated": date.today().isoformat(), "games": len(games), "teams": {}, "shooting_pct": round(pct, 4),
-           "prior_sd": sd, "few_games": few,
+           "prior_sd": sd, "few_games": few, "prior_scale": list(scale),
            "blend_goal_weight": w, "home_goal_factor": round(math.exp(gm[1]), 3), "backtest": bt}
     for t in teams:
         # neutral-ice goals for/against per 60 vs an average opponent
@@ -487,7 +531,9 @@ def model_before(date_iso, games=None):
     saved, FEW_GAMES = FEW_GAMES, R_.get("few_games", 0)
     try:
         sd = R_.get("prior_sd", 0.35)
-        gm, sm = fit(past, ("gh", "ga"), sd), fit(past, ("sh", "sa"), sd)
+        sc = R_.get("prior_scale") or (0, 0)
+        gm = fit(past, ("gh", "ga"), sd, mean=prior_means(sc[0]))
+        sm = fit(past, ("sh", "sa"), sd, mean=prior_means(sc[1]))
     finally:
         FEW_GAMES = saved
     tot_g = sum(g["gh"] + g["ga"] for g in past)
