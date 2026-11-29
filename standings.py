@@ -5,8 +5,14 @@ Played conference games come from the ratings crawl (box scores); remaining ones
 member's schedule page. Each remaining game is simulated from the fitted ratings (Poisson goals,
 home ice, 5 minutes of 3-on-3 overtime, then a tie), 10,000 times.
 
-Assumptions (stated on the site): 2 points for a win, 1 for a tie, ties broken by wins then a
-coin flip. The finishing-position odds don't depend on the exact playoff format.
+Rules, checked against the 2025-26 and 2026-27 SUNYAC tables on USCHO (every team's points add
+up): a win is 2 points (regulation or overtime), a tie after the 5-minute overtime is 1 each, and
+an overtime loss is 1. Shootouts don't change points (the game stays a tie). Playoff format, from
+SUNY Canton's 2026-27 schedule release and Cortland's 2026 tournament preview: top 6; seeds 1 and 2
+get byes and host the semifinals; 3 hosts 6 and 4 hosts 5; teams are reseeded after each round so
+the top seed plays the lowest left; the highest remaining seed hosts the final.
+Not found anywhere reachable: SUNYAC's tiebreaker policy. Assumed: head-to-head points among the
+tied teams, then wins, then a coin flip (the usual college hockey order).
   python3 standings.py
 """
 import json
@@ -26,9 +32,27 @@ sys.path.insert(0, paths.TRACKER)
 
 MEMBERS = ["Buffalo State", "Canton", "Cortland", "Morrisville", "Oswego", "Plattsburgh", "Potsdam", "William Smith"]
 SIMS = 10000
-# Assumed playoff format (stated on the site): top 6; 1 and 2 get byes; first round 3v6 and 4v5;
-# semifinals reseeded (1 plays the lowest seed left); higher seed hosts; overtime until a goal.
+# Playoff format (sources above): top 6; 1 and 2 get byes; first round 3v6 and 4v5; reseeded each
+# round; higher seed hosts; playoff overtime until a goal.
 PLAYOFF_TEAMS = 6
+
+
+def points(r):
+    """W L T OL -> points: 2 per win, 1 per tie, 1 per overtime loss."""
+    return 2 * r[0] + r[2] + r[3]
+
+
+def rank(rec, h2h, rnd):
+    """Order by points; tied teams by head-to-head points among themselves, then wins, then a coin flip."""
+    groups = {}
+    for t in MEMBERS:
+        groups.setdefault(points(rec[t]), []).append(t)
+    order = []
+    for pts in sorted(groups, reverse=True):
+        tied = groups[pts]
+        hh = {t: sum(h2h.get((t, o), 0) for o in tied if o != t) for t in tied}
+        order += sorted(tied, key=lambda t: (-hh[t], -rec[t][0], rnd.random()))
+    return order
 
 
 def playoff_win(rates, home, away):
@@ -85,15 +109,25 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
     gm, sm = tuple(m["goals"]), tuple(m["shots"])
     w, pct = R["blend_goal_weight"], R["shooting_pct"]
     rnd = random.Random(seed)
-    base = {t: [0, 0, 0] for t in MEMBERS}        # W L T so far
+    base = {t: [0, 0, 0, 0] for t in MEMBERS}     # W L T OL so far (OL counted inside L too)
+    h2h0 = {}                                     # (team, opp) -> points earned against opp
+
+    def result(rec, h2h, home, away, hg, ag, ot):
+        """Record one game: 2 for a win, 1 for a tie, 1 for an overtime loss."""
+        if hg == ag:
+            rec[home][2] += 1; rec[away][2] += 1
+            h2h[(home, away)] = h2h.get((home, away), 0) + 1
+            h2h[(away, home)] = h2h.get((away, home), 0) + 1
+            return
+        w, l = (home, away) if hg > ag else (away, home)
+        rec[w][0] += 1; rec[l][1] += 1
+        h2h[(w, l)] = h2h.get((w, l), 0) + 2
+        if ot:
+            rec[l][3] += 1
+            h2h[(l, w)] = h2h.get((l, w), 0) + 1
+
     for g in played:
-        h, a = (g["gh"], g["ga"])
-        if h > a:
-            base[g["home"]][0] += 1; base[g["away"]][1] += 1
-        elif h < a:
-            base[g["away"]][0] += 1; base[g["home"]][1] += 1
-        else:
-            base[g["home"]][2] += 1; base[g["away"]][2] += 1
+        result(base, h2h0, g["home"], g["away"], g["gh"], g["ga"], g.get("ot") and not g.get("so"))
     today = __import__("datetime").date.today().isoformat()
     todo = [g for g in remaining if g["date"] >= today and not any(
         p["date"] == g["date"] and {p["home"], p["away"]} == {g["home"], g["away"]} for p in played)]
@@ -114,22 +148,20 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
     rec_sum = {t: [0.0, 0.0, 0.0] for t in MEMBERS}
     for _ in range(sims):
         rec = {t: list(v) for t, v in base.items()}
+        h2h = dict(h2h0)
         for g, (lh, la) in zip(todo, rates):
             h, a = poisson(lh, rnd), poisson(la, rnd)
-            if h == a:   # 5 minutes of 3-on-3, then it stands as a tie
+            ot = False
+            if h == a:   # 5 minutes of 3-on-3, then a shootout that doesn't change points
                 tot = (lh + la) * 5 / 60
                 if rnd.random() < 1 - math.exp(-tot):
+                    ot = True
                     if rnd.random() < lh / (lh + la):
                         h += 1
                     else:
                         a += 1
-            if h > a:
-                rec[g["home"]][0] += 1; rec[g["away"]][1] += 1
-            elif h < a:
-                rec[g["away"]][0] += 1; rec[g["home"]][1] += 1
-            else:
-                rec[g["home"]][2] += 1; rec[g["away"]][2] += 1
-        order = sorted(MEMBERS, key=lambda t: (-(2 * rec[t][0] + rec[t][2]), -rec[t][0], rnd.random()))
+            result(rec, h2h, g["home"], g["away"], h, a, ot)
+        order = rank(rec, h2h, rnd)
         # the playoffs, under the assumed format
         seeds = order[:PLAYOFF_TEAMS]
         for i, t in enumerate(order):
@@ -149,13 +181,13 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
         reach[play(finalists[0], finalists[1])]["champion"] += 1
         for i, t in enumerate(order):
             finish[t][i] += 1
-            pts_sum[t] += 2 * rec[t][0] + rec[t][2]
+            pts_sum[t] += points(rec[t])
             for j in range(3):
                 rec_sum[t][j] += rec[t][j]
     table = []
     for t in MEMBERS:
         f = finish[t]
-        table.append({"team": t, "now": base[t], "points": 2 * base[t][0] + base[t][2],
+        table.append({"team": t, "now": base[t][:3], "ol": base[t][3], "points": points(base[t]),
                       "left": sum(1 for g in todo if t in (g["home"], g["away"])),
                       "proj": [round(x / sims, 1) for x in rec_sum[t]], "proj_points": round(pts_sum[t] / sims, 1),
                       "first": round(f[0] / sims, 3), "top2": round(sum(f[:2]) / sims, 3),
@@ -168,7 +200,13 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
     seeds = sorted(MEMBERS, key=lambda t: avg_pos[t])[:PLAYOFF_TEAMS]
     bracket = projected_bracket(seeds, pwin)
     return {"members": MEMBERS, "sims": sims, "games_left": len(todo), "games_played": len(played), "table": table,
-            "bracket": bracket, "format": "Top 6; seeds 1-2 get byes; 3v6 and 4v5; semis reseeded; higher seed hosts; OT until a goal"}
+            "bracket": bracket,
+            "rules": {"points": "Win 2 (regulation or overtime), tie 1, overtime loss 1; shootouts don't change points",
+                      "format": "Top 6 make it; seeds 1 and 2 get byes and host the semifinals; 3 hosts 6 and 4 hosts 5 in the first round; reseeded after each round; the highest remaining seed hosts the final",
+                      "tiebreak_assumed": "Head-to-head points among the tied teams, then wins",
+                      "sources": [["USCHO SUNYAC standings 2025-26 (points check)", "https://www.uscho.com/standings/sunyac-women/2025-2026"],
+                                  ["SUNY Canton 2026-27 schedule release (format)", "https://northcountrynow.com/stories/suny-canton-womens-hockey-team-releases-2026-27-schedule,385555"],
+                                  ["Cortland 2026 tournament preview (reseeding)", "https://www.cortlandreddragons.com/news/2026/2/24/womens-ice-hockey-sunyac-womens-hockey-tournament-preview.aspx"]]}}
 
 
 def projected_bracket(seeds, pwin):
@@ -197,7 +235,13 @@ def projected_bracket(seeds, pwin):
                     champ[hi] = champ.get(hi, 0) + pf * pc
                     champ[lo] = champ.get(lo, 0) + pf * (1 - pc)
     r = lambda x: round(x, 3)
+    likely = [max(((t, q) for (slot, t), q in semi_reach.items() if slot == k), key=lambda kv: kv[1])[0] for k in (0, 1)]
+    fa, fb = sorted(sorted(final_reach, key=lambda t: -final_reach[t])[:2], key=s.index)
     return {
+        "semi_games": [{"home": s[k], "away": likely[k], "home_win": r(pwin(s[k], likely[k])),
+                        "away_chance": r(semi_reach[(k, likely[k])])} for k in (0, 1)],
+        "final_game": {"home": fa, "away": fb, "home_win": r(pwin(fa, fb)),
+                       "chance": {fa: r(final_reach[fa]), fb: r(final_reach[fb])}},
         "seeds": s,
         "first_round": [{"home": a, "away": b, "home_win": r(p), "home_seed": s.index(a) + 1, "away_seed": s.index(b) + 1}
                         for a, b, p in q1],

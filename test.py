@@ -25,6 +25,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("tagger math", [NODE, "test_stats.js"], HERE, True),
     ("feed readers", [PY, "test_feeds.py"], HERE, True),
     ("clock sync", [PY, "test_clocksync.py"], HERE, False),
+    ("standings", [PY, "test_standings.py"], HERE, True),
     ("goal alerts", ["/usr/bin/python3", "test_tracker.py"], TRACKER, False),
 ]
 

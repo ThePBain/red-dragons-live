@@ -439,11 +439,11 @@ function renderRace() {
   const rec = (r) => r.map((x) => (Number.isInteger(x) ? x : x.toFixed(0))).join("-");
   const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   el.innerHTML = `<div class="between"><h2>SUNYAC race</h2><span class="meta">${R.games_left} conference games left</span></div>
-    <div class="tbl"><table class="tight"><thead><tr><th>Team</th><th>Now</th><th>Proj.</th><th>1st</th><th>Top 2</th><th>Top 4</th></tr></thead><tbody>
-    ${R.table.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${esc(r.team)}</td><td>${rec(r.now)}</td><td>${rec(r.proj)}</td>
-      <td>${p(r.first)}</td><td>${p(r.top2)}</td><td>${p(r.top4)}</td></tr>`).join("")}
+    <div class="tbl"><table class="tight"><thead><tr><th>Team</th><th>Record</th><th>Pts</th><th>Proj.</th><th>1st</th><th>Top 2</th></tr></thead><tbody>
+    ${R.table.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${esc(r.team)}</td><td>${rec(r.now)}${r.ol ? `<small> (${r.ol} OTL)</small>` : ""}</td><td>${r.points}</td>
+      <td>${Math.round(r.proj_points)}</td><td>${p(r.first)}</td><td>${p(r.top2)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note">Conference games only, the rest of the season played out ${R.sims.toLocaleString()} times with the team ratings. Assumes 2 points for a win and 1 for a tie, with ties in the table broken by wins; the real tiebreakers and playoff format may differ.</p>
+    <p class="note">Conference games only; "Proj." is projected points after the rest of the season is played out ${R.sims.toLocaleString()} times with the team ratings. ${R.rules ? `Points: ${esc(R.rules.points)}.` : ""}</p>
     ${bracketBlock(R)}`;
 }
 
@@ -458,15 +458,17 @@ function bracketBlock(R) {
   const top = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
   // first round: the higher seed hosts
   const r1 = B.first_round.map((m) => `<div class="match">${slot(m.home, m.home_win)}${slot(m.away, 1 - m.home_win)}</div>`).join("");
-  // semifinals: the two byes, and who they most likely play (reseeded: 1 plays the lowest seed left)
-  const semis = B.semis.map((s) => {
-    const [opp, oppP] = top(s.opponents, 1)[0] || ["TBD", 0];
-    const also = top(s.opponents, 3).slice(1).map(([t, q]) => `${esc(t)} ${p(q)}`).join(", ");
-    return `<div class="match">${slot(s.seed_team, (R.table.find((r) => r.team === s.seed_team) || {}).playoffs?.final ?? 0, "bye")}
-      ${slot(opp, oppP, `most likely opponent${also ? `; or ${also}` : ""}`)}</div>`;
+  // semifinals: each bye team against its most likely opponent (reseeded: 1 plays the lowest seed
+  // left); the percentages are that game's win odds, like the first round
+  const semis = (B.semi_games || []).map((m, k) => {
+    const also = top(B.semis[k].opponents, 3).filter(([t]) => t !== m.away).map(([t, q]) => `${esc(t)} ${p(q)}`).join(", ");
+    return `<div class="match">${slot(m.home, m.home_win, "bye, hosts")}
+      ${slot(m.away, 1 - m.home_win, `${p(m.away_chance)} likely to be here${also ? `; else ${also}` : ""}`)}</div>`;
   }).join("");
-  const fin = top(B.final, 2), champ = top(B.champion, 4);
-  const finalBox = `<div class="match">${fin.map(([t, q]) => slot(t, q, "reaches the final")).join("")}</div>`;
+  // champion: from the full simulation (seeding uncertainty included), same numbers as the summary
+  const champ = R.table.map((r) => [r.team, r.playoffs.champion]).sort((x, y) => y[1] - x[1]).slice(0, 4);
+  const F = B.final_game;
+  const finalBox = F ? `<div class="match">${slot(F.home, F.home_win, `hosts · ${p(F.chance[F.home])} to get here`)}${slot(F.away, 1 - F.home_win, `${p(F.chance[F.away])} to get here`)}</div>` : "";
   const champBox = `<div class="match">${champ.map(([t, q]) => slot(t, q)).join("")}</div>`;
   const us = R.table.find((r) => r.team === "Cortland");
   return `<h2 style="margin-top:6px">Playoff bracket</h2>
@@ -481,7 +483,13 @@ function bracketBlock(R) {
       <div class="stat"><b>${p(us.playoffs.final)}</b><small>reaches the final</small></div>
       <div class="stat"><b>${p(us.playoffs.champion)}</b><small>wins the SUNYAC (and the automatic NCAA bid)</small></div>
     </div>` : ""}
-    <p class="note">Seeds as the season most likely ends; percentages in the first round are each game's win odds, later rounds the chance of getting that far, all from the same 10,000 simulated seasons and playoffs. Assumed format: ${esc(R.format)}. The SUNYAC hasn't confirmed this here, so treat the shape as a stand-in.</p>`;
+    <p class="note">Seeds as the season most likely ends. In each game box the percentages are that game's win odds; the small print says how likely that matchup is. The champion column is each team's chance of winning it all, from ${R.sims.toLocaleString()} simulated seasons and playoffs (playoff overtime runs until a goal).</p>
+    ${R.rules ? `<details><summary>Rules used, and where they come from</summary><div class="note" style="margin-top:8px">
+      <p style="margin:0 0 6px"><b>Format:</b> ${esc(R.rules.format)}.</p>
+      <p style="margin:0 0 6px"><b>Points:</b> ${esc(R.rules.points)}. Checked: every team's points in the official 2025-26 and current tables add up this way.</p>
+      <p style="margin:0 0 6px"><b>Tiebreakers (assumed):</b> ${esc(R.rules.tiebreak_assumed)}. SUNYAC's tiebreaker policy isn't published anywhere I could reach, so this is the usual college hockey order.</p>
+      <p style="margin:0">Sources: ${R.rules.sources.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`).join(" · ")}</p>
+    </div></details>` : ""}`;
 }
 
 // ---------- scouting and team stats ----------
