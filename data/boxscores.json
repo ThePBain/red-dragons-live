@@ -8201,6 +8201,22 @@
     "Connecticut Col.",
     "Wesleyan"
    ]
+  },
+  "vikings.lawrence.edu/sports/womens-ice-hockey/stats/2026/university-of-wisconsin-superior/boxscore/6209": {
+   "date": "2026-11-28",
+   "home": "Wis Superior",
+   "away": "Lawrence",
+   "gh": 2,
+   "ga": 0,
+   "sh": 65,
+   "sa": 10,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wis.-Superior",
+    "Lawrence"
+   ]
   }
  },
  "skip": [
