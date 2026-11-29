@@ -13,6 +13,7 @@ tournaments and the NCAA bracket are simulated from the fitted ratings.
   python3 ncaa.py                 # projection for this season
   python3 ncaa.py --check 2025-26 # NPI at selection time last season vs the real field
 """
+import html
 import json
 import math
 import os
@@ -173,6 +174,9 @@ def team_games(team, site, season):
                # None: this school's page doesn't label conference games at all
                "conf": bool(re.search(r'sidearm-schedule-game-conference[ "][^>]*>\s*[^<\s]', seg)) if labelled else None}
         rec["post"] = " tourney " in tag + " " and month in (2, 3) and not rec["conf"]
+        box = re.search(r'href="([^"]*/boxscore/\d+)"', seg)
+        if box:
+            rec["box"] = html.unescape(box.group(1) if box.group(1).startswith("http") else site.rstrip("/") + box.group(1))
         if res and score:
             gf, ga = map(int, score.split("-"))
             rec.update(result=res, gf=gf, ga=ga, ot=bool(re.search(r"OT", extra)), so=bool(re.search(r"SO", extra)))

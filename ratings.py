@@ -328,6 +328,12 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
     def rate(o):
         return math.exp(base + att[o[0]] - dfn[o[1]] + home * o[2])
 
+    by_att = {t: [] for t in teams}     # each team's observations, looked up once (not every iteration)
+    by_def = {t: [] for t in teams}
+    for i, o in enumerate(obs):
+        by_att[o[0]].append(i)
+        by_def[o[1]].append(i)
+
     for _ in range(iters):
         # Newton step per parameter group (cheap; the problem is tiny)
         r = [rate(o) for o in obs]
@@ -337,14 +343,14 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
         den = sum(x * o[2] for o, x in zip(obs, r)) + 25    # home edge: mild prior toward 0
         home += num / den
         for t in teams:
-            idx = [i for i, o in enumerate(obs) if o[0] == t]
+            idx = by_att[t]
             r = [rate(obs[i]) for i in idx]
             lp = lam_pen * (1 + few / max(1, gp[t]))
             g = sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * (att[t] - mu_a.get(t, 0.0))
             h = sum(r) + lp
             att[t] += g / h
         for t in teams:
-            idx = [i for i, o in enumerate(obs) if o[1] == t]
+            idx = by_def[t]
             r = [rate(obs[i]) for i in idx]
             lp = lam_pen * (1 + few / max(1, gp[t]))
             g = -sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * (dfn[t] - mu_d.get(t, 0.0))
