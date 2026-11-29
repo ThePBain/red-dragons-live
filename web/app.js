@@ -443,7 +443,45 @@ function renderRace() {
     ${R.table.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${esc(r.team)}</td><td>${rec(r.now)}</td><td>${rec(r.proj)}</td>
       <td>${p(r.first)}</td><td>${p(r.top2)}</td><td>${p(r.top4)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note">Conference games only, the rest of the season played out ${R.sims.toLocaleString()} times with the team ratings. Assumes 2 points for a win and 1 for a tie, with ties in the table broken by wins; the real tiebreakers and playoff format may differ.</p>`;
+    <p class="note">Conference games only, the rest of the season played out ${R.sims.toLocaleString()} times with the team ratings. Assumes 2 points for a win and 1 for a tie, with ties in the table broken by wins; the real tiebreakers and playoff format may differ.</p>
+    ${bracketBlock(R)}`;
+}
+
+// ---------- SUNYAC playoff bracket ----------
+function bracketBlock(R) {
+  const B = R.bracket;
+  if (!B) return "";
+  const seedOf = (t) => B.seeds.indexOf(t) + 1;
+  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const slot = (team, prob, sub) => `<div class="slot ${team === "Cortland" ? "us" : ""} ${prob >= 0.5 ? "fav" : ""}">
+      <span><span class="seed">${seedOf(team) || ""}</span><b>${esc(team)}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="p">${p(prob)}</span></div>`;
+  const top = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
+  // first round: the higher seed hosts
+  const r1 = B.first_round.map((m) => `<div class="match">${slot(m.home, m.home_win)}${slot(m.away, 1 - m.home_win)}</div>`).join("");
+  // semifinals: the two byes, and who they most likely play (reseeded: 1 plays the lowest seed left)
+  const semis = B.semis.map((s) => {
+    const [opp, oppP] = top(s.opponents, 1)[0] || ["TBD", 0];
+    const also = top(s.opponents, 3).slice(1).map(([t, q]) => `${esc(t)} ${p(q)}`).join(", ");
+    return `<div class="match">${slot(s.seed_team, (R.table.find((r) => r.team === s.seed_team) || {}).playoffs?.final ?? 0, "bye")}
+      ${slot(opp, oppP, `most likely opponent${also ? `; or ${also}` : ""}`)}</div>`;
+  }).join("");
+  const fin = top(B.final, 2), champ = top(B.champion, 4);
+  const finalBox = `<div class="match">${fin.map(([t, q]) => slot(t, q, "reaches the final")).join("")}</div>`;
+  const champBox = `<div class="match">${champ.map(([t, q]) => slot(t, q)).join("")}</div>`;
+  const us = R.table.find((r) => r.team === "Cortland");
+  return `<h2 style="margin-top:6px">Playoff bracket</h2>
+    <div class="bracket-wrap"><div class="bracket">
+      <div class="bcol"><h4>First round</h4>${r1}</div>
+      <div class="bcol"><h4>Semifinals</h4>${semis}</div>
+      <div class="bcol"><h4>Final</h4>${finalBox}</div>
+      <div class="bcol"><h4>Champion</h4>${champBox}</div>
+    </div></div>
+    ${us ? `<div class="stats3">
+      <div class="stat"><b>${p(us.playoffs.semis)}</b><small>Cortland reaches the semis</small></div>
+      <div class="stat"><b>${p(us.playoffs.final)}</b><small>reaches the final</small></div>
+      <div class="stat"><b>${p(us.playoffs.champion)}</b><small>wins the SUNYAC (and the automatic NCAA bid)</small></div>
+    </div>` : ""}
+    <p class="note">Seeds as the season most likely ends; percentages in the first round are each game's win odds, later rounds the chance of getting that far, all from the same 10,000 simulated seasons and playoffs. Assumed format: ${esc(R.format)}. The SUNYAC hasn't confirmed this here, so treat the shape as a stand-in.</p>`;
 }
 
 // ---------- scouting and team stats ----------
