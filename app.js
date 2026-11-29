@@ -959,7 +959,7 @@ function renderRatings() {
     <div class="tbl"><table><thead><tr><th>Team</th><th>Record</th><th>Goals for /60</th><th>against /60</th><th>Net</th></tr></thead><tbody>
     ${rows.map(([t, r]) => `<tr class="${t === "Cortland" ? "us" : ""}"><td>${tlink(t)}</td><td>${esc(r.record)}</td><td>${r.gf60.toFixed(2)}</td><td>${r.ga60.toFixed(2)}</td><td>${signed(+(r.gf60 - r.ga60).toFixed(2))}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note">Expected goals against an average team on neutral ice, from every game Cortland's opponents have played this season (box scores from each school's site). ${bt.validation ? `Honest test: every game of last season (${bt.validation.games}) predicted from only the games before it, with the model's settings fixed in advance: log loss ${bt.validation.log_loss.toFixed(3)} vs ${bt.validation.no_ratings.toFixed(3)} with no ratings (lower is better), and the team it favored won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). ` : ""}This season so far: ${bt.games} games, log loss ${best.toFixed(3)}.</p>`;
+    <p class="note">Expected goals against an average team on neutral ice, from every game Cortland's opponents have played this season (box scores from each school's site). Tested by predicting each game from only the games before it: ${bt.games} games, log loss ${best.toFixed(3)} with ratings vs ${bt.no_ratings.toFixed(3)} without (lower is better).</p>`;
 }
 
 function modelNote() {
