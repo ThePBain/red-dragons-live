@@ -306,6 +306,11 @@ def build(out_dir):
         season["standings"] = standings.build()
     except Exception as e:      # the race panel is a bonus; never block a publish over it
         print(f"  standings skipped: {e}", file=sys.stderr)
+    try:
+        import ncaa
+        season["ncaa"] = ncaa.build()
+    except Exception as e:      # same for the NCAA projection
+        print(f"  NCAA projection skipped: {e}", file=sys.stderr)
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
     old = load(os.path.join(out_dir, "data", "season.json"), {})
     if old and {k: v for k, v in old.items() if k != "updated"} == \

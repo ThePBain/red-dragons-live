@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""NCAA projection checks against real results.  python3 test_ncaa.py
+
+Fixtures are every D3 women's game from the last two seasons (from the schools' schedule pages)."""
+import json
+import os
+import random
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ncaa   # noqa: E402
+
+FIX = os.path.join(HERE, "data", "ncaa-fixtures")
+
+
+def games(season):
+    return json.load(open(os.path.join(FIX, f"{season}.json")))
+
+
+class NPI(unittest.TestCase):
+    def test_matches_the_first_official_table(self):
+        # NCAA D3 women's NPI published Feb. 2025 (games through Feb. 9), top 15 as reproduced by The Ice Garden
+        official = {"Middlebury": 64.867, "Augsburg": 61.993, "Gustavus Adolphus": 61.78, "Amherst": 60.959,
+                    "Wisconsin-River Falls": 60.888, "Plattsburgh": 60.493, "Oswego": 60.428, "Endicott": 59.94,
+                    "Cortland": 59.525, "Colby": 59.484, "St. Norbert": 58.619, "Bowdoin": 58.565, "Adrian": 57.997,
+                    "Wilkes": 57.647, "Arcadia": 57.453}
+        v = ncaa.npi([g for g in games("2024-25") if g["date"] <= "2025-02-09"])
+        err = [abs(v[t] - x) for t, x in official.items()]
+        self.assertLess(sum(err) / len(err), 0.8)
+        self.assertEqual(max(v, key=v.get), "Middlebury")
+
+    def test_picks_the_2026_at_large_teams(self):
+        v = ncaa.npi([g for g in games("2025-26") if g["date"] <= "2026-03-08"])
+        aq = {"Endicott", "Wilkes", "Saint Benedict", "Amherst", "Plattsburgh", "Elmira", "Adrian"}
+        real = {"Augsburg", "Hamline", "Nazareth", "Norwich", "Williams", "Wisconsin-River Falls"}
+        pick = [t for t in sorted(v, key=lambda t: -v[t]) if t not in aq][:ncaa.AT_LARGE]
+        self.assertGreaterEqual(len(set(pick) & real), 5, pick)
+
+
+class Conferences(unittest.TestCase):
+    def table(self, conf):
+        m = set(ncaa.CONFERENCES[conf])
+        return ncaa.conference_table(conf, [g for g in games("2025-26") if g["home"] in m and g["away"] in m and g["conf"]])
+
+    def test_sunyac_points_match_official(self):
+        _, pts = self.table("SUNYAC")
+        # official 2025-26 (William Smith's one OT loss isn't on the schedule pages, so it's left out)
+        for t, x in {"Plattsburgh": 25, "Oswego": 18, "Cortland": 18, "Canton": 14, "Potsdam": 13,
+                     "Buffalo State": 10, "Morrisville": 2}.items():
+            self.assertEqual(pts[t], x, t)
+
+    def test_2026_seeds(self):
+        self.assertEqual(self.table("UCHC")[0][:4], ["Nazareth", "Elmira", "Utica", "Albertus Magnus"])
+        self.assertEqual(self.table("MAC")[0][:4], ["Wilkes", "Arcadia", "Lebanon Valley", "Alvernia"])
+        self.assertEqual(self.table("NCHA")[0][:4], ["Adrian", "Concordia Wisconsin", "St. Norbert", "Lake Forest"])
+
+    def test_every_format_crowns_a_seeded_team(self):
+        R = json.load(open(ncaa.ratings.OUT))
+        S = ncaa.Season(R, random.Random(3))
+        for c in ncaa.AQ_CONFERENCES:
+            seeds = ncaa.CONFERENCES[c][:8]
+            champ, played = ncaa.conference_tournament(c, seeds, S)
+            self.assertIn(champ, seeds)
+            self.assertTrue(all(g["post"] for g in played))
+
+
+class Bracket(unittest.TestCase):
+    def test_shape_and_no_conference_rematch(self):
+        field = {t: 70 - i for i, t in enumerate(["Wisconsin-River Falls", "Norwich", "Nazareth", "Wilkes", "Amherst",
+                                                   "Augsburg", "Plattsburgh", "Hamline", "Williams", "Adrian",
+                                                   "Endicott", "Elmira", "Saint Benedict"])}
+        br = ncaa.build_bracket(field)
+        self.assertEqual(br["seeds"], ["Wisconsin-River Falls", "Norwich", "Nazareth"])
+        self.assertEqual(len(br["first_round"]), 5)
+        teams = [t for g in br["first_round"] for t in g]
+        self.assertEqual(sorted(teams + br["seeds"]), sorted(field))
+        for h, v in br["first_round"]:
+            self.assertNotEqual(ncaa.CONF[h], ncaa.CONF[v])
+            self.assertGreater(field[h], field[v])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)
