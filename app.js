@@ -77,12 +77,13 @@ function render() {
     <section class="panel" id="sched"></section>
     <section class="panel" id="d3" hidden></section>
     <section class="panel" id="race"></section>
+    <section class="panel" id="ncaa"></section>
     <section class="panel" id="team"></section>
     <section class="panel" id="scorecard"></section>
     <section class="panel" id="ratings"></section>
     <section class="panel"><details><summary>How the odds work</summary>${modelNote()}</details></section>
     <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
-  renderLive(); renderPlayer(); loadScoreboard(); renderSchedule(); renderRace(); renderTeam(); renderScorecard(); renderRatings();
+  renderLive(); renderPlayer(); loadScoreboard(); renderSchedule(); renderRace(); renderNcaa(); renderTeam(); renderScorecard(); renderRatings();
 }
 
 // ---------- replay a finished game as if live ----------
@@ -490,6 +491,67 @@ function bracketBlock(R) {
       <p style="margin:0 0 6px"><b>Tiebreakers (assumed):</b> ${esc(R.rules.tiebreak_assumed)}. SUNYAC's tiebreaker policy isn't published anywhere I could reach, so this is the usual college hockey order.</p>
       <p style="margin:0">Sources: ${R.rules.sources.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`).join(" · ")}</p>
     </div></details>` : ""}`;
+}
+
+// ---------- NCAA tournament projection ----------
+function renderNcaa() {
+  const el = $("#ncaa"), N = S.ncaa;
+  if (!el) return;
+  if (!N || !N.bracket) { el.remove(); return; }
+  const B = N.bracket, row = Object.fromEntries(N.table.map((r) => [r.team, r]));
+  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const seedOf = Object.fromEntries(B.seeds.map((s) => [s.team, s.seed]));
+  const bid = (t) => (Object.values(B.aq).includes(t) ? "AQ" : "at-large");
+  const slot = (team, prob, sub) => `<div class="slot ${team === "Cortland" ? "us" : ""} ${prob >= 0.5 ? "fav" : ""}">
+      <span><span class="seed">${seedOf[team] || ""}</span><b>${esc(team)}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="p">${p(prob)}</span></div>`;
+  // draw in bracket order: seed 1's quarter, the unseeded quarter (they meet in one semifinal), then 2 and 3
+  const qOrder = [0, 3, 1, 2].map((k) => B.quarters[k]);
+  const gOrder = qOrder.flatMap((q) => (q.game_a != null ? [q.game_a, q.game_b] : [q.game_b]));
+  const r1 = gOrder.map((i) => B.first_round[i]).map((m) => `<div class="match">${slot(m.home, m.home_win, `hosts · ${bid(m.home)}`)}${slot(m.away, 1 - m.home_win, bid(m.away))}</div>`);
+  const fromGame = (i) => {
+    const g = B.first_round[i];
+    return [g.home, g.away].map((t) => slot(t, B.path[t].semis, `${p(B.path[t].quarters)} to get here`)).join("");
+  };
+  const qf = qOrder.map((q) => `<div class="match">${q.host ? slot(q.host, B.path[q.host].semis, "bye, hosts") : fromGame(q.game_a)}${fromGame(q.game_b)}</div>`);
+  // Frozen Four sides: seed 1's quarter meets the unseeded quarter; seeds 2 and 3 meet
+  const sideTeams = (qs) => qs.flatMap((q) => [q.host, ...(q.game_a != null ? [B.first_round[q.game_a].home, B.first_round[q.game_a].away] : []),
+    B.first_round[q.game_b].home, B.first_round[q.game_b].away]).filter(Boolean);
+  const semiBox = (qs) => `<div class="match">${sideTeams(qs).sort((a, b) => B.path[b].final - B.path[a].final).slice(0, 3)
+    .map((t) => slot(t, B.path[t].final, `${p(B.path[t].semis)} to get here`)).join("")}</div>`;
+  const ff = semiBox([B.quarters[0], B.quarters[3]]) + semiBox([B.quarters[1], B.quarters[2]]);
+  const champ = [...N.table].sort((a, b) => b.champion - a.champion).slice(0, 4);
+  const champBox = `<div class="match">${champ.map((r) => slot(r.team, r.champion)).join("")}</div>`;
+  const us = row.Cortland;
+  const list = N.table.filter((r) => r.field >= 0.01).slice(0, 18);
+  el.innerHTML = `<div class="between"><h2>NCAA tournament</h2><span class="meta">13 teams · March 2027</span></div>
+    ${us ? `<div class="stats3">
+      <div class="stat"><b>${p(us.field)}</b><small>Cortland makes the NCAA field</small></div>
+      <div class="stat"><b>${p(us.aq)} · ${p(us.at_large)}</b><small>by winning the SUNYAC · at-large</small></div>
+      <div class="stat"><b>${p(us.semis)}</b><small>reaches the Frozen Four (at Plattsburgh)</small></div>
+    </div>` : ""}
+    <h2 style="margin-top:6px">Projected bracket</h2>
+    <div class="bracket-wrap"><div class="bracket">
+      <div class="bcol"><h4>First round</h4>${r1.join("")}</div>
+      <div class="bcol"><h4>Quarterfinals</h4>${qf.join("")}</div>
+      <div class="bcol"><h4>Frozen Four</h4>${ff}</div>
+      <div class="bcol"><h4>Champion</h4>${champBox}</div>
+    </div></div>
+    <p class="note">The most likely field, seeded by projected NPI. First round: that game's win odds. Quarterfinals and Frozen Four: each team's chance to win that round in this bracket, with the chance it gets there in small print. The champion column comes from the full simulation (${N.sims.toLocaleString()} seasons), so it includes teams that may not make this exact bracket. First teams out: ${B.first_out.map(esc).join(", ")}.</p>
+    <div class="tbl"><table class="tight"><thead><tr><th>Team</th><th>NPI</th><th>In</th><th>AQ</th><th>At-lg</th><th>Bye</th><th>Title</th></tr></thead><tbody>
+      ${list.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${esc(r.team)}<small class="meta"> ${esc(r.conf)}</small></td><td>${r.npi_now.toFixed(1)}</td>
+        <td>${p(r.field)}</td><td>${p(r.aq)}</td><td>${p(r.at_large)}</td><td>${p(r.bye)}</td><td>${p(r.champion)}</td></tr>`).join("")}
+      ${us && !list.includes(us) ? `<tr class="us"><td>Cortland<small class="meta"> SUNYAC</small></td><td>${us.npi_now.toFixed(1)}</td><td>${p(us.field)}</td><td>${p(us.aq)}</td><td>${p(us.at_large)}</td><td>${p(us.bye)}</td><td>${p(us.champion)}</td></tr>` : ""}
+    </tbody></table></div>
+    <p class="note">NPI is the NCAA Power Index today, computed with the committee's published formula from every D3 game so far. In: chance to make the 13-team field; AQ: as a conference champion; At-lg: as one of the 6 at-large picks; Bye: a top-3 seed.</p>
+    <details><summary>Rules used, checks, and what's approximated</summary><div class="note" style="margin-top:8px">
+      <p style="margin:0 0 6px"><b>Field:</b> ${esc(N.rules.field)}</p>
+      <p style="margin:0 0 6px"><b>NPI:</b> ${esc(N.rules.npi)}</p>
+      <p style="margin:0 0 6px"><b>Bracket:</b> ${esc(N.rules.bracket)}</p>
+      <p style="margin:0 0 6px"><b>Checked:</b> ${N.rules.checks.map(esc).join(" ")}</p>
+      <p style="margin:0 0 6px"><b>Conference tournaments (verified):</b> ${Object.entries(N.conference_rules).map(([c, v]) => `${esc(c)}: ${esc(v)}`).join("; ")}.</p>
+      <p style="margin:0 0 6px"><b>Approximations:</b></p><ul style="margin:0 0 6px;padding-left:18px">${N.rules.approximations.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
+      <p style="margin:0">Sources: ${N.rules.sources.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`).join(" · ")}</p>
+    </div></details>`;
 }
 
 // ---------- scouting and team stats ----------
