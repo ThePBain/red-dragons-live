@@ -8393,6 +8393,22 @@
     "Wis.-Superior",
     "Lawrence"
    ]
+  },
+  "bantamsports.com/sports/womens-ice-hockey/stats/2026-27/connecticut-college/boxscore/11086": {
+   "date": "2026-11-29",
+   "home": "Trinity",
+   "away": "Connecticut Col",
+   "gh": 6,
+   "ga": 0,
+   "sh": 24,
+   "sa": 22,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Trinity",
+    "Connecticut Col."
+   ]
   }
  },
  "skip": [
