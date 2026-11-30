@@ -8217,6 +8217,182 @@
     "Wis.-Superior",
     "Lawrence"
    ]
+  },
+  "nazathletics.com/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/10925": {
+   "date": "2026-11-29",
+   "home": "Endicott",
+   "away": "Nazareth",
+   "gh": 1,
+   "ga": 6,
+   "sh": 22,
+   "sa": 42,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Endicott",
+    "Nazareth"
+   ]
+  },
+  "gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/middlebury-college/boxscore/19244": {
+   "date": "2026-11-29",
+   "home": "Middlebury",
+   "away": "Plattsburgh",
+   "gh": 3,
+   "ga": 1,
+   "sh": 16,
+   "sa": 27,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Middlebury",
+    "Plattsburgh St."
+   ]
+  },
+  "athletics.amherst.edu/sports/womens-ice-hockey/stats/2026-27/keene-state-college/boxscore/15034": {
+   "date": "2026-11-29",
+   "home": "Amherst",
+   "away": "Keene St",
+   "gh": 3,
+   "ga": 0,
+   "sh": 49,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Amherst",
+    "Keene State"
+   ]
+  },
+  "athletics.augsburg.edu/sports/womens-ice-hockey/stats/2026-27/st-norbert-college/boxscore/21352": {
+   "date": "2026-11-29",
+   "home": "Augsburg",
+   "away": "St. Norbert",
+   "gh": 3,
+   "ga": 2,
+   "sh": 27,
+   "sa": 33,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#6/8 Augsburg",
+    "St. Norbert"
+   ]
+  },
+  "keeneowls.com/sports/womens-ice-hockey/stats/2026-2027/amherst/boxscore/14367": {
+   "date": "2026-11-29",
+   "home": "Amherst",
+   "away": "Keene St",
+   "gh": 3,
+   "ga": 0,
+   "sh": 49,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "No. 4 Amherst",
+    "Keene State"
+   ]
+  },
+  "sabreathletics.com/sports/womens-ice-hockey/stats/2026-27/st-olaf/boxscore/12155": {
+   "date": "2026-11-29",
+   "home": "St. Olaf",
+   "away": "Marian",
+   "gh": 2,
+   "ga": 1,
+   "sh": 20,
+   "sa": 20,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Olaf",
+    "Marian"
+   ]
+  },
+  "athletics.middlebury.edu/sports/womens-ice-hockey/stats/2026-27/plattsburgh-state/boxscore/16359": {
+   "date": "2026-11-29",
+   "home": "Middlebury",
+   "away": "Plattsburgh",
+   "gh": 3,
+   "ga": 1,
+   "sh": 16,
+   "sa": 27,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Middlebury",
+    "Plattsburgh St."
+   ]
+  },
+  "athletics.snc.edu/sports/womens-ice-hockey/stats/2026-27/augsburg-univ-/boxscore/22029": {
+   "date": "2026-11-29",
+   "home": "Augsburg",
+   "away": "St. Norbert",
+   "gh": 3,
+   "ga": 2,
+   "sh": 27,
+   "sa": 33,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#6/8 Augsburg",
+    "St. Norbert"
+   ]
+  },
+  "athletics.stolaf.edu/sports/womens-ice-hockey/stats/2026-27/marian-university/boxscore/21207": {
+   "date": "2026-11-29",
+   "home": "St. Olaf",
+   "away": "Marian",
+   "gh": 2,
+   "ga": 1,
+   "sh": 20,
+   "sa": 20,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Olaf",
+    "Marian"
+   ]
+  },
+  "athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/albertus-magnus/boxscore/27808": {
+   "date": "2026-11-29",
+   "home": "Wesleyan",
+   "away": "Albertus Magnus",
+   "gh": 4,
+   "ga": 1,
+   "sh": 39,
+   "sa": 25,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wesleyan",
+    "Albertus Magnus"
+   ]
+  },
+  "uwsyellowjackets.com/sports/womens-ice-hockey/stats/2026-27/lawrence/boxscore/11650": {
+   "date": "2026-11-29",
+   "home": "Wis Superior",
+   "away": "Lawrence",
+   "gh": 3,
+   "ga": 0,
+   "sh": 57,
+   "sa": 11,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wis.-Superior",
+    "Lawrence"
+   ]
   }
  },
  "skip": [
