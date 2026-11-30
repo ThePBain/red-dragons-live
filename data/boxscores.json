@@ -8409,6 +8409,22 @@
     "Trinity",
     "Connecticut Col."
    ]
+  },
+  "vikings.lawrence.edu/sports/womens-ice-hockey/stats/2026/university-of-wisconsin-superior/boxscore/6210": {
+   "date": "2026-11-29",
+   "home": "Wis Superior",
+   "away": "Lawrence",
+   "gh": 3,
+   "ga": 0,
+   "sh": 57,
+   "sa": 11,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wis.-Superior",
+    "Lawrence"
+   ]
   }
  },
  "skip": [
