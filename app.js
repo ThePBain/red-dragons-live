@@ -8,7 +8,7 @@ const QS = new URLSearchParams(location.search);
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const FEED = (folder) => (LOCAL && QS.get("feed")) || `https://sidearmstats.com/${folder}/whockey/game.json?detail=full`;
 const TEAM = "cortland";
-const POLL_LIVE = 20000, POLL_IDLE = 60000;
+const POLL_LIVE = 10000, POLL_IDLE = 60000;
 // ?demo=YYYY-MM-DD replays that finished game through the live tracker (DEMO_SPEED game seconds per second)
 const DEMO = QS.get("demo"), DEMO_SPEED = Number(QS.get("speed")) || 30;
 let demoGame = null;
@@ -41,14 +41,22 @@ const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-
 // Seconds played in the current period. Feeds differ: some game headers count the clock up,
 // others down (Williams: 1091 = 18:11 left). Plays always count up, and time only moves forward,
 // so take whichever reading is at or after the latest play and closest to it.
-function headerElapsed(feed) {
+function headerElapsed(feed, dir) {
+  const G = feed.Game || {}, c = +G.ClockSeconds || 0;
+  const plen = (G.Period || 1) <= 3 || c > 300 ? 1200 : 300;
+  dir = dir || headerDir(feed);
+  return dir === "down" ? plen - c : c;
+}
+
+// Which way this feed's header clock counts: "up" or "down" (null when it can't be told yet).
+function headerDir(feed) {
   const G = feed.Game || {}, c = +G.ClockSeconds || 0;
   const plen = (G.Period || 1) <= 3 || c > 300 ? 1200 : 300;
   const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === G.Period && (p.ClockSeconds ?? -1) >= 0);
   const L = last ? last.ClockSeconds : 0;
-  const cands = [c, plen - c].filter((x) => x >= L - 5 && x >= 0 && x <= plen);
-  if (!cands.length) return L;
-  return cands.reduce((a, b) => (Math.abs(a - L) <= Math.abs(b - L) ? a : b));
+  const up = c >= L - 5 ? Math.abs(c - L) : Infinity, down = plen - c >= L - 5 ? Math.abs(plen - c - L) : Infinity;
+  if (up === down) return null;
+  return up < down ? "up" : "down";
 }
 
 // ---------- boot ----------
@@ -415,11 +423,8 @@ async function tickLive() {
       const feed = await r.json();
       const ok = feedDate(feed) === g.date && O.side(feed, TEAM);
       if (ok) {
-        const prevClock = live && live.feed ? `${live.feed.Game.Period}:${live.feed.Game.ClockSeconds}` : null;
         const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
-        const clockKey = `${feed.Game.Period}:${feed.Game.ClockSeconds}`;
-        live = { game: g, feed, walk: w, fetchedAt: Date.now(),
-                 clockWall: !live || clockKey !== prevClock ? Date.now() : live.clockWall };
+        live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed) };
         wait = feed.Game.HasStarted ? POLL_LIVE : POLL_IDLE;
       } else {
         live = { game: g, waiting: true, fetchedAt: Date.now() };
@@ -432,15 +437,38 @@ async function tickLive() {
   setTimeout(tickLive, wait);
 }
 
-// Live state now: the feed's clock, plus an estimate of time run since it last changed
-// (the clock runs roughly 60% of real time with whistles), capped at 90 seconds.
+// Is the game clock running? The feed has no flag for it and only updates in jumps, so:
+//  - stopped when the newest play is a whistle (goal, penalty, end of period, timeout) at the
+//    current clock, or when the clock hasn't moved for 25 seconds;
+//  - running (at the rate it actually moved between updates) when it just moved;
+//  - stale cached copies that jump backwards are ignored.
+const STOPS = /^(Goal|Penalty)$/;
+const WHISTLE = /end of period|period end|timeout|time out|stoppage|icing|offside/i;
+function clockTrack(prev, feed) {
+  const dir = (prev && prev.dir) || headerDir(feed);                // decided once, kept for the game
+  const now = Date.now(), P = feed.Game.Period || 1, e = headerElapsed(feed, dir || "up");
+  const plays = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
+  const last = plays[plays.length - 1];
+  const whistle = !!last && last.ClockSeconds >= e - 2 && (STOPS.test(last.Type) || WHISTLE.test(last.Narrative || ""));
+  if (!prev || prev.p !== P) return { p: P, e, t: now, rate: 1, running: !whistle && e > 0, whistle, dir };
+  if (e < prev.e - 0.5) return { ...prev, whistle: prev.whistle };                  // stale copy: ignore it
+  if (e > prev.e + 0.5) {                                                            // moved: running
+    const rate = Math.min(1, Math.max(0.3, (e - prev.e) / Math.max(1, (now - prev.t) / 1000)));
+    return { p: P, e, t: now, rate, running: !whistle, whistle, dir };
+  }
+  return { ...prev, dir, running: prev.running && !whistle && now - prev.t < 25000, whistle };   // unchanged
+}
+
+// Live state now: the feed's clock, plus (only while the clock is judged to be running) the time
+// since it last moved, at the rate it was moving, capped at 25 seconds.
 function liveNow() {
   const w = live.walk, f = live.feed, st = { ...w.state, en: { ...w.state.en }, shots: { ...w.state.shots } };
   if (st.final || !f.Game.HasStarted) return { st, est: 0 };
   const period = Math.max(st.period, f.Game.Period || 1);
   const plen = period <= 3 ? 1200 : (live.game.playoff ? 1200 : 300);
-  let clock = Math.max(headerElapsed(f), period === st.period ? plen - st.left : 0);
-  const est = Math.min(90, 0.6 * (Date.now() - live.clockWall) / 1000);
+  const ck = live.clk;
+  let clock = Math.max(ck && ck.p === period ? ck.e : headerElapsed(f), period === st.period ? plen - st.left : 0);
+  const est = ck && ck.running && ck.p === period ? Math.min(25, ck.rate * (Date.now() - ck.t) / 1000) : 0;
   clock = Math.min(plen, clock + est);
   const base = period <= 3 ? (period - 1) * 1200 : 3600 + (period - 4) * plen;
   const dt = base + clock - st.elapsed;
@@ -464,7 +492,7 @@ function renderLive() {
   const [pw, pt, pl] = O.prob(g.pre, st);
   const final = st.final;
   const lastSeen = Math.round((Date.now() - live.fetchedAt) / 1000);
-  const clockTxt = final ? "Final" + (st.period >= 4 ? " · OT" : "") : st.left <= 0 ? `End ${PER(st.period)}` : `${PER(st.period)} · ${est > 5 ? "~" : ""}${mmss(st.left)}`;
+  const clockTxt = final ? "Final" + (st.period >= 4 ? " · OT" : "") : st.left <= 0 ? `End ${PER(st.period)}` : `${PER(st.period)} · ${est > 3 ? "~" : ""}${mmss(st.left)}`;
   const next = (team) => {
     const s2 = { ...st, [team]: st[team] + 1, final: st.period >= 4 };
     if (st.pp && st.pp.team === team) s2.pp = null;
@@ -486,7 +514,7 @@ function renderLive() {
     ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
     <ul class="log">${eventLog(w, g, true)}</ul>
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
-      : `<p class="meta">From the official live stats · updated ${lastSeen}s ago${est > 5 && !final ? " · clock estimated between updates" : ""}</p>`}`;
+      : `<p class="meta">From the official live stats · updated ${lastSeen}s ago${final ? "" : live.clk && !live.clk.running ? " · clock stopped" : est > 3 ? " · clock running, estimated between updates" : ""}</p>`}`;
   drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
 }
 
