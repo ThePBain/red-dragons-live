@@ -38,6 +38,19 @@ const pregameThen = (g) => O.prob(g.preThen || g.pre, startState(g));   // what 
 const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f.us}–${f.them}${f.ot ? " OT" : ""}`;
 const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
 
+// Seconds played in the current period. Feeds differ: some game headers count the clock up,
+// others down (Williams: 1091 = 18:11 left). Plays always count up, and time only moves forward,
+// so take whichever reading is at or after the latest play and closest to it.
+function headerElapsed(feed) {
+  const G = feed.Game || {}, c = +G.ClockSeconds || 0;
+  const plen = (G.Period || 1) <= 3 || c > 300 ? 1200 : 300;
+  const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === G.Period && (p.ClockSeconds ?? -1) >= 0);
+  const L = last ? last.ClockSeconds : 0;
+  const cands = [c, plen - c].filter((x) => x >= L - 5 && x >= 0 && x <= plen);
+  if (!cands.length) return L;
+  return cands.reduce((a, b) => (Math.abs(a - L) <= Math.abs(b - L) ? a : b));
+}
+
 // ---------- boot ----------
 async function boot() {
   try {
@@ -260,7 +273,7 @@ function drawOther(g, feed, names) {
   const st = w ? w.state : startSt;
   if (w && feed.Game.IsComplete) st.final = true;
   const [pw, pt, pl] = pre ? O.prob(pre, st) : [null, null, null];
-  const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(feed.Game.Period)} · ${mmss((feed.Game.Period <= 3 ? 1200 : 300) - (feed.Game.ClockSeconds || 0))}`;
+  const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(feed.Game.Period)} · ${mmss((feed.Game.Period <= 3 || feed.Game.ClockSeconds > 300 ? 1200 : 300) - headerElapsed(feed))}`;
   const side = (key, label, rec) => `<div class="side ${key === "them" ? "r" : ""}"><span class="tn ${key === "us" ? "c-cor" : "c-opp"}">${tlink(key === "us" ? g.home_team : g.away_team, label)}</span><span class="ts">${key === "us" ? (g.site ? "Neutral" : "Home") : (g.site ? "Neutral" : "Away")}</span></div>`;
   el.innerHTML = `
     <div class="between"><h2>${w ? (st.final ? "Final" : "Live") : "Today"}${g.site ? " · at " + esc(short(g.site)) : ""}</h2>
@@ -426,7 +439,7 @@ function liveNow() {
   if (st.final || !f.Game.HasStarted) return { st, est: 0 };
   const period = Math.max(st.period, f.Game.Period || 1);
   const plen = period <= 3 ? 1200 : (live.game.playoff ? 1200 : 300);
-  let clock = Math.max(f.Game.ClockSeconds || 0, period === st.period ? plen - st.left : 0);
+  let clock = Math.max(headerElapsed(f), period === st.period ? plen - st.left : 0);
   const est = Math.min(90, 0.6 * (Date.now() - live.clockWall) / 1000);
   clock = Math.min(plen, clock + est);
   const base = period <= 3 ? (period - 1) * 1200 : 3600 + (period - 4) * plen;
@@ -684,7 +697,7 @@ async function pollBoard() {
       if (straight || flipped) {
         const hs = +h.Score || 0, vs_ = +v.Score || 0;
         g.live = { home: straight ? hs : vs_, away: straight ? vs_ : hs, period: G.Period, clock: G.ClockSeconds,
-                   started: G.HasStarted, done: G.IsComplete || (G.Period >= 3 && G.ClockSeconds >= 1200 && hs !== vs_) };
+                   started: G.HasStarted, done: !!G.IsComplete };
       }
     }
   }
@@ -702,8 +715,7 @@ function renderBoard() {
     const L = g.live;
     if (!L || !L.started) return "";
     if (L.done) return `<small>Final</small>`;
-    const left = Math.max(0, (L.period <= 3 ? 1200 : 300) - (L.clock || 0));
-    return `<small class="c-cor">${PER(L.period)} ${mmss(left)}</small>`;
+    return `<small class="c-cor">${PER(L.period)}</small>`;      // the light feed can't tell which way its clock counts
   };
   const isUs = (g) => g.home_team === "Cortland" || g.away_team === "Cortland";
   el.innerHTML = `<div class="between"><h2>D3 women's hockey today</h2><span class="meta">${board.games.length} games · live</span></div>
