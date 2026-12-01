@@ -121,6 +121,28 @@
     return null;
   };
 
+  // Game headers differ: ClockSeconds counts up on some feeds and down on others (plays always
+  // count up). Direction = whichever reading sits at or after the latest play in the period and
+  // closest to it; null until there's a play to compare with (a pregame header of 0 or 1200 says
+  // nothing about direction).
+  function headerDir(feed) {
+    const G = feed.Game || {}, c = +G.ClockSeconds || 0;
+    const plen = (G.Period || 1) <= 3 || c > 300 ? REG : 300;
+    const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === G.Period && (p.ClockSeconds ?? -1) >= 0);
+    if (!last) return null;
+    const L = last.ClockSeconds;
+    const up = c >= L - 5 ? Math.abs(c - L) : Infinity, down = plen - c >= L - 5 ? Math.abs(plen - c - L) : Infinity;
+    if (up === down) return null;
+    return up < down ? "up" : "down";
+  }
+  // seconds played in the current period by the header clock (dir from headerDir, or guessed)
+  function headerElapsed(feed, dir) {
+    const G = feed.Game || {}, c = +G.ClockSeconds || 0;
+    const plen = (G.Period || 1) <= 3 || c > 300 ? REG : 300;
+    dir = dir || headerDir(feed) || "up";
+    return dir === "down" ? plen - c : c;
+  }
+
   // Walk the play-by-play to a state at elapsed game second `upTo` (Infinity = latest).
   // Returns {state, events: [{x, kind, team, text}], series: [[x, pUs]]} when pre is given.
   function walk(feed, team, pre, opts = {}) {
@@ -130,6 +152,7 @@
                  shots: { us: 0, them: 0 }, attempts: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!opts.playoff,
                  recent: { us: 0, them: 0 } };
     const shotLog = [];   // [x, team] of shots on goal, for st.recent
+    let ppGoal = null;    // the last power-play goal {team, x}
     const recentAt = (x) => {
       const win = (opts.recentWindow || DEFAULTS.recentWindow);
       st.recent = { us: 0, them: 0 };
@@ -174,9 +197,10 @@
         const t = who || (new RegExp("by " + A.us + "\\b").test(nar) ? "us" : "them");
         st[t]++;
         st.attempts[t]++; st.shots[t]++; shotLog.push([x, t]);
-        // a power-play goal ends the minor it was scored on
+        // a power-play goal ends the minor it was scored on (feeds then log "End of power play"
+        // for it too: remember the goal so that line doesn't end a second penalty on a 5-on-3)
         const pp = st.ppStack.findIndex((q) => q.team === t && q.minor);
-        if (pp >= 0 && /POWER-PLAY/.test(nar)) st.ppStack.splice(pp, 1);
+        if (pp >= 0 && /POWER-PLAY/.test(nar)) { st.ppStack.splice(pp, 1); ppGoal = { team: t, x }; }
         setPP();
         events.push({ x, kind: "goal", team: t, text: nar, num: pl.UniformNumber, name: [pl.FirstName, pl.LastName].filter(Boolean).join(" ") });
         if (st.period >= 4 && st.us !== st.them) st.final = true;
@@ -189,6 +213,7 @@
           const t = whoA(m[2]);
           if (!t) continue;
           if (m[1] === "Start") st.ppStack.push({ team: t, left: 120, minor: true });
+          else if (ppGoal && ppGoal.team === t && x - ppGoal.x <= 10) ppGoal = null;   // already ended by the goal
           else { const i = st.ppStack.findIndex((q) => q.team === t); if (i >= 0) st.ppStack.splice(i, 1); }
         }
         setPP();
@@ -215,6 +240,6 @@
     return { state: st, events, series, abbr: A, side: us, shotLog };
   }
 
-  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side };
+  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed };
   if (typeof module !== "undefined") module.exports = api; else root.RinkOdds = api;
 })(this);

@@ -38,26 +38,9 @@ const pregameThen = (g) => O.prob(g.preThen || g.pre, startState(g));   // what 
 const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f.us}–${f.them}${f.ot ? " OT" : ""}`;
 const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
 
-// Seconds played in the current period. Feeds differ: some game headers count the clock up,
-// others down (Williams: 1091 = 18:11 left). Plays always count up, and time only moves forward,
-// so take whichever reading is at or after the latest play and closest to it.
-function headerElapsed(feed, dir) {
-  const G = feed.Game || {}, c = +G.ClockSeconds || 0;
-  const plen = (G.Period || 1) <= 3 || c > 300 ? 1200 : 300;
-  dir = dir || headerDir(feed);
-  return dir === "down" ? plen - c : c;
-}
-
-// Which way this feed's header clock counts: "up" or "down" (null when it can't be told yet).
-function headerDir(feed) {
-  const G = feed.Game || {}, c = +G.ClockSeconds || 0;
-  const plen = (G.Period || 1) <= 3 || c > 300 ? 1200 : 300;
-  const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === G.Period && (p.ClockSeconds ?? -1) >= 0);
-  const L = last ? last.ClockSeconds : 0;
-  const up = c >= L - 5 ? Math.abs(c - L) : Infinity, down = plen - c >= L - 5 ? Math.abs(plen - c - L) : Infinity;
-  if (up === down) return null;
-  return up < down ? "up" : "down";
-}
+// clock direction helpers live in odds.js (the alerts use the same ones)
+const headerElapsed = (feed, dir) => O.headerElapsed(feed, dir);
+const headerDir = (feed) => O.headerDir(feed);
 
 // ---------- boot ----------
 async function boot() {
@@ -422,8 +405,14 @@ async function tickLive() {
       const r = await fetch(FEED(g.folder), { cache: "no-store" });
       const feed = await r.json();
       const ok = feedDate(feed) === g.date && O.side(feed, TEAM);
-      if (ok) {
+      // an older cached copy (fewer plays than we've already seen) would roll the score and odds
+      // back: ignore it, unless it persists 90 s (then it's a real correction by the scorer)
+      const older = ok && live && live.feed && live.game === g && (feed.Plays || []).length < (live.feed.Plays || []).length;
+      if (older && Date.now() - (live.olderSince || (live.olderSince = Date.now())) < 90000) {
+        wait = POLL_LIVE;
+      } else if (ok) {
         const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+        if (feed.Game.IsComplete) w.state.final = true;
         live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed) };
         wait = feed.Game.HasStarted ? POLL_LIVE : POLL_IDLE;
       } else {
@@ -432,7 +421,8 @@ async function tickLive() {
     } catch (e) {
       live = { ...(live || {}), game: g, error: "Couldn't reach the live stats feed. Retrying." };
     }
-    if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); }
+    try { if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); } }
+    catch (e) { console.error(e); }          // a display problem must never stop the live updates
   }
   setTimeout(tickLive, wait);
 }
@@ -445,12 +435,16 @@ async function tickLive() {
 const STOPS = /^(Goal|Penalty)$/;
 const WHISTLE = /end of period|period end|timeout|time out|stoppage|icing|offside/i;
 function clockTrack(prev, feed) {
-  const dir = (prev && prev.dir) || headerDir(feed);                // decided once, kept for the game
-  const now = Date.now(), P = feed.Game.Period || 1, e = headerElapsed(feed, dir || "up");
+  const dir = (prev && prev.dir) || (feed.Game.HasStarted ? headerDir(feed) : null);   // decided once a play exists, then kept
+  const now = Date.now(), P = feed.Game.Period || 1;
+  const plays0 = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
+  if (!dir)                                  // direction unknown yet: trust only the plays
+    return { p: P, e: plays0.length ? plays0[plays0.length - 1].ClockSeconds : 0, t: now, rate: 1, running: false, whistle: false, dir: null };
+  const e = headerElapsed(feed, dir);
   const plays = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
   const last = plays[plays.length - 1];
   const whistle = !!last && last.ClockSeconds >= e - 2 && (STOPS.test(last.Type) || WHISTLE.test(last.Narrative || ""));
-  if (!prev || prev.p !== P) return { p: P, e, t: now, rate: 1, running: !whistle && e > 0, whistle, dir };
+  if (!prev || prev.p !== P || !prev.dir) return { p: P, e, t: now, rate: 1, running: !whistle && e > 0, whistle, dir };
   if (e < prev.e - 0.5) return { ...prev, whistle: prev.whistle };                  // stale copy: ignore it
   if (e > prev.e + 0.5) {                                                            // moved: running
     const rate = Math.min(1, Math.max(0.3, (e - prev.e) / Math.max(1, (now - prev.t) / 1000)));
@@ -718,8 +712,8 @@ async function pollBoard() {
   }));
   for (const g of board.games) {
     const f = g.folder && feeds[g.folder], G = f && f.Game;
-    g.live = null;
-    if (G && feedDate(f) === board.date) {
+    if (!G) continue;                        // fetch failed: keep the last score we had
+    if (feedDate(f) === board.date) {
       const h = G.HomeTeam || {}, v = G.VisitingTeam || {};
       const straight = sameTeam(h.Name, g.home) && sameTeam(v.Name, g.away), flipped = sameTeam(h.Name, g.away) && sameTeam(v.Name, g.home);
       if (straight || flipped) {
@@ -729,8 +723,8 @@ async function pollBoard() {
       }
     }
   }
-  renderBoard();
   boardTimer = setTimeout(pollBoard, 60000);
+  try { renderBoard(); } catch (e) { console.error(e); }
 }
 
 const short = (n) => (n || "").replace(/^University of /, "").replace(/ (University|College)$/, "").replace(/ University /, " ");
