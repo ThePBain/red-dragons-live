@@ -458,12 +458,17 @@ def period_label(p, reg, shootout_periods=()):
 
 
 def clock_text(period, secs, rules, reg):
+    """Time LEFT in the period, like the app and the scoreboard ('8:53 left'). Plays' clocks
+    always count up (time played), whatever the feed's header does."""
     if secs is None or secs < 0:
         return ""
-    if str((rules or {}).get("ClockDirection", "Up")).lower() == "down":
-        minutes = (rules.get("PeriodMinutes") or 20) if period <= reg else (rules.get("OTMinutes") or 5)
-        secs = max(0, minutes * 60 - secs)
-    return f"{secs // 60}:{secs % 60:02d}"
+    rules = rules or {}
+    if period <= reg:
+        minutes = rules.get("PeriodMinutes") or 20
+    else:
+        minutes = rules.get("OTMinutes") or (20 if secs > 300 else 5)   # playoff OT is 20 minutes
+    left = max(0, int(minutes * 60 - secs))
+    return f"{left // 60}:{left % 60:02d} left"
 
 
 def signature(feed):
@@ -613,7 +618,7 @@ def process(feed, gs, team_match, now):
                         who += f" ({', '.join(gl['assists'])})"
                     parts = [who]
                     when = clock_text(gl["period"], gl["secs"], rules, reg)
-                    parts.append(f"{when} {period_label(gl['period'], reg)}".strip())
+                    parts.append(f"{period_label(gl['period'], reg)}, {when}".strip(", "))
                     parts += gl["tags"]
                     msg = " · ".join(parts)
                     if sum(1 for x in side_goals[: i + 1] if x["scorer"] == gl["scorer"]) == 3:
@@ -859,7 +864,7 @@ def focus_plays(feed, cfg, gs):
             what = re.sub(r".* for ", "", p.get("Narrative") or "").rstrip(".").title()
             label = period_label(int(p.get("Period") or 1), 3)
             out.append({"title": f"#{me} {pl.get('FirstName', '')} {pl.get('LastName', '')}: penalty".replace("  ", " "),
-                        "message": f"{what} · {label} {clock_text(int(p.get('Period') or 1), int(p.get('ClockSeconds') or 0), {}, 3)}",
+                        "message": f"{what} · {label}, {clock_text(int(p.get('Period') or 1), int(p.get('ClockSeconds') or 0), {}, 3)}",
                         "priority": 3, "tags": ["rotating_light"]})
             seen.append(p.get("Id"))
     return out
@@ -917,7 +922,11 @@ def enrich(alerts, feed, game, cfg):
         final = a["title"].startswith("FINAL")
         if odds and not final and not a["title"].startswith("No live stats"):
             w, t, l = odds["p"]
-            extra.append(f"Win odds: Cortland {w:.0%}" + (f" · tie {t:.0%}" if t >= 0.005 else "") + f" · {opp} {l:.0%}")
+            when = ""
+            if odds.get("left") is not None and odds.get("period"):
+                left = int(odds["left"])
+                when = f" ({period_label(int(odds['period']), 3)}, {left // 60}:{left % 60:02d} left)"
+            extra.append(f"Win odds: Cortland {w:.0%}" + (f" · tie {t:.0%}" if t >= 0.005 else "") + f" · {opp} {l:.0%}" + when)
         if final or a["title"].startswith("End of"):
             pl = player_line(feed, cfg["team_match"], me)
             if pl:

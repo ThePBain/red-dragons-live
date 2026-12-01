@@ -413,7 +413,9 @@ async function tickLive() {
       } else if (ok) {
         const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
         if (feed.Game.IsComplete) w.state.final = true;
-        live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed) };
+        const nPlays = (feed.Plays || []).length;
+        const changedAt = live && live.game === g && live.nPlays === nPlays ? live.changedAt : Date.now();
+        live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed), nPlays, changedAt };
         wait = feed.Game.HasStarted ? POLL_LIVE : POLL_IDLE;
       } else {
         live = { game: g, waiting: true, fetchedAt: Date.now() };
@@ -498,6 +500,8 @@ function renderLive() {
     ${scoreboard(g, st.us, st.them, clockTxt)}
     ${probsBlock(pw, pt, pl, opp, g.playoff)}
     ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
+    ${!final ? whyMoved(w, st, pw, opp) : ""}
+    ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
     <canvas class="chart" id="liveChart" role="img" aria-label="Cortland win probability through the game"></canvas>
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
@@ -510,6 +514,38 @@ function renderLive() {
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
       : `<p class="meta">From the official live stats · updated ${lastSeen}s ago${final ? "" : live.clk && !live.clk.running ? " · clock stopped" : est > 3 ? " · clock running, estimated between updates" : ""}</p>`}`;
   drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
+}
+
+// Minutes since the feed last added a play, when that's long enough to worry about (but not
+// during an intermission, when no plays are expected).
+function staleFor() {
+  if (!live || !live.changedAt || !live.feed || !live.feed.Game.HasStarted) return 0;
+  const plays = live.feed.Plays || [], last = plays[plays.length - 1] || {};
+  if (/period end|end of (?:the )?(?:\w+ )*period|game end/i.test(last.Narrative || "")) return 0;
+  const m = Math.floor((Date.now() - live.changedAt) / 60000);
+  return m >= 4 ? m : 0;
+}
+
+// One line on why the odds moved lately: the change over the last 5 minutes of game time and
+// what happened in it (goals, power plays, pulled goalies), else the shots in that stretch.
+function whyMoved(w, st, pw, opp) {
+  const from = st.elapsed - 300;
+  if (from < 60 || !w.series.length) return "";
+  let then = w.series[0][1];
+  for (const [x, q] of w.series) if (x <= from) then = q;
+  const delta = Math.round((pw - then) * 100);
+  if (Math.abs(delta) < 3) return "";
+  const name = (t) => (t === "us" ? "Cortland" : opp);
+  const evs = w.events.filter((e) => e.x > from && e.x <= st.elapsed && /goal|pp|en/.test(e.kind));
+  let why;
+  if (evs.length) {
+    why = evs.slice(-2).map((e) => e.kind === "goal" ? `${name(e.team)} goal` : e.kind === "pp" ? `${e.team ? name(e.team) + " power play" : "power play"}` : `${name(e.team)} pulled the goalie`).join(", then ");
+  } else {
+    const sh = { us: 0, them: 0 };
+    for (const [x, t] of w.shotLog || []) if (x > from && x <= st.elapsed) sh[t]++;
+    why = `shots ${sh.us}–${sh.them} in that stretch` + (sh.us === sh.them ? " and the clock running down" : "");
+  }
+  return `<p class="why">${delta > 0 ? "Up" : "Down"} ${Math.abs(delta)} points in the last 5 minutes of play: ${esc(why)}.</p>`;
 }
 
 function renderPregame(el, g, isToday) {
@@ -600,6 +636,17 @@ function drawChart(cv, series, events, endX) {
     g.fillStyle = col("--muted"); g.fillText(s, X(i * 1200) + 5, 11);
   });
   if (!series.length) return;
+  // power plays (2:00 or until a goal ends them) and pulled goalies, as bands along the top
+  const lastX = series[series.length - 1][0];
+  for (const e of events) {
+    if (e.kind !== "pp" && e.kind !== "en") continue;
+    let end = e.kind === "pp" ? e.x + 120 : lastX;
+    const ends = events.find((f) => f.x > e.x && (f.kind === "goal" || (e.kind === "en" && f.kind === "en")));
+    if (ends && ends.x < end) end = ends.x;
+    g.globalAlpha = 0.28; g.fillStyle = col(e.team === "us" ? "--cor" : e.team === "them" ? "--opp" : "--tie");
+    g.fillRect(X(e.x), padT - 6, Math.max(2, X(Math.min(end, lastX)) - X(e.x)), 4);
+    g.globalAlpha = 1;
+  }
   g.beginPath(); series.forEach(([x, p], i) => (i ? g.lineTo(X(x), Y(p)) : g.moveTo(X(x), Y(p))));
   g.strokeStyle = col("--cor"); g.lineWidth = 2.25; g.lineJoin = "round"; g.stroke();
   const last = series[series.length - 1];

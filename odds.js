@@ -67,21 +67,24 @@
     if (st.final) return d > 0 ? [1, 0, 0] : d < 0 ? [0, 0, 1] : [0, 1, 0];
     const [cu, ct] = liveRates(pre, st, o);
     const otLen = st.playoff ? REG : o.otMinutes * 60;
-    if (st.period >= 4) return overtime(cu, ct, st.left, d, st.playoff, o);
+    if (st.period >= 4) return overtime(cu, ct, st.left, d, st.playoff, o, st.pp);
     const regLeft = (3 - st.period) * REG + st.left;
-    let lu = 0, lt = 0, used = 0;
-    if (st.pp && st.pp.left > 0) {
-      const ppT = Math.min(st.pp.left, regLeft), m = st.pp.two ? o.pp2 : o.pp;
-      if (st.pp.team === "us") { lu += cu * m * ppT; lt += ct * o.sh * ppT; }
-      else { lt += ct * m * ppT; lu += cu * o.sh * ppT; }
-      used = ppT;
-    }
-    // a pulled goalie lasts until a goal or the end (at most the next few minutes)
-    let mu = 1, mt = 1;
+    // expected goals left, piece by piece: a power play and a pulled goalie can overlap (a 6-on-4)
+    const ppT = st.pp && st.pp.left > 0 ? Math.min(st.pp.left, regLeft) : 0;
+    const ppm = st.pp ? (st.pp.two ? o.pp2 : o.pp) : 1;
+    let mu = 1, mt = 1;                        // a pulled goalie lasts until a goal or the end (at most ~5 minutes)
     if (st.en && st.en.us) { mu *= o.enFor; mt *= o.enAgainst; }
     if (st.en && st.en.them) { mt *= o.enFor; mu *= o.enAgainst; }
-    const rest = regLeft - used, enT = mu !== 1 || mt !== 1 ? Math.min(rest, 300) : 0;
-    lu += cu * mu * enT + cu * (rest - enT); lt += ct * mt * enT + ct * (rest - enT);
+    const enT = mu !== 1 || mt !== 1 ? Math.min(regLeft, 300) : 0;
+    let lu = 0, lt = 0;
+    const cuts = [...new Set([0, ppT, enT, regLeft])].filter((x) => x <= regLeft).sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const a = cuts[k], len = cuts[k + 1] - a;
+      let fu = 1, ft = 1;
+      if (a < ppT) { if (st.pp.team === "us") { fu *= ppm; ft *= o.sh; } else { ft *= ppm; fu *= o.sh; } }
+      if (a < enT) { fu *= mu; ft *= mt; }
+      lu += cu * fu * len; lt += ct * ft * len;
+    }
     const PU = poisson(lu), PT = poisson(lt);
     let w = 0, t = 0, l = 0;
     for (let i = 0; i < PU.length; i++) for (let j = 0; j < PT.length; j++) {
@@ -93,11 +96,22 @@
     return [w + t * ot[0], t * ot[1], l + t * ot[2]];
   }
 
-  function overtime(cu, ct, secs, d, playoff, o) {
+  function overtime(cu, ct, secs, d, playoff, o, pp) {
     if (d > 0) return [1, 0, 0];
     if (d < 0) return [0, 0, 1];
-    if (playoff) { const s = cu / (cu + ct); return [s, 0, 1 - s]; }
-    const a = cu * o.ot3v3 * secs, b = ct * o.ot3v3 * secs, pg = 1 - Math.exp(-(a + b)), pu = a + b > 0 ? a / (a + b) : 0.5;
+    // a power play in overtime (4-on-3 in 3-on-3 OT): its stretch first, then even strength
+    const ppT = pp && pp.left > 0 ? Math.min(pp.left, secs) : 0, m = pp ? (pp.two ? o.pp2 : o.pp) : 1;
+    const pu1 = pp && pp.team === "us" ? cu * m : cu * (pp ? o.sh : 1), pt1 = pp && pp.team === "them" ? ct * m : ct * (pp ? o.sh : 1);
+    if (playoff) {                     // sudden death: who scores first
+      const s = cu / (cu + ct);
+      if (!ppT) return [s, 0, 1 - s];
+      const g1 = 1 - Math.exp(-(pu1 + pt1) * ppT), s1 = pu1 / (pu1 + pt1);
+      const w = g1 * s1 + (1 - g1) * s;
+      return [w, 0, 1 - w];
+    }
+    const k = o.ot3v3;
+    const a = k * (pu1 * ppT + cu * (secs - ppT)), b = k * (pt1 * ppT + ct * (secs - ppT));
+    const pg = 1 - Math.exp(-(a + b)), pu = a + b > 0 ? a / (a + b) : 0.5;
     return [pg * pu, 1 - pg, pg * (1 - pu)];
   }
 

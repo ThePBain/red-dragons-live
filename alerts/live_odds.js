@@ -23,5 +23,6 @@ process.stdin.on("end", () => {
       st.elapsed = base + played;
     }
   }
-  process.stdout.write(JSON.stringify({ p: O.prob(pre, st), shots: [st.shots.us, st.shots.them], period: st.period, final: st.final }));
+  process.stdout.write(JSON.stringify({ p: O.prob(pre, st), shots: [st.shots.us, st.shots.them], period: st.period,
+                                        left: Math.round(st.left), final: st.final }));
 });
