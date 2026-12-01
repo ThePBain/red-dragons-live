@@ -51,4 +51,31 @@ assert.ok(Math.max(...el.series.filter((q) => q[0] < 1200).map((q) => q[1])) < 0
 const mid2 = O.walk(require("./games/4840978.feed.json"), "cortland", pre, { upTo: 2400 });
 assert.strictEqual(mid2.state.us + mid2.state.them, 4);   // 1-1 after one, 3-1 after two
 assert.ok(!mid2.state.final);
+
+// 5. a power-play goal on a 5-on-3 ends one penalty, not both (feeds log "End of power play" after the goal)
+const synth = (plays, game = {}) => ({ Game: { Period: 1, ClockSeconds: 0, HomeTeam: { Id: "COR", Name: "Cortland" },
+  VisitingTeam: { Id: "WIL", Name: "Williams" }, ...game }, Plays: plays,
+  Stats: { HomeTeam: { PlayerGroups: { Skaters: { Values: [] } } }, VisitingTeam: { PlayerGroups: { Skaters: { Values: [] } } } } });
+const pp53 = O.walk(synth([
+  { Period: 1, ClockSeconds: 100, Type: "Penalty", Narrative: "Start of power play for COR." },
+  { Period: 1, ClockSeconds: 110, Type: "Penalty", Narrative: "Start of power play for COR." },
+  { Period: 1, ClockSeconds: 130, Type: "Goal", Narrative: "GOAL by COR Johnson,Kate, POWER-PLAY.", Player: { Team: "HomeTeam" } },
+  { Period: 1, ClockSeconds: 130, Type: "Penalty", Narrative: "End of power play for COR." },
+]), "cortland", pre, { side: "HomeTeam" });
+assert.ok(pp53.state.pp && pp53.state.pp.team === "us" && !pp53.state.pp.two, "still a 5-on-4 after the goal");
+
+// 6. header clocks: count-down and count-up feeds read the same time played
+const down = synth([{ Period: 2, ClockSeconds: 400, Type: "Shot", Narrative: "Shot" }], { Period: 2, ClockSeconds: 790 });
+const up = synth([{ Period: 2, ClockSeconds: 400, Type: "Shot", Narrative: "Shot" }], { Period: 2, ClockSeconds: 410 });
+assert.strictEqual(O.headerDir(down), "down");
+assert.strictEqual(O.headerElapsed(down), 410);
+assert.strictEqual(O.headerElapsed(up), 410);
+assert.strictEqual(O.headerDir(synth([], { ClockSeconds: 0 })), null);   // pregame: can't tell yet
+// and the alerts' odds script uses it (Williams counted down: 299 = 4:59 left)
+const { execFileSync } = require("child_process");
+const out = JSON.parse(execFileSync("node", ["tools/live_odds.js", JSON.stringify(pre)],
+  { input: JSON.stringify(synth([{ Period: 3, ClockSeconds: 1000, Type: "Shot", Narrative: "Shot" }], { Period: 3, ClockSeconds: 120 })) }));
+assert.strictEqual(out.period, 3);
+const late = O.prob(pre, { ...start, period: 3, left: 120, elapsed: 3480 });
+near(out.p[0], late[0], 1e-6);
 console.log("ok");
