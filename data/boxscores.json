@@ -8425,6 +8425,70 @@
     "Wis.-Superior",
     "Lawrence"
    ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/endicott/boxscore/8684": {
+   "date": "2026-11-06",
+   "home": "New England",
+   "away": "Endicott",
+   "gh": 1,
+   "ga": 2,
+   "sh": 19,
+   "sa": 48,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Univ. of New England",
+    "#15 Endicott"
+   ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/endicott/boxscore/8683": {
+   "date": "2026-11-07",
+   "home": "Endicott",
+   "away": "New England",
+   "gh": 3,
+   "ga": 1,
+   "sh": 49,
+   "sa": 18,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#15 Endicott",
+    "Univ. of New England"
+   ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/-5-middlebury/boxscore/8702": {
+   "date": "2026-11-21",
+   "home": "New England",
+   "away": "Middlebury",
+   "gh": 0,
+   "ga": 3,
+   "sh": 7,
+   "sa": 51,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Univ. of New England",
+    "#7 Middlebury"
+   ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/bowdoin-rv-/boxscore/8680": {
+   "date": "2026-11-24",
+   "home": "New England",
+   "away": "Bowdoin",
+   "gh": 3,
+   "ga": 4,
+   "sh": 17,
+   "sa": 40,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Univ. of New England",
+    "Bowdoin"
+   ]
   }
  },
  "skip": [
