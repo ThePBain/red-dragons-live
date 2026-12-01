@@ -8489,6 +8489,38 @@
     "Univ. of New England",
     "Bowdoin"
    ]
+  },
+  "athletics.elmira.edu/sports/womens-ice-hockey/stats/2026-27/wilkes-university/boxscore/14871": {
+   "date": "2026-12-01",
+   "home": "Wilkes",
+   "away": "Elmira",
+   "gh": 1,
+   "ga": 4,
+   "sh": 28,
+   "sa": 31,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wilkes",
+    "Elmira"
+   ]
+  },
+  "gowilkesu.com/sports/womens-ice-hockey/stats/2026-2027/elmira-college/boxscore/8934": {
+   "date": "2026-12-01",
+   "home": "Wilkes",
+   "away": "Elmira",
+   "gh": 1,
+   "ga": 4,
+   "sh": 28,
+   "sa": 31,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wilkes",
+    "Elmira"
+   ]
   }
  },
  "skip": [
