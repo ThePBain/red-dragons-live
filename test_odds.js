@@ -78,4 +78,20 @@ const out = JSON.parse(execFileSync("node", ["tools/live_odds.js", JSON.stringif
 assert.strictEqual(out.period, 3);
 const late = O.prob(pre, { ...start, period: 3, left: 120, elapsed: 3480 });
 near(out.p[0], late[0], 1e-6);
+
+// 7. a pulled goalie on a power play (6-on-4) helps more than either alone; OT power plays count
+const late3 = { ...start, period: 3, left: 90, elapsed: 3510, them: 1 };
+const ppOnly = O.prob(pre, { ...late3, pp: { team: "us", left: 90 } })[0];
+const enOnly = O.prob(pre, { ...late3, en: { us: true, them: false } })[0];
+const both = O.prob(pre, { ...late3, pp: { team: "us", left: 90 }, en: { us: true, them: false } })[0];
+assert.ok(both > ppOnly && both > enOnly, `6-on-4 ${both} vs PP ${ppOnly} / EN ${enOnly}`);
+const otEven = O.prob(pre, { ...start, period: 4, left: 300, elapsed: 3600 });
+const otPP = O.prob(pre, { ...start, period: 4, left: 300, elapsed: 3600, pp: { team: "us", left: 120 } });
+assert.ok(otPP[0] > otEven[0] && otPP[2] < otEven[2]);
+const poEven = O.prob(pre, { ...start, period: 4, left: 1200, elapsed: 3600, playoff: true });
+const poPP = O.prob(pre, { ...start, period: 4, left: 1200, elapsed: 3600, playoff: true, pp: { team: "them", left: 120 } });
+assert.ok(poPP[0] < poEven[0]);
+near(poPP[0] + poPP[2], 1, 1e-9);
+// without a pulled goalie or power play nothing changed: equal teams still symmetric
+near(O.prob({ us: 2.5, them: 2.5 }, mid)[0], O.prob({ us: 2.5, them: 2.5 }, mid)[2], 1e-9);
 console.log("ok");

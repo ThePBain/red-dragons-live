@@ -771,6 +771,29 @@ def what_matters(todo, outcomes, focus, today, days=21, show=8):
                       "if": [dict(result=name[r], **{k: v[k] for k in ("field", "top2")}, chance=round(v["chance"], 3))
                              for r, v in sorted(rows.items())]})
     games.sort(key=lambda x: (-x["swing"], x["date"]))
+    # every game in the next 3 days, effects and all (small ones flagged), so the app can follow
+    # tonight's games live and combine them into the team's chances as they stand
+    soon_to = (_d.fromisoformat(today) + timedelta(days=3)).isoformat()
+    soon = []
+    for i, g in enumerate(todo):
+        if g["date"] > soon_to:
+            continue
+        by = {}
+        for res, f in outcomes:
+            b = by.setdefault(res[i], [0, 0, 0])
+            b[0] += 1
+            b[1] += f["field"]
+            b[2] += f["seed"] <= 2
+        name = {0: g["home"], 1: "tie", 2: g["away"]}
+        rows = [{"result": name[r], "chance": round(c / n, 4), "field": round(fl / c, 4), "top2": round(t2 / c, 4)}
+                for r, (c, fl, t2) in sorted(by.items())]
+        own = focus in (g["home"], g["away"])
+        big = next((x for x in games if x["date"] == g["date"] and x["home"] == g["home"] and x["away"] == g["away"]), None)
+        spread_f = max(r["field"] for r in rows) - min(r["field"] for r in rows)
+        soon.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),
+                     "neutral": bool(g.get("neutral")), "clear": bool(big) or own,
+                     "swing": big["swing"] if big else round(spread_f, 3), "if": rows})
+    soon.sort(key=lambda x: (x["date"], -x["clear"], -x["swing"]))
     by_seed = {}
     for _, f in outcomes:
         b = by_seed.setdefault(f["seed"], [0, 0, 0])
@@ -783,7 +806,7 @@ def what_matters(todo, outcomes, focus, today, days=21, show=8):
         b[0] += 1
         b[1] += f["field"]
     left = sum(1 for g in todo if focus in (g["home"], g["away"]))
-    return {"team": focus, "base": {k: round(v, 3) for k, v in base.items()}, "games": games[:show], "days": days,
+    return {"team": focus, "base": {k: round(v, 4) for k, v in base.items()}, "games": games[:show], "days": days, "soon": soon,
             "by_finish": [{"seed": s, "chance": round(c / n, 3), "field": round(fl / c, 3), "aq": round(aq / c, 3)}
                           for s, (c, fl, aq) in sorted(by_seed.items()) if c >= 0.01 * n],
             "by_wins": [{"wins": w, "chance": round(c / n, 3), "field": round(fl / c, 3)}
