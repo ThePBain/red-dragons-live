@@ -1,5 +1,5 @@
 {
- "built": "2026-12-01T20:52",
+ "built": "2026-12-01T20:56",
  "season": "2026-27",
  "today_game": {
   "opponent": "Williams",
@@ -26,6 +26,21 @@
    "name": "Team names",
    "ok": true,
    "detail": "all matched"
+  },
+  {
+   "name": "Every team's games",
+   "ok": true,
+   "detail": "every team has results (12 schools' own pages can't be read; their games come from opponents and NCAA.com)"
+  },
+  {
+   "name": "Missing scores",
+   "ok": true,
+   "detail": "2 games more than 2 days old with no score: 2026-10-23 Aurora at Beloit; 2026-10-24 Beloit at Lake Forest"
+  },
+  {
+   "name": "Score disagreements",
+   "ok": true,
+   "detail": "none"
   },
   {
    "name": "NCAA projection",
