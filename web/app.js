@@ -683,7 +683,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const STOPS = /^(Goal|Penalty)$/;
 const WHISTLE = /end of period|period end|timeout|time out|stoppage|icing|offside/i;
 function clockTrack(prev, feed) {
-  const dir = (prev && prev.dir) || (feed.Game.HasStarted ? headerDir(feed) : null);   // decided once a play exists, then kept
+  // which way the header counts: decided once a play shows it clearly, then kept
+  const dir = (prev && prev.dir) || (feed.Game.HasStarted ? headerDir(feed, 60) : null);
   const now = Date.now(), P = feed.Game.Period || 1;
   const plays0 = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
   if (!dir)                                  // direction unknown yet: trust only the plays
@@ -693,7 +694,10 @@ function clockTrack(prev, feed) {
   const last = plays[plays.length - 1];
   const whistle = !!last && last.ClockSeconds >= e - 2 && (STOPS.test(last.Type) || WHISTLE.test(last.Narrative || ""));
   if (!prev || prev.p !== P || !prev.dir) return { p: P, e, t: now, rate: 1, running: !whistle && e > 0, whistle, dir };
-  if (e < prev.e - 0.5) return { ...prev, whistle: prev.whistle };                  // stale copy: ignore it
+  if (e < prev.e - 0.5) {                                                            // stale copy: ignore it...
+    const n = (prev.back || 0) + 1;                // ...unless it keeps going backwards: then the direction was
+    return n >= 4 ? clockTrack(null, feed) : { ...prev, back: n, whistle: prev.whistle };   // guessed wrong; decide again
+  }
   if (e > prev.e + 0.5) {                                                            // moved: running
     const rate = Math.min(1, Math.max(0.3, (e - prev.e) / Math.max(1, (now - prev.t) / 1000)));
     return { p: P, e, t: now, rate, running: !whistle, whistle, dir };

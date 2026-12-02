@@ -144,14 +144,16 @@
   // count up). Direction = whichever reading sits at or after the latest play in the period and
   // closest to it; null until there's a play to compare with (a pregame header of 0 or 1200 says
   // nothing about direction).
-  function headerDir(feed) {
+  // margin: how much closer to the last play one reading must be than the other (mid-period, both
+  // readings can sit near it and a guess would lock in the wrong way for the whole game)
+  function headerDir(feed, margin = 0) {
     const G = feed.Game || {}, c = +G.ClockSeconds || 0;
     const plen = (G.Period || 1) <= 3 || c > 300 ? REG : 300;
     const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === G.Period && (p.ClockSeconds ?? -1) >= 0);
     if (!last) return null;
     const L = last.ClockSeconds;
     const up = c >= L - 5 ? Math.abs(c - L) : Infinity, down = plen - c >= L - 5 ? Math.abs(plen - c - L) : Infinity;
-    if (up === down) return null;
+    if (up === down || Math.abs(up - down) < margin) return null;
     return up < down ? "up" : "down";
   }
   // seconds played in the current period by the header clock (dir from headerDir, or guessed)
@@ -169,7 +171,7 @@
   function headerClock(feed, st, playoff, maxAhead = 300) {
     const g = feed.Game || {};
     if (st.final || !(g.Period >= st.period) || g.ClockSeconds == null) return st;
-    const dir = headerDir(feed);
+    const dir = headerDir(feed, 60);
     if (!dir) return st;
     const plen = g.Period <= 3 ? REG : (playoff ? REG : 300);
     const played = Math.min(plen, headerElapsed(feed, dir));

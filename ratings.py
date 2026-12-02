@@ -73,6 +73,7 @@ def clean(s):
 # ---------------------------------------------------------------- team names
 
 ALIASES = {
+    "mass boston": "Umass Boston", "vermont st castle": "Vermont St Castleton",   # cut-off box-score captions
     "hws": "William Smith", "william smith": "William Smith", "hobart william smith": "William Smith",
     "hobart and william smith": "William Smith", "hobart and william smith colleges": "William Smith",
     "plattsburgh": "Plattsburgh", "potsdam": "Potsdam", "canton": "Canton", "oswego": "Oswego",
@@ -126,14 +127,21 @@ ALIASES.update({
 
 
 def canon(name):
-    if re.search(r"new england college|^\W*nec\W*$", name or "", re.I):    # not UNE ("college" is dropped below)
+    # not UNE ("college" is dropped below); box scores also write "New England Col."
+    if re.search(r"new england col(?:l(?:ege)?)?\b|^\W*nec\W*$", name or "", re.I):
         return "New England College"
     n = name.lower()
+    # the state in brackets is the only thing telling the two Concordias apart
+    if re.search(r"concordia\s*\((minn|mn|moorhead)", n):
+        return canon("Concordia Moorhead")
+    if re.search(r"concordia\s*\((wis|wi\b)", n):
+        return canon("Concordia Wisconsin")
     n = re.sub(r"\(.*?\)|#\s*[\d/]+|\bno\.?\s*\d+\b|\brv\b", " ", n)
     n = re.sub(r"\b(suny|university|college|state university of new york at|the)\b", " ", n)
     n = re.sub(r"\bst\.?$|\bstate\b", " st", n)
     n = re.sub(r"[^a-z0-9 ]+", " ", n)
     n = re.sub(r"\s+", " ", n).strip()
+    n = re.sub(r"^of ", "", n)                       # "University of Dubuque" -> "dubuque"
     for key in sorted(ALIASES, key=len, reverse=True):
         # single words only match at the start ("oswego st"), never the end ("roger williams")
         if n == key or n.startswith(key + " ") or (" " in key and n.endswith(" " + key)):

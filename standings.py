@@ -91,8 +91,24 @@ def remaining_games(sites):
     return out
 
 
-def played_games(cache):
-    return [g for g in ratings.unique_games(cache) if g["home"] in MEMBERS and g["away"] in MEMBERS]
+def played_games(cache, season=None):
+    """SUNYAC regular-season conference games with box scores. Playoff games and non-conference
+    meetings between members are left out: the schools' schedule pages label conference games
+    (ncaa.season_games reads that), so a box score counts only if it matches a labelled game."""
+    games = [g for g in ratings.unique_games(cache) if g["home"] in MEMBERS and g["away"] in MEMBERS]
+    try:
+        import ncaa
+        played, _ = ncaa.season_games(season or ratings.SEASON)
+    except Exception:
+        return games                               # schedules unreadable: keep every member game
+    from datetime import date as _d
+    conf = [(g["date"], frozenset((g["home"], g["away"]))) for g in played if g.get("conf")]
+    post = [(g["date"], frozenset((g["home"], g["away"]))) for g in played if g.get("post")]
+    near = lambda g, lst: any(p == frozenset((g["home"], g["away"])) and
+                              abs((_d.fromisoformat(d) - _d.fromisoformat(g["date"])).days) <= 1 for d, p in lst)
+    if not conf:                                   # no labels found (early season, pages changed): don't guess
+        return [g for g in games if not near(g, post)]
+    return [g for g in games if near(g, conf)]
 
 
 def poisson(lam, rnd):

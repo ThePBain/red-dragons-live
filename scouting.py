@@ -136,13 +136,26 @@ def team_stats(team, feeds, skaters=False):
 
 
 def load_feeds(extra_paths=()):
-    feeds = []
+    """Every converted game, once: both schools can post a box score of the same game, and each
+    gets converted, so a game is kept once per (date, teams, score)."""
+    feeds, seen = [], set()
     for p in sorted(glob.glob(os.path.join(PBP, "*.json"))) + list(extra_paths):
         try:
             with open(p) as f:
-                feeds.append(json.load(f))
+                feed = json.load(f)
         except (OSError, ValueError):
-            pass
+            continue
+        try:
+            g = feed["Game"]
+            key = ((feed.get("Meta") or {}).get("date") or g.get("Date"),
+                   frozenset(ratings.canon(g[s]["Name"]) for s in ("HomeTeam", "VisitingTeam")),
+                   frozenset((str(g["HomeTeam"].get("Score")), str(g["VisitingTeam"].get("Score")))))
+        except (KeyError, TypeError):
+            key = None
+        if key and key in seen:
+            continue
+        seen.add(key)
+        feeds.append(feed)
     return feeds
 
 

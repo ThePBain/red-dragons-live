@@ -80,7 +80,8 @@ def odds_range(R, team, home, draws=400):
     uncertainty (ratings.json sd); the 10th-90th percentile of Cortland's win chance."""
     import math
     import random
-    rnd = random.Random(hash((team, home)) & 0xffff)
+    import zlib
+    rnd = random.Random(zlib.crc32(f"{team}|{home}".encode()))   # same draws every build (hash() changes per run)
     pr = pre_rates(R, team, home)
     sd_u = (R["teams"].get(focus.TEAM) or {}).get("sd") or [0.15, 0.15]
     sd_t = (R["teams"].get(team) or {}).get("sd") or [0.2, 0.2]

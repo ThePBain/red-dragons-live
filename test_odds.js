@@ -71,6 +71,11 @@ assert.strictEqual(O.headerDir(down), "down");
 assert.strictEqual(O.headerElapsed(down), 410);
 assert.strictEqual(O.headerElapsed(up), 410);
 assert.strictEqual(O.headerDir(synth([], { ClockSeconds: 0 })), null);   // pregame: can't tell yet
+// mid-period both readings sit near the last play (598): don't decide on that
+const midP = synth([{ Period: 1, ClockSeconds: 598, Type: "Shot", Narrative: "Shot" }], { Period: 1, ClockSeconds: 605 });
+assert.strictEqual(O.headerDir(midP, 60), null);
+assert.strictEqual(O.headerDir(up, 60), "up");
+assert.strictEqual(O.headerDir(down, 60), "down");
 // and the alerts' odds script uses it (Williams counted down: 299 = 4:59 left)
 const { execFileSync } = require("child_process");
 const out = JSON.parse(execFileSync("node", ["tools/live_odds.js", JSON.stringify(pre)],
