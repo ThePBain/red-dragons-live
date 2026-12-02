@@ -184,6 +184,66 @@ def sync_alerts(out_dir):
     shutil.copy(os.path.join(HERE, "cloud", "health.py"), os.path.join(dst, "health.py"))
 
 
+def goalie_factors(feeds, prior_shots=300, strength=0.5):
+    """{team: {LASTNAME: multiplier}} on the goals a goalie allows, from her save % this season
+    against her team's, each pulled toward the league average by prior_shots; half strength (tested:
+    it improved odds at puck drop on both seasons, full strength didn't)."""
+    goalies, teams, sv_all, sh_all = {}, {}, 0, 0
+    for f in feeds:
+        for side in ("HomeTeam", "VisitingTeam"):
+            team = ratings.canon(f["Game"][side]["Name"])
+            for r in f["Stats"][side]["PlayerGroups"]["Goalies"]["Values"]:
+                sv, ga = int(r.get("Saves") or 0), int(r.get("GoalsAllowed") or 0)
+                if sv + ga == 0:
+                    continue
+                last = re.sub(r"^[A-Z]\.\s*", "", (r.get("Name") or "").upper()).split(",")[0].strip()
+                g = goalies.setdefault((team, last), [0, 0]); g[0] += sv; g[1] += sv + ga
+                t = teams.setdefault(team, [0, 0]); t[0] += sv; t[1] += sv + ga
+                sv_all += sv; sh_all += sv + ga
+    lg = sv_all / sh_all if sh_all else 0.915
+    reg = lambda s, n: (s + prior_shots * lg) / (n + prior_shots)
+    out = {}
+    for (team, last), (sv, n) in goalies.items():
+        t = teams[team]
+        f = ((1 - reg(sv, n)) / (1 - reg(*t))) ** strength
+        if abs(f - 1) >= 0.01:
+            out.setdefault(team, {})[last] = round(f, 3)
+    return out
+
+
+def pp_factors(feeds, prior=25):
+    """{team: [power play, penalty kill]} multipliers on the power-play goal rate: each team's
+    conversion (and the conversion against it) relative to the league, pulled toward average by
+    `prior` power plays. Tested on two seasons: it improved the odds during power plays on both."""
+    rec, lg_o, lg_g = {}, 0, 0
+    for f in feeds:
+        g = f["Game"]
+        ab = {g["HomeTeam"].get("Id"): ratings.canon(g["HomeTeam"]["Name"]), g["VisitingTeam"].get("Id"): ratings.canon(g["VisitingTeam"]["Name"])}
+        side_team = {"HomeTeam": ratings.canon(g["HomeTeam"]["Name"]), "VisitingTeam": ratings.canon(g["VisitingTeam"]["Name"])}
+        opp = {t: 0 for t in side_team.values()}
+        goals = {t: 0 for t in side_team.values()}
+        for p in f.get("Plays", []):
+            n = p.get("Narrative") or ""
+            for m in re.finditer(r"Start of power play for (\w+)", n):
+                if m.group(1) in ab:
+                    opp[ab[m.group(1)]] += 1
+            if p.get("Type") == "Goal" and "POWER-PLAY" in n:
+                t = side_team.get((p.get("Player") or {}).get("Team"))
+                if t:
+                    goals[t] += 1
+        teams = list(side_team.values())
+        for t in teams:
+            o = teams[1] if t == teams[0] else teams[0]
+            r = rec.setdefault(t, [0, 0, 0, 0]); r[0] += opp[t]; r[1] += goals[t]          # PP chances, PP goals
+            q = rec.setdefault(o, [0, 0, 0, 0]); q[2] += opp[t]; q[3] += goals[t]          # PK chances, PP goals against
+            lg_o += opp[t]; lg_g += goals[t]
+    avg = lg_g / lg_o if lg_o > 50 and lg_g else 0.17
+    out = {}
+    for t, (o, g, ko, kg) in rec.items():
+        out[t] = [round(((g + prior * avg) / (o + prior)) / avg, 3), round(((kg + prior * avg) / (ko + prior)) / avg, 3)]
+    return out
+
+
 def write_health(out_dir, season):
     """What this build found, for the daily health check (cloud/health.py): if a source quietly
     breaks (a site changes its page, a feed stops), the numbers here drop and you get a message."""
@@ -338,6 +398,8 @@ def build(out_dir):
     import scouting
     pbp = scouting.load_feeds()
     season["teamStats"] = scouting.team_stats(focus.TEAM, pbp)
+    season["goalies"] = goalie_factors(pbp)
+    season["pp"] = pp_factors(pbp)
     upcoming = {g["team"] for g in season["games"] if not g.get("final") and not g.get("tbd")}
     season["scouting"] = {t: st for t in sorted(upcoming) if (st := scouting.team_stats(t, pbp))}
     try:

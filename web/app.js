@@ -35,6 +35,9 @@ const num = (v) => Number(String(v ?? 0).replace("+", "")) || 0;
 const signed = (n) => (n > 0 ? "+" + n : String(n));
 const startState = (g) => ({ period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!g.playoff });
 const pregame = (g) => O.prob(g.pre, startState(g));
+// the game's scoring rates once we know who's in net (see odds.js goalieAdjust)
+const livePre = (g, feed) => O.withPP(O.goalieAdjust(g.pre, feed, O.side(feed, TEAM), S.team || "Cortland", g.team, S.goalies),
+  S.team || "Cortland", g.team, S.pp);
 const pregameThen = (g) => O.prob(g.preThen || g.pre, startState(g));   // what the model said before the game
 const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f.us}–${f.them}${f.ot ? " OT" : ""}`;
 const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
@@ -301,7 +304,7 @@ function aroundOdds(x) {
       label = `Final ${g.final.us}–${g.final.them}`;
     } else if (live && live.walk && live.game === g && live.feed.Game.HasStarted) {
       const { st } = liveNow();
-      p = O.prob(g.pre, st);
+      p = O.prob(livePre(g, live.feed), st);
       label = st.final ? `Final ${st.us}–${st.them}` : `${st.us}–${st.them} · ${PER(st.period)} ${mmss(st.left)}`;
     } else p = pregame(g);
     // p is Cortland's view; put it in home/away order
@@ -461,10 +464,11 @@ function drawOther(g, feed, names) {
   const pre = g.pre;
   const startSt = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false };
   const homeSide = feed && sameTeam(feed.Game.HomeTeam.Name, g.home) ? "HomeTeam" : "VisitingTeam";
-  const w = feed && feed.Game.HasStarted ? O.walk(feed, null, pre, { side: homeSide }) : null;
+  const preG = O.withPP(feed ? O.goalieAdjust(pre, feed, homeSide, g.home_team, g.away_team, S.goalies) : pre, g.home_team, g.away_team, S.pp);
+  const w = feed && feed.Game.HasStarted ? O.walk(feed, null, preG, { side: homeSide }) : null;
   const st = w ? w.state : startSt;
   if (w && feed.Game.IsComplete) st.final = true;
-  const [pw, pt, pl] = pre ? O.prob(pre, st) : [null, null, null];
+  const [pw, pt, pl] = pre ? O.prob(preG, st) : [null, null, null];
   const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(feed.Game.Period)} · ${mmss((feed.Game.Period <= 3 || feed.Game.ClockSeconds > 300 ? 1200 : 300) - headerElapsed(feed))}`;
   const side = (key, label, rec) => `<div class="side ${key === "them" ? "r" : ""}"><span class="tn ${key === "us" ? "c-cor" : "c-opp"}">${tlink(key === "us" ? g.home_team : g.away_team, label)}</span><span class="ts">${key === "us" ? (g.site ? "Neutral" : "Home") : (g.site ? "Neutral" : "Away")}</span></div>`;
   const keep_ogChart = el.querySelector("#ogChart");
@@ -592,7 +596,7 @@ async function startDemo(date) {
     const feed = { ...sheet, Plays: plays, Game: { ...sheet.Game, HasStarted: true, IsComplete: done, Period: period,
       ClockSeconds: period <= 3 ? x - (period - 1) * 1200 : x - 3600,
       HomeTeam: { ...sheet.Game.HomeTeam, Score: score.HomeTeam }, VisitingTeam: { ...sheet.Game.VisitingTeam, Score: score.VisitingTeam } } };
-    const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+    const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
     if (done) w.state.final = true;
     live = { game: demoGame, feed, walk: w, fetchedAt: Date.now(), clockWall: Date.now() };
     if (!location.hash.startsWith("#g-")) { renderLive(); if (Math.floor(x) % 60 < DEMO_SPEED / 2) renderPlayer(); }
@@ -619,7 +623,7 @@ async function tickLive() {
       if (older && Date.now() - (live.olderSince || (live.olderSince = Date.now())) < 90000) {
         wait = POLL_LIVE;
       } else if (ok) {
-        const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+        const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
         if (feed.Game.IsComplete) w.state.final = true;
         const nPlays = (feed.Plays || []).length;
         const changedAt = live && live.game === g && live.nPlays === nPlays ? live.changedAt : Date.now();
@@ -696,14 +700,15 @@ function renderLive() {
 
   const { st, est } = liveNow();
   const w = live.walk, opp = g.opponent;
-  const [pw, pt, pl] = O.prob(g.pre, st);
+  const pre = livePre(g, live.feed);
+  const [pw, pt, pl] = O.prob(pre, st);
   const final = st.final;
   const lastSeen = Math.round((Date.now() - live.fetchedAt) / 1000);
   const clockTxt = final ? "Final" + (st.period >= 4 ? " · OT" : "") : st.left <= 0 ? `End ${PER(st.period)}` : `${PER(st.period)} · ${est > 3 ? "~" : ""}${mmss(st.left)}`;
   const next = (team) => {
     const s2 = { ...st, [team]: st[team] + 1, final: st.period >= 4 };
     if (st.pp && st.pp.team === team) s2.pp = null;
-    return O.prob(g.pre, s2)[0];
+    return O.prob(pre, s2)[0];
   };
   const sig = [g.date, st.us, st.them, st.period, final, st.pp && st.pp.team, st.pp && st.pp.two, st.en.us, st.en.them,
     pct(pw), pct(pt), pct(pl), w.events.length, staleFor(), live.clk && live.clk.running, est > 3].join("|");
@@ -1365,7 +1370,7 @@ async function renderGamePage(date) {
   if (!g) { $("#gamePanel").innerHTML = `<p class="empty">No finished game on ${esc(date)}.</p>`; return; }
   let feed;
   try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { $("#gamePanel").innerHTML = `<p class="empty">Couldn't load this game's stats.</p>`; return; }
-  const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
+  const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
   const st = w.state, [pw] = pregame(g);
   const end = Math.max(3600, st.elapsed);
   $("#gamePanel").innerHTML = `<div class="hero">

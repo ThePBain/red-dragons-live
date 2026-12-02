@@ -182,7 +182,9 @@ def team_games(team, site, season):
             rec["box"] = html.unescape(box.group(1) if box.group(1).startswith("http") else site.rstrip("/") + box.group(1))
         if res and score:
             gf, ga = map(int, score.split("-"))
-            rec.update(result=res, gf=gf, ga=ga, ot=bool(re.search(r"OT", extra)), so=bool(re.search(r"SO", extra)))
+            rec.update(result=res, gf=gf, ga=ga, ot=bool(re.search(r"OT", extra)), so=bool(re.search(r"SO", extra)),
+                       # "T, 2-2 (OT, SOW, 1-0)": this team won (SOW) or lost (SOL) the shootout
+                       so_won=True if re.search(r"\bSOW\b", extra) else False if re.search(r"\bSOL\b", extra) else None)
         out.append(rec)
     return out
 
@@ -215,8 +217,9 @@ def season_games(season, sites=None, verbose=False):
                 if g["so"] or g["result"] == "T":
                     hg = ag = min(g["gf"], g["ga"])
                     rec.update(gh=hg, ga=ag, ot=True if g["so"] else g["ot"], so=g["so"])
-                    if g["so"] and g["result"] in "WL":       # who won the shootout (it matters for standings points)
-                        won_home = (g["result"] == "W") == (home == team)
+                    won = g.get("so_won") if g.get("so_won") is not None else ({"W": True, "L": False}.get(g["result"]))
+                    if g["so"] and won is not None:          # who won the shootout (it matters for standings points)
+                        won_home = won == (home == team)
                         rec["so_winner"] = "home" if won_home else "away"
                 else:
                     us, them = g["gf"], g["ga"]

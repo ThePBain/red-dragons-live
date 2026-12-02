@@ -70,11 +70,12 @@
     let [cu, ct] = liveRates(pre, st, o);
     if (o.rateK !== 1) { cu *= o.rateK; ct *= o.rateK; }
     const otLen = st.playoff ? REG : o.otMinutes * 60;
-    if (st.period >= 4) return overtime(cu, ct, st.left, d, st.playoff, o, st.pp);
+    if (st.period >= 4) return overtime(cu, ct, st.left, d, st.playoff, o, st.pp && { ...st.pp, f: (pre.ppf && pre.ppf[st.pp.team]) || 1 });
     const regLeft = (3 - st.period) * REG + st.left;
     // expected goals left, piece by piece: a power play and a pulled goalie can overlap (a 6-on-4)
     const ppT = st.pp && st.pp.left > 0 ? Math.min(st.pp.left, regLeft) : 0;
-    const ppm = st.pp ? (st.pp.two ? o.pp2 : o.pp) : 1;
+    // each team's own power play x the other's penalty kill (pre.ppf, from season.json "pp"; tested on two seasons)
+    const ppm = st.pp ? (st.pp.two ? o.pp2 : o.pp) * ((pre.ppf && pre.ppf[st.pp.team]) || 1) : 1;
     let mu = 1, mt = 1;                        // a pulled goalie lasts until a goal or the end (at most ~5 minutes)
     if (st.en && st.en.us) { mu *= o.enFor; mt *= o.enAgainst; }
     if (st.en && st.en.them) { mt *= o.enFor; mu *= o.enAgainst; }
@@ -104,7 +105,7 @@
     if (d > 0) return [1, 0, 0];
     if (d < 0) return [0, 0, 1];
     // a power play in overtime (4-on-3 in 3-on-3 OT): its stretch first, then even strength
-    const ppT = pp && pp.left > 0 ? Math.min(pp.left, secs) : 0, m = pp ? (pp.two ? o.pp2 : o.pp) : 1;
+    const ppT = pp && pp.left > 0 ? Math.min(pp.left, secs) : 0, m = pp ? (pp.two ? o.pp2 : o.pp) * (pp.f || 1) : 1;
     const pu1 = pp && pp.team === "us" ? cu * m : cu * (pp ? o.sh : 1), pt1 = pp && pp.team === "them" ? ct * m : ct * (pp ? o.sh : 1);
     if (playoff) {                     // sudden death: who scores first
       const s = cu / (cu + ct);
@@ -258,6 +259,40 @@
     return { state: st, events, series, abbr: A, side: us, shotLog };
   }
 
-  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed };
+  // Who's in net: the goalie's save % this season against her team's (pulled hard toward average
+  // until she's faced a few hundred shots), at half strength: tested on two seasons, it helped both.
+  // factors: {team: {LASTNAME: multiplier on the goals she allows}} (season.json "goalies").
+  function goalieInNet(feed, sideName) {
+    const ab = abbrOf(feed, sideName);
+    let name = null;
+    for (const p of feed.Plays || []) {
+      const m = / at goalie for (\w+)/.exec(p.Narrative || "");
+      if (m && m[1] === ab && !/EMPTY NET|no longer/i.test(p.Narrative)) name = (p.Narrative.split(" at goalie")[0].split(",")[0] || "").trim();
+    }
+    if (!name) {      // some feeds don't log goalie changes: use the box score (most shots faced so far)
+      const vals = (((feed.Stats || {})[sideName] || {}).PlayerGroups || {}).Goalies;
+      const rows = ((vals && vals.Values) || []).map((r) => [r.Name || "", (+r.Saves || 0) + (+r.GoalsAllowed || 0)]);
+      rows.sort((a, b) => b[1] - a[1]);
+      if (rows.length) name = rows[0][0].replace(/^[A-Z]\.\s*/, "").split(",")[0];
+    }
+    return name ? name.toUpperCase().trim() : null;
+  }
+  function goalieAdjust(pre, feed, usSide, usTeam, themTeam, factors) {
+    if (!pre || !feed || !factors) return pre;
+    const themSide = usSide === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
+    const f = (team, side) => { const n = goalieInNet(feed, side); return (n && factors[team] && factors[team][n]) || 1; };
+    const fUs = f(usTeam, usSide), fThem = f(themTeam, themSide);
+    if (fUs === 1 && fThem === 1) return pre;
+    return { ...pre, us: pre.us * fThem, them: pre.them * fUs, goalies: [fUs, fThem] };
+  }
+
+  // add both teams' power-play strength to a game's inputs: ppf.us = our power play x their penalty kill
+  function withPP(pre, usTeam, themTeam, table) {
+    if (!pre || !table) return pre;
+    const t = (x) => table[x] || [1, 1];
+    return { ...pre, ppf: { us: t(usTeam)[0] * t(themTeam)[1], them: t(themTeam)[0] * t(usTeam)[1] } };
+  }
+
+  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed, goalieInNet, goalieAdjust, withPP };
   if (typeof module !== "undefined") module.exports = api; else root.RinkOdds = api;
 })(this);
