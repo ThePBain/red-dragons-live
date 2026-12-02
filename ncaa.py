@@ -107,7 +107,7 @@ def discover_sites(verbose=True):
         if site in seen:
             continue
         seen.add(site)
-        for season in (ratings.SEASON, "2025-26"):
+        for season in (ratings.SEASON, ratings.prev_season(ratings.SEASON)):
             page = schedule_page(site, season, max_age=30 * 86400)
             for seg in rows(page):
                 m = re.search(r'opponent-name[^>]*>\s*(?:<a[^>]*href="(https?://[^"/]+)[^"]*"[^>]*>)?\s*([^<]+)', seg)
@@ -167,7 +167,9 @@ def team_games(team, site, season):
         extra = " ".join(spans)
         by_host = HOSTS.get(link.group(1).lower()) if link else None     # the opponent's own site is unambiguous
         rec = {"date": when, "team": team, "opp": by_host or name(raw), "venue": venue,
-               "exhibition": bool(re.search(r"exhibition|scrimmage", ratings.clean(seg) + raw, re.I))
+               # exhibitions, scrimmages and called-off games don't count (a postponed game reappears
+               # on its new date as its own row)
+               "exhibition": bool(re.search(r"exhibition|scrimmage|postponed|cancell?ed", ratings.clean(seg) + raw, re.I))
                or bool(re.search(r" N sidearm-schedule-game-completed", tag)),
                # Sidearm labels conference games (a "SUNYAC" tag or "*"); conference-tournament games carry
                # no label but a "tourney" class (as do October showcases), so postseason = unlabeled Feb/Mar ones

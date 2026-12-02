@@ -266,7 +266,9 @@ def parse(page, date=None):
 
 # ---------------------------------------------------------------- the season
 
-def schedule(season="2026-27"):
+def schedule(season=None):
+    import ratings as _r
+    season = season or _r.SEASON
     """Played games with box scores: [{id, date, opponent, home, url}]"""
     page = get(SCHEDULE.format(season=season))
     games = []

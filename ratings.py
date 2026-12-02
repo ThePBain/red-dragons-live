@@ -27,7 +27,19 @@ from datetime import date
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "data", "boxscores.json")
 OUT = os.path.join(HERE, "data", "ratings.json")
-SEASON = "2026-27"
+def season_for(d=None):
+    """The hockey season a date belongs to: it turns over on August 1 ('2026-27')."""
+    d = d or date.today()
+    y = d.year if d.month >= 8 else d.year - 1
+    return f"{y}-{(y + 1) % 100:02d}"
+
+
+def prev_season(s):
+    y = int(s[:4]) - 1
+    return f"{y}-{(y + 1) % 100:02d}"
+
+
+SEASON = os.environ.get("RDL_SEASON") or season_for()
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
 CORTLAND_SITE = "https://cortlandreddragons.com"
 PATHS = ("/sports/womens-ice-hockey/schedule/{s}", "/sports/whockey/schedule/{s}",
@@ -367,7 +379,7 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
     return base, home, att, dfn
 
 
-LAST_SEASON = os.path.join(HERE, "data", "ncaa-fixtures", "2025-26.json")
+LAST_SEASON = os.path.join(HERE, "data", "ncaa-fixtures", f"{prev_season(SEASON)}.json")
 _last = None
 
 
@@ -375,6 +387,14 @@ def last_season():
     """Last season's goal ratings (attack{}, defence{}) from every D3 result (schedule pages)."""
     global _last
     if _last is None:
+        if not os.path.exists(LAST_SEASON):          # a new season: save last season's results once
+            try:
+                import ncaa
+                played, _ = ncaa.season_games(prev_season(SEASON))
+                with open(LAST_SEASON, "w") as f:
+                    json.dump(played, f, separators=(",", ":"), sort_keys=True)
+            except Exception as e:
+                print(f"  couldn't build last season's results ({e}); starting everyone at average", file=sys.stderr)
         try:
             games = json.load(open(LAST_SEASON))
             _, _, a, d = fit(games, ("gh", "ga"), 1.0, iters=80, few=0)

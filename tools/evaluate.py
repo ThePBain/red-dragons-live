@@ -20,7 +20,12 @@ sys.path.insert(0, HERE)
 import ncaa      # noqa: E402
 import ratings   # noqa: E402
 
-PREV = {"2025-26": "2024-25", "2026-27": "2025-26"}
+class _Prev(dict):
+    def __getitem__(self, s):
+        return ratings.prev_season(s)
+
+
+PREV = _Prev()
 
 
 def season_games(season):

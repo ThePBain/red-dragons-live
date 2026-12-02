@@ -62,7 +62,7 @@ def schedule():
         rank = re.match(r"#(\d+)", opp)
         out.append({"id": g["id"], "start": g["start"], "date": g["start"][:10], "opponent": clean,
                     "team": ratings.canon(clean), "rank": int(rank.group(1)) if rank else None,
-                    "venue": g["venue"], "folder": folder, "exhibition": exhibition, "tba": g.get("tba", False),
+                    "venue": g["venue"], "folder": folder, "exhibition": exhibition, "tba": g.get("tba", False), "status": g.get("status"),
                     "playoff": bool(re.search(r"SUNYAC|NCAA", clean))})
     return out
 
@@ -134,7 +134,7 @@ def stamp(out_dir):
     for root, dirs, files in sorted(os.walk(out_dir)):
         dirs[:] = sorted(d for d in dirs if d not in (".git",))
         for f in sorted(files):
-            if f in ("version.json", "index.html"):
+            if f in ("version.json", "index.html", "health.json"):   # health.json changes every build
                 continue
             with open(os.path.join(root, f), "rb") as fh:
                 h.update(f.encode() + fh.read())
@@ -179,6 +179,43 @@ def sync_alerts(out_dir):
     wf = os.path.join(out_dir, ".github", "workflows")
     os.makedirs(wf, exist_ok=True)
     shutil.copy(os.path.join(HERE, "cloud", "alerts.yml"), os.path.join(wf, "alerts.yml"))
+    shutil.copy(os.path.join(HERE, "cloud", "health.yml"), os.path.join(wf, "health.yml"))
+    shutil.copy(os.path.join(HERE, "cloud", "health.py"), os.path.join(dst, "health.py"))
+
+
+def write_health(out_dir, season):
+    """What this build found, for the daily health check (cloud/health.py): if a source quietly
+    breaks (a site changes its page, a feed stops), the numbers here drop and you get a message."""
+    checks = []
+    def check(name, ok, detail):
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+    today = datetime.now().date().isoformat()
+    games = season.get("games") or []
+    check("Cortland schedule", len(games) >= 10, f"{len(games)} games on the schedule page")
+    R = season.get("ratings") or {}
+    upd = R.get("updated") or ""
+    age = (datetime.now().date() - datetime.fromisoformat(upd).date()).days if upd else 99
+    check("Team ratings", age <= 2, f"{R.get('games', 0)} box scores, refit {age} day(s) ago")
+    try:
+        ix = load(os.path.join(out_dir, "data", "teams.json"), {})
+        with_games = sum(1 for t in ix.get("teams", []) if t.get("record") not in (None, "0-0-0"))
+        month = datetime.now().month
+        need = 70 if month in (11, 12, 1, 2) else 0          # every team has played by mid-November
+        check("Every team's results", with_games >= need, f"{with_games} of {len(ix.get('teams', []))} teams have results")
+    except Exception as e:
+        check("Every team's results", False, f"couldn't read the team index ({e})")
+    nc = season.get("ncaa") or {}
+    check("NCAA projection", bool(nc.get("table")), f"{nc.get('games_played', 0)} games in the simulation")
+    sb = load(os.path.join(out_dir, "data", "scoreboard.json"), {})
+    check("D3 scoreboard", sb.get("date") == today, f"for {sb.get('date')}, {len(sb.get('games', []))} games")
+    g = next((x for x in games if x.get("date") == today and not x.get("exhibition")), None)
+    if g:
+        check("Today's game: live stats feed", bool(g.get("folder")), f"feed: {g.get('folder') or 'unknown'}")
+        check("Today's game: odds", bool(g.get("pre")), "pregame odds ready" if g.get("pre") else "no odds")
+    with open(os.path.join(out_dir, "data", "health.json"), "w") as f:
+        json.dump({"built": datetime.now().isoformat(timespec="minutes"), "season": season.get("season"),
+                   "today_game": {"opponent": g["opponent"], "start": g["start"], "folder": g.get("folder")} if g else None,
+                   "checks": checks}, f, indent=1)
 
 
 def estimate_toi(sheets, skaters):
@@ -229,7 +266,7 @@ def build(out_dir):
               "games": [], "players": {}, "roster": {}, "lines": {}}
     totals = {}
     for g in sched:
-        if g["exhibition"]:
+        if g["exhibition"] or g.get("status") == "canceled":
             continue
         rec = dict(g)
         rec["pre"] = pre_rates(R, g["team"], g["venue"]) if g["team"] in R["teams"] or True else None
@@ -323,6 +360,7 @@ def build(out_dir):
         teams.build(out_dir, ncaa_out=season.get("ncaa"), feeds=pbp)
     except Exception as e:      # team pages too
         print(f"  team pages skipped: {e}", file=sys.stderr)
+    write_health(out_dir, season)
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
     old = load(os.path.join(out_dir, "data", "season.json"), {})
     if old and {k: v for k, v in old.items() if k != "updated"} == \
