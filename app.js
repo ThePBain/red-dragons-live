@@ -92,8 +92,50 @@ function route() {
   if (/^g-\d{4}-\d{2}-\d{2}$/.test(h)) return { page: "game", date: h.slice(2), tab: "cortland" };
   if (h.startsWith("live/")) return { page: "live", id: h.slice(5), tab: "today" };
   if (h.startsWith("t/")) { const [slug, num] = h.slice(2).split("/"); return { page: "team", slug, num, tab: "teams" }; }
-  if (TABS.some((t) => t[0] === h)) return { page: h, tab: h };
-  return { page: lastTab, tab: lastTab };
+  const [top, sub] = h.split("/");
+  if (TABS.some((t) => t[0] === top)) return { page: top, tab: top, sub: pickSub(top, sub) };
+  return { page: lastTab, tab: lastTab, sub: pickSub(lastTab) };
+}
+
+// What each tab is for, and its sub-tabs (each tab's last sub-tab is remembered)
+const PAGES = {
+  today: ["Today", "The game, what it means for Cortland, and the rest of D3 tonight."],
+  cortland: ["Cortland", "Kate and her teammates, the team's numbers, and the full schedule."],
+  standings: ["Standings", "Where Cortland stands in the SUNYAC and the NCAA race, and the games that will decide it."],
+  teams: ["Teams", "Every Division III team and player. Search, or browse by conference."],
+  more: ["More", "How accurate the odds have been, the team ratings, and how it all works."],
+};
+const SUBS = {
+  cortland: [["players", "Players"], ["team", "Team"], ["schedule", "Schedule"]],
+  standings: [["matters", "What matters"], ["sunyac", "SUNYAC"], ["ncaa", "NCAA"]],
+  more: [["record", "Model record"], ["ratings", "Ratings"], ["how", "How it works"]],
+};
+function pickSub(tab, sub) {
+  const list = SUBS[tab];
+  if (!list) return null;
+  if (sub && list.some((s) => s[0] === sub)) return sub;
+  try { const s = localStorage.getItem("rdl-sub-" + tab); if (list.some((x) => x[0] === s)) return s; } catch (e) {}
+  return list[0][0];
+}
+function pageHead(tab, sub) {
+  const [title, what] = PAGES[tab];
+  const list = SUBS[tab];
+  return `<div class="pagehead pg"><h2>${title}</h2><p>${what}</p></div>` +
+    (list ? `<nav class="seg pg" aria-label="${title} sections">${list.map(([id, label]) =>
+      `<a href="#${tab}/${id}" class="${id === sub ? "on" : ""}"${id === sub ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : "");
+}
+
+// Long explanations fold into a "How this works" toggle at the end of their section
+function foldNotes() {
+  for (const sec of document.querySelectorAll("#app section.panel")) {
+    const notes = [...sec.querySelectorAll(":scope > p.note")].filter((n) => n.textContent.length > 170);
+    if (!notes.length) continue;
+    const d = document.createElement("details");
+    d.className = "how";
+    d.innerHTML = "<summary>How this works</summary>";
+    notes.forEach((n) => d.appendChild(n));
+    sec.appendChild(d);
+  }
 }
 
 function navBar(active) {
@@ -116,7 +158,7 @@ function render() {
   const app = $("#app");
   const r = route();
   navBar(r.tab);
-  app.querySelectorAll("section, .back, #loading, .pagehead").forEach((el) => el.remove());
+  app.querySelectorAll("section, .back, #loading, .pg").forEach((el) => el.remove());
   const key = location.hash;
   if (key !== lastPage) window.scrollTo(0, 0);
   lastPage = key;
@@ -125,6 +167,8 @@ function render() {
   if (r.page === "game") return renderGamePage(r.date);
   if (r.page === "team") return renderTeamPage(r.slug, r.num);
   if (r.page === "live") return renderOtherGame(r.id);
+  if (r.sub) { try { localStorage.setItem("rdl-sub-" + r.page, r.sub); } catch (e) {} }
+  add(pageHead(r.page, r.sub));
   if (r.page === "today") {
     add(`<section class="panel" id="live"></section>
       <section class="panel" id="snapshot"></section>
@@ -133,23 +177,23 @@ function render() {
       <section class="panel" id="upnext"></section>`);
     renderLive(); renderSnapshot(); loadScoreboard(); renderUpNext(); startAround();
   } else if (r.page === "cortland") {
-    add(`<section class="panel" id="player"></section>
-      <section class="panel" id="team"></section>
-      <section class="panel" id="sched"></section>`);
-    renderPlayer(); renderTeam(); renderSchedule();
+    if (r.sub === "players") { add(`<section class="panel" id="player"></section>`); renderPlayer(); }
+    else if (r.sub === "team") { add(`<section class="panel" id="team"></section>`); renderTeam(); }
+    else { add(`<section class="panel" id="sched"></section>`); renderSchedule(); }
   } else if (r.page === "standings") {
-    add(`<section class="panel" id="matters"></section><section class="panel" id="race"></section><section class="panel" id="ncaa"></section>`);
-    renderMatters(); renderRace(); renderNcaa();
+    if (r.sub === "matters") { add(`<section class="panel" id="matters"></section>`); renderMatters(); }
+    else if (r.sub === "sunyac") { add(`<section class="panel" id="race"></section>`); renderRace(); }
+    else { add(`<section class="panel" id="ncaa"></section>`); renderNcaa(); }
   } else if (r.page === "teams") {
     add(`<section class="panel" id="teamlist"></section>`);
     renderTeamList();
   } else {
-    add(`<section class="panel" id="scorecard"></section>
-      <section class="panel" id="ratings"></section>
-      <section class="panel"><details open><summary>How the odds work</summary>${modelNote()}</details></section>
-      <p class="meta" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
-    renderScorecard(); renderRatings();
+    if (r.sub === "record") { add(`<section class="panel" id="scorecard"></section>`); renderScorecard(); }
+    else if (r.sub === "ratings") { add(`<section class="panel" id="ratings"></section>`); renderRatings(); }
+    else add(`<section class="panel"><h2>How the odds work</h2>${modelNote()}</section>`);
+    add(`<p class="meta pg" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
   }
+  foldNotes();
 }
 
 // ---------- links to team pages ----------
@@ -170,9 +214,9 @@ function renderSnapshot() {
   const p = S.players[player] || {}, pname = (S.roster[player] || "#" + player).replace(/^\w\.\s*/, "");
   const ord = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
   el.innerHTML = `<div class="tiles">
-      ${row ? `<a class="tile" href="#standings"><b>${ord(place)}</b><small>SUNYAC now · ${row.points} pts · ${Math.round(row.top2 * 100)}% top 2</small></a>` : ""}
-      ${nc ? `<a class="tile" href="#standings"><b>${Math.round(nc.field * 100)}%</b><small>to make the NCAA field</small></a>` : ""}
-      <a class="tile" href="#cortland"><b>${p.g ?? 0}G ${p.a ?? 0}A</b><small>${esc(nameCase(pname))} · ${p.sog ?? 0} shots</small></a>
+      ${row ? `<a class="tile" href="#standings/sunyac"><b>${ord(place)}</b><small>SUNYAC now · ${row.points} pts · ${Math.round(row.top2 * 100)}% top 2</small></a>` : ""}
+      ${nc ? `<a class="tile" href="#standings/ncaa"><b>${Math.round(nc.field * 100)}%</b><small>to make the NCAA field</small></a>` : ""}
+      <a class="tile" href="#cortland/players"><b>${p.g ?? 0}G ${p.a ?? 0}A</b><small>${esc(nameCase(pname))} · ${p.sog ?? 0} shots</small></a>
     </div>`;
 }
 
@@ -182,7 +226,7 @@ function renderUpNext() {
   const fg = focusGame();
   const next = S.games.filter((g) => !g.final && g !== fg && g.date >= t).slice(0, 3);
   const last = S.games.filter((g) => g.final && g !== fg).slice(-2).reverse();
-  el.innerHTML = `<div class="between"><h2>Coming up</h2><a class="more" href="#cortland">Full schedule →</a></div>
+  el.innerHTML = `<div class="between"><h2>Coming up</h2><a class="more" href="#cortland/schedule">Full schedule</a></div>
     <div class="games">${next.map(scheduleRow).join("") || `<p class="empty">Nothing else on the schedule.</p>`}</div>
     ${last.length ? `<h2>Recent</h2><div class="games">${last.map(scheduleRow).join("")}</div>` : ""}`;
 }
@@ -393,7 +437,8 @@ function drawOther(g, feed, names) {
   const [pw, pt, pl] = pre ? O.prob(pre, st) : [null, null, null];
   const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(feed.Game.Period)} · ${mmss((feed.Game.Period <= 3 || feed.Game.ClockSeconds > 300 ? 1200 : 300) - headerElapsed(feed))}`;
   const side = (key, label, rec) => `<div class="side ${key === "them" ? "r" : ""}"><span class="tn ${key === "us" ? "c-cor" : "c-opp"}">${tlink(key === "us" ? g.home_team : g.away_team, label)}</span><span class="ts">${key === "us" ? (g.site ? "Neutral" : "Home") : (g.site ? "Neutral" : "Away")}</span></div>`;
-  el.innerHTML = `
+  const keep_ogChart = el.querySelector("#ogChart");
+  el.innerHTML = `<div class="hero">
     <div class="between"><h2>${w ? (st.final ? "Final" : "Live") : "Today"}${g.site ? " · at " + esc(short(g.site)) : ""}</h2>
       ${w && !st.final ? `<span class="pill live">Live</span>` : w ? `<span class="pill">Final</span>` : ""}</div>
     <div class="sb">${side("us", names.us)}
@@ -407,6 +452,7 @@ function drawOther(g, feed, names) {
       <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`
       : `<p class="note">No odds for this game: one of the teams isn't in the ratings (not a Division III women's program we track).</p>`}
     ${w && pre ? `<canvas class="chart" id="ogChart" data-us="${esc(names.us)}" data-them="${esc(names.them)}" role="img" aria-label="${esc(names.us)} win probability through the game"></canvas>` : ""}
+    </div>
     ${w ? `<div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
@@ -418,6 +464,7 @@ function drawOther(g, feed, names) {
       <div class="stat"><b>${esc(g.time || "–")}</b><small>start</small></div></div>
       <p class="meta">This page follows the game by itself once the official live stats start.</p>` : ""}
     <p class="meta">${w ? "From the official live stats · refreshes every 20 seconds. " : ""}Odds are for ${esc(names.us)} (left) using the same model as Cortland's games.</p>`;
+  { const n = el.querySelector("#ogChart"); if (keep_ogChart && n) n.replaceWith(keep_ogChart); }
   if (w && pre) drawChart($("#ogChart"), w.series.concat(st.final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
 }
 
@@ -455,7 +502,7 @@ async function renderTeamPage(slug, num) {
   const showN = Math.max(8, hl + 1);
   $("#tp").outerHTML = `
     <section class="panel">
-      <div class="between"><h2>${esc(T.conf)}</h2>${us ? `<a class="more" href="#cortland">Cortland tab →</a>` : ""}</div>
+      <div class="between"><h2>${esc(T.conf)}</h2>${us ? `<a class="more" href="#cortland">Open the Cortland tab</a>` : ""}</div>
       <h3>${esc(T.name || T.team)}</h3>
       <div class="stats3">
         <div class="stat"><b>${esc(T.record)}</b><small>record vs D3 · ${esc(T.conf_record)} in ${esc(T.conf)}</small></div>
@@ -481,7 +528,7 @@ async function renderTeamPage(slug, num) {
       <div class="tbl"><table><thead><tr><th>Team</th><th>Record</th><th>Pts</th></tr></thead><tbody>
         ${T.conference.map((r) => `<tr class="${r.team === T.team ? "us" : ""}"><td>${r.team === T.team ? esc(disp(r.team)) : tlink(r.team)}</td><td>${esc(r.rec)}</td><td>${r.pts}</td></tr>`).join("")}</tbody></table></div>
       <p class="note">Conference games played so far.${["SUNYAC"].includes(T.conf) ? "" : " Points use the conference's own system where we know it."}</p></section>` : ""}
-    ${T.ncaa ? `<section class="panel"><div class="between"><h2>NCAA outlook</h2><a class="more" href="#standings">Full bracket →</a></div>
+    ${T.ncaa ? `<section class="panel"><div class="between"><h2>NCAA outlook</h2><a class="more" href="#standings/ncaa">Full bracket</a></div>
       <div class="stats3">
         <div class="stat"><b>${p(T.ncaa.aq)}</b><small>wins the ${esc(T.conf)}${["LEC", "MASCAC", "WIAC", "Independent"].includes(T.conf) ? " (no automatic bid)" : " (automatic bid)"}</small></div>
         <div class="stat"><b>${p(T.ncaa.at_large)}</b><small>gets an at-large bid</small></div>
@@ -621,8 +668,9 @@ function renderLive() {
     if (st.pp && st.pp.team === team) s2.pp = null;
     return O.prob(g.pre, s2)[0];
   };
-  el.innerHTML = `
-    <div class="between"><h2>${final ? "Final" : "Live"} · ${esc(dateTxt(g.date))}</h2>
+  const keep_liveChart = el.querySelector("#liveChart");
+  el.innerHTML = `<div class="hero">
+    <div class="between"><h2>${final ? "Final" : "Live"}, ${esc(dateTxt(g.date))}</h2>
       <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : "Live"}</span></div>
     ${scoreboard(g, st.us, st.them, clockTxt)}
     ${probsBlock(pw, pt, pl, opp, g.playoff)}
@@ -630,6 +678,7 @@ function renderLive() {
     ${!final ? whyMoved(w, st, pw, opp) : ""}
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
     <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
+    </div>
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
@@ -640,6 +689,7 @@ function renderLive() {
     <ul class="log">${eventLog(w, g, true)}</ul>
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
       : `<p class="meta">From the official live stats · updated ${lastSeen}s ago${final ? "" : live.clk && !live.clk.running ? " · clock stopped" : est > 3 ? " · clock running, estimated between updates" : ""}</p>`}`;
+  { const n = el.querySelector("#liveChart"); if (keep_liveChart && n) n.replaceWith(keep_liveChart); }
   drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
 }
 
@@ -679,11 +729,12 @@ function renderPregame(el, g, isToday) {
   const [pw, pt, pl] = pregame(g);
   const opp = g.opponent, rr = g.oppRating;
   const waiting = isToday && live && live.waiting;
-  el.innerHTML = `
-    <div class="between"><h2>${isToday ? "Today" : "Next game"} · ${esc(dateTxt(g.date))}${g.tba ? "" : " · " + esc(timeTxt(g.start))}</h2>
+  el.innerHTML = `<div class="hero">
+    <div class="between"><h2>${isToday ? "Today" : "Next game"}, ${esc(dateTxt(g.date))}${g.tba ? "" : " at " + esc(timeTxt(g.start))}</h2>
       ${isToday ? `<span class="pill">${waiting ? "Waiting for live stats" : "Game day"}</span>` : ""}</div>
     ${scoreboard(g, 0, 0, g.tba ? "TBA" : timeTxt(g.start))}
     ${probsBlock(pw, pt, pl, opp, g.playoff)}
+    </div>
     <div class="stats3">
       <div class="stat"><b>${g.pre.us.toFixed(1)}–${g.pre.them.toFixed(1)}</b><small>expected goals</small></div>
       <div class="stat"><b>${Math.round(g.pre.usShots)}–${Math.round(g.pre.themShots)}</b><small>expected shots</small></div>
@@ -694,11 +745,12 @@ function renderPregame(el, g, isToday) {
 }
 
 function renderFinalCard(el, g) {
-  el.innerHTML = `
-    <div class="between"><h2>Last game · ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
+  el.innerHTML = `<div class="hero">
+    <div class="between"><h2>Last game, ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
-    <div class="row"><a class="back" href="?demo=${g.date}">Watch it in the live tracker →</a>
-    <a class="back" href="#g-${g.date}">Odds chart and everyone's stats →</a></div>`;
+    </div>
+    <div class="row"><a class="more" href="#g-${g.date}">See the odds chart and everyone's stats</a>
+    <a class="more" href="?demo=${g.date}">Replay it in the live tracker</a></div>`;
 }
 
 function scoreboard(g, us, them, clock) {
@@ -747,7 +799,7 @@ function drawChart(cv, series, events, endX) {
   if (!W) return;
   cv.width = Math.round(W * r); cv.height = Math.round(H * r);
   const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
-  const cs = getComputedStyle(document.documentElement), col = (n) => cs.getPropertyValue(n).trim();
+  const cs = getComputedStyle(cv), col = (n) => cs.getPropertyValue(n).trim();
   const padL = 38, padT = 16, padB = 14, T = Math.max(3600, endX || 3600);
   const X = (x) => padL + (x / T) * (W - padL - 6), Y = (p) => padT + (1 - p) * (H - padT - padB);
   g.font = "500 11px Barlow,system-ui,sans-serif"; g.textBaseline = "middle";
@@ -830,6 +882,11 @@ function bindChart(cv) {
   cv.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") clear(); });
   cv.addEventListener("pointerup", (ev) => { if (ev.pointerType !== "mouse") setTimeout(clear, 2500); });
   cv.addEventListener("pointercancel", clear);
+  // iPhone Safari: also follow the finger through touch events directly
+  const tmove = (ev) => { const t = ev.touches[0]; if (t) move({ clientX: t.clientX }); };
+  cv.addEventListener("touchstart", tmove, { passive: true });
+  cv.addEventListener("touchmove", tmove, { passive: true });
+  cv.addEventListener("touchend", () => setTimeout(clear, 2500), { passive: true });
 }
 
 // ---------- player ----------
@@ -892,7 +949,7 @@ function scheduleRow(g) {
     const pw = pregameThen(g)[0];
     return `<a class="game" href="#g-${g.date}"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
       <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)} · ${g.final.source}</small></span>
-      <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay →</small></span></a>`;
+      <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay</small></span></a>`;
   }
   if (g.tbd) return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
     <span class="o">${esc(g.opponent)}<small>opponent not set yet</small></span><span class="r">–</span></div>`;
@@ -964,7 +1021,7 @@ function renderBoard() {
     <div class="games">${board.games.map((g) => `<div class="game"><span class="d">${esc(g.time || "")}</span>
       <span class="o">${tlink(g.away_team, short(g.away))}<br>${tlink(g.home_team, short(g.home))}${g.site ? `<small>at ${esc(short(g.site))}</small>` : ""}</span>
       <span class="r">${g.live && g.live.started ? `${g.live.away}<br>${g.live.home}` : "–"}${status(g)}
-        ${g.folder ? `<a class="watch" href="${isUs(g) ? "#today" : "#live/" + encodeURIComponent(g.id)}">${g.live && g.live.started && !g.live.done ? "Watch" : g.live && g.live.done ? "Recap" : "Odds"} →</a>` : ""}</span></div>`).join("")}</div>
+        ${g.folder ? `<a class="watch" href="${isUs(g) ? "#today" : "#live/" + encodeURIComponent(g.id)}">${g.live && g.live.started && !g.live.done ? "Watch" : g.live && g.live.done ? "Recap" : "Odds"}</a>` : ""}</span></div>`).join("")}</div>
     <p class="note">Every Division III women's game with live stats today, scores straight from each game's official feed. Tap Watch for live win odds, shots and goals.</p>`;
 }
 
@@ -1140,7 +1197,7 @@ function scoutingBlock(g) {
         ${t.top.slice(0, 4).map((p) => `<tr><td>#${esc(p.num)} ${esc(p.name)}</td><td>${p.g}</td><td>${p.a}</td><td>${p.sog}</td></tr>`).join("")}
       </tbody></table></div>
       ${t.goalies.length ? `<p class="meta">Goalies: ${t.goalies.map((k) => `<b>#${esc(k.num)} ${esc(k.name)}</b> ${k.sv != null ? k.sv.toFixed(3) : "–"} in ${k.gp} gp`).join(" · ")}</p>` : ""}
-      <p class="note">From ${t.gp} box score${t.gp > 1 ? "s" : ""} of their season. ${knownTeam(g.team) ? `<a href="#t/${slugOf(g.team)}">Full ${esc(g.opponent)} page →</a>` : ""}</p>
+      <p class="note">From ${t.gp} box score${t.gp > 1 ? "s" : ""} of their season. ${knownTeam(g.team) ? `<a href="#t/${slugOf(g.team)}">Full ${esc(g.opponent)} page</a>` : ""}</p>
     </div></details>`;
 }
 
@@ -1169,7 +1226,7 @@ function renderTeam() {
   const t = S.teamStats;
   if (!el || !t) { if (el) el.remove(); return; }
   el.innerHTML = `<div class="between"><h2>Cortland team stats</h2><span class="meta">${t.gp} games</span></div>${teamStatsHTML(t, "Cortland")}
-    <a class="more" href="#t/cortland">Every Cortland player, conference table and more →</a>`;
+    <a class="more" href="#t/cortland">Every Cortland player and the conference table</a>`;
 }
 
 // ---------- scorecard: how the opening odds have held up ----------
@@ -1225,18 +1282,19 @@ function modelNote() {
 async function renderGamePage(date) {
   const g = S.games.find((x) => x.date === date && x.final);
   const app = $("#app");
-  app.insertAdjacentHTML("beforeend", `<a class="back" href="#cortland">← Cortland</a><section class="panel" id="gamePanel"><p class="empty">Loading the game…</p></section><section class="panel" id="gameLines"></section>`);
+  app.insertAdjacentHTML("beforeend", `<a class="back" href="#cortland/schedule">← Schedule</a><section class="panel" id="gamePanel"><p class="empty">Loading the game…</p></section><section class="panel" id="gameLines"></section>`);
   if (!g) { $("#gamePanel").innerHTML = `<p class="empty">No finished game on ${esc(date)}.</p>`; return; }
   let feed;
   try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { $("#gamePanel").innerHTML = `<p class="empty">Couldn't load this game's stats.</p>`; return; }
   const w = O.walk(feed, TEAM, g.pre, { playoff: g.playoff });
   const st = w.state, [pw] = pregame(g);
   const end = Math.max(3600, st.elapsed);
-  $("#gamePanel").innerHTML = `
+  $("#gamePanel").innerHTML = `<div class="hero">
     <div class="between"><h2>${esc(dateTxt(g.date))} · ${g.venue === "home" ? "Home" : "Away"}</h2><span class="pill">${esc(g.final.source)}</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
     <p class="meta">Opening odds: <b>Cortland ${pct1(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
     <canvas class="chart" id="gameChart" data-us="Cortland" data-them="${esc(g.opponent)}" role="img" aria-label="Cortland win probability through the game"></canvas>
+    </div>
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${st.attempts.us}–${st.attempts.them}</b><small>shot attempts</small></div>
