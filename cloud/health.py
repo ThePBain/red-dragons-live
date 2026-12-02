@@ -75,7 +75,8 @@ def main():
     if g:
         game_checks = [c for c in h.get("checks", []) if c["name"].startswith("Today's game")]
         bad = [c for c in game_checks if not c["ok"]]
-        when = g["start"][11:16]
+        hh, mm = int(g["start"][11:13]), g["start"][14:16]
+        when = f"{(hh - 1) % 12 + 1}:{mm} {'PM' if hh >= 12 else 'AM'}"
         if bad:
             send(f"Game day: {g['opponent']} at {when}, not ready",
                  "\n".join(f"• {c['name'].replace(chr(39) + 's game: ', ' ')}: {c['detail']}" for c in bad), priority=4)
