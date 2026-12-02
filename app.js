@@ -54,6 +54,9 @@ async function boot() {
   }
   render();
   window.addEventListener("hashchange", render);
+  // iPhone Safari ignores "no zoom" in the page settings: stop pinch zoom here
+  for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   $("#findbtn").onclick = () => {
     try { sessionStorage.setItem("rdl-focus-search", "1"); } catch (e) {}
     if (location.hash === "#teams") { const q = $("#tq"); q && q.focus(); } else location.hash = "#teams";
@@ -362,8 +365,7 @@ let teamQuery = "";
 function renderTeamList() {
   const el = $("#teamlist");
   if (!TEAMS) { el.innerHTML = `<p class="empty">Team pages aren't available right now.</p>`; return; }
-  el.innerHTML = `<h2>Teams and players</h2>
-    <input id="tq" class="search" type="search" placeholder="Search a team, conference or player" autocomplete="off" value="${esc(teamQuery)}" aria-label="Search teams and players">
+  el.innerHTML = `<input id="tq" class="search" type="search" placeholder="Search a team, conference or player" autocomplete="off" value="${esc(teamQuery)}" aria-label="Search teams and players">
     <div id="tres"></div>`;
   const input = $("#tq");
   input.oninput = () => { teamQuery = input.value; drawTeamResults(); };
@@ -381,7 +383,7 @@ function drawTeamResults() {
     const by = {};
     for (const t of TEAMS.teams) (by[t.conf] = by[t.conf] || []).push(t);
     const order = TEAMS.conferences.filter((c) => by[c]);
-    box.innerHTML = `<p class="note">Every Division III team, ranked within its conference by the NCAA Power Index. Tap one for its schedule, odds, stats and players.</p>
+    box.innerHTML = `<p class="note">Ranked within each conference by the NCAA Power Index.</p>
       ${order.map((c) => `<h4 class="grp">${esc(c)}</h4><div class="tlist">${by[c].map(teamRow).join("")}</div>`).join("")}`;
     return;
   }
