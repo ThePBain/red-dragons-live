@@ -128,9 +128,10 @@ function render() {
   if (r.page === "today") {
     add(`<section class="panel" id="live"></section>
       <section class="panel" id="snapshot"></section>
+      <section class="panel" id="around" hidden></section>
       <section class="panel" id="d3" hidden></section>
       <section class="panel" id="upnext"></section>`);
-    renderLive(); renderSnapshot(); loadScoreboard(); renderUpNext();
+    renderLive(); renderSnapshot(); loadScoreboard(); renderUpNext(); startAround();
   } else if (r.page === "cortland") {
     add(`<section class="panel" id="player"></section>
       <section class="panel" id="team"></section>
@@ -184,6 +185,132 @@ function renderUpNext() {
   el.innerHTML = `<div class="between"><h2>Coming up</h2><a class="more" href="#cortland">Full schedule →</a></div>
     <div class="games">${next.map(scheduleRow).join("") || `<p class="empty">Nothing else on the schedule.</p>`}</div>
     ${last.length ? `<h2>Recent</h2><div class="games">${last.map(scheduleRow).join("")}</div>` : ""}`;
+}
+
+// ---------- tonight around D3: games that move Cortland's chances, followed live ----------
+// From the season simulations we know Cortland's NCAA (and SUNYAC top-2) chance after each result
+// of each game. Tonight each game's live odds weight those results, and the effects add up into
+// Cortland's chances as the night stands: base + sum over games of (live-weighted - average).
+let around = null, aroundTimer = null;
+const AROUND_MIN = 0.005;                // games that move Cortland's NCAA chance by at least half a point
+
+async function startAround() {
+  clearTimeout(aroundTimer);
+  const M = S.ncaa && S.ncaa.what_matters;
+  if (!M || !M.soon) return;
+  const today = todayET();
+  const games = M.soon.filter((x) => x.date === today && (x.own || x.swing >= AROUND_MIN));
+  if (!games.length) return;
+  if (!board) {
+    try { board = await (await fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); } catch (e) {}
+  }
+  around = { games, feeds: {} };
+  pollAround();
+}
+
+function boardGame(x) {
+  return board && board.date === todayET() && board.games.find((b) => new Set([b.home_team, b.away_team]).size === 2 &&
+    [b.home_team, b.away_team].includes(x.home) && [b.home_team, b.away_team].includes(x.away));
+}
+
+async function pollAround() {
+  clearTimeout(aroundTimer);
+  if (!around || !$("#around")) return;
+  await Promise.all(around.games.filter((x) => !x.own).map(async (x) => {
+    const b = boardGame(x);
+    if (!b || !b.folder) return;
+    try { around.feeds[b.folder] = await (await fetch(`https://sidearmstats.com/${b.folder}/whockey/game.json?detail=full`, { cache: "no-store" })).json(); }
+    catch (e) { /* keep the last copy */ }
+  }));
+  try { renderAround(); } catch (e) { console.error(e); }
+  aroundTimer = setTimeout(pollAround, 30000);
+}
+
+// [P(home wins), P(tie), P(away wins)] for one of tonight's games, live if it's on, and a label
+function aroundOdds(x) {
+  if (x.own) {
+    const g = focusGame();
+    if (!g || g.date !== todayET()) return null;
+    let p, label = "not started";
+    if (g.final) {
+      p = g.final.us > g.final.them ? [1, 0, 0] : g.final.us < g.final.them ? [0, 0, 1] : [0, 1, 0];
+      label = `Final ${g.final.us}–${g.final.them}`;
+    } else if (live && live.walk && live.game === g && live.feed.Game.HasStarted) {
+      const { st } = liveNow();
+      p = O.prob(g.pre, st);
+      label = st.final ? `Final ${st.us}–${st.them}` : `${st.us}–${st.them} · ${PER(st.period)} ${mmss(st.left)}`;
+    } else p = pregame(g);
+    // p is Cortland's view; put it in home/away order
+    const cortHome = x.home === "Cortland";
+    return { p: cortHome ? p : [p[2], p[1], p[0]], label, score: "" };
+  }
+  const b = boardGame(x), f = b && b.folder && around.feeds[b.folder];
+  const start = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false };
+  const homeIsBoardHome = b && b.home_team === x.home;
+  if (b && b.pre) {
+    let p = O.prob(b.pre, start), label = b.time ? `starts ${b.time}` : "not started", hs = 0, as_ = 0;
+    if (f && feedDate(f) === board.date && f.Game.HasStarted) {
+      const side = sameTeam(f.Game.HomeTeam.Name, b.home) ? "HomeTeam" : "VisitingTeam";
+      const w = O.walk(f, null, b.pre, { side });
+      const st = w.state;
+      if (f.Game.IsComplete) st.final = true;
+      if (!st.final && f.Game.Period >= st.period) {
+        const plen = f.Game.Period <= 3 ? 1200 : 300, played = Math.min(plen, O.headerElapsed(f));
+        const base = f.Game.Period <= 3 ? (f.Game.Period - 1) * 1200 : 3600 + (f.Game.Period - 4) * plen;
+        if (base + played >= st.elapsed) { st.period = f.Game.Period; st.left = plen - played; st.elapsed = base + played; }
+      }
+      p = O.prob(b.pre, st); hs = st.us; as_ = st.them;
+      label = st.final ? `Final` : `${PER(st.period)} ${mmss(st.left)}`;
+    }
+    // b.pre is the board's home team's view
+    const out = homeIsBoardHome ? p : [p[2], p[1], p[0]];
+    const sh = homeIsBoardHome ? hs : as_, sa = homeIsBoardHome ? as_ : hs;
+    return { p: out, label, score: f && f.Game.HasStarted ? `${disp(x.away)} ${sa}, ${disp(x.home)} ${sh}` : "" };
+  }
+  // no odds for this game (no feed / a team we don't rate): the simulations' own chances
+  const c = (r) => (x.if.find((o) => o.result === r) || {}).chance || 0;
+  return { p: [c(x.home), c("tie"), c(x.away)], label: "", score: "" };
+}
+
+function renderAround() {
+  const el = $("#around");
+  if (!el || !around) return;
+  const M = S.ncaa.what_matters;
+  const p = (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+  let field = M.base.field, top2 = M.base.top2;
+  const rows = [];
+  for (const x of around.games) {
+    const o = aroundOdds(x);
+    if (!o) continue;
+    const pr = { [x.home]: o.p[0], tie: o.p[1], [x.away]: o.p[2] };
+    const sum = (k, wts) => x.if.reduce((s, r) => s + (wts[r.result] ?? 0) * r[k], 0);
+    const avg = (k) => x.if.reduce((s, r) => s + r.chance * r[k], 0) / Math.max(1e-9, x.if.reduce((s, r) => s + r.chance, 0));
+    const nowF = sum("field", pr) / Math.max(1e-9, x.if.reduce((s, r) => s + (pr[r.result] ?? 0), 0));
+    const nowT = sum("top2", pr) / Math.max(1e-9, x.if.reduce((s, r) => s + (pr[r.result] ?? 0), 0));
+    field += nowF - avg("field"); top2 += nowT - avg("top2");
+    rows.push({ x, o, dF: nowF - avg("field") });
+  }
+  rows.sort((a, b) => (b.x.own - a.x.own) || Math.abs(b.dF) - Math.abs(a.dF));
+  const d = (v) => { const n = Math.round(v * 1000) / 10; return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n.toFixed(1)}</small>` : `<small class="meta">±0</small>`; };
+  el.hidden = false;
+  el.innerHTML = `<div class="between"><h2>Tonight around D3</h2><span class="meta">${rows.length} game${rows.length === 1 ? "" : "s"} that matter</span></div>
+    <div class="tiles">
+      <div class="tile"><b>${p(field)}</b><small>Cortland's NCAA chance as tonight stands · was ${p(M.base.field)}</small></div>
+      <div class="tile"><b>${p(top2)}</b><small>SUNYAC top-2 chance · was ${p(M.base.top2)}</small></div>
+    </div>
+    <div class="games">${rows.map(({ x, o, dF }) => {
+      const res = x.if.filter((r) => r.chance >= 0.02);
+      return `<div class="kg">
+        <div class="between"><span><b>${tlink(x.away)} at ${tlink(x.home)}</b><small class="meta"> · ${esc(o.label)}</small></span>
+          <span>${d(dF)}<small class="meta"> NCAA now</small></span></div>
+        ${o.score ? `<p class="meta" style="margin:0">${esc(o.score)}</p>` : ""}
+        <div class="ifs">${res.map((r) => {
+          const pr = r.result === x.home ? o.p[0] : r.result === "tie" ? o.p[1] : o.p[2];
+          return `<div class="if"><span>${r.result === "tie" ? "Tie" : esc(disp(r.result)) + " wins"} <small class="meta">${p(pr)} likely</small></span>
+            <span><b>${p(r.field)}</b><small>NCAA</small></span><span><b>${p(r.top2)}</b><small>top 2</small></span></div>`;
+        }).join("")}</div></div>`;
+    }).join("")}</div>
+    <p class="note">Each game's result changes Cortland's chances through the SUNYAC table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live odds of every game weight those results, so the totals move as tonight's scores do. Updates every 30 seconds; small effects (under half a point) are left out.</p>`;
 }
 
 // ---------- Teams tab: search every D3 team and player ----------
@@ -423,7 +550,7 @@ async function tickLive() {
     } catch (e) {
       live = { ...(live || {}), game: g, error: "Couldn't reach the live stats feed. Retrying." };
     }
-    try { if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); } }
+    try { if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); if (around && $("#around")) renderAround(); } }
     catch (e) { console.error(e); }          // a display problem must never stop the live updates
   }
   setTimeout(tickLive, wait);
