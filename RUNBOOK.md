@@ -69,5 +69,10 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 - `MODEL.md`: how the odds work, every setting's test, and the ideas already tried and rejected.
 - February: `python3 tools/npi_check.py official.txt` once the NCAA publishes its NPI table.
 
+## Game nights
+- The alert job logs how often the feed's clock updated ("header clock: ... seconds between
+  changes") at each final: GitHub → `red-dragons-live` → Actions → the game's "Game alerts" run. If
+  the median is over 25 s, the app's clock estimate between updates should be revisited.
+
 ## Needs you
 - Ice-time accuracy: tag two full games in the Mac tagger (`python3 server.py`, then open http://localhost:4600) so the "~5 min" estimate can be checked against real ice time.

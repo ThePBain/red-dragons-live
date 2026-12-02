@@ -46,6 +46,17 @@ shots so far (they nudge each team's scoring rate, `shotWeight` 0.6), and the ti
 of the game is simulated as goals at each team's current rate; settings in `DEFAULTS` were fitted
 on 156 games and kept only where they helped both halves of those games.
 
+### How the live state is read (details that were bugs once)
+- **The header clock** counts up at some schools and down at others (Williams counts down). The
+  direction is decided only when a play makes it clear (the readings must differ by a minute or
+  more), and the header is only trusted within 5 minutes of the last play; otherwise the plays decide.
+- **Penalties** each run down on their own between plays, so a 5-on-3 becomes a 5-on-4, not even
+  strength. A power play still running at the end of regulation carries into overtime. When a feed
+  says a penalty is a major (5 minutes) or a double minor (4), the power play lasts that long.
+- **Pulled goalie**: back in net once her team is no longer behind (feeds log the return late).
+- **Overtime** is 5 minutes in the regular season and 20 in the playoffs; in the regular season
+  anything after it is the shootout (the game stays a tie).
+
 ## Season and tournament chances (standings.py, ncaa.py)
 
 The rest of the season is played out 6,000 times (SUNYAC table: 10,000) from the ratings, with the
@@ -53,6 +64,25 @@ real tiebreakers, conference tournament formats, the NCAA Power Index formula an
 bracket habits (checked against the 2024-2026 brackets). With 6,000 runs a 50% chance is good to
 about ±0.6 points, so those chances are shown in whole points; game odds are calculated exactly and
 show tenths.
+
+### Playoff details
+- Conference tournament games already played decide their matchups; a team that lost a real
+  single-elimination game is out, even if the simulated seeding differs from the real one.
+- Games only NCAA.com lists, between two members after the conference's last regular-season game,
+  are tournament games; anything after selection Sunday (second Sunday of March) is NCAA.
+- NCHA **mini-games** (20 minutes, breaking a tied quarterfinal series) decide the series but aren't
+  games: Lake Forest's official 2025-26 record (12-16) leaves out the mini-game it won.
+- The SUNYAC table counts only games the schools label as conference games; it matches the official
+  2025-26 points exactly.
+
+### Data cleaning
+- One game, once: copies from both schools and NCAA.com are merged (a day apart is the same game when
+  one school lists Friday and the other Saturday); a box score converted from both schools counts once.
+- Team names: box scores write schools many ways ("New England Col." is NEC, not UNE; "University of
+  Dubuque"; "Concordia (Wis.)"). New spellings show up in the health check.
+- Team codes in converted box scores come from the play-by-play itself ("power play for MIDDLEBU"),
+  so every power play is credited.
+- At the August 1 turnover, last season's box scores move to `data/boxscores-<season>.json`.
 
 ## Tried and rejected
 

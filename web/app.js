@@ -1488,7 +1488,11 @@ async function checkVersion() {
   } catch (e) { /* offline: try again later */ }
 }
 setInterval(checkVersion, 120000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkVersion(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  checkVersion();
+  if (around && $("#around")) pollAround();      // back in the app: tonight's scores now, not in a minute
+});
 // pull down from the top of a page to refresh (a home-screen app has no reload button)
 (function pullToRefresh() {
   let y0 = null, pulled = 0, pill = null;
