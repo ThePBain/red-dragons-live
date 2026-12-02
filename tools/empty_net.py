@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """How a pulled goalie really plays out in D3 women's hockey, from every play-by-play we have:
 how long the extra attacker stays on, and how fast each side scores meanwhile compared with normal
 play. Checks the live model's enFor / enAgainst settings (web/odds.js).

@@ -1,3 +1,4 @@
+// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Fit the live model's in-game settings to real games, and check its calibration.
 //   node tools/calibrate.js            -> prints results, writes data/calibration.json
 // Games: data/pbp/*.json (every box score in the ratings crawl, converted by pbp.py).

@@ -1,3 +1,4 @@
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 # Season updates without the Mac: new box scores -> stat sheets, ratings refit, site rebuilt and
 # published to ThePBain/red-dragons-live (deploy key SITE_DEPLOY_KEY, write access to that repo only).
 # New sheets/ratings are committed back here so the Mac picks them up. The Mac still does

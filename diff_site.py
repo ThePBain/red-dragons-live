@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """What a new build changes, in odds people would notice: Cortland's chance in each coming game,
 every team's NCAA tournament chance, the SUNYAC race. Big swings with no new games behind them
 usually mean a bug, so update.py logs them on every publish and `update.py --dry-run` prints them

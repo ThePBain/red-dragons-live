@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Honest test of the pregame model on a season it never saw.
 
 Every game is predicted from only (a) the season before it and (b) that season's games played

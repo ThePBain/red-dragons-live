@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """NCAA projection checks against real results.  python3 test_ncaa.py
 
 Fixtures are every D3 women's game from the last two seasons (from the schools' schedule pages)."""

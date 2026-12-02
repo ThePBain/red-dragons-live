@@ -1,3 +1,4 @@
+// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Live-model setting variants vs the app's, scored on every season with play-by-play (like
 // tools/evaluate_live.js, every 2 minutes of game time against the final result). Only late-game
 // moments are scored (3rd period, last 7 minutes) when testing pulled-goalie settings.

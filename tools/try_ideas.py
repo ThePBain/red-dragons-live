@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Honest tests of pregame-model ideas, each against the current model on every season we have
 (predict each game from earlier games only; settings frozen as the app uses them).
 

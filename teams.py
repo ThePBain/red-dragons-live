@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """A data file for every Division III team, for the app's team pages.
 
   site/data/teams.json          index: name, conference, record, NPI, NCAA chances, players for search

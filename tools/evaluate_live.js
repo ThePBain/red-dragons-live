@@ -1,3 +1,4 @@
+// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Honest test of the LIVE odds: replay every game of a past season through web/odds.js and score
 // the odds every 2 minutes of game time against how the game ended (overtime counts; a shootout
 // leaves it a tie). Settings are the ones the app uses now; they were fitted on other games.

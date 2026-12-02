@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Full play-by-play for every game of a past season (from tools/past_season.py's box scores),
 for honest tests of the LIVE model.  python3 tools/past_pbp.py 2025-26  ->  data/pbp-2025-26/*.json
 Resumable: games already converted are skipped."""

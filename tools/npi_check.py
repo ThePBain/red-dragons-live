@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Compare our NPI with the NCAA's official table, once it's published (usually from February).
 
 Save the official table as text, one team per line with its NPI value anywhere on the line, e.g.

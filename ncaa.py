@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """NCAA Division III women's ice hockey tournament projection.
 
 The rules come from the NCAA's 2025-26 pre-championship manual (the latest published) and the

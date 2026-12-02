@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """A real track record: every D3 women's game's odds, logged BEFORE it's played, then scored.
 
 Each site build logs the pregame odds of every game in the next 2 days that isn't logged yet (the

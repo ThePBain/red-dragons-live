@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Full play-by-play for every game in the ratings crawl (for fitting the live model).
 
 The ratings crawl keeps only scores and shots; this re-reads each box score page and converts

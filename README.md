@@ -1,16 +1,72 @@
-# Rink tracker + Red Dragons Live
+# Red Dragons Live
 
-**Tests:** `python3 test.py` runs everything in both projects (odds model, tagger math, the four
-feed readers against every saved game, clock sync, goal alerts). Publishing runs the quick ones
-first and refuses to publish if they fail.
+A phone app that follows SUNY Cortland women's hockey (NCAA Division III): live scores and win odds
+during games, phone alerts for goals, ratings for every D3 women's team, the SUNYAC race and the
+NCAA tournament picture, plus a tool for tracking one player's ice time and puck possession from the
+game video. D3 hockey gets almost no coverage, so this builds the coverage from the official
+live-stats feeds and box scores that schools already publish.
 
-Per-player game stats for Cortland women's hockey (the official feed for counting stats,
-the game stream for ice time and puck possession), live win odds, and a phone site that
-puts it all together: **https://thepbain.github.io/red-dragons-live/**
+- **The app:** https://thepbain.github.io/red-dragons-live/
+- **Video:** TODO (YouTube link)
+- CS50 final project (Harvard College), Fall 2026. See DESIGN.md for how it works and why, and AI-LOG.md for how AI was used.
 
-## Red Dragons Live (phone site)
+## Requirements
 
-Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-live).
+- **Python 3.9 or newer** (tested on 3.9.6 and 3.14.7). Standard library only; Pillow is needed
+  only to redraw the app icons (`tools/make_icons.py`).
+- **Node.js 18 or newer** (tested on 26.4) for the JavaScript tests.
+- **An internet connection** for the first test run and for building the site: they read schedules
+  and box scores from school athletics sites and NCAA.com, then keep a copy in `data/cache/`.
+- Only for the video tools: macOS (Apple Vision text recognition) and `ffmpeg`.
+
+Nothing needs configuring to run the tests or the app. The live system uses two secrets (names
+only: `NTFY_TOPIC` for alerts, `SITE_DEPLOY_KEY` for cloud publishing); neither is in this project
+and neither is needed to run it.
+
+## Running it
+
+From the `project` folder:
+
+```
+python3 test.py                  # every test: odds model, ratings, feed readers, standings,
+                                 # NCAA projection, the built site, app screens, goal alerts.
+                                 # The first run downloads schedules (about 3-5 minutes).
+cd site && python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/ (a phone-width window looks best).
+
+- **See a live game without waiting for one:** http://localhost:8000/?demo=2026-12-01 replays the
+  Dec 1 game at Williams through the live tracker at 30x speed (`&speed=60` for faster).
+- `python3 update.py --dry-run` rebuilds the whole site from the data in a scratch copy and lists what
+  would change; it publishes nothing. (On my Mac `python3 update.py` also publishes; in this copy it
+  can't, since there's no git repository or key.)
+- `python3 tools/evaluate.py 2025-26` is the accuracy test of the pregame odds: every game of a past
+  season predicted only from games before it.
+- The video tagger: `python3 server.py`, then http://localhost:4600 (needs the game streams, so it is
+  mostly useful on my Mac; `report.html` shows the saved tagging).
+
+## Using the app
+
+Five tabs along the bottom:
+
+- **Today:** Cortland's next game with its win/tie/loss odds, or the live tracker while a game is
+  on: score, clock, power plays, shots, odds updated after every play, and a chart you can hold a
+  finger on to see earlier odds. Below it: other D3 games tonight that matter to Cortland.
+- **Cortland:** schedule and results (tap a game for its page and odds replay), team stats, players.
+- **Standings:** the NCAA tournament projection, the SUNYAC race (10,000 simulated seasons) and
+  bracket, and "what matters": which results would change Cortland's chances most.
+- **Teams:** every D3 women's team; tap one for its results, schedule, ratings and odds.
+- **More:** how the odds have done so far this season, team ratings, and how the odds work.
+
+Goal alerts reach phones through ntfy (`cortland-tracker/`), with the live odds in each alert.
+
+## How it fits together
+
+### Red Dragons Live (phone site)
+
+Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-live). Tests: `python3 test.py`
+(publishing runs the quick ones first and refuses to publish if they fail).
 - **Live**: on game day the page reads Sidearm's public live-stats feed directly (it allows
   cross-site requests), so it follows the game by itself anywhere, Mac on or off: score,
   clock, power plays, pulled goalies, shots, win/tie/loss odds, next-goal swings, chart, log.
@@ -49,7 +105,7 @@ Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-l
   carry the live win odds, the followed player's line, and open this site. The update runs at
   6:38 AM and 11:45 PM so a same-night game is on the site before morning.
 
-## Pieces
+### The video tracker, piece by piece
 
 1. **Feed stats** (done): `feed_stats.py`. G, A, shots/attempts, +/-, blocks, faceoffs,
    PIM and an event timeline for one player, from the Sidearm live feed. Works live or on a
@@ -109,7 +165,7 @@ automatic per-player tracking is what NHL does with chips in jerseys and many ca
 One person tapping a key for one player is close to 100% accurate and costs no more than
 watching the game. Piece 6 then cuts down the tapping.
 
-## Notes
+### Notes
 
 - Stat sheets: the Sidearm live feed only holds a school's latest game. The goal-alert
   tracker (`~/cortland-tracker`) now saves every game's full feed to
@@ -121,7 +177,7 @@ watching the game. Piece 6 then cuts down the tapping.
 - Away games stream on the home school's service, which isn't covered yet.
 
 
-## Pointing the app at another team (groundwork)
+### Pointing the app at another team (groundwork)
 
 `focus.json` names the team the app is about. The data side reads it through `focus.py`:
 ratings crawl, NCAA projection ("what matters"), team pages, scouting, pregame odds and the live

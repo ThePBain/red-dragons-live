@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Synthetic game with the failure modes seen on the real Buffalo State replay:
 unreadable frames, clock misreads, intermission countdown labelled as the next period,
 a period label left stale into the next period, and the archive dropping a few seconds."""

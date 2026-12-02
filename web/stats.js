@@ -1,3 +1,4 @@
+// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Clock mapping and shift stats. Pure functions: used by the page and by test_stats.js (node).
 (function (root) {
   "use strict";

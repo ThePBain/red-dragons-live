@@ -1,3 +1,4 @@
+// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Keeps the last copy of the app and its data on the phone, so it opens instantly and still works
 // with a weak signal at the rink. Live game feeds (other sites) are never cached.
 //  - the page and data (season, team pages, scoreboard): network first, but if the network hasn't

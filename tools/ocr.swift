@@ -1,3 +1,4 @@
+// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Batch OCR with Apple's Vision framework (no installs needed).
 // usage: ocr <dir-of-images> [k n]  → one JSON object per line:
 //   {"file": "00012.png", "text": [{"s": "18:33", "x": 0.6, "y": 0.1, "w": 0.2, "h": 0.15, "c": 0.98}, ...]}
