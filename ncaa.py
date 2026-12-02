@@ -215,6 +215,9 @@ def season_games(season, sites=None, verbose=False):
                 if g["so"] or g["result"] == "T":
                     hg = ag = min(g["gf"], g["ga"])
                     rec.update(gh=hg, ga=ag, ot=True if g["so"] else g["ot"], so=g["so"])
+                    if g["so"] and g["result"] in "WL":       # who won the shootout (it matters for standings points)
+                        won_home = (g["result"] == "W") == (home == team)
+                        rec["so_winner"] = "home" if won_home else "away"
                 else:
                     us, them = g["gf"], g["ga"]
                     if (g["result"] == "W") != (us > them):     # some sites list our score second
@@ -247,6 +250,8 @@ def season_games(season, sites=None, verbose=False):
                          and ("gh" not in rec or "gh" not in m or {m["gh"], m["ga"]} == {rec["gh"], rec["ga"]})), None)
             if twin:
                 twin["_srcs"].add(rec["src"])
+                if rec.get("so_winner") and not twin.get("so_winner"):
+                    twin["so_winner"] = rec["so_winner"] if twin["home"] == rec["home"] else {"home": "away", "away": "home"}[rec["so_winner"]]
                 twin["conf"] = True if True in (twin["conf"], rec["conf"]) else (
                     False if False in (twin["conf"], rec["conf"]) else None)
                 if "gh" not in twin and "gh" in rec:
@@ -356,10 +361,12 @@ def ncaa_results(first, last, verbose=False):
             fm = (c.get("finalMessage") or "").upper()
             so = "SO" in fm
             gh, ga = int(h.get("score") or 0), int(a.get("score") or 0)
+            so_winner = ("home" if gh > ga else "away") if so and gh != ga else None
             if so:      # a shootout "goal" isn't a goal: the game stands as a tie
                 gh = ga = min(gh, ga)
             day_games.append({"date": day.isoformat(), "home": th, "away": ta, "gh": gh, "ga": ga,
-                              "ot": "OT" in fm or so, "so": so, "neutral": False, "post": False, "conf": None, "src": "ncaa"})
+                              "ot": "OT" in fm or so, "so": so, "neutral": False, "post": False, "conf": None, "src": "ncaa",
+                              **({"so_winner": so_winner} if so_winner else {})})
         if page:
             store[key] = day_games
         out += day_games
