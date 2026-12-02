@@ -1,0 +1,47 @@
+// Keeps the last copy of the app and its data on the phone, so it opens instantly and still works
+// with a weak signal at the rink. Live game feeds (other sites) are never cached.
+//  - the page and data (season, team pages, scoreboard): network first, but if the network hasn't
+//    answered within 2.5 s, the saved copy is shown (and the fresh one replaces it when it arrives);
+//  - scripts, fonts and images: the saved copy at once, refreshed in the background.
+const CACHE = "rdl-v1";
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+const isData = (url) => url.pathname.endsWith(".json") || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+
+async function networkFirst(req) {
+  const cache = await caches.open(CACHE);
+  const network = fetch(req).then((res) => {
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  });
+  const timeout = new Promise((resolve) => setTimeout(resolve, 2500, null));
+  const first = await Promise.race([network.catch(() => null), timeout]);
+  if (first) return first;
+  const saved = await cache.match(req, { ignoreSearch: true });
+  return saved || network;                       // nothing saved yet: wait for the network after all
+}
+
+async function savedFirst(req) {
+  const cache = await caches.open(CACHE);
+  const saved = await cache.match(req);
+  const network = fetch(req).then((res) => {
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  }).catch(() => saved);
+  return saved || network;
+}
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.pathname.endsWith("/version.json")) return;               // always the real answer
+  if (url.origin === location.origin) {
+    e.respondWith(isData(url) ? networkFirst(req) : savedFirst(req));
+  } else if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+    e.respondWith(savedFirst(req));
+  }
+  // everything else (live stats feeds, NCAA pages) goes straight to the network
+});
