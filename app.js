@@ -16,8 +16,8 @@ let demoGame = null;
 let S = null;                 // season.json
 let TEAMS = null;             // teams.json: every D3 team (index for search and links)
 let live = null;              // {game, feed, walk, fetchedAt, clockAt, clockWall, error}
-let player = "10";
-try { player = localStorage.getItem("rdl-player") || "10"; } catch (e) {}
+let player = null;           // the player you last picked (else the team's points leader)
+try { player = localStorage.getItem("rdl-player"); } catch (e) {}
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -53,6 +53,7 @@ async function boot() {
     $("#loading").textContent = "Couldn't load the season data. Check your connection and reload.";
     return;
   }
+  if (!S.players[player]) player = topScorer();
   render();
   window.addEventListener("hashchange", render);
   // iPhone Safari ignores "no zoom" in the page settings: stop pinch zoom here
@@ -104,7 +105,7 @@ function route() {
 // What each tab is for, and its sub-tabs (each tab's last sub-tab is remembered)
 const PAGES = {
   today: ["Today", "The game, what it means for Cortland, and the rest of D3 tonight."],
-  cortland: ["Cortland", "Kate and her teammates, the team's numbers, and the full schedule."],
+  cortland: ["Cortland", "Every player's season, the team's numbers, and the full schedule."],
   standings: ["Standings", "Where Cortland stands in the SUNYAC and the NCAA race, and the games that will decide it."],
   teams: ["Teams", "Every Division III team and player. Search, or browse by conference."],
   more: ["More", "How accurate the odds have been, the team ratings, and how it all works."],
@@ -914,11 +915,17 @@ function bindChart(cv) {
 }
 
 // ---------- player ----------
+// the team's points leader (goals + assists, then goals): the default player until you pick one
+function topScorer() {
+  const nums = Object.keys(S.players || {});
+  return nums.sort((a, b) => ((S.players[b].g || 0) + (S.players[b].a || 0)) - ((S.players[a].g || 0) + (S.players[a].a || 0))
+    || (S.players[b].g || 0) - (S.players[a].g || 0))[0] || null;
+}
 function renderPlayer() {
   const el = $("#player");
   if (!el) return;
   const nums = Object.keys(S.players).sort((a, b) => +a - +b);
-  if (!S.players[player]) player = nums.includes("10") ? "10" : nums[0];
+  if (!S.players[player]) player = topScorer() || nums[0];
   const p = S.players[player] || {}, name = S.roster[player] || "#" + player;
   // tagged games
   const tagged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary);
@@ -949,7 +956,7 @@ function renderPlayer() {
       <div class="stat"><b>${poss == null ? "–" : poss.toFixed(1) + "s"}</b><small>with the puck / game</small></div>
       <div class="stat"><b>${p.fow + p.fol ? Math.round((100 * p.fow) / (p.fow + p.fol)) + "%" : "–"}</b><small>faceoffs ${p.fow ?? 0}-${p.fol ?? 0}</small></div>
     </div>
-    ${est && toi == null ? `<p class="note">Estimated from the box scores: she was on the ice for ${est.on} of the ${est.goals} goals in Cortland's games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
+    ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in Cortland's games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
     <div class="tbl"><table>
       <thead><tr><th>Game</th><th>G</th><th>A</th><th>SOG</th><th>+/-</th><th>TOI</th><th>Puck</th></tr></thead>
       <tbody>${byGame.map(({ g, line }) => {
