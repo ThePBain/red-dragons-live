@@ -43,7 +43,15 @@ jobs:
       - name: Save new data back to this repo
         run: |
           git add sheets data/ratings.json data/boxscores.json data/pbp data/predictions.json data/predlog.json data/ncaa-days.json
+          # made once a season at the Aug 1 turnover: last season's box scores and results
+          for f in data/boxscores-*.json data/ncaa-fixtures/*.json; do if [ -e "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then echo "no new data"; exit 0; fi
           git commit -m "Cloud update $(date +%F)"
-          git pull --rebase --autostash
-          git push
+          # the Mac may have pushed meanwhile: these files are all generated, so where both changed
+          # the same lines (one-line JSON files always do), keep this run's copy
+          for i in 1 2 3; do
+            if git pull --rebase --autostash -X theirs && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 15
+          done
+          exit 1

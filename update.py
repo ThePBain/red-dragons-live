@@ -121,6 +121,21 @@ def private_moved():
     return g("rev-list", "--count", "HEAD..origin/main").stdout.strip() not in ("", "0")
 
 
+def older_than_site(git):
+    """Mac only: are this build's ratings older than the published site's? The cloud publishes a minute
+    or two before it saves its new data back here, so a Mac build that started in between has the old
+    ratings and mustn't go on top. (The next try syncs the cloud's data first.)"""
+    import paths
+    if paths.CLOUD or git("fetch", "-q", "origin").returncode != 0:
+        return False
+    try:
+        theirs = json.loads(git("show", "origin/main:data/season.json").stdout)["ratings"]
+        mine = json.load(open(os.path.join(SITE, "data", "season.json")))["ratings"]
+        return (theirs["updated"], theirs["games"]) > (mine["updated"], mine["games"])
+    except (ValueError, KeyError, TypeError, OSError):
+        return False
+
+
 def held_on_github():
     """Is there a HOLD in the private repo on GitHub right now?"""
     g = lambda *a: subprocess.run(["git", "-C", HERE, *a], capture_output=True, text=True)
@@ -162,6 +177,10 @@ def push():
         notable_changes()
         git("commit", "-m", "Site: " + describe(git).replace("Code: ", "").replace("Data: ", ""))
     for attempt in range(3):
+        if older_than_site(git):
+            git("reset", "-q", "--hard", "origin/main")
+            raise RuntimeError("the cloud published newer ratings during this build; not putting an older build "
+                               "over them (the next try picks up the cloud's data first)")
         r = git("push", "-q", "origin", "HEAD")
         if r.returncode == 0:
             log("published")
@@ -563,4 +582,6 @@ def _main():
 
 
 if __name__ == "__main__":
-    main()
+    # a Mac run that didn't publish exits 1 so the watcher tries again (in 5 minutes); the cloud job
+    # carries on to save its data either way
+    sys.exit(1 if main() is False and "--cloud" not in sys.argv else 0)

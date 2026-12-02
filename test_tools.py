@@ -143,6 +143,32 @@ class HealthMessage(unittest.TestCase):
         self.assertNotIn("needs a look", out)
 
 
+class PublishGuard(unittest.TestCase):
+    def test_mac_never_publishes_older_ratings_over_the_clouds(self):
+        import paths
+        import update
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, "data"))
+            mine = {"ratings": {"updated": "2026-12-01", "games": 320}}
+            json.dump(mine, open(os.path.join(tmp, "data", "season.json"), "w"))
+            def fake_git(theirs):
+                return lambda *a: subprocess.CompletedProcess(a, 0, json.dumps(theirs) if a[0] == "show" else "", "")
+            saved = update.SITE, paths.CLOUD
+            update.SITE, paths.CLOUD = tmp, False
+            try:
+                self.assertTrue(update.older_than_site(fake_git({"ratings": {"updated": "2026-12-01", "games": 326}})))
+                self.assertTrue(update.older_than_site(fake_git({"ratings": {"updated": "2026-12-02", "games": 300}})))
+                self.assertFalse(update.older_than_site(fake_git(mine)))
+                self.assertFalse(update.older_than_site(fake_git({"ratings": {"updated": "2026-11-30", "games": 330}})))
+                paths.CLOUD = True                            # the cloud has its own check
+                self.assertFalse(update.older_than_site(fake_git({"ratings": {"updated": "2026-12-02", "games": 400}})))
+            finally:
+                update.SITE, paths.CLOUD = saved
+        finally:
+            shutil.rmtree(tmp)
+
+
 class TeamHelpers(unittest.TestCase):
     def test_record_and_names(self):
         import teams

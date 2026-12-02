@@ -73,19 +73,24 @@
     if (st.period >= 4) return overtime(cu, ct, st.left, d, st.playoff, o, st.pp && { ...st.pp, f: (pre.ppf && pre.ppf[st.pp.team]) || 1 });
     const regLeft = (3 - st.period) * REG + st.left;
     // expected goals left, piece by piece: a power play and a pulled goalie can overlap (a 6-on-4)
-    const ppT = st.pp && st.pp.left > 0 ? Math.min(st.pp.left, regLeft) : 0;
+    const ppAll = ppStretches(st);
+    const pps = ppAll.filter((s) => s.a < regLeft).map((s) => ({ ...s, b: Math.min(s.b, regLeft) }));
     // each team's own power play x the other's penalty kill (pre.ppf, from season.json "pp"; tested on two seasons)
-    const ppm = st.pp ? (st.pp.two ? o.pp2 : o.pp) * ((pre.ppf && pre.ppf[st.pp.team]) || 1) : 1;
+    const ppf = (tm) => (pre.ppf && pre.ppf[tm]) || 1;
     let mu = 1, mt = 1;                        // a pulled goalie lasts until a goal or the end (at most ~5 minutes)
     if (st.en && st.en.us) { mu *= o.enFor; mt *= o.enAgainst; }
     if (st.en && st.en.them) { mt *= o.enFor; mu *= o.enAgainst; }
     const enT = mu !== 1 || mt !== 1 ? Math.min(regLeft, 300) : 0;
     let lu = 0, lt = 0;
-    const cuts = [...new Set([0, ppT, enT, regLeft])].filter((x) => x <= regLeft).sort((a, b) => a - b);
+    const cuts = [...new Set([0, ...pps.flatMap((s) => [s.a, s.b]), enT, regLeft])].filter((x) => x <= regLeft).sort((a, b) => a - b);
     for (let k = 0; k + 1 < cuts.length; k++) {
       const a = cuts[k], len = cuts[k + 1] - a;
       let fu = 1, ft = 1;
-      if (a < ppT) { if (st.pp.team === "us") { fu *= ppm; ft *= o.sh; } else { ft *= ppm; fu *= o.sh; } }
+      const s = pps.find((q) => a >= q.a && a < q.b);
+      if (s) {
+        const m = (s.pp.two ? o.pp2 : o.pp) * ppf(s.pp.team);
+        if (s.pp.team === "us") { fu *= m; ft *= o.sh; } else { ft *= m; fu *= o.sh; }
+      }
       if (a < enT) { fu *= mu; ft *= mt; }
       lu += cu * fu * len; lt += ct * ft * len;
     }
@@ -98,7 +103,8 @@
     if (o.drawK !== 1) t *= o.drawK;
     const n = w + t + l; w /= n; t /= n; l /= n;
     // a power play still running when regulation ends carries into overtime
-    const carry = st.pp && st.pp.left > regLeft ? { ...st.pp, left: st.pp.left - regLeft, f: (pre.ppf && pre.ppf[st.pp.team]) || 1 } : null;
+    const on = ppAll.find((s) => s.a <= regLeft && s.b > regLeft);
+    const carry = on ? { ...on.pp, left: on.b - regLeft, f: ppf(on.pp.team) } : null;
     const ot = overtime(cu, ct, otLen, 0, st.playoff, o, carry);
     return [w + t * ot[0], t * ot[1], l + t * ot[2]];
   }
@@ -195,6 +201,22 @@
     const tm = u > t ? "us" : "them", list = stack.filter((p) => p.team === tm);
     return { team: tm, left: Math.min(...list.map((p) => p.left)), two: Math.abs(u - t) >= 2 };
   }
+  // The power plays from now on, as stretches {a, b, pp} in seconds from now. Taken from the penalties
+  // being served when the state has them, so a 5-on-3 turns into a 5-on-4 when the first penalty ends
+  // (not even strength); else the one power play the state gives.
+  function ppStretches(st) {
+    if (!st.pp || !(st.pp.left > 0)) return [];
+    const stack = (st.ppStack || []).filter((p) => p.left > 0), now = ppFrom(stack);
+    if (!now || now.team !== st.pp.team || now.two !== !!st.pp.two) return [{ a: 0, b: st.pp.left, pp: st.pp }];
+    const out = [];
+    let a = 0;
+    for (const e of [...new Set(stack.map((p) => p.left))].sort((x, y) => x - y)) {
+      const pp = ppFrom(stack.filter((p) => p.left > a));
+      if (pp) out.push({ a, b: e, pp });
+      a = e;
+    }
+    return out;
+  }
   // Move a state's clock-dependent parts forward dt seconds between plays: every penalty runs down
   // on its own (a 5-on-3 becomes a 5-on-4 when the first one ends, not nothing).
   function tick(st, dt) {
@@ -276,8 +298,8 @@
         const t = who || (p.Team === us ? "us" : "them");
         st.attempts[t]++;
         if (/save /.test(nar)) { st.shots[t]++; shotLog.push([x, t]); }
-      } else if (/(Start|End) of power play for (\w+)/.test(nar)) {
-        for (const m of nar.matchAll(/(Start|End) of power play for (\w+)/g)) {
+      } else if (/(Start|End) (?:of )?power play for (\w+)/.test(nar)) {
+        for (const m of nar.matchAll(/(Start|End) (?:of )?power play for (\w+)/g)) {
           const t = whoA(m[2]);
           if (!t) continue;
           if (m[1] === "Start") {

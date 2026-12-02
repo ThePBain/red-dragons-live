@@ -135,15 +135,30 @@ def team_stats(team, feeds, skaters=False):
     }
 
 
-def load_feeds(extra_paths=()):
+def _feed_date(feed):
+    """A converted game's date as YYYY-MM-DD ("" if it has none)."""
+    d = (feed.get("Meta") or {}).get("date")
+    if d:
+        return d
+    m = re.match(r"(\d+)/(\d+)/(\d{4})", str((feed.get("Game") or {}).get("Date") or ""))
+    return f"{m[3]}-{int(m[1]):02d}-{int(m[2]):02d}" if m else ""
+
+
+def load_feeds(extra_paths=(), season=None):
     """Every converted game, once: both schools can post a box score of the same game, and each
-    gets converted, so a game is kept once per (date, teams, score)."""
+    gets converted, so a game is kept once per (date, teams, score). This season's games only: the
+    files stay in data/pbp after the Aug 1 turnover."""
+    season = season or ratings.SEASON
+    start, end = f"{season[:4]}-08-01", f"{int(season[:4]) + 1}-08-01"
     feeds, seen = [], set()
     for p in sorted(glob.glob(os.path.join(PBP, "*.json"))) + list(extra_paths):
         try:
             with open(p) as f:
                 feed = json.load(f)
         except (OSError, ValueError):
+            continue
+        d = _feed_date(feed) if isinstance(feed, dict) else ""
+        if d and not start <= d < end:
             continue
         try:
             g = feed["Game"]

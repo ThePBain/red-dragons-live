@@ -215,7 +215,7 @@ function render() {
     if (r.sub === "record") { add(`<section class="panel" id="scorecard"></section>`); renderScorecard(); }
     else if (r.sub === "ratings") { add(`<section class="panel" id="ratings"></section>`); renderRatings(); }
     else add(`<section class="panel nofold"><h2>How the odds work</h2>${modelNote()}</section>`);
-    add(`<p class="meta pg" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
+    add(`<p class="meta pg" id="updated" style="text-align:center">Stats updated ${esc(etStamp(S.updated))}</p>`);
   }
   foldNotes();
 }
@@ -302,7 +302,7 @@ async function pollAround() {
     const b = boardGame(x);
     if (!b || !b.folder) return;
     const f = around.feeds[b.folder], now = Date.now();
-    if (f && f.Game && f.Game.IsComplete) return;                                  // finished: nothing more to fetch
+    if (f && f.Game && f.Game.IsComplete && board && feedDate(f) === board.date) return;   // today's game is over: nothing more to fetch
     const startsIn = b.start ? Date.parse(b.start) - now : 0;
     if (startsIn > 20 * 60000 && now - (around.last[b.folder] || 0) < 5 * 60000) return;   // hours away: every 5 min
     around.last[b.folder] = now;
@@ -336,7 +336,7 @@ function aroundOdds(x) {
   const homeIsBoardHome = b && b.home_team === x.home;
   if (b && b.pre) {
     let p = O.prob(b.pre, start), label = b.time ? `starts ${b.time}` : "not started", hs = 0, as_ = 0;
-    if (f && feedDate(f) === board.date && f.Game.HasStarted) {
+    if (f && feedDate(f) === board.date && f.Game.HasStarted && feedHas(f, b.home) && feedHas(f, b.away)) {   // this game, not another at the same rink
       const side = sameTeam(f.Game.HomeTeam.Name, b.home) ? "HomeTeam" : "VisitingTeam";
       const w = O.walk(f, null, b.pre, { side, playoff: !!b.playoff });
       let st = w.state;
@@ -471,7 +471,7 @@ async function renderOtherGame(id) {
     let feed = null;
     try { feed = await (await fetch(`https://sidearmstats.com/${g.folder}/whockey/game.json?detail=full`, { cache: "no-store" })).json(); } catch (e) {}
     if (route().page !== "live" || route().id !== id || !$("#og")) return;     // left this game while loading
-    const ok = feed && feedDate(feed) === board.date && (sameTeam(feed.Game.HomeTeam.Name, g.home) || sameTeam(feed.Game.VisitingTeam.Name, g.home));
+    const ok = feed && feedDate(feed) === board.date && feedHas(feed, g.home) && feedHas(feed, g.away);
     drawOther(g, ok ? feed : null, names);
     otherTimer = setTimeout(tick, ok && feed.Game.HasStarted && !feed.Game.IsComplete ? POLL_LIVE : POLL_IDLE);
   };
@@ -545,11 +545,11 @@ async function renderTeamPage(slug, num) {
   const moreBtn = (count, n, label) => (count > n ? `<button class="showall" data-n="${count}">Show all ${count} ${label}</button>` : "");
   const st = T.stats;
   const upRows = T.upcoming.map((g) => `<div class="game"><span class="d">${d(g.date)}</span>
-      <span class="o">${where(g.venue)} ${tlink(g.opp)}<small>${g.conf ? T.conf + " game" : "non-conference"}${g.venue === "neutral" ? " · neutral site" : ""}</small>
+      <span class="o">${where(g.venue)} ${tlink(g.opp)}<small>${g.conf ? esc(T.conf) + " game" : "non-conference"}${g.venue === "neutral" ? " · neutral site" : ""}</small>
         <div class="bar thin" aria-hidden="true" style="margin-top:5px"><div style="width:${g.win * 100}%;background:var(--cor)"></div><div style="width:${g.tie * 100}%;background:var(--tie)"></div><div style="width:${g.loss * 100}%;background:var(--opp)"></div></div></span>
       <span class="r">${pct(g.win)}<small>to win</small></span></div>`);
   const doneRows = [...T.results].reverse().map((g) => `<div class="game"><span class="d">${d(g.date)}</span>
-      <span class="o">${where(g.venue)} ${tlink(g.opp)}<small>${g.post ? "playoffs" : g.conf ? T.conf + " game" : "non-conference"}</small></span>
+      <span class="o">${where(g.venue)} ${tlink(g.opp)}<small>${g.post ? "playoffs" : g.conf ? esc(T.conf) + " game" : "non-conference"}</small></span>
       <span class="r ${resC(g)}">${res(g)}</span></div>`);
   const skaters = (st && st.skaters) || [];
   const skRows = skaters.map((s) => `<tr class="${num && s.num === num ? "us" : ""}"><td>#${esc(s.num)} ${esc(nameCase(s.name))}</td><td>${s.gp}</td><td>${s.g}</td><td>${s.a}</td><td>${s.g + s.a}</td><td>${s.sog}</td></tr>`);
@@ -665,7 +665,7 @@ async function tickLive() {
       }
     } catch (e) {
       const last = live && live.fetchedAt && live.game === g ? new Date(live.fetchedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
-      live = { ...(live || {}), game: g, error: `Can't reach ${g.folder}'s live stats right now${last ? ` (last update ${last})` : ""}. Trying again every few seconds.` };
+      live = { ...(live && live.game === g ? live : {}), game: g, error: `Can't reach ${g.folder}'s live stats right now${last ? ` (last update ${last})` : ""}. Trying again every few seconds.` };
     }
     try { if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); if (around && $("#around")) renderAround(); } }
     catch (e) { console.error(e); }          // a display problem must never stop the live updates
@@ -691,7 +691,13 @@ function clockTrack(prev, feed, playoff = false) {
   const e = headerElapsed(feed, dir, playoff);
   const plays = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
   const last = plays[plays.length - 1];
-  const whistle = !!last && last.ClockSeconds >= e - 2 && (STOPS.test(last.Type) || WHISTLE.test(last.Narrative || ""));
+  // a header far ahead of the last play is stuck or misread (Williams, Dec 1, 2026: 20:00 into the 3rd,
+  // counting down): trust only the plays, and don't let that reading decide which way the header counts
+  if (e - (last ? last.ClockSeconds : 0) > 300)
+    return { p: P, e: last ? last.ClockSeconds : 0, t: now, rate: 1, running: false, whistle: false, dir: (prev && prev.dir) || null };
+  // ("... penalty complete." is a Penalty play in some feeds but no whistle)
+  const whistle = !!last && last.ClockSeconds >= e - 2 &&
+    ((STOPS.test(last.Type) && !/penalty complete/i.test(last.Narrative || "")) || WHISTLE.test(last.Narrative || ""));
   if (!prev || prev.p !== P || !prev.dir) return { p: P, e, t: now, rate: 1, running: !whistle && e > 0, whistle, dir };
   if (e < prev.e - 0.5) {                                                            // stale copy: ignore it...
     const n = (prev.back || 0) + 1;                // ...unless it keeps going backwards: then the direction was
@@ -712,8 +718,8 @@ function liveNow() {
   const period = Math.max(st.period, f.Game.Period || 1);
   const plen = period <= 3 ? 1200 : (live.game.playoff ? 1200 : 300);
   const ck = live.clk;
-  let clock = Math.max(ck && ck.p === period ? ck.e : ck && ck.dir ? headerElapsed(f, ck.dir, !!live.game.playoff) : 0,
-    period === st.period ? plen - st.left : 0);
+  // the header's clock counts only in its own period (one still on the last period says nothing about this one)
+  let clock = Math.max(ck && ck.p === period ? ck.e : 0, period === st.period ? plen - st.left : 0);
   const est = ck && ck.running && ck.p === period ? Math.min(25, ck.rate * (Date.now() - ck.t) / 1000) : 0;
   clock = Math.min(plen, clock + est);
   const base = period <= 3 ? (period - 1) * 1200 : 3600 + (period - 4) * plen;
@@ -746,11 +752,22 @@ function renderLive() {
     if (st.pp && st.pp.team === team) s2.pp = null;
     return O.prob(pre, s2)[0];
   };
+  // the odds and the power-play clock change every second while the clock runs: they're redrawn in place,
+  // and the card is rebuilt only when the game itself changes (so taps and screen readers keep their place)
+  const oddsHtml = `${probsBlock(pw, pt, pl, opp, g.playoff)}
+    ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
+    ${!final ? whyMoved(w, st, pw, opp) : ""}`;
+  const ppHtml = st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-cor" : "c-opp"}">${st.pp.team === "us" ? "Cortland" : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : "";
   const sig = [g.date, st.us, st.them, st.period, final, st.pp && st.pp.team, st.pp && st.pp.two, st.en.us, st.en.them,
-    pct(pw), pct(pt), pct(pl), w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || ""].join("|");
-  if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: just the clock
+    w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || ""].join("|");
+  if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: clock, odds, power play
     const c = el.querySelector(".clk"); if (c) c.textContent = clockTxt;
     const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = `Official live stats, updated ${lastSeen}s ago`;
+    for (const [id, html] of [["#liveOdds", oddsHtml], ["#livePP", ppHtml]]) {
+      const n = el.querySelector(id);
+      if (n && n._html !== html) { n.innerHTML = html; n._html = html; }
+    }
+    if (!final) drawChart(el.querySelector("#liveChart"), w.series.concat([[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
     return;
   }
   el.dataset.sig = sig;
@@ -759,9 +776,7 @@ function renderLive() {
     <div class="between"><h2>${final ? "Final" : "Live"}, ${esc(dateTxt(g.date))}</h2>
       <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : "Live"}</span></div>
     ${scoreboard(g, st.us, st.them, clockTxt)}
-    ${probsBlock(pw, pt, pl, opp, g.playoff)}
-    ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
-    ${!final ? whyMoved(w, st, pw, opp) : ""}
+    <div id="liveOdds" style="display:contents">${oddsHtml}</div>
     ${!final && live.error ? `<p class="warn">${esc(live.error)}</p>` : ""}
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
     <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
@@ -772,7 +787,7 @@ function renderLive() {
       <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
       <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays (COR–${esc(w.abbr.them || "OPP")})</small></div>
     </div>
-    ${st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-cor" : "c-opp"}">${st.pp.team === "us" ? "Cortland" : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : ""}
+    <div id="livePP" style="display:contents">${ppHtml}</div>
     ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
     <ul class="log">${eventLog(w, g, true)}</ul>
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
@@ -962,7 +977,7 @@ function drawChart(cv, series, events, endX, otLen = 300) {
   const goals = { us: 0, them: 0 };
   for (const e of events) if (e.kind === "goal" && e.x <= hx) goals[e.team]++;
   // overtime periods are 5 minutes (regular season) or 20 (playoffs, as many as it takes)
-  const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4 + Math.min(Math.floor((hx - 3600) / otLen), 9);
+  const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4 + Math.min(Math.max(0, Math.ceil((hx - 3600) / otLen) - 1), 9);
   const left = hx < 3600 ? 1200 - (hx - (per - 1) * 1200) : Math.max(0, otLen - (hx - 3600 - (per - 4) * otLen));
   const us = cv.dataset.us || "", them = cv.dataset.them || "";
   const cx = X(hx), cy = Y(ph), bottom = H - padB;
@@ -1053,7 +1068,7 @@ function renderPlayer() {
   const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
   el.innerHTML = `
     <div class="between"><h2>Player</h2></div>
-    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" data-num="${n}" class="${n === player ? "on" : ""}">#${n} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
+    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" data-num="${esc(n)}" class="${n === player ? "on" : ""}">#${esc(n)} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
     <h3>#${esc(player)} ${esc(name)}</h3>
     ${liveLine}
     <div class="stats3">
@@ -1114,8 +1129,9 @@ function renderSchedule() {
 
 // ---------- D3 scoreboard: today's games, live from each game's feed ----------
 let board = null, boardTimer = null;
-const words = (s) => (s || "").toLowerCase().replace(/\(.*?\)|university|college|state|the|of|\./g, " ").split(/\s+/).filter((w) => w.length > 2);
+const words = (s) => (s || "").toLowerCase().replace(/\(.*?\)|university|college|state|suny|the|of|\./g, " ").split(/\s+/).filter((w) => w.length > 2);
 const sameTeam = (a, b) => { const A = words(a), B = words(b); return A.some((w) => B.includes(w)); };
+const feedHas = (f, name) => sameTeam(f.Game.HomeTeam.Name, name) || sameTeam(f.Game.VisitingTeam.Name, name);
 
 async function loadScoreboard() {
   try { board = await (await fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); }
@@ -1126,7 +1142,7 @@ async function loadScoreboard() {
 
 async function pollBoard() {
   clearTimeout(boardTimer);
-  if (document.visibilityState !== "visible") { boardTimer = setTimeout(pollBoard, 60000); return; }
+  if (document.visibilityState !== "visible" || !$("#d3")) { boardTimer = setTimeout(pollBoard, 60000); return; }   // (coming back to the page reloads it)
   const feeds = {};
   await Promise.all([...new Set(board.games.map((g) => g.folder).filter(Boolean))].map(async (f) => {
     try { feeds[f] = await (await fetch(`https://sidearmstats.com/${f}/whockey/game.json`, { cache: "no-store" })).json(); } catch (e) {}
@@ -1144,7 +1160,7 @@ async function pollBoard() {
       }
     }
   }
-  boardTimer = setTimeout(pollBoard, 60000);
+  if (board.date === todayET() && board.games.some((g) => g.folder && !(g.live && g.live.done))) boardTimer = setTimeout(pollBoard, 60000);
   try { renderBoard(); } catch (e) { console.error(e); }
 }
 
@@ -1519,11 +1535,18 @@ document.addEventListener("visibilitychange", () => {
 // keep a copy on the phone for instant opening and weak signal at the rink (see sw.js)
 if ("serviceWorker" in navigator && !LOCAL) navigator.serviceWorker.register("sw.js").catch(() => {});
 // say so when the data on screen is a saved copy because there's no connection
+// "2026-12-01T22:59" (Eastern time, written without a zone) as "Dec 1, 10:59 PM ET" on a phone in any time zone
+function etStamp(s) {
+  const zoned = /(?:Z|[+-]\d\d:?\d\d)$/.test(s || "");
+  const t = new Date(zoned ? s : s + "Z");
+  if (isNaN(t)) return "";
+  return t.toLocaleString("en-US", { timeZone: zoned ? "America/New_York" : "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
+}
 function offlineNote() {
   const off = !navigator.onLine;
   let el = $("#offline");
   if (off && !el && S) {
-    $("header.top").insertAdjacentHTML("afterend", `<p class="warn" id="offline">No connection: showing the data saved ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}.</p>`);
+    $("header.top").insertAdjacentHTML("afterend", `<p class="warn" id="offline">No connection: showing the data saved ${esc(etStamp(S.updated))}.</p>`);
   } else if (!off && el) el.remove();
 }
 window.addEventListener("online", offlineNote);

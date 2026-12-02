@@ -13,6 +13,7 @@ tournaments and the NCAA bracket are simulated from the fitted ratings.
   python3 ncaa.py                 # projection for this season
   python3 ncaa.py --check 2025-26 # NPI at selection time last season vs the real field
 """
+import copy
 import html
 import json
 import math
@@ -197,6 +198,9 @@ def season_games(season, sites=None, verbose=False):
     Both schools list each game; their pages can disagree by a day, and one may lack the score.
     A copy from the other school with the same teams within a day (and the same score, if both
     have one) is the same game."""
+    given = sites is not None
+    if _REUSE is not None and not given and season in _REUSE:
+        return copy.deepcopy(_REUSE[season])
     sites = sites or json.load(open(SITES))
     copies = []
     UNREAD.clear()
@@ -326,7 +330,20 @@ def season_games(season, sites=None, verbose=False):
     remaining = sorted((g for g in merged if "gh" not in g), key=lambda g: g["date"])
     if season == ratings.SEASON:
         LAST_RUN.update(played=played, remaining=remaining)
+    if _REUSE is not None and not given:
+        _REUSE[season] = copy.deepcopy((played, remaining))
     return played, remaining
+
+
+_REUSE = None           # {season: (played, remaining)} while a site build is running (reuse_crawls)
+
+
+def reuse_crawls(on=True):
+    """While on, season_games(season) hands back copies of its first answer instead of reading every
+    school's schedule page again: a site build asks 4-5 times (scoreboard, standings, NCAA projection,
+    prediction log, team pages), and on full runs each ask refetched all ~80 sites."""
+    global _REUSE
+    _REUSE = {} if on else None
 
 
 LAST_RUN = {}           # this season's (played, remaining) from the last season_games run, for the health check
@@ -443,8 +460,12 @@ def ncaa_results(first, last, verbose=False):
             day_games.append({"date": day.isoformat(), "home": th, "away": ta, "gh": gh, "ga": ga,
                               "ot": "OT" in fm or so, "so": so, "neutral": False, "post": False, "conf": None, "src": "ncaa",
                               **({"so_winner": so_winner} if so_winner else {})})
-        if page:
+        if page and (day_games or not store.get(key)):
             store[key] = day_games
+        elif store.get(key):
+            # the page couldn't be read, or came back with no games where some were saved (a block or
+            # maintenance page): keep the saved games rather than dropping or wiping them
+            day_games = store[key]
         out += day_games
         day += timedelta(days=1)
     with open(store_path, "w") as f:
@@ -740,11 +761,13 @@ def postseason(home, away, day, games=None):
 
 
 def selection_day(any_date):
-    """NCAA selection Sunday for the season containing `any_date`: the second Sunday of March."""
+    """NCAA selection Sunday for the season containing `any_date`: three weeks before the last Sunday
+    of March (the championship weekend). Matches 2024-2026, and the 2027 first round on Cortland's
+    schedule (Mar 13); "the second Sunday of March" said Mar 14, a week late, for 2027."""
     d = date.fromisoformat(any_date)
     y = d.year + 1 if d.month >= 8 else d.year
-    first = date(y, 3, 1)
-    return (first + timedelta(days=(6 - first.weekday()) % 7 + 7)).isoformat()
+    last = date(y, 3, 31)
+    return (last - timedelta(days=(last.weekday() + 1) % 7 + 21)).isoformat()
 
 
 def conference_tournament(conf, seeds, S, real=()):

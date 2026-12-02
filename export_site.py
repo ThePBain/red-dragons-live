@@ -482,6 +482,8 @@ def build(out_dir):
     season["pp"] = pp_factors(pbp)
     upcoming = {g["team"] for g in season["games"] if not g.get("final") and not g.get("tbd")}
     season["scouting"] = {t: st for t in sorted(upcoming) if (st := scouting.team_stats(t, pbp))}
+    import ncaa as _crawl
+    _crawl.reuse_crawls()           # one read of every school's schedule for the rest of this build
     try:
         import scoreboard
         with open(os.path.join(out_dir, "data", "scoreboard.json"), "w") as f:
@@ -510,6 +512,7 @@ def build(out_dir):
         teams.build(out_dir, ncaa_out=season.get("ncaa"), feeds=pbp)
     except Exception as e:      # team pages too
         print(f"  team pages skipped: {e}", file=sys.stderr)
+    _crawl.reuse_crawls(False)
     write_health(out_dir, season)
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
     old = load(os.path.join(out_dir, "data", "season.json"), {})

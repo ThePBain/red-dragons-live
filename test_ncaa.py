@@ -166,6 +166,98 @@ class Merging(unittest.TestCase):
         self.assertEqual(ncaa.DISAGREEMENTS, [])
 
 
+class SeasonBoundaries(unittest.TestCase):
+    """Data from other seasons and failed reads (from the Dec 2026 code review)."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self.tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.tmp, "data"))
+        self.cleanup = lambda: shutil.rmtree(self.tmp)
+
+    def tearDown(self):
+        self.cleanup()
+
+    def test_selection_sunday(self):
+        # three weeks before the last Sunday of March: the 2024-2026 brackets, and Cortland's 2027 first round (Mar 13)
+        for season_day, sel in (("2023-11-01", "2024-03-10"), ("2024-11-01", "2025-03-09"),
+                                ("2025-11-01", "2026-03-08"), ("2026-11-01", "2027-03-07")):
+            self.assertEqual(ncaa.selection_day(season_day), sel)
+
+    def test_last_seasons_ncaa_com_games_stay_out(self):
+        import ratings
+        y = int(ratings.SEASON[:4])
+        old = {"date": f"{y}-03-01", "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False}
+        new = dict(old, date=f"{y}-11-01")
+        json.dump({old["date"]: [old], new["date"]: [new]}, open(os.path.join(self.tmp, "data", "ncaa-days.json"), "w"))
+        saved, ratings.HERE = ratings.HERE, self.tmp
+        try:
+            got = ratings.score_only_games([])
+        finally:
+            ratings.HERE = saved
+        self.assertEqual([g["date"] for g in got], [new["date"]])
+
+    def test_unreadable_or_empty_ncaa_com_day_keeps_saved_games(self):
+        from datetime import date, timedelta
+        from unittest import mock
+        day = (date.today() - timedelta(days=1)).isoformat()          # recent: always re-read
+        g = {"date": day, "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False,
+             "neutral": False, "post": False, "conf": None, "src": "ncaa"}
+        store = os.path.join(self.tmp, "data", "ncaa-days.json")
+        json.dump({day: [g]}, open(store, "w"))
+        saved, ncaa.HERE = ncaa.HERE, self.tmp
+        try:
+            def blocked(*a, **k):
+                raise OSError("blocked")
+            with mock.patch.object(ncaa.netcache, "cached", blocked):
+                self.assertEqual(ncaa.ncaa_results(day, day), [g])
+            with mock.patch.object(ncaa.netcache, "cached", lambda *a, **k: "<html>down for maintenance</html>"):
+                self.assertEqual(ncaa.ncaa_results(day, day), [g])
+        finally:
+            ncaa.HERE = saved
+        self.assertEqual(json.load(open(store))[day], [g])
+
+    def test_last_seasons_play_by_play_stays_out(self):
+        import ratings
+        import scouting
+        y = int(ratings.SEASON[:4])
+        feed = lambda d: {"Meta": {"date": d}, "Game": {"HomeTeam": {"Name": "Cortland", "Score": 2},
+                                                         "VisitingTeam": {"Name": "Oswego", "Score": 1}}, "Plays": []}
+        pbp = os.path.join(self.tmp, "pbp")
+        os.makedirs(pbp)
+        json.dump(feed(f"{y}-02-01"), open(os.path.join(pbp, "old.json"), "w"))
+        json.dump(feed(f"{y}-11-01"), open(os.path.join(pbp, "new.json"), "w"))
+        saved, scouting.PBP = scouting.PBP, pbp
+        try:
+            got = scouting.load_feeds()
+        finally:
+            scouting.PBP = saved
+        self.assertEqual([f["Meta"]["date"] for f in got], [f"{y}-11-01"])
+
+    def test_one_schedule_read_per_build(self):
+        calls = []
+        row = {"date": "2099-01-15", "opp": "Oswego", "venue": "home", "exhibition": False, "conf": True, "post": False}
+        sites = os.path.join(self.tmp, "sites.json")
+        json.dump({"Cortland": "x", "Oswego": "x"}, open(sites, "w"))
+        saved = ncaa.team_games, ncaa.ncaa_results, ncaa.SITES
+        ncaa.team_games = lambda team, site, season: calls.append(team) or ([row] if team == "Cortland" else [])
+        ncaa.ncaa_results = lambda first, last, verbose=False: []
+        ncaa.SITES = sites
+        try:
+            ncaa.reuse_crawls()
+            first = ncaa.season_games("2099-00")
+            first[1].clear()                                  # callers get copies, not a shared list
+            again = ncaa.season_games("2099-00")
+            ncaa.reuse_crawls(False)
+            ncaa.season_games("2099-00")
+        finally:
+            ncaa.reuse_crawls(False)
+            ncaa.team_games, ncaa.ncaa_results, ncaa.SITES = saved
+        self.assertEqual(len(again[1]), 1)
+        self.assertEqual(len(calls), 4)                       # two schools, read twice (not three times)
+
+
 class TeamPages(unittest.TestCase):
     def test_player_merging(self):
         import teams

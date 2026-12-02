@@ -71,7 +71,7 @@ show tenths.
 - Conference tournament games already played decide their matchups; a team that lost a real
   single-elimination game is out, even if the simulated seeding differs from the real one.
 - Games only NCAA.com lists, between two members after the conference's last regular-season game,
-  are tournament games; anything after selection Sunday (second Sunday of March) is NCAA.
+  are tournament games; anything after selection Sunday (three weeks before the last Sunday of March) is NCAA.
 - NCHA **mini-games** (20 minutes, breaking a tied quarterfinal series) decide the series but aren't
   games: Lake Forest's official 2025-26 record (12-16) leaves out the mini-game it won.
 - The SUNYAC table counts only games the schools label as conference games; it matches the official

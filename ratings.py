@@ -616,8 +616,11 @@ def score_only_games(games):
     from datetime import timedelta
     have = {(g["date"], frozenset((g["home"], g["away"]))) for g in games}
     out = []
+    start, end = f"{SEASON[:4]}-08-01", f"{int(SEASON[:4]) + 1}-08-01"   # the file keeps every day it ever read
     for day in days.values():
         for g in day:
+            if not start <= g["date"] < end:
+                continue
             d = date.fromisoformat(g["date"])
             if any(((d + timedelta(k)).isoformat(), frozenset((g["home"], g["away"]))) in have for k in (-1, 0, 1)):
                 continue
