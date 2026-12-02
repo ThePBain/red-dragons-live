@@ -24,6 +24,8 @@
     otMinutes: 5,
     trail: 1, lead: 1.1,                   // 3rd-period rate multipliers for the trailing / leading team
     recentWindow: 600, recentPrior: 4, recentWeight: 0,   // extra weight on the last 10 minutes of shots
+    rateK: 1,                              // pace of the rest of the game (goals per minute x this)
+    drawK: 1,                              // extra weight on a regulation tie (games are tighter than independent goals)
   };
 
   function poisson(l, n = 20) {
@@ -65,7 +67,8 @@
   function prob(pre, st, o = DEFAULTS) {
     const d = st.us - st.them;
     if (st.final) return d > 0 ? [1, 0, 0] : d < 0 ? [0, 0, 1] : [0, 1, 0];
-    const [cu, ct] = liveRates(pre, st, o);
+    let [cu, ct] = liveRates(pre, st, o);
+    if (o.rateK !== 1) { cu *= o.rateK; ct *= o.rateK; }
     const otLen = st.playoff ? REG : o.otMinutes * 60;
     if (st.period >= 4) return overtime(cu, ct, st.left, d, st.playoff, o, st.pp);
     const regLeft = (3 - st.period) * REG + st.left;
@@ -91,6 +94,7 @@
       const p = PU[i] * PT[j], x = d + i - j;
       if (x > 0) w += p; else if (x < 0) l += p; else t += p;
     }
+    if (o.drawK !== 1) t *= o.drawK;
     const n = w + t + l; w /= n; t /= n; l /= n;
     const ot = overtime(cu, ct, otLen, 0, st.playoff, o);
     return [w + t * ot[0], t * ot[1], l + t * ot[2]];
