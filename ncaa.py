@@ -785,9 +785,13 @@ def what_matters(todo, outcomes, focus, today, days=21, show=8):
             b[1] += f["field"]
             b[2] += f["seed"] <= 2
         name = {0: g["home"], 1: "tie", 2: g["away"]}
-        rows = [{"result": name[r], "chance": round(c / n, 4), "field": round(fl / c, 4), "top2": round(t2 / c, 4)}
-                for r, (c, fl, t2) in sorted(by.items())]
+        # a rare result rests on few simulations, so its effect is mostly noise: pull it toward the
+        # average in proportion (weight c / (c + 400) simulations)
         own = focus in (g["home"], g["away"])
+        shrink = (lambda v, c, b: v) if own else (lambda v, c, b: b + (v - b) * c / (c + 400))   # own games: well measured
+        rows = [{"result": name[r], "chance": round(c / n, 4), "field": round(shrink(fl / c, c, base["field"]), 4),
+                 "top2": round(shrink(t2 / c, c, base["top2"]), 4)}
+                for r, (c, fl, t2) in sorted(by.items())]
         big = next((x for x in games if x["date"] == g["date"] and x["home"] == g["home"] and x["away"] == g["away"]), None)
         spread_f = max(r["field"] for r in rows) - min(r["field"] for r in rows)
         soon.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),

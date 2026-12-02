@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rdl-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4610", "--directory", "/Users/pbain/rink-tracker/site"],
+      "port": 4610
+    }
+  ]
+}

@@ -242,7 +242,7 @@ function aroundOdds(x) {
     } else p = pregame(g);
     // p is Cortland's view; put it in home/away order
     const cortHome = x.home === "Cortland";
-    return { p: cortHome ? p : [p[2], p[1], p[0]], label, score: label };
+    return { p: cortHome ? p : [p[2], p[1], p[0]], label, score: "" };
   }
   const b = boardGame(x), f = b && b.folder && around.feeds[b.folder];
   const start = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false };
