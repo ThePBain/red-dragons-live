@@ -21,7 +21,8 @@ try { player = localStorage.getItem("rdl-player") || "10"; } catch (e) {}
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const pct = (p) => (p * 100).toFixed(p > 0.995 || p < 0.005 ? 1 : 0) + "%";
+// game odds to a tenth of a percent (season projections stay whole: they come from simulations)
+const pct = (p) => (p * 100).toFixed(1) + "%";
 const pct1 = (p) => (p * 100).toFixed(1) + "%";
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const PER = (p) => (p <= 3 ? ["", "1st", "2nd", "3rd"][p] : p === 4 ? "OT" : `${p - 3}OT`);
@@ -353,7 +354,7 @@ function renderAround() {
         ${o.score ? `<p class="meta" style="margin:0">${esc(o.score)}</p>` : ""}
         <div class="ifs">${res.map((r) => {
           const pr = r.result === x.home ? o.p[0] : r.result === "tie" ? o.p[1] : o.p[2];
-          return `<div class="if"><span>${r.result === "tie" ? "Tie" : esc(disp(r.result)) + " wins"} <small class="meta">${p(pr)} likely</small></span>
+          return `<div class="if"><span>${r.result === "tie" ? "Tie" : esc(disp(r.result)) + " wins"} <small class="meta">${pct(pr)} likely</small></span>
             <span><b>${p(r.field)}</b><small>NCAA</small></span><span><b>${p(r.top2)}</b><small>top 2</small></span></div>`;
         }).join("")}</div></div>`;
     }).join("")}</div>
@@ -494,7 +495,7 @@ async function renderTeamPage(slug, num) {
   const upRows = T.upcoming.map((g) => `<div class="game"><span class="d">${d(g.date)}</span>
       <span class="o">${where(g.venue)} ${tlink(g.opp)}<small>${g.conf ? T.conf + " game" : "non-conference"}${g.venue === "neutral" ? " · neutral site" : ""}</small>
         <div class="bar thin" aria-hidden="true" style="margin-top:5px"><div style="width:${g.win * 100}%;background:var(--cor)"></div><div style="width:${g.tie * 100}%;background:var(--tie)"></div><div style="width:${g.loss * 100}%;background:var(--opp)"></div></div></span>
-      <span class="r">${p(g.win)}<small>to win</small></span></div>`);
+      <span class="r">${pct(g.win)}<small>to win</small></span></div>`);
   const doneRows = [...T.results].reverse().map((g) => `<div class="game"><span class="d">${d(g.date)}</span>
       <span class="o">${where(g.venue)} ${tlink(g.opp)}<small>${g.post ? "playoffs" : g.conf ? T.conf + " game" : "non-conference"}</small></span>
       <span class="r ${resC(g)}">${res(g)}</span></div>`);
@@ -715,10 +716,13 @@ function whyMoved(w, st, pw, opp) {
   const delta = Math.round((pw - then) * 100);
   if (Math.abs(delta) < 3) return "";
   const name = (t) => (t === "us" ? "Cortland" : opp);
-  const evs = w.events.filter((e) => e.x > from && e.x <= st.elapsed && /goal|pp|en/.test(e.kind));
+  // exact kinds ("penalty" must not count as a pulled goalie); goals first, they move odds most
+  const KINDS = { goal: 0, pp: 1, en: 2 };
+  const evs = w.events.filter((e) => e.x > from && e.x <= st.elapsed && e.kind in KINDS)
+    .sort((a, b) => KINDS[a.kind] - KINDS[b.kind] || a.x - b.x).slice(0, 2).sort((a, b) => a.x - b.x);
   let why;
   if (evs.length) {
-    why = evs.slice(-2).map((e) => e.kind === "goal" ? `${name(e.team)} goal` : e.kind === "pp" ? `${e.team ? name(e.team) + " power play" : "power play"}` : `${name(e.team)} pulled the goalie`).join(", then ");
+    why = evs.map((e) => e.kind === "goal" ? `${name(e.team)} goal` : e.kind === "pp" ? `${e.team ? name(e.team) + " power play" : "power play"}` : `${name(e.team)} pulled the goalie`).join(", then ");
   } else {
     const sh = { us: 0, them: 0 };
     for (const [x, t] of w.shotLog || []) if (x > from && x <= st.elapsed) sh[t]++;
@@ -859,7 +863,7 @@ function drawChart(cv, series, events, endX) {
   g.beginPath(); g.arc(cx, cy, 5.5, 0, 7); g.fill(); g.stroke();
   const pill = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
   // the value, big, with the score then underneath, in a chip beside the dot (flips left near the edge)
-  const val = Math.round(ph * 100) + "%";
+  const val = (ph * 100).toFixed(1) + "%";
   const score = `${us === "Cortland" ? "COR" : us} ${goals.us}–${goals.them}${them ? " " + them : ""}`;
   g.textBaseline = "middle"; g.textAlign = "left";
   g.font = "700 18px 'Barlow Condensed',Barlow,system-ui,sans-serif"; const w1 = g.measureText(val).width;
