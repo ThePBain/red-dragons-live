@@ -39,7 +39,9 @@ def prev_season(s):
     return f"{y}-{(y + 1) % 100:02d}"
 
 
-SEASON = os.environ.get("RDL_SEASON") or season_for()
+# RDL_SEASON can pin a season ("2025-26"); the alert job uses the same name for a file path, so only
+# a season-shaped value counts
+SEASON = os.environ.get("RDL_SEASON", "") if re.fullmatch(r"\d{4}-\d{2}", os.environ.get("RDL_SEASON", "")) else season_for()
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
 import focus  # noqa: E402
 CORTLAND_SITE = focus.SITE      # the focus team's site (focus.json)
@@ -249,11 +251,37 @@ def parse_box(page):
             "neutral": neutral, "names": [home, visitor]}
 
 
+def load_cache():
+    """This season's box-score cache. At the August 1 turnover, games from earlier seasons are moved
+    to data/boxscores-<season>.json (where the honest tests read them), so they're never fitted as
+    this season's games."""
+    cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {"games": {}, "skip": []}
+    start = f"{SEASON[:4]}-08-01"
+    old = {k: g for k, g in cache["games"].items() if (g.get("date") or "9") < start}
+    if not old:
+        return cache
+    by_season = {}
+    for k, g in old.items():
+        by_season.setdefault(season_for(date.fromisoformat(g["date"])), {})[k] = g
+    for s, games in by_season.items():
+        path = os.path.join(HERE, "data", f"boxscores-{s}.json")
+        arch = json.load(open(path)) if os.path.exists(path) else {"games": {}, "skip": []}
+        arch["games"].update(games)
+        with open(path, "w") as f:
+            json.dump(arch, f, indent=1, sort_keys=True)
+        print(f"new season: moved {len(games)} {s} box scores to {os.path.basename(path)}")
+    cache["games"] = {k: g for k, g in cache["games"].items() if k not in old}
+    cache["skip"] = []                       # last season's skip list is for last season's pages
+    with open(CACHE, "w") as f:
+        json.dump(cache, f, indent=1)
+    return cache
+
+
 def crawl(verbose=True, depth=2, max_sites=140):
     """Cortland's opponents (depth 1) and their opponents (depth 2), so teams from other
     conferences connect through more than one or two games."""
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-    cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {"games": {}, "skip": []}
+    cache = load_cache()
     sites = team_sites()
     level = {t: 1 for t in sites}
     level[focus.TEAM] = 0
@@ -599,7 +627,7 @@ def score_only_games(games):
 
 
 def cmd_fit():
-    cache = json.load(open(CACHE))
+    cache = load_cache()
     games = unique_games(cache)
     games += score_only_games(games)        # tested: slightly better predictions on games not yet seen
     # Settings are fixed, not re-tuned daily on this season's small sample: tools/evaluate.py --tune

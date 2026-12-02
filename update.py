@@ -110,6 +110,17 @@ def game_day_marker():
             return
 
 
+def private_moved():
+    """Cloud only: has the private repo on GitHub moved past what this run checked out?"""
+    import paths
+    if not paths.CLOUD:
+        return False
+    g = lambda *a: subprocess.run(["git", "-C", HERE, *a], capture_output=True, text=True)
+    if g("fetch", "-q", "origin").returncode != 0:
+        return False
+    return g("rev-list", "--count", "HEAD..origin/main").stdout.strip() not in ("", "0")
+
+
 def held_on_github():
     """Is there a HOLD in the private repo on GitHub right now?"""
     g = lambda *a: subprocess.run(["git", "-C", HERE, *a], capture_output=True, text=True)
@@ -164,6 +175,18 @@ def push():
             git("reset", "-q", "--hard", "origin/main")
             log("the site was rolled back or put on hold meanwhile; not publishing over it")
             return
+        if private_moved():
+            # the Mac pushed tags or code after this run started: a build without them would take
+            # them off the site, so build again from the newest copy before publishing
+            log("new tags or code on GitHub since this build started; rebuilding with them")
+            sync()
+            export()
+            if not test.run(quick=True):
+                raise RuntimeError("tests failed on the rebuild; not publishing")
+            git("add", "-A")
+            if git("status", "--porcelain").stdout.strip():
+                git("commit", "-q", "-m", "Site: " + describe(git).replace("Code: ", "").replace("Data: ", ""))
+            continue
         git("reset", "-q", "--soft", "origin/main")
         git("commit", "-q", "-m", f"Update {datetime.date.today().isoformat()}")
     raise RuntimeError(f"push failed (offline?): {r.stderr.strip()[:300]}")   # the watcher retries

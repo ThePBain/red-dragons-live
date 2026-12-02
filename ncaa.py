@@ -177,6 +177,8 @@ def team_games(team, site, season):
                # None: this school's page doesn't label conference games at all
                "conf": bool(re.search(r'sidearm-schedule-game-conference[ "][^>]*>\s*[^<\s]', seg)) if labelled else None}
         rec["post"] = " tourney " in tag + " " and month in (2, 3) and not rec["conf"]
+        # a 20-minute mini-game breaks a tied playoff series; it isn't a game in the record or the NPI
+        rec["mini"] = bool(re.search(r"mini[- ]?game", ratings.clean(seg), re.I))
         box = re.search(r'href="([^"]*/boxscore/\d+)"', seg)
         if box:
             rec["box"] = html.unescape(box.group(1) if box.group(1).startswith("http") else site.rstrip("/") + box.group(1))
@@ -198,6 +200,7 @@ def season_games(season, sites=None, verbose=False):
     sites = sites or json.load(open(SITES))
     copies = []
     UNREAD.clear()
+    MINIS.clear()
     for team in TEAMS:
         if team not in sites:
             UNREAD.append(team)
@@ -214,6 +217,15 @@ def season_games(season, sites=None, verbose=False):
             print(f"  {team:24s} {sum('result' in g for g in games):2d} played, {sum('result' not in g for g in games):2d} to go")
         for g in games:
             if g["exhibition"] or g["opp"] not in CONF or g["opp"] == team:
+                continue
+            if g.get("mini"):
+                if "result" in g and g["result"] in ("W", "L"):
+                    won_home = (g["result"] == "W") == (g["venue"] != "away")
+                    h, a = (team, g["opp"]) if g["venue"] != "away" else (g["opp"], team)
+                    key = (g["date"], h, a)
+                    if key not in {(m["date"], m["home"], m["away"]) for m in MINIS}:
+                        MINIS.append({"date": g["date"], "home": h, "away": a, "gh": 1 if won_home else 0,
+                                      "ga": 0 if won_home else 1, "post": True, "mini": True})
                 continue
             home, away = (team, g["opp"]) if g["venue"] != "away" else (g["opp"], team)
             rec = {"date": g["date"], "home": home, "away": away, "neutral": g["venue"] == "neutral",
@@ -319,6 +331,7 @@ def season_games(season, sites=None, verbose=False):
 
 LAST_RUN = {}           # this season's (played, remaining) from the last season_games run, for the health check
 KNOWN_NO_GAMES = {"Anna Maria"}   # Dec 2026: site moved to PrestoSports and shows a maintenance page; no opponent lists them
+MINIS = []              # tiebreaker mini-games of the last season_games run (decide a series, nothing else)
 UNREAD = []             # teams whose own schedule page gave nothing in the last season_games run
 DISAGREEMENTS = []      # (date, home, away, [(source, "h-a"), ...]) found by the last season_games run
 
@@ -993,8 +1006,10 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     played_conf = {c: [g for g in played if in_conf(g, set(CONFERENCES[c]))] for c in AQ_CONFERENCES}   # once, not every sim
     # conference tournament games already played (before NCAA selection: later meetings are NCAA games)
     sel = selection_day(played[0]["date"] if played else today)
-    played_post = {c: [g for g in played if g.get("post") and g["date"] <= sel and
-                       g["home"] in CONFERENCES[c] and g["away"] in CONFERENCES[c]] for c in AQ_CONFERENCES}
+    minis = [m for m in MINIS if played and m["date"] >= played[0]["date"]] if played else []
+    played_post = {c: sorted([g for g in played + minis if g.get("post") and g["date"] <= sel and
+                              g["home"] in CONFERENCES[c] and g["away"] in CONFERENCES[c]],
+                             key=lambda g: (g["date"], bool(g.get("mini")))) for c in AQ_CONFERENCES}
     for _ in range(sims):
         S.draw()                       # this season's true strengths (rating uncertainty)
         season = list(played)
