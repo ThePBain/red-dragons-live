@@ -90,8 +90,9 @@ def team_stats(team, feeds, skaters=False):
         key = "lead" if at2[0] > at2[1] else "trail" if at2[0] < at2[1] else "tied"
         after2[key][res] += 1
         for r in feed["Stats"][us]["PlayerGroups"]["Skaters"]["Values"]:
-            s = scorers.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "g": 0, "a": 0, "sog": 0})
+            s = scorers.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "g": 0, "a": 0, "sog": 0, "_g": []})
             s["gp"] += 1
+            s["_g"].append(len(games))          # which games (lets teams.merge_players tell two players apart)
             s["g"] += _int(r.get("Goals"))
             s["a"] += _int(r.get("Assists"))
             s["sog"] += _int(r.get("Shots"))
@@ -101,16 +102,18 @@ def team_stats(team, feeds, skaters=False):
             sv, gax = _int(r.get("Saves")), _int(r.get("GoalsAllowed"))
             if sv + gax == 0:
                 continue
-            k = goalies.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "saves": 0, "ga": 0})
+            k = goalies.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "saves": 0, "ga": 0, "_g": []})
             k["gp"] += 1
+            k["_g"].append(len(games))
             k["saves"] += sv
             k["ga"] += gax
     if not games:
         return None
     games.sort(key=lambda x: x["date"])
     n = len(games)
-    top = sorted(scorers.values(), key=lambda s: (-(s["g"] + s["a"]), -s["g"], -s["sog"]))[:5]
-    gl = sorted(goalies.values(), key=lambda k: -k["gp"])
+    clean = lambda d: {k: v for k, v in d.items() if k != "_g"}
+    top = [clean(x) for x in sorted(scorers.values(), key=lambda s: (-(s["g"] + s["a"]), -s["g"], -s["sog"]))[:5]]
+    gl = sorted(goalies.values() if skaters else map(clean, goalies.values()), key=lambda k: -k["gp"])
     for k in gl:
         k["sv"] = round(k["saves"] / (k["saves"] + k["ga"]), 3) if k["saves"] + k["ga"] else None
     wlt = lambda r: f"{r[0]}-{r[1]}-{r[2]}"

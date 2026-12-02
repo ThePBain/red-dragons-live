@@ -17,6 +17,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: read          # the health report reads this workflow's own run times (minutes used this month)
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -33,6 +34,8 @@ jobs:
           path: site
           ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
       - name: Update sheets, ratings and the site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config --global user.name "ThePBain"
           git config --global user.email "ThePBain@users.noreply.github.com"

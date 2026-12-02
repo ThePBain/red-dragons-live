@@ -264,6 +264,35 @@ def pp_factors(feeds, prior=25):
     return out
 
 
+def actions_usage(limit=2000):
+    """Cloud only: minutes this workflow has used this month (each job rounds up to a whole minute,
+    as GitHub bills), projected to the month's end. Private repos get `limit` free minutes a month."""
+    import calendar
+    import urllib.request
+    repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
+    if not (repo and token):
+        return None
+    now = datetime.utcnow()
+    first = now.replace(day=1).strftime("%Y-%m-%d")
+    used, n, page = 0, 0, 1
+    while page <= 10:
+        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/runs?created=>={first}&per_page=100&page={page}",
+                                     headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+        runs = json.load(urllib.request.urlopen(req, timeout=20)).get("workflow_runs", [])
+        for r in runs:
+            if r.get("run_started_at") and r.get("updated_at") and r.get("status") == "completed":
+                secs = (datetime.fromisoformat(r["updated_at"][:19]) - datetime.fromisoformat(r["run_started_at"][:19])).total_seconds()
+                used += math.ceil(max(secs, 1) / 60)
+                n += 1
+        if len(runs) < 100:
+            break
+        page += 1
+    days = calendar.monthrange(now.year, now.month)[1]
+    frac = (now.day - 1 + now.hour / 24) / days
+    return {"used": used, "runs": n, "projected": round(used / frac) if frac > 0.05 else None, "limit": limit,
+            "avg": round(used / n, 1) if n else None}
+
+
 def write_health(out_dir, season):
     """What this build found, for the daily health check (cloud/health.py): if a source quietly
     breaks (a site changes its page, a feed stops), the numbers here drop and you get a message."""
@@ -290,8 +319,35 @@ def write_health(out_dir, season):
         new_names = sorted(_n.UNMATCHED - _n.KNOWN_OUTSIDE)
         check("Team names", not new_names, "all matched" if not new_names else
               "new names to match (add to ratings.ALIASES): " + ", ".join(new_names)[:200])
-    except Exception:
-        pass
+        run = _n.LAST_RUN
+        if run:
+            from collections import Counter
+            n = Counter()
+            for x in run["played"]:
+                n[x["home"]] += 1; n[x["away"]] += 1
+            none = sorted(t for t in _n.TEAMS if not n[t] and t not in _n.KNOWN_NO_GAMES)
+            month = datetime.now().month
+            check("Every team's games", not none or month in (8, 9, 10),
+                  f"every team has results ({len(_n.UNREAD)} schools' own pages can't be read; their games come from opponents and NCAA.com)"
+                  if not none else "no results at all for: " + ", ".join(none))
+            cut = (datetime.now().date() - __import__("datetime").timedelta(days=2)).isoformat()
+            late = [x for x in run["remaining"] if x["date"] < cut]
+            check("Missing scores", len(late) <= 5, f"{len(late)} games more than 2 days old with no score" +
+                  (": " + "; ".join(f"{x['date']} {x['away']} at {x['home']}" for x in late[:5]) if late else ""))
+            dis = _n.DISAGREEMENTS
+            check("Score disagreements", len(dis) <= 3, "none" if not dis else
+                  f"{len(dis)} games where two sources disagree (used the home school's score): " +
+                  "; ".join(f"{d} {h} vs {a} " + " / ".join(f"{s} {sc}" for s, sc in srcs) for d, h, a, srcs in dis[:4]))
+    except Exception as e:
+        check("Team names", False, f"couldn't check ({e})")
+    try:
+        u = actions_usage()
+        if u:
+            check("Cloud minutes", (u["projected"] or u["used"]) <= 0.85 * u["limit"] and (u["avg"] or 0) <= 15,
+                  f"{u['used']} of {u['limit']} free minutes used this month over {u['runs']} runs "
+                  f"(about {u['avg']} min each; on pace for {u['projected'] or '?'})")
+    except Exception as e:
+        print(f"  cloud minutes not checked: {e}", file=sys.stderr)
     nc = season.get("ncaa") or {}
     check("NCAA projection", bool(nc.get("table")), f"{nc.get('games_played', 0)} games in the simulation")
     sb = load(os.path.join(out_dir, "data", "scoreboard.json"), {})

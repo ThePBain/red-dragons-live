@@ -197,14 +197,19 @@ def season_games(season, sites=None, verbose=False):
     have one) is the same game."""
     sites = sites or json.load(open(SITES))
     copies = []
+    UNREAD.clear()
     for team in TEAMS:
         if team not in sites:
+            UNREAD.append(team)
             continue
         try:
             games = team_games(team, sites[team], season)
         except Exception as e:
             print(f"  {team}: schedule failed ({e})", file=sys.stderr)
+            UNREAD.append(team)
             continue
+        if not games:
+            UNREAD.append(team)
         if verbose:
             print(f"  {team:24s} {sum('result' in g for g in games):2d} played, {sum('result' not in g for g in games):2d} to go")
         for g in games:
@@ -276,6 +281,7 @@ def season_games(season, sites=None, verbose=False):
             pending = unmatched
         else:
             merged += left
+    merged = _settle_disagreements(merged)
     for m in merged:
         m.pop("_twinned", None)
         m.pop("_srcs", None)
@@ -287,7 +293,41 @@ def season_games(season, sites=None, verbose=False):
             m["post"] = False
     played = sorted((g for g in merged if "gh" in g), key=lambda g: g["date"])
     remaining = sorted((g for g in merged if "gh" not in g), key=lambda g: g["date"])
+    if season == ratings.SEASON:
+        LAST_RUN.update(played=played, remaining=remaining)
     return played, remaining
+
+
+LAST_RUN = {}           # this season's (played, remaining) from the last season_games run, for the health check
+KNOWN_NO_GAMES = {"Anna Maria"}   # Dec 2026: site moved to PrestoSports and shows a maintenance page; no opponent lists them
+UNREAD = []             # teams whose own schedule page gave nothing in the last season_games run
+DISAGREEMENTS = []      # (date, home, away, [(source, "h-a"), ...]) found by the last season_games run
+
+
+def _settle_disagreements(merged):
+    """Two sources that list the same game with different scores don't pair up above, so the game
+    would count twice. Find those: one-source copies of the same matchup within a day of each other,
+    from different sources. Keep the home school's copy (its scorer is the official one), else
+    NCAA.com's, and note the disagreement for the health check."""
+    DISAGREEMENTS.clear()
+    single = [m for m in merged if "gh" in m and len(m["_srcs"]) == 1]
+    drop = set()
+    for i, a in enumerate(single):
+        if id(a) in drop:
+            continue
+        for b in single[i + 1:]:
+            if id(b) in drop or frozenset((a["home"], a["away"])) != frozenset((b["home"], b["away"])) \
+                    or a["_srcs"] & b["_srcs"] \
+                    or abs((date.fromisoformat(a["date"]) - date.fromisoformat(b["date"])).days) > 1:
+                continue
+            rank = lambda m: (0 if m["_srcs"] == {m["home"]} else 1 if m["_srcs"] == {"ncaa"} else 2)
+            keep, lose = (a, b) if rank(a) <= rank(b) else (b, a)
+            score = lambda m: f"{m['gh']}-{m['ga']}" if m["home"] == keep["home"] else f"{m['ga']}-{m['gh']}"
+            DISAGREEMENTS.append((keep["date"], keep["home"], keep["away"],
+                                  [(next(iter(m["_srcs"])), score(m)) for m in (keep, lose)]))
+            drop.add(id(lose))
+            break
+    return [m for m in merged if id(m) not in drop]
 
 
 # ---------------------------------------------------------------- NCAA.com scoreboard (fills gaps)

@@ -113,6 +113,25 @@ class HonestAccuracy(unittest.TestCase):
         self.assertLess(now["log_loss"], old["log_loss"])
 
 
+class Merging(unittest.TestCase):
+    def rec(self, d, h, a, gh, ga, *srcs):
+        return {"date": d, "home": h, "away": a, "gh": gh, "ga": ga, "_srcs": set(srcs)}
+
+    def test_score_disagreement_counts_once_home_copy_wins(self):
+        m = [self.rec("2026-11-20", "Cortland", "Oswego", 3, 2, "Cortland"),
+             self.rec("2026-11-20", "Cortland", "Oswego", 3, 1, "Oswego")]
+        out = ncaa._settle_disagreements(m)
+        self.assertEqual(len(out), 1)
+        self.assertEqual((out[0]["gh"], out[0]["ga"]), (3, 2))
+        self.assertEqual(len(ncaa.DISAGREEMENTS), 1)
+
+    def test_a_weekend_series_stays_two_games(self):
+        m = [self.rec("2026-11-20", "Cortland", "Oswego", 3, 2, "Cortland", "Oswego"),
+             self.rec("2026-11-21", "Oswego", "Cortland", 1, 4, "Cortland", "Oswego")]
+        self.assertEqual(len(ncaa._settle_disagreements(m)), 2)
+        self.assertEqual(ncaa.DISAGREEMENTS, [])
+
+
 class TeamPages(unittest.TestCase):
     def test_player_merging(self):
         import teams
@@ -124,6 +143,18 @@ class TeamPages(unittest.TestCase):
         self.assertEqual(out["31"]["name"], "C. JOHNSON")
         self.assertEqual((out["31"]["gp"], out["31"]["g"], out["31"]["a"]), (6, 1, 1))
         self.assertEqual((out["3"]["gp"], out["18"]["gp"]), (9, 9))
+
+    def test_wrong_number_once_is_still_one_player(self):
+        import teams
+        rows = [{"name": "J. OSTAPEIC", "num": "2", "gp": 3, "g": 1, "a": 0, "sog": 5, "_g": [0, 1, 3]},
+                {"name": "J. OSTAPEIC", "num": "28", "gp": 1, "g": 0, "a": 1, "sog": 1, "_g": [2]},       # typo game
+                {"name": "H. CHADY", "num": "10", "gp": 2, "g": 0, "a": 0, "sog": 1, "_g": [0, 1]},
+                {"name": "H. CHADY", "num": "5", "gp": 2, "g": 1, "a": 0, "sog": 2, "_g": [1, 2]}]        # same game: two players
+        out = teams.merge_players(rows)
+        self.assertEqual(len(out), 3)
+        o = next(s for s in out if s["name"] == "J. OSTAPEIC")
+        self.assertEqual((o["num"], o["gp"], o["a"]), ("2", 4, 1))
+        self.assertNotIn("_g", o)
 
     def test_slugs_are_unique(self):
         import teams

@@ -33,24 +33,50 @@ DISPLAY = {"Jwu": "Johnson & Wales", "Western New Eng": "Western New England", "
            "Concordia Moorhead": "Concordia (Minn.)", "Concordia Wisconsin": "Concordia (Wis.)", "Saint Mary's": "Saint Mary's (Minn.)"}
 
 
+def name_key(name):
+    """(first initial, LAST NAME) from any of the spellings box scores use: "C. Johnson",
+    ". Christmas Johnson", "Christmas Johnson", "JOHNSON, CHRISTMAS"."""
+    n = re.sub(r"\s+", " ", (name or "").upper().strip(" ."))
+    if "," in n:
+        last, first = (x.strip() for x in n.split(",", 1))
+    else:
+        parts = n.replace(".", ". ").split()
+        first, last = (parts[0] if len(parts) > 1 else ""), " ".join(parts[1:]) if len(parts) > 1 else n
+    return (first[:1], last.strip(" ."))
+
+
 def merge_players(rows):
-    """Box scores can spell one player two ways ("C. Johnson", ". Christmas Johnson"): merge by number,
-    keeping the spelling seen in the most games."""
-    by = {}
-    for s in rows:
-        k = s["num"] or s["name"]
-        cur = by.get(k)
-        if not cur:
-            by[k] = dict(s, _best=s["gp"])
-            continue
+    """One row per player. Box scores can spell a player two ways ("C. Johnson", ". Christmas Johnson")
+    or list the wrong number once: merge rows with the same number, then rows with the same
+    initial and last name that never appear in the same game (sisters or twins on one team do, so
+    they stay apart). Keeps the spelling and number seen in the most games."""
+    def add(cur, s):
         if s["gp"] > cur["_best"] or (s["gp"] == cur["_best"] and cur["name"].startswith(".")):
-            cur["name"], cur["_best"] = s["name"], s["gp"]
+            cur["name"], cur["num"], cur["_best"] = s["name"], s["num"] or cur["num"], s["gp"]
         for f in ("gp", "g", "a", "sog", "saves", "ga"):
             if f in s:
                 cur[f] = cur.get(f, 0) + s[f]
+        cur["_g"] = set(cur["_g"]) | set(s.get("_g") or [])
+
+    by = {}
+    for s in rows:
+        k = s["num"] or s["name"]
+        if k in by:
+            add(by[k], s)
+        else:
+            by[k] = dict(s, _best=s["gp"], _g=set(s.get("_g") or []))
+    merged = []
+    for s in sorted(by.values(), key=lambda x: -x["gp"]):
+        twin = next((m for m in merged if name_key(m["name"]) == name_key(s["name"]) and m["_g"] and s["_g"]
+                     and not (m["_g"] & s["_g"])), None)
+        if twin:
+            add(twin, s)
+        else:
+            merged.append(s)
     out = []
-    for s in by.values():
+    for s in merged:
         s.pop("_best", None)
+        s.pop("_g", None)
         if "saves" in s:
             s["sv"] = round(s["saves"] / (s["saves"] + s["ga"]), 3) if s["saves"] + s["ga"] else None
         out.append(s)

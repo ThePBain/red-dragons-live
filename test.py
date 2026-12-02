@@ -7,6 +7,7 @@
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
   goal alerts       test_tracker.py            ~/cortland-tracker, under the Mac's Python 3.9
   site scripts      node --check               the published app parses
+  site data         python3 check_site.py      the built data has the shape and sense the app expects
 """
 import os
 import subprocess
@@ -27,6 +28,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("clock sync", [PY, "test_clocksync.py"], HERE, False),
     ("standings", [PY, "test_standings.py"], HERE, True),
     ("NCAA projection", [PY, "-W", "ignore", "test_ncaa.py"], HERE, True),
+    ("site data", [PY, "check_site.py"], HERE, True),
     ("screens", [PY, "test_screens.py"], HERE, True),
     ("goal alerts", ["/usr/bin/python3", "test_tracker.py"], TRACKER, False),
 ]

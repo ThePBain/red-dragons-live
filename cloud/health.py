@@ -5,6 +5,7 @@ Sends a push alert to the same ntfy channel as the goal alerts, ONLY when someth
   - the site hasn't been rebuilt in 30 hours (the cloud job and the Mac have both stopped),
   - a build found less than it should (a school changed its page, a source stopped answering),
   - the game-alert job has been failing.
+If the alert channel itself can't be reached, the job fails instead (GitHub emails about failed runs).
 On a Cortland game day it also sends one morning message: ready for tonight, or what isn't.
 """
 import json
@@ -53,8 +54,23 @@ def alert_runs():
             if (now - datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))).total_seconds() < 86400]
 
 
+def channel_ok():
+    """Is the alert channel answering? Reads the topic's recent messages (sends nothing). If ntfy
+    can't be reached, this job fails instead, and GitHub emails the repo owner about a failed run."""
+    if not TOPIC or os.environ.get("DRY_RUN"):
+        return True
+    try:
+        urllib.request.urlopen(f"https://ntfy.sh/{TOPIC}/json?poll=1&since=1m", timeout=20).read()
+        return True
+    except Exception as e:
+        print(f"the alert channel (ntfy) isn't answering: {e}")
+        return False
+
+
 def main():
     problems = []
+    if not channel_ok():
+        sys.exit(1)
     v = load("version.json", {})
     built = v.get("built")
     if built:
