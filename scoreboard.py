@@ -87,6 +87,23 @@ def pre_rates(R, us, them, hf):
             "usShots": round(ratings.expect(sm, us, them, hf), 2), "themShots": round(ratings.expect(sm, them, us, 1 - hf), 2)}
 
 
+def tidy_time(utc, raw):
+    """One way of writing start times ("7:00 PM", Eastern) whatever each school's site uses
+    ("3:00 p.m.", "7 PM", "TBA")."""
+    import datetime as _dt
+    import re as _re
+    try:
+        from zoneinfo import ZoneInfo
+        t = _dt.datetime.fromisoformat(str(utc).replace("Z", "+00:00"))
+        if t.tzinfo:
+            t = t.astimezone(ZoneInfo("America/New_York"))
+            return t.strftime("%I:%M %p").lstrip("0")
+    except (ValueError, TypeError):
+        pass
+    raw = (raw or "").strip()
+    return _re.sub(r"\s*([ap])\.?\s*m\.?$", lambda m: " " + m.group(1).upper() + "M", raw, flags=_re.I)
+
+
 def build(day=None):
     day = day or datetime.now(ET).date()
     known = netcache.cached("scoreboard-folders.json", lambda: {}, max_age=10 ** 9)
@@ -107,7 +124,7 @@ def build(day=None):
             if not prev["folder"] and folder:
                 prev.update(folder=folder, link=link)
             continue
-        out.append({"id": g.get("id"), "start": info.get("datetime_utc"), "time": info.get("time"),
+        out.append({"id": g.get("id"), "start": info.get("datetime_utc"), "time": tidy_time(info.get("datetime_utc"), info.get("time")),
                     "home": home, "away": away, "home_team": ratings.canon(home), "away_team": ratings.canon(away), "site": site, "folder": folder, "link": link, "_key": key})
     with open(os.path.join(netcache.DIR, "scoreboard-folders.json"), "w") as f:
         json.dump(known, f)

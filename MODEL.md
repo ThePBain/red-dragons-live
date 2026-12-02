@@ -15,9 +15,9 @@ for "spreading the odds out" until the third said no).
 
 | Test | Command | Current result |
 |---|---|---|
-| Pregame odds, 2025-26 (942 games) | `python3 tools/evaluate.py 2025-26` | 0.747 (no ratings: 1.007; last season only: 0.816) |
-| Pregame odds, 2024-25 (905 games) | `python3 tools/evaluate.py 2024-25` | 0.785 |
-| Pregame ideas, every season | `python3 tools/try_ideas.py 2025-26 2026-27 2024-25` | see below |
+| Pregame odds, 2025-26 (942 games) | `python3 tools/evaluate.py 2025-26` | 0.743 (no ratings: 1.007; last season only: 0.804). Was 0.747 before the Dec 1 team-name fixes |
+| Pregame odds, 2024-25 (905 games) | `python3 tools/evaluate.py 2024-25` | 0.778 (no ratings: 1.013; last season only: 0.907) |
+| Pregame ideas, every season | `python3 tools/try_ideas.py 2024-25 2025-26 2026-27` | see below (each idea runs in a fresh process) |
 | Live odds, 2025-26 (23,697 moments) | `node tools/evaluate_live.js 2025-26` | 0.455 (score and clock only: 0.457) |
 | Live odds, 2024-25 (20,265 moments, never used for tuning) | `node tools/evaluate_live.js 2024-25` | 0.499 (score and clock only: 0.501) |
 | Live odds, 2026-27 so far (7,953 moments) | `node tools/evaluate_live.js 2026-27` | 0.469 (score and clock only: 0.473) |
@@ -88,6 +88,10 @@ show tenths.
 
 ## Tried and rejected
 
+(Dec 2026 note: the first runs of `tools/try_ideas.py` reused last season's ratings between ideas
+inside a worker process, which mixed ideas together. Fixed, and every row below from Dec 2026 is
+from the clean rerun on all three seasons.)
+
 | Idea | Result | When |
 |---|---|---|
 | Rating uncertainty in season simulations | didn't predict final standings better (5 dates last season) | Nov 2026 |
@@ -96,9 +100,9 @@ show tenths.
 | Refitting live tie / pace settings | the two seasons disagreed | Nov 2026 |
 | Late-game lead / trail scoring refit | the two seasons disagreed | Nov 2026 |
 | Home ice by rink | too few games per rink | Nov 2026 |
-| Recency weighting (older games count less; 45 / 90 / 180-day half-lives) | no better on either season; 45 days worse | Dec 2026 |
-| Blowout cap (a margin over 3 / 4 / 5 goals counts as that) | worse on both seasons: big wins carry real information | Dec 2026 |
-| Spreading the pregame odds out (rating differences x 1.08 to 1.4) | better on 2025-26 and 2026-27, worse on 2024-25 at every strength | Dec 2026 |
+| Recency weighting (older games count less; 45 / 90 / 180-day half-lives) | at most 0.001 better on any season; 45 days worse on 2024-25 | Dec 2026 |
+| Blowout cap (a margin over 3 / 4 / 5 goals counts as that) | the seasons disagree (cap 5: 2024-25 0.002 better, the other two worse); cap 3 worse everywhere | Dec 2026 |
+| Spreading the pregame odds out (rating differences x 1.08 to 1.4) | better on 2025-26 and 2026-27, worse on 2024-25 at every strength; pulling them in (x 0.92) is worse on all three, so x 1 stands | Dec 2026 |
 | Pulled-goalie rates as measured (puller 2.9x, other team 3.5x normal) | better on 2025-26, worse on 2026-27; kept 2.5x / 2x | Dec 2026 |
 
 ## Open

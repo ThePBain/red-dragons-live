@@ -28,13 +28,19 @@ else:
     IDEAS = [("current model", {})] + \
         [(f"recency {t} days", {"tau": t}) for t in (45, 90, 180)] + \
         [(f"blowout cap {c}", {"cap": c}) for c in (3, 4, 5)] + \
-        [(f"stretch {k}", {"k": k}) for k in (0.85, 0.92, 1.08)]
+        [(f"stretch {k}", {"k": k}) for k in (0.92, 1.08)]
 
 _fit = ratings.fit
 
 
 def run(job):
     season, label, idea = job
+    # last season's ratings (the starting point) are fitted the ordinary way for every idea, and not
+    # cached from an earlier job in this worker: ideas change this season's games only
+    ratings.fit = _fit
+    evaluate._prev.clear()
+    evaluate.prev_fit(season)
+
     def fit(games, key=("gh", "ga"), *a, **kw):
         if idea.get("tau") and any(g.get("date") for g in games):
             from datetime import date
@@ -70,7 +76,7 @@ def run(job):
 if __name__ == "__main__":
     seasons = [a for a in sys.argv[1:] if not a.startswith("-")] or ["2025-26", "2026-27"]
     jobs = [(s, label, idea) for s in seasons for label, idea in IDEAS]
-    with Pool(min(8, os.cpu_count() or 4)) as p:
+    with Pool(min(8, os.cpu_count() or 4), maxtasksperchild=1) as p:      # a fresh process per job
         res = p.map(run, jobs)
     base = {s: ll for s, label, ll, _, _ in res if label == "current model"}
     print(f"\n{'idea':22s} " + " ".join(f"{s:>20s}" for s in seasons))
