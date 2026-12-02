@@ -770,6 +770,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                 time.sleep(PREGAME_POLL)  # feed still shows an older game; the SID hasn't loaded today's yet
                 continue
             note_activity(engine, light, time.time())
+            header_rate(engine, light, time.time())
             if need_full(light, full) or time.time() - full_at > FULL_REFRESH:
                 full, full_at = fetch_feed(folder, sport, "full"), time.time()
                 archive_feed(game, full)
@@ -780,6 +781,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                 gst["done"] = True
                 save_json(state_path, state)
                 log(f"Final for {label}")
+                log(header_summary(engine))
                 archive_tail(game, folder, sport, team, label)
                 return True
             time.sleep(LIGHT_POLL if light["Game"].get("HasStarted") else PREGAME_POLL)
@@ -790,6 +792,31 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
     gst["done"] = True
     save_json(state_path, state)
     return False
+
+
+def header_rate(engine, light, now):
+    """Measure how often the feed's header clock changes during play (the app's live clock fills
+    the gaps by estimate; this says how big the gaps really are). Logged at the final."""
+    g = light.get("Game") or {}
+    if not g.get("HasStarted") or g.get("IsComplete"):
+        return
+    cur = [g.get("Period"), g.get("ClockSeconds")]
+    h = engine.setdefault("hdr", {"last": None, "t": now, "gaps": [], "polls": 0})
+    h["polls"] += 1
+    if cur != h["last"]:
+        if h["last"] is not None and cur[0] == h["last"][0]:
+            h["gaps"] = (h["gaps"] + [round(now - h["t"])])[-500:]
+        h["last"], h["t"] = cur, now
+
+
+def header_summary(engine):
+    h = engine.get("hdr") or {}
+    gaps = sorted(h.get("gaps") or [])
+    if not gaps:
+        return "header clock: no changes measured"
+    q = lambda f: gaps[min(len(gaps) - 1, int(f * len(gaps)))]
+    return (f"header clock: changed {len(gaps)} times over {h.get('polls')} polls; seconds between changes "
+            f"median {q(0.5)}, 90th percentile {q(0.9)}, longest {gaps[-1]}")
 
 
 def slug(text):
