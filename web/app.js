@@ -406,7 +406,7 @@ function drawOther(g, feed, names) {
       </div>
       <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`
       : `<p class="note">No odds for this game: one of the teams isn't in the ratings (not a Division III women's program we track).</p>`}
-    ${w && pre ? `<canvas class="chart" id="ogChart" role="img" aria-label="${esc(names.us)} win probability through the game"></canvas>` : ""}
+    ${w && pre ? `<canvas class="chart" id="ogChart" data-us="${esc(names.us)}" data-them="${esc(names.them)}" role="img" aria-label="${esc(names.us)} win probability through the game"></canvas>` : ""}
     ${w ? `<div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
@@ -629,7 +629,7 @@ function renderLive() {
     ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
     ${!final ? whyMoved(w, st, pw, opp) : ""}
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
-    <canvas class="chart" id="liveChart" role="img" aria-label="Cortland win probability through the game"></canvas>
+    <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
@@ -784,6 +784,52 @@ function drawChart(cv, series, events, endX) {
     g.beginPath(); g.arc(X(e.x), H - padB + 5, 4.5, 0, 7); g.fill(); g.stroke();
   }
   g.fillStyle = col("--cor"); g.beginPath(); g.arc(X(last[0]), Y(last[1]), 4, 0, 7); g.fill();
+  // remember this drawing so a finger or mouse can scrub back through the game
+  cv._chart = { args: [series, events, endX], lastX: last[0], toX: (px) => ((px - padL) / (W - padL - 6)) * T };
+  bindChart(cv);
+  const hx = chartHover[cv.id];
+  if (hx == null) return;
+  // the odds, score and clock at that moment
+  let ph = series[0][1];
+  for (const [x, q] of series) { if (x <= hx + 0.01) ph = q; else break; }
+  const goals = { us: 0, them: 0 };
+  for (const e of events) if (e.kind === "goal" && e.x <= hx) goals[e.team]++;
+  const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4;
+  const left = hx < 3600 ? 1200 - (hx - (per - 1) * 1200) : Math.max(0, (T - 3600) - (hx - 3600));
+  const us = cv.dataset.us || "Win odds", them = cv.dataset.them || "";
+  g.strokeStyle = col("--fg"); g.lineWidth = 1; g.setLineDash([3, 3]);
+  g.beginPath(); g.moveTo(X(hx), padT); g.lineTo(X(hx), H - padB); g.stroke(); g.setLineDash([]);
+  g.fillStyle = col("--cor"); g.strokeStyle = col("--panel"); g.lineWidth = 2;
+  g.beginPath(); g.arc(X(hx), Y(ph), 5, 0, 7); g.fill(); g.stroke();
+  const txt = `${PER(per)} ${mmss(left)} · ${us === "Cortland" ? "COR" : us} ${goals.us}–${goals.them}${them ? " " + them : ""} · ${us} ${Math.round(ph * 100)}%`;
+  g.font = "600 11.5px Barlow,system-ui,sans-serif"; g.textBaseline = "middle";
+  const tw = g.measureText(txt).width + 14, bx = Math.min(W - tw - 4, Math.max(padL, X(hx) - tw / 2)), by = padT + 6;
+  g.fillStyle = col("--panel"); g.strokeStyle = col("--line"); g.lineWidth = 1;
+  g.beginPath(); g.roundRect ? g.roundRect(bx, by, tw, 22, 6) : g.rect(bx, by, tw, 22); g.fill(); g.stroke();
+  g.fillStyle = col("--fg"); g.textAlign = "left"; g.fillText(txt, bx + 7, by + 11);
+}
+
+// Scrubbing: press (or hover with a mouse) and slide along the chart to see earlier odds. Up-and-
+// down drags still scroll the page. The chart is redrawn every second while a game is live, so
+// the position is kept per chart (by id) rather than on the canvas element.
+const chartHover = {};
+function bindChart(cv) {
+  if (cv._bound) return;
+  cv._bound = true;
+  cv.style.touchAction = "pan-y";
+  const redraw = () => { const c = cv._chart; if (c && cv.isConnected) drawChart(cv, ...c.args); else { const n = document.getElementById(cv.id); if (n && n._chart) drawChart(n, ...n._chart.args); } };
+  const at = (ev) => {
+    const c = cv._chart; if (!c) return null;
+    const x = c.toX(ev.clientX - cv.getBoundingClientRect().left);
+    return Math.max(0, Math.min(c.lastX, x));
+  };
+  const move = (ev) => { const x = at(ev); if (x == null) return; chartHover[cv.id] = x; redraw(); };
+  cv.addEventListener("pointerdown", move);
+  cv.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse" || ev.buttons) move(ev); });
+  const clear = () => { chartHover[cv.id] = null; redraw(); };
+  cv.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") clear(); });
+  cv.addEventListener("pointerup", (ev) => { if (ev.pointerType !== "mouse") setTimeout(clear, 2500); });
+  cv.addEventListener("pointercancel", clear);
 }
 
 // ---------- player ----------
@@ -1190,7 +1236,7 @@ async function renderGamePage(date) {
     <div class="between"><h2>${esc(dateTxt(g.date))} · ${g.venue === "home" ? "Home" : "Away"}</h2><span class="pill">${esc(g.final.source)}</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
     <p class="meta">Opening odds: <b>Cortland ${pct1(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
-    <canvas class="chart" id="gameChart" role="img" aria-label="Cortland win probability through the game"></canvas>
+    <canvas class="chart" id="gameChart" data-us="Cortland" data-them="${esc(g.opponent)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${st.attempts.us}–${st.attempts.them}</b><small>shot attempts</small></div>
