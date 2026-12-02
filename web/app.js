@@ -793,6 +793,7 @@ function renderPregame(el, g, isToday) {
       <div class="stat"><b>${Math.round(g.pre.usShots)}–${Math.round(g.pre.themShots)}</b><small>expected shots</small></div>
       <div class="stat"><b>${rr ? esc(rr.record) : "–"}</b><small>${esc(opp)} record</small></div>
     </div>
+    ${g.range && g.range[1] - g.range[0] >= 0.08 ? `<p class="meta">The ratings are still settling, so this is an estimate: Cortland's chance is likely between ${Math.round(g.range[0] * 100)}% and ${Math.round(g.range[1] * 100)}%.</p>` : ""}
     <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>
     ${scoutingBlock(g)}`;
 }

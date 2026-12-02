@@ -76,6 +76,26 @@ def game_line(feed, side, num):
     return None, None
 
 
+def odds_range(R, team, home, draws=400):
+    """How sure the pregame odds are: the matchup re-run with each team's rating drawn from its
+    uncertainty (ratings.json sd); the 10th-90th percentile of Cortland's win chance."""
+    import math
+    import random
+    rnd = random.Random(hash((team, home)) & 0xffff)
+    pr = pre_rates(R, team, home)
+    sd_u = (R["teams"].get(focus.TEAM) or {}).get("sd") or [0.15, 0.15]
+    sd_t = (R["teams"].get(team) or {}).get("sd") or [0.2, 0.2]
+    wins = []
+    for _ in range(draws):
+        a_u, d_u, a_t, d_t = (rnd.gauss(0, s) for s in (sd_u[0], sd_u[1], sd_t[0], sd_t[1]))
+        lu, lt = pr["us"] * math.exp(a_u - d_t), pr["them"] * math.exp(a_t - d_u)
+        w, t, _ = ratings.outcome_probs(lu, lt)
+        p_goal = 1 - math.exp(-(lu + lt) * 5 / 60)
+        wins.append(w + t * p_goal * lu / (lu + lt))
+    wins.sort()
+    return [round(wins[int(0.1 * draws)], 3), round(wins[int(0.9 * draws) - 1], 3)]
+
+
 def pre_rates(R, team, home):
     """Expected goals and shots per 60 for Cortland and the opponent."""
     m = R["model"]
@@ -338,6 +358,8 @@ def build(out_dir):
             continue
         rec = dict(g)
         rec["pre"] = pre_rates(R, g["team"], g["venue"]) if g["team"] in R["teams"] or True else None
+        if g["team"] in R["teams"] and not g.get("final"):
+            rec["range"] = odds_range(R, g["team"], g["venue"])
         rec["oppRating"] = R["teams"].get(g["team"])
         if not g["playoff"] or g["team"] in R["teams"]:
             if g["start"] > now_iso and g["date"] >= datetime.now().date().isoformat():
