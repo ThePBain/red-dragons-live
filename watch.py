@@ -42,7 +42,6 @@ def main():
         import update
         if not update.lock_is_stale(lock):
             return                               # a full update is running; it publishes too
-        os.remove(lock)                          # left by a run that died: don't wait hours for it
     sig, newest = signature()
     state = {}
     try:
@@ -51,16 +50,12 @@ def main():
         pass
     if state.get("sig") == sig:
         return
-    if state.get("failed") == sig and time.time() < state.get("retry_at", 0):
-        return                                   # this change didn't publish a few minutes ago: wait before retrying
     if time.time() - newest < SETTLE:
         return                                   # still being edited; next minute
     r = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "--quick"], cwd=HERE)
     if r.returncode == 0:
         # the signature from BEFORE the build: anything saved during it still counts as new
         json.dump({"sig": sig, "at": time.time()}, open(STATE, "w"))
-    elif r.returncode != 75:                     # (75: another update has the lock; just try next minute)
-        json.dump({**state, "failed": sig, "retry_at": time.time() + 300}, open(STATE, "w"))
 
 
 if __name__ == "__main__":

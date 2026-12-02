@@ -608,24 +608,19 @@ def fit_all(games, sd, scale, w, prior=None):
 def score_only_games(games):
     """Games NCAA.com's scoreboard has but no box score does (between schools whose sites block
     automated reads): their goals count in the goal ratings; the shot ratings skip them."""
-    path = os.path.join(HERE, "data", "ncaa-days.json")
-    try:
-        days = json.load(open(path))
-    except (OSError, ValueError):
-        return []
+    import ncaa
     from datetime import timedelta
     have = {(g["date"], frozenset((g["home"], g["away"]))) for g in games}
     out = []
     start, end = f"{SEASON[:4]}-08-01", f"{int(SEASON[:4]) + 1}-08-01"   # the file keeps every day it ever read
-    for day in days.values():
-        for g in day:
-            if not start <= g["date"] < end:
-                continue
-            d = date.fromisoformat(g["date"])
-            if any(((d + timedelta(k)).isoformat(), frozenset((g["home"], g["away"]))) in have for k in (-1, 0, 1)):
-                continue
-            out.append({"date": g["date"], "home": g["home"], "away": g["away"], "gh": g["gh"], "ga": g["ga"],
-                        "sh": None, "sa": None, "ot": g["ot"], "so": g["so"], "neutral": False})
+    for g in ncaa.saved_games():
+        if not start <= g["date"] < end:
+            continue
+        d = date.fromisoformat(g["date"])
+        if any(((d + timedelta(k)).isoformat(), frozenset((g["home"], g["away"]))) in have for k in (-1, 0, 1)):
+            continue
+        out.append({"date": g["date"], "home": g["home"], "away": g["away"], "gh": g["gh"], "ga": g["ga"],
+                    "sh": None, "sa": None, "ot": g["ot"], "so": g["so"], "neutral": False})
     return out
 
 

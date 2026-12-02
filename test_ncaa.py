@@ -188,15 +188,35 @@ class SeasonBoundaries(unittest.TestCase):
     def test_last_seasons_ncaa_com_games_stay_out(self):
         import ratings
         y = int(ratings.SEASON[:4])
-        old = {"date": f"{y}-03-01", "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False}
-        new = dict(old, date=f"{y}-11-01")
-        json.dump({old["date"]: [old], new["date"]: [new]}, open(os.path.join(self.tmp, "data", "ncaa-days.json"), "w"))
-        saved, ratings.HERE = ratings.HERE, self.tmp
+        day = {"v": 2, "games": [{"h": "Cortland", "a": "Oswego", "hs": 2, "as": 1, "fm": "FINAL"}]}
+        json.dump({f"{y}-03-01": day, f"{y}-11-01": day}, open(os.path.join(self.tmp, "data", "ncaa-days.json"), "w"))
+        saved, ncaa.HERE = ncaa.HERE, self.tmp
         try:
             got = ratings.score_only_games([])
         finally:
-            ratings.HERE = saved
-        self.assertEqual([g["date"] for g in got], [new["date"]])
+            ncaa.HERE = saved
+        self.assertEqual([g["date"] for g in got], [f"{y}-11-01"])
+
+    def test_saved_days_follow_todays_name_rules(self):
+        # Dec 2026: days saved before a name fix kept "New England Col." as UNE, so six New England
+        # College games counted twice. Days now keep NCAA.com's own names; old ones are re-read.
+        from unittest import mock
+        store = os.path.join(self.tmp, "data", "ncaa-days.json")
+        stale = {"date": "2026-10-30", "home": "New England", "away": "Salem St", "gh": 1, "ga": 2, "ot": False,
+                 "so": False, "neutral": False, "post": False, "conf": None, "src": "ncaa"}
+        json.dump({"2026-10-30": [stale]}, open(store, "w"))
+        page = ('<script>{"__typename":"Contest","gameState":"F","finalMessage":"FINAL","teams":['
+                '{"isHome":true,"nameShort":"New England Col.","score":"1"},{"isHome":false,"nameShort":"Salem St.","score":"2"}]}</script>')
+        saved, ncaa.HERE = ncaa.HERE, self.tmp
+        try:
+            with mock.patch.object(ncaa.netcache, "cached", lambda *a, **k: page):
+                got = ncaa.ncaa_results("2026-10-30", "2026-10-30")
+            again = ncaa.saved_games()
+        finally:
+            ncaa.HERE = saved
+        self.assertEqual([(g["home"], g["away"], g["gh"], g["ga"]) for g in got], [("New England College", "Salem St", 1, 2)])
+        self.assertEqual(again, got)
+        self.assertEqual(json.load(open(store))["2026-10-30"]["games"][0]["h"], "New England Col.")
 
     def test_unreadable_or_empty_ncaa_com_day_keeps_saved_games(self):
         from datetime import date, timedelta

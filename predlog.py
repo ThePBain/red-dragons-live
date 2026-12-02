@@ -35,10 +35,28 @@ def update(played, remaining, R, today=None, days=2):
             k = f'{g["date"]}|{g["home"]}|{g["away"]}'
             if k not in log and g["home"] in R["teams"] and g["away"] in R["teams"]:
                 log[k] = {"at": now, "p": list(teams.odds(S, g["home"], g["away"], g.get("neutral")))}
+    res = lambda g: 1 if g.get("so") or g["gh"] == g["ga"] else 0 if g["gh"] > g["ga"] else 2
+    later = []
     for g in played:
-        k = f'{g["date"]}|{g["home"]}|{g["away"]}'
-        if k in log and "result" not in log[k]:
-            log[k]["result"] = 1 if g.get("so") or g["gh"] == g["ga"] else 0 if g["gh"] > g["ga"] else 2
+        # the played copy can list home and away the other way round (neutral sites)
+        k, flip = f'{g["date"]}|{g["home"]}|{g["away"]}', f'{g["date"]}|{g["away"]}|{g["home"]}'
+        if k in log:
+            log[k].setdefault("result", res(g))
+        elif flip in log:
+            log[flip].setdefault("result", 2 - res(g))
+        else:
+            later.append(g)
+    # ...or a day off from the copy that was logged (two schools' pages disagreeing on the date): only
+    # when the two teams play nothing else on the logged date, so a weekend series never swaps results
+    on_day = {(g["date"], frozenset((g["home"], g["away"]))) for g in played + list(remaining)}
+    for g in later:
+        pair, d = frozenset((g["home"], g["away"])), date.fromisoformat(g["date"])
+        for k, v in log.items():
+            day, h, a = k.split("|")
+            if ("result" not in v and frozenset((h, a)) == pair and (day, pair) not in on_day
+                    and abs((date.fromisoformat(day) - d).days) == 1):
+                v["result"] = res(g) if h == g["home"] else 2 - res(g)
+                break
     with open(LOG, "w") as f:
         json.dump(log, f, indent=0, sort_keys=True)
     return summary(log)

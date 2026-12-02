@@ -19,7 +19,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -233,13 +232,22 @@ def settle_data(git, repo, bad, label):
             for k, v in mine.items():
                 if k not in merged or v.get("at", "") > merged[k].get("at", ""):
                     merged[k] = v
+        elif f == "data/predlog.json":         # logged odds: every game either side logged, the first odds
+            merged = {}                        # published kept, the result from whichever side has it
+            for k in set(cloud) | set(mine):
+                both = [x for x in (cloud.get(k), mine.get(k)) if x]
+                first = dict(min(both, key=lambda x: x.get("at", "")))
+                res = next((x["result"] for x in both if "result" in x), None)
+                if res is not None:
+                    first["result"] = res
+                merged[k] = first
         elif f == "data/boxscores.json":       # crawl cache: every game either side has
             merged = {"games": {**cloud.get("games", {}), **mine.get("games", {})},
                       "skip": sorted(set(cloud.get("skip", [])) | set(mine.get("skip", [])))}
         else:                                  # anything else generated: the cloud's copy (rebuilt later)
             merged = cloud
         with open(os.path.join(repo, f), "w") as fh:
-            json.dump(merged, fh, indent=1, sort_keys=f == "data/predictions.json")
+            json.dump(merged, fh, indent=1, sort_keys=f in ("data/predictions.json", "data/predlog.json"))
     log(f"settled data conflicts with the cloud's update ({label}): {', '.join(bad)}")
 
 
@@ -491,40 +499,40 @@ LOCK = os.path.join(HERE, ".update.lock")
 
 
 def lock_is_stale(lock=LOCK):
-    """A lock is stale when the run that made it is gone (crash, reboot). Runs can take hours,
-    so age alone doesn't decide; it's only the fallback when the file has no process id."""
+    """True when no update is running: the lock is an OS file lock that the system lets go of when the
+    run that took it ends, crash and reboot included. (It used to be a process id in the file, and a
+    new process could get the same id after a reboot and look like a run still going.)"""
+    import fcntl
     try:
-        pid = int(open(lock).read().strip())
-    except (OSError, ValueError):
-        return os.path.exists(lock) and time.time() - os.path.getmtime(lock) >= 6 * 3600
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
+        fd = os.open(lock, os.O_RDONLY)
+    except OSError:
         return True
-    except PermissionError:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
         return False
-    return False
+    else:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return True
+    finally:
+        os.close(fd)
 
 
 def main():
-    lock = LOCK
-    if os.path.exists(lock) and lock_is_stale(lock):
-        os.remove(lock)                                    # left behind by a crashed run
+    import fcntl
+    fd = os.open(LOCK, os.O_CREAT | os.O_RDWR)
     try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)   # atomic: only one run can create it
-    except FileExistsError:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)     # only one run at a time; let go when this one ends
+    except OSError:
+        os.close(fd)
         log("another update is running; skipping")
         sys.exit(75)                                       # not done: the watcher tries again next minute
-    os.write(fd, str(os.getpid()).encode())
-    os.close(fd)
+    os.ftruncate(fd, 0)
+    os.write(fd, str(os.getpid()).encode())                # (for people: which process has it)
     try:
         ok = _main()
     finally:
-        try:
-            if open(lock).read().strip() == str(os.getpid()):
-                os.remove(lock)
-        except OSError:
-            pass
+        os.close(fd)                                       # lets go of the lock
     sys.exit(0 if ok else 1)
 
 
@@ -582,6 +590,4 @@ def _main():
 
 
 if __name__ == "__main__":
-    # a Mac run that didn't publish exits 1 so the watcher tries again (in 5 minutes); the cloud job
-    # carries on to save its data either way
-    sys.exit(1 if main() is False and "--cloud" not in sys.argv else 0)
+    main()

@@ -414,9 +414,55 @@ def _contests(page):
         i = j + 1
 
 
+def _day_records(page):
+    """Every finished game on one NCAA.com scoreboard page, with the names as NCAA.com writes them."""
+    out = []
+    for c in _contests(page):
+        if c.get("gameState") != "F" or len(c.get("teams") or []) != 2:
+            continue
+        h = next((t for t in c["teams"] if t.get("isHome")), c["teams"][0])
+        a = next(t for t in c["teams"] if t is not h)
+        out.append({"h": h["nameShort"], "a": a["nameShort"], "hs": int(h.get("score") or 0),
+                    "as": int(a.get("score") or 0), "fm": (c.get("finalMessage") or "").upper()})
+    return out
+
+
+def _games_from(day, saved, unknown=None):
+    """A saved NCAA.com day as our games (eligible D3 teams only). Names are matched to our teams
+    here, when read, so a fix to the name rules also fixes days saved before it. (Days saved before
+    Dec 2, 2026 are plain lists of games with the names already matched; they get re-read.)"""
+    if isinstance(saved, list):
+        return [dict(g) for g in saved]
+    games = []
+    for r in saved["games"]:
+        th, ta = ratings.canon(r["h"]), ratings.canon(r["a"])
+        if th not in CONF or ta not in CONF:
+            if unknown is not None:
+                unknown.update(x for x, t in ((r["h"], th), (r["a"], ta)) if t not in CONF)
+            continue
+        so = "SO" in r["fm"]
+        gh, ga = r["hs"], r["as"]
+        so_winner = ("home" if gh > ga else "away") if so and gh != ga else None
+        if so:      # a shootout "goal" isn't a goal: the game stands as a tie
+            gh = ga = min(gh, ga)
+        games.append({"date": day, "home": th, "away": ta, "gh": gh, "ga": ga, "ot": "OT" in r["fm"] or so, "so": so,
+                      "neutral": False, "post": False, "conf": None, "src": "ncaa",
+                      **({"so_winner": so_winner} if so_winner else {})})
+    return games
+
+
+def saved_games():
+    """Every game in the saved NCAA.com days (data/ncaa-days.json), names matched now."""
+    try:
+        store = json.load(open(os.path.join(HERE, "data", "ncaa-days.json")))
+    except (OSError, ValueError):
+        return []
+    return [g for key, saved in sorted(store.items()) for g in _games_from(key, saved)]
+
+
 def ncaa_results(first, last, verbose=False):
     """Finished D3 women's games from NCAA.com's daily scoreboards, first..last (YYYY-MM-DD).
-    Finished days are cached for good; the last few days are re-read."""
+    Finished days are saved for good (with NCAA.com's own names); the last few days are re-read."""
     from datetime import date as _d, timedelta
     out, day, end = [], _d.fromisoformat(first), _d.fromisoformat(last)
     unknown = set()
@@ -428,11 +474,11 @@ def ncaa_results(first, last, verbose=False):
         store = {}
     while day <= end:
         key = day.isoformat()
-        if key in store and (_d.today() - day).days >= 4:
-            out += store[key]
+        saved = store.get(key)
+        if isinstance(saved, dict) and (_d.today() - day).days >= 4:
+            out += _games_from(key, saved, unknown)
             day += timedelta(days=1)
             continue
-        day_games = []
         url = f"https://www.ncaa.com/scoreboard/icehockey-women/d3/{day:%Y/%m/%d}/all-conf"
         recent = (_d.today() - day).days < 4
         try:
@@ -442,31 +488,15 @@ def ncaa_results(first, last, verbose=False):
             if verbose:
                 print(f"  {day}: {e}", file=sys.stderr)
             page = ""
-        for c in _contests(page):
-            if c.get("gameState") != "F" or len(c.get("teams") or []) != 2:
-                continue
-            h = next((t for t in c["teams"] if t.get("isHome")), c["teams"][0])
-            a = next(t for t in c["teams"] if t is not h)
-            th, ta = ratings.canon(h["nameShort"]), ratings.canon(a["nameShort"])
-            if th not in CONF or ta not in CONF:
-                unknown.update(x for x, t in ((h["nameShort"], th), (a["nameShort"], ta)) if t not in CONF)
-                continue
-            fm = (c.get("finalMessage") or "").upper()
-            so = "SO" in fm
-            gh, ga = int(h.get("score") or 0), int(a.get("score") or 0)
-            so_winner = ("home" if gh > ga else "away") if so and gh != ga else None
-            if so:      # a shootout "goal" isn't a goal: the game stands as a tie
-                gh = ga = min(gh, ga)
-            day_games.append({"date": day.isoformat(), "home": th, "away": ta, "gh": gh, "ga": ga,
-                              "ot": "OT" in fm or so, "so": so, "neutral": False, "post": False, "conf": None, "src": "ncaa",
-                              **({"so_winner": so_winner} if so_winner else {})})
-        if page and (day_games or not store.get(key)):
-            store[key] = day_games
-        elif store.get(key):
+        records = _day_records(page) if page else []
+        had = saved and (saved["games"] if isinstance(saved, dict) else saved)
+        if page and (records or not had):
+            store[key] = {"v": 2, "games": records}
+            out += _games_from(key, store[key], unknown)
+        elif had:
             # the page couldn't be read, or came back with no games where some were saved (a block or
             # maintenance page): keep the saved games rather than dropping or wiping them
-            day_games = store[key]
-        out += day_games
+            out += _games_from(key, saved, unknown)
         day += timedelta(days=1)
     with open(store_path, "w") as f:
         json.dump(store, f, separators=(",", ":"), sort_keys=True)

@@ -52,6 +52,66 @@ class PredictionLog(unittest.TestCase):
         self.assertEqual(s["games"], 1)
         self.assertAlmostEqual(s["log_loss"], -math.log(first["p"][1]), places=3)
 
+    def test_results_attach_when_the_played_copy_differs(self):
+        A, B, C, D = sorted(self.R["teams"])[:4]
+        logged = {f"2027-01-08|{A}|{B}": {"at": "x", "p": [0.5, 0.2, 0.3]},     # logged with A at home
+                  f"2027-01-09|{C}|{D}": {"at": "x", "p": [0.5, 0.2, 0.3]},     # logged for Saturday
+                  f"2027-01-10|{A}|{C}": {"at": "x", "p": [0.6, 0.1, 0.3]}}     # Sunday's game of a series
+        json.dump(logged, open(self.predlog.LOG, "w"))
+        played = [{"date": "2027-01-08", "home": B, "away": A, "gh": 3, "ga": 1},   # neutral site, listed the other way
+                  {"date": "2027-01-08", "home": C, "away": D, "gh": 1, "ga": 2},   # the other page said Friday
+                  {"date": "2027-01-09", "home": A, "away": C, "gh": 2, "ga": 0}]   # Saturday's series game: not Sunday's
+        remaining = [{"date": "2027-01-10", "home": A, "away": C}]
+        self.predlog.update(played, remaining, self.R, today="2027-01-20")
+        log = json.load(open(self.predlog.LOG))
+        self.assertEqual(log[f"2027-01-08|{A}|{B}"]["result"], 2)               # B (the logged away team) won
+        self.assertEqual(log[f"2027-01-09|{C}|{D}"]["result"], 2)
+        self.assertNotIn("result", log[f"2027-01-10|{A}|{C}"])
+
+
+class DataMerge(unittest.TestCase):
+    def test_prediction_logs_merge_game_by_game(self):
+        from unittest import mock
+        import update
+        cloud = {"g1": {"at": "2026-12-02T06:40", "p": [0.5, 0.2, 0.3], "result": 0}, "g2": {"at": "2026-12-02T06:40", "p": [0.4, 0.2, 0.4]}}
+        mine = {"g2": {"at": "2026-12-01T23:45", "p": [0.6, 0.1, 0.3]}, "g3": {"at": "2026-12-02T06:41", "p": [0.3, 0.2, 0.5]}}
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, "data"))
+            git = lambda repo, *a: subprocess.CompletedProcess(a, 0, json.dumps(cloud if a[1].startswith(":2:") else mine), "")
+            with mock.patch.object(update, "log", lambda *a: None):
+                update.settle_data(git, tmp, ["data/predlog.json"], "test")
+            out = json.load(open(os.path.join(tmp, "data", "predlog.json")))
+        finally:
+            shutil.rmtree(tmp)
+        self.assertEqual(sorted(out), ["g1", "g2", "g3"])                      # every game either side logged
+        self.assertEqual(out["g1"]["result"], 0)
+        self.assertEqual(out["g2"]["p"], [0.6, 0.1, 0.3])                       # the first odds published
+
+
+class UpdateLock(unittest.TestCase):
+    def test_lock_lets_go_when_the_run_ends(self):
+        import update
+        tmp = tempfile.mkdtemp()
+        lock = os.path.join(tmp, ".update.lock")
+        try:
+            self.assertTrue(update.lock_is_stale(lock))                         # no lock file
+            with open(lock, "w") as f:
+                f.write(str(os.getpid()))                                       # names a live process, but nobody holds it
+            self.assertTrue(update.lock_is_stale(lock))
+            code = "import fcntl, os, sys, time; fd = os.open(sys.argv[1], os.O_RDWR); fcntl.flock(fd, fcntl.LOCK_EX); print('held', flush=True); time.sleep(60)"
+            run = subprocess.Popen([sys.executable, "-c", code, lock], stdout=subprocess.PIPE, text=True)
+            try:
+                run.stdout.readline()
+                self.assertFalse(update.lock_is_stale(lock))                    # a run has it
+            finally:
+                run.kill()
+                run.wait()
+                run.stdout.close()
+            self.assertTrue(update.lock_is_stale(lock))                         # the system let go when it died
+        finally:
+            shutil.rmtree(tmp)
+
 
 @unittest.skipUnless(os.path.exists(os.path.join(SITE, "data", "season.json")), "no built site")
 class SiteCheck(unittest.TestCase):
