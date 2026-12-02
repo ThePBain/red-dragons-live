@@ -10,11 +10,13 @@ Every change is tested **out of sample**: each game is predicted only from games
 with the settings frozen, and scored against the real result (log loss; lower is better). A setting
 is chosen on one season and must also help on the other seasons, by more than noise (about 0.002 in
 log loss), or it isn't kept. Small samples (this season, a few hundred games) count, but a gain only
-there isn't enough.
+there isn't enough. Three seasons can be tested: 2024-25, 2025-26 and this one (two looked good
+for "spreading the odds out" until the third said no).
 
 | Test | Command | Current result |
 |---|---|---|
 | Pregame odds, 2025-26 (942 games) | `python3 tools/evaluate.py 2025-26` | 0.747 (no ratings: 1.007; last season only: 0.816) |
+| Pregame odds, 2024-25 (905 games) | `python3 tools/evaluate.py 2024-25` | 0.785 |
 | Pregame ideas, every season | `python3 tools/try_ideas.py 2025-26 2026-27 2024-25` | see below |
 | Live odds, 2025-26 (23,697 moments) | `node tools/evaluate_live.js 2025-26` | 0.455 (score and clock only: 0.457) |
 | Real track record (odds logged before games) | `python3 predlog.py` | started Dec 1, 2026 |
@@ -64,11 +66,10 @@ show tenths.
 | Home ice by rink | too few games per rink | Nov 2026 |
 | Recency weighting (older games count less; 45 / 90 / 180-day half-lives) | no better on either season; 45 days worse | Dec 2026 |
 | Blowout cap (a margin over 3 / 4 / 5 goals counts as that) | worse on both seasons: big wins carry real information | Dec 2026 |
+| Spreading the pregame odds out (rating differences x 1.08 to 1.4) | better on 2025-26 and 2026-27, worse on 2024-25 at every strength | Dec 2026 |
 | Pulled-goalie rates as measured (puller 2.9x, other team 3.5x normal) | better on 2025-26, worse on 2026-27; kept 2.5x / 2x | Dec 2026 |
 
 ## Open
 
-- **Spreading the pregame odds out** (rating differences x 1.08): better on both seasons (0.0015
-  and 0.0034), but under the bar on 2025-26. Waiting on a third season (2024-25) to decide.
 - **Ice-time estimate** ("~5 min" error): needs two fully tagged games to check.
 - **NPI**: compare with the official table in February (`tools/npi_check.py`).

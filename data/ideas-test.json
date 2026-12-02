@@ -1,5 +1,47 @@
 [
  {
+  "season": "2024-25",
+  "idea": "current model",
+  "log_loss": 0.7849,
+  "brier": 0.4505,
+  "games": 905
+ },
+ {
+  "season": "2024-25",
+  "idea": "stretch 1.08",
+  "log_loss": 0.7878,
+  "brier": 0.4516,
+  "games": 905
+ },
+ {
+  "season": "2024-25",
+  "idea": "stretch 1.15",
+  "log_loss": 0.793,
+  "brier": 0.4536,
+  "games": 905
+ },
+ {
+  "season": "2024-25",
+  "idea": "stretch 1.22",
+  "log_loss": 0.8007,
+  "brier": 0.4563,
+  "games": 905
+ },
+ {
+  "season": "2024-25",
+  "idea": "stretch 1.3",
+  "log_loss": 0.813,
+  "brier": 0.46,
+  "games": 905
+ },
+ {
+  "season": "2024-25",
+  "idea": "stretch 1.4",
+  "log_loss": 0.8342,
+  "brier": 0.4653,
+  "games": 905
+ },
+ {
   "season": "2025-26",
   "idea": "current model",
   "log_loss": 0.7474,
