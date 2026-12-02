@@ -97,7 +97,9 @@
     }
     if (o.drawK !== 1) t *= o.drawK;
     const n = w + t + l; w /= n; t /= n; l /= n;
-    const ot = overtime(cu, ct, otLen, 0, st.playoff, o);
+    // a power play still running when regulation ends carries into overtime
+    const carry = st.pp && st.pp.left > regLeft ? { ...st.pp, left: st.pp.left - regLeft, f: (pre.ppf && pre.ppf[st.pp.team]) || 1 } : null;
+    const ot = overtime(cu, ct, otLen, 0, st.playoff, o, carry);
     return [w + t * ot[0], t * ot[1], l + t * ot[2]];
   }
 
@@ -146,9 +148,11 @@
   // nothing about direction).
   // margin: how much closer to the last play one reading must be than the other (mid-period, both
   // readings can sit near it and a guess would lock in the wrong way for the whole game)
-  function headerDir(feed, margin = 0) {
+  // overtime length: 5 minutes in the regular season, 20 in the playoffs (when playoff is known)
+  const perLen = (period, c, playoff) => (period <= 3 || playoff || (playoff == null && c > 300) ? REG : 300);
+  function headerDir(feed, margin = 0, playoff = null) {
     const G = feed.Game || {}, c = +G.ClockSeconds || 0;
-    const plen = (G.Period || 1) <= 3 || c > 300 ? REG : 300;
+    const plen = perLen(G.Period || 1, c, playoff);
     const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === G.Period && (p.ClockSeconds ?? -1) >= 0);
     if (!last) return null;
     const L = last.ClockSeconds;
@@ -157,10 +161,10 @@
     return up < down ? "up" : "down";
   }
   // seconds played in the current period by the header clock (dir from headerDir, or guessed)
-  function headerElapsed(feed, dir) {
+  function headerElapsed(feed, dir, playoff = null) {
     const G = feed.Game || {}, c = +G.ClockSeconds || 0;
-    const plen = (G.Period || 1) <= 3 || c > 300 ? REG : 300;
-    dir = dir || headerDir(feed) || "up";
+    const plen = perLen(G.Period || 1, c, playoff);
+    dir = dir || headerDir(feed, 0, playoff) || "up";
     return dir === "down" ? plen - c : c;
   }
 
@@ -171,18 +175,36 @@
   function headerClock(feed, st, playoff, maxAhead = 300) {
     const g = feed.Game || {};
     if (st.final || !(g.Period >= st.period) || g.ClockSeconds == null) return st;
-    const dir = headerDir(feed, 60);
+    const dir = headerDir(feed, 60, !!playoff);
     if (!dir) return st;
     const plen = g.Period <= 3 ? REG : (playoff ? REG : 300);
-    const played = Math.min(plen, headerElapsed(feed, dir));
+    const played = Math.min(plen, headerElapsed(feed, dir, !!playoff));
     const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === g.Period && (p.ClockSeconds ?? -1) >= 0);
     if (!last || played - last.ClockSeconds > maxAhead) return st;
     const base = g.Period <= 3 ? (g.Period - 1) * REG : 3600 + (g.Period - 4) * plen;
     if (base + played < st.elapsed) return st;          // only ever move time forward
     const dt = base + played - st.elapsed;
-    const out = { ...st, period: g.Period, left: Math.max(0, plen - played), elapsed: base + played };
-    if (out.pp) { out.pp = { ...out.pp, left: out.pp.left - dt }; if (out.pp.left <= 0) out.pp = null; }
-    return out;
+    return tick({ ...st, period: g.Period, left: Math.max(0, plen - played), elapsed: base + played }, dt);
+  }
+
+  // The power play in effect from the penalties being served: more penalties on one side = a power
+  // play for the other; two more = a 5-on-3. Ends when the first of them does.
+  function ppFrom(stack) {
+    const u = stack.filter((p) => p.team === "us").length, t = stack.filter((p) => p.team === "them").length;
+    if (u === t) return null;
+    const tm = u > t ? "us" : "them", list = stack.filter((p) => p.team === tm);
+    return { team: tm, left: Math.min(...list.map((p) => p.left)), two: Math.abs(u - t) >= 2 };
+  }
+  // Move a state's clock-dependent parts forward dt seconds between plays: every penalty runs down
+  // on its own (a 5-on-3 becomes a 5-on-4 when the first one ends, not nothing).
+  function tick(st, dt) {
+    if (!(dt > 0)) return st;
+    if (st.ppStack && st.ppStack.length) {
+      const ppStack = st.ppStack.map((p) => ({ ...p, left: p.left - dt })).filter((p) => p.left > 0);
+      return { ...st, ppStack, pp: ppFrom(ppStack) };
+    }
+    if (st.pp) { const left = st.pp.left - dt; return { ...st, pp: left > 0 ? { ...st.pp, left } : null }; }
+    return st;
   }
 
   // Walk the play-by-play to a state at elapsed game second `upTo` (Infinity = latest).
@@ -212,14 +234,8 @@
       st.ppStack = st.ppStack.map((p) => ({ ...p, left: p.left - dt })).filter((p) => p.left > 0);
       setPP();
     };
-    const setPP = () => {
-      const u = st.ppStack.filter((p) => p.team === "us").length, t = st.ppStack.filter((p) => p.team === "them").length;
-      if (u === t) st.pp = null;
-      else {
-        const tm = u > t ? "us" : "them", list = st.ppStack.filter((p) => p.team === tm);
-        st.pp = { team: tm, left: Math.min(...list.map((p) => p.left)), two: Math.abs(u - t) >= 2 };
-      }
-    };
+    const setPP = () => { st.pp = ppFrom(st.ppStack); };
+    let lastPen = null;   // the penalty just called {x, len, dbl, major}: sets the power play's length
     const mark = (x) => { if (pre) series.push([x, prob(pre, st)[0]]); };
     if (pre) series.push([0, prob(pre, st)[0]]);
     const whoA = (ab) => (ab === A.us ? "us" : ab === A.them ? "them" : null);
@@ -242,8 +258,16 @@
         // a power-play goal ends the minor it was scored on (feeds then log "End of power play"
         // for it too: remember the goal so that line doesn't end a second penalty on a 5-on-3)
         const pp = st.ppStack.findIndex((q) => q.team === t && q.minor);
-        if (pp >= 0 && /POWER-PLAY/.test(nar)) { st.ppStack.splice(pp, 1); ppGoal = { team: t, x }; }
+        if (pp >= 0 && /POWER-PLAY/.test(nar)) {
+          // a goal ends a minor; on a double minor it ends the first half (2:00 of it remain at most)
+          if (st.ppStack[pp].dbl && st.ppStack[pp].left > 120) st.ppStack[pp] = { ...st.ppStack[pp], left: 120, dbl: false };
+          else st.ppStack.splice(pp, 1);
+          ppGoal = { team: t, x };
+        }
         setPP();
+        // the pulled goalie goes back once that team isn't behind (feeds log her return late)
+        const o = t === "us" ? "them" : "us";
+        if (st.en[t] && st[t] >= st[o]) st.en[t] = false;
         events.push({ x, kind: "goal", team: t, text: nar, num: pl.UniformNumber, name: [pl.FirstName, pl.LastName].filter(Boolean).join(" ") });
         if (st.period >= 4 && st.us !== st.them) st.final = true;
       } else if (p.Type === "Shot") {
@@ -254,7 +278,11 @@
         for (const m of nar.matchAll(/(Start|End) of power play for (\w+)/g)) {
           const t = whoA(m[2]);
           if (!t) continue;
-          if (m[1] === "Start") st.ppStack.push({ team: t, left: 120, minor: true });
+          if (m[1] === "Start") {
+            const L = lastPen && x - lastPen.x <= 5 ? lastPen : null;    // its penalty, if the feed said how long
+            st.ppStack.push(L && L.major ? { team: t, left: 300, minor: false }
+              : L && L.dbl ? { team: t, left: 240, minor: true, dbl: true } : { team: t, left: 120, minor: true });
+          }
           else if (ppGoal && ppGoal.team === t && x - ppGoal.x <= 10) ppGoal = null;   // already ended by the goal
           else { const i = st.ppStack.findIndex((q) => q.team === t); if (i >= 0) st.ppStack.splice(i, 1); }
         }
@@ -262,6 +290,8 @@
         if (/Start/.test(nar)) events.push({ x, kind: "pp", team: st.pp ? st.pp.team : null, text: nar });
       } else if (p.Type === "Penalty") {
         events.push({ x, kind: "penalty", team: who, text: nar, num: pl.UniformNumber });
+        const mins = +((/(\d+)\s*min/i.exec(nar) || [])[1] || 0);
+        lastPen = { x, major: mins === 5 || /\bmajor\b/i.test(nar), dbl: mins === 4 || /double minor/i.test(nar) };
       } else if (/EMPTY NET at goalie for (\w+)/.test(nar)) {
         const t = whoA(/EMPTY NET at goalie for (\w+)/.exec(nar)[1]);
         // late and not ahead = extra attacker; anything else is a delayed-penalty pull (seconds long)
@@ -316,6 +346,6 @@
     return { ...pre, ppf: { us: t(usTeam)[0] * t(themTeam)[1], them: t(themTeam)[0] * t(usTeam)[1] } };
   }
 
-  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed, headerClock, goalieInNet, goalieAdjust, withPP };
+  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed, headerClock, tick, ppFrom, goalieInNet, goalieAdjust, withPP };
   if (typeof module !== "undefined") module.exports = api; else root.RinkOdds = api;
 })(this);
