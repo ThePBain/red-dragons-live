@@ -1,5 +1,5 @@
 {
- "built": "2026-12-01T20:12",
+ "built": "2026-12-01T20:17",
  "season": "2026-27",
  "today_game": {
   "opponent": "Williams",
@@ -21,6 +21,11 @@
    "name": "Every team's results",
    "ok": true,
    "detail": "78 of 79 teams have results"
+  },
+  {
+   "name": "Team names",
+   "ok": true,
+   "detail": "all matched"
   },
   {
    "name": "NCAA projection",
