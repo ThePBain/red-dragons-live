@@ -219,10 +219,19 @@ def season_games(season, sites=None, verbose=False):
                     hg, ag = (us, them) if home == team else (them, us)
                     rec.update(gh=hg, ga=ag, ot=g["ot"], so=False)
             copies.append(rec)
+    # NCAA.com's scoreboard fills games that no school page we can read has (several sites block
+    # automated reads); the schools' own copies are preferred where both exist
+    if season == ratings.SEASON and copies:
+        from datetime import date as _d, timedelta
+        try:
+            first = min(c["date"] for c in copies)
+            copies += ncaa_results(first, (_d.today() - timedelta(days=0)).isoformat())
+        except Exception as e:
+            print(f"  NCAA.com scoreboard unavailable: {e}", file=sys.stderr)
     merged = []
     by_pair = {}
     # exact-date copies first, then ones a day apart (so a Fri/Sat series pairs up correctly)
-    pending = sorted(copies, key=lambda r: ("gh" not in r, r["date"]))
+    pending = sorted(copies, key=lambda r: ("gh" not in r, r.get("src") == "ncaa", r["date"]))
     for slack in (0, 1):
         left = []
         for rec in pending:
@@ -264,6 +273,78 @@ def season_games(season, sites=None, verbose=False):
     played = sorted((g for g in merged if "gh" in g), key=lambda g: g["date"])
     remaining = sorted((g for g in merged if "gh" not in g), key=lambda g: g["date"])
     return played, remaining
+
+
+# ---------------------------------------------------------------- NCAA.com scoreboard (fills gaps)
+
+def _contests(page):
+    """The game records embedded in an NCAA.com scoreboard page (JSON objects inside the HTML)."""
+    out, i, start = [], 0, '{"__typename":"Contest"'
+    while True:
+        i = page.find(start, i)
+        if i < 0:
+            return out
+        depth, j, ins, esc = 0, i, False, False
+        while j < len(page):
+            c = page[j]
+            if ins:
+                esc = (not esc and c == "\\")
+                if c == '"' and not esc:
+                    ins = False
+                if c != "\\":
+                    esc = False
+            elif c == '"':
+                ins = True
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        try:
+            out.append(json.loads(page[i:j + 1]))
+        except ValueError:
+            pass
+        i = j + 1
+
+
+def ncaa_results(first, last, verbose=False):
+    """Finished D3 women's games from NCAA.com's daily scoreboards, first..last (YYYY-MM-DD).
+    Finished days are cached for good; the last few days are re-read."""
+    from datetime import date as _d, timedelta
+    out, day, end = [], _d.fromisoformat(first), _d.fromisoformat(last)
+    unknown = set()
+    while day <= end:
+        url = f"https://www.ncaa.com/scoreboard/icehockey-women/d3/{day:%Y/%m/%d}/all-conf"
+        recent = (_d.today() - day).days < 4
+        try:
+            page = netcache.cached(f"ncaa-sb-{day.isoformat()}.html", lambda u=url: ratings.get(u),
+                                   max_age=3 * 3600 if recent else 10 ** 9)
+        except Exception as e:
+            if verbose:
+                print(f"  {day}: {e}", file=sys.stderr)
+            page = ""
+        for c in _contests(page):
+            if c.get("gameState") != "F" or len(c.get("teams") or []) != 2:
+                continue
+            h = next((t for t in c["teams"] if t.get("isHome")), c["teams"][0])
+            a = next(t for t in c["teams"] if t is not h)
+            th, ta = ratings.canon(h["nameShort"]), ratings.canon(a["nameShort"])
+            if th not in CONF or ta not in CONF:
+                unknown.update(x for x, t in ((h["nameShort"], th), (a["nameShort"], ta)) if t not in CONF)
+                continue
+            fm = (c.get("finalMessage") or "").upper()
+            so = "SO" in fm
+            gh, ga = int(h.get("score") or 0), int(a.get("score") or 0)
+            if so:      # a shootout "goal" isn't a goal: the game stands as a tie
+                gh = ga = min(gh, ga)
+            out.append({"date": day.isoformat(), "home": th, "away": ta, "gh": gh, "ga": ga,
+                        "ot": "OT" in fm or so, "so": so, "neutral": False, "post": False, "conf": None, "src": "ncaa"})
+        day += timedelta(days=1)
+    if verbose and unknown:
+        print("  NCAA.com names not matched (non-D3 or new aliases):", ", ".join(sorted(unknown))[:400], file=sys.stderr)
+    return out
 
 
 # ---------------------------------------------------------------- NPI
