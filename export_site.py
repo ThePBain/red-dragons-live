@@ -311,6 +311,13 @@ def build(out_dir):
         season["ncaa"] = ncaa.build()
     except Exception as e:      # same for the NCAA projection
         print(f"  NCAA projection skipped: {e}", file=sys.stderr)
+    try:          # the real track record: every D3 game's odds logged before it's played
+        import ncaa as _n
+        import predlog
+        _pl, _rem = _n.season_games(ratings.SEASON)
+        season["track_record"] = predlog.update(_pl, _rem, R)
+    except Exception as e:
+        print(f"  prediction log skipped: {e}", file=sys.stderr)
     try:
         import teams
         teams.build(out_dir, ncaa_out=season.get("ncaa"), feeds=pbp)
