@@ -384,14 +384,15 @@ function renderAround() {
       <div class="tile"><b>${p(top2)}</b><small>SUNYAC top-2 chance · was ${p(M.base.top2)}</small></div>
     </div>
     <div class="games">${rows.map(({ x, o, dF }) => {
-      const res = x.if.filter((r) => r.chance >= 0.02);
+      const odds = (r) => (r.result === x.home ? o.p[0] : r.result === "tie" ? o.p[1] : o.p[2]);
+      const done = Math.max(...o.p) === 1;          // finished: only what happened
+      const res = x.if.filter((r) => (done ? odds(r) === 1 : r.chance >= 0.02));
       return `<div class="kg">
         <div class="between"><span><b>${tlink(x.away)} at ${tlink(x.home)}</b><small class="meta"> · ${esc(o.label)}</small></span>
           <span>${d(dF)}<small class="meta"> NCAA now</small></span></div>
         ${o.score ? `<p class="meta" style="margin:0">${esc(o.score)}</p>` : ""}
         <div class="ifs">${res.map((r) => {
-          const pr = r.result === x.home ? o.p[0] : r.result === "tie" ? o.p[1] : o.p[2];
-          return `<div class="if"><span>${r.result === "tie" ? "Tie" : esc(disp(r.result)) + " wins"} <small class="meta">${pct(pr)} likely</small></span>
+          return `<div class="if"><span>${r.result === "tie" ? "Tie" : esc(disp(r.result)) + (done ? " won" : " wins")} <small class="meta">${done ? "final" : pct(odds(r)) + " likely"}</small></span>
             <span><b>${p(r.field)}</b><small>NCAA</small></span><span><b>${p(r.top2)}</b><small>top 2</small></span></div>`;
         }).join("")}</div></div>`;
     }).join("")}</div>
@@ -844,9 +845,9 @@ function seasonWrap() {
   if (!done.length || done[done.length - 1].date >= t) return "";
   const gf = done.reduce((a, g) => a + g.final.us, 0), ga = done.reduce((a, g) => a + g.final.them, 0);
   const top = topScorer(), tp = top && S.players[top];
-  const name = top ? esc((S.roster[top] || "#" + top).replace(/^\w\.\s*/, "")) : "";
+  const name = top ? esc(nameCase((S.roster[top] || "#" + top).replace(/^\w\.\s*/, ""))) : "";
   const tr = S.track_record && S.track_record.games ? S.track_record : null;
-  return `<div class="panel">
+  return `<div class="wrapup">
     <div class="between"><h2>Season over</h2><span class="meta">${esc(S.season || "")}</span></div>
     <div class="stats3">
       <div class="stat"><b>${record()}</b><small>record</small></div>
@@ -1294,7 +1295,7 @@ function renderNcaa() {
   el.innerHTML = `<div class="between"><h2>NCAA tournament</h2><span class="meta">13 teams, March 2027</span></div>
     ${us ? `<div class="stats3">
       <div class="stat"><b>${p(us.field)}</b><small>Cortland makes the NCAA field</small></div>
-      <div class="stat"><b>${p(us.aq)} · ${p(us.at_large)}</b><small>by winning the SUNYAC · at-large</small></div>
+      <div class="stat"><b>${p(us.aq)} + ${p(us.at_large)}</b><small>SUNYAC title (automatic bid) + at-large bid</small></div>
       <div class="stat"><b>${p(us.semis)}</b><small>reaches the Frozen Four (at Plattsburgh)</small></div>
     </div>` : ""}
     <h2 style="margin-top:6px">Projected bracket</h2>
