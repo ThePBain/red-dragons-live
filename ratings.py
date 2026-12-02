@@ -340,17 +340,18 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
     mu_a, mu_d = mean or ({}, {})
     att = {t: mu_a.get(t, 0.0) for t in teams}
     dfn = {t: mu_d.get(t, 0.0) for t in teams}
-    obs = []   # (scorer, defender, is_home, goals)
+    obs = []   # (scorer, defender, is_home, goals, weight)
     for g in games:
         if g.get(key[0]) is None or g.get(key[1]) is None:
             continue
-        obs.append((g["home"], g["away"], 0.0 if g.get("neutral") else 1.0, g[key[0]]))
-        obs.append((g["away"], g["home"], 0.0, g[key[1]]))
+        wt = g.get("_w", 1.0)             # a game's weight in the fit (1 unless a test says otherwise)
+        obs.append((g["home"], g["away"], 0.0 if g.get("neutral") else 1.0, g[key[0]], wt))
+        obs.append((g["away"], g["home"], 0.0, g[key[1]], wt))
     if not obs:
         return 0.0, 0.0, att, dfn
-    base = math.log(max(0.1, sum(o[3] for o in obs) / len(obs)))
+    base = math.log(max(0.1, sum(o[3] * o[4] for o in obs) / sum(o[4] for o in obs)))
     few = FEW_GAMES if few is None else few
-    gp = {t: sum(1 for o in obs if o[0] == t) for t in teams}
+    gp = {t: sum(o[4] for o in obs if o[0] == t) for t in teams}
     home = 0.0
     lam_pen = 1 / prior_sd ** 2
 
@@ -366,24 +367,24 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
     for _ in range(iters):
         # Newton step per parameter group (cheap; the problem is tiny)
         r = [rate(o) for o in obs]
-        base += sum(o[3] - x for o, x in zip(obs, r)) / max(1e-9, sum(r))
+        base += sum(o[4] * (o[3] - x) for o, x in zip(obs, r)) / max(1e-9, sum(o[4] * x for o, x in zip(obs, r)))
         r = [rate(o) for o in obs]
-        num = sum((o[3] - x) * o[2] for o, x in zip(obs, r)) - home * 25
-        den = sum(x * o[2] for o, x in zip(obs, r)) + 25    # home edge: mild prior toward 0
+        num = sum(o[4] * (o[3] - x) * o[2] for o, x in zip(obs, r)) - home * 25
+        den = sum(o[4] * x * o[2] for o, x in zip(obs, r)) + 25    # home edge: mild prior toward 0
         home += num / den
         for t in teams:
             idx = by_att[t]
             r = [rate(obs[i]) for i in idx]
             lp = lam_pen * (1 + few / max(1, gp[t]))
-            g = sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * (att[t] - mu_a.get(t, 0.0))
-            h = sum(r) + lp
+            g = sum(obs[i][4] * (obs[i][3] - x) for i, x in zip(idx, r)) - lp * (att[t] - mu_a.get(t, 0.0))
+            h = sum(obs[i][4] * x for i, x in zip(idx, r)) + lp
             att[t] += g / h
         for t in teams:
             idx = by_def[t]
             r = [rate(obs[i]) for i in idx]
             lp = lam_pen * (1 + few / max(1, gp[t]))
-            g = -sum(obs[i][3] - x for i, x in zip(idx, r)) - lp * (dfn[t] - mu_d.get(t, 0.0))
-            h = sum(r) + lp
+            g = -sum(obs[i][4] * (obs[i][3] - x) for i, x in zip(idx, r)) - lp * (dfn[t] - mu_d.get(t, 0.0))
+            h = sum(obs[i][4] * x for i, x in zip(idx, r)) + lp
             dfn[t] += g / h
         # keep attack/defence centred (identifiability)
         ma, md = sum(att.values()) / len(att), sum(dfn.values()) / len(dfn)
