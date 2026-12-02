@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#c8102e">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#EAF0F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1621" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Red Dragons">
 <title>Red Dragons Live</title>
@@ -246,6 +248,15 @@ details.how .note{margin-top:8px}
 .tile{border-left:3px solid var(--cor)}
 @media (max-width:460px){.hero .score{font-size:2.9rem}.hero .big span{font-size:3.7rem}.hero .tn{font-size:1.15rem}.pagehead h2{font-size:1.85rem}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+/* feel like an app on a phone: no zoom, no text selection or long-press menus, no grey tap flash,
+   no rubber-band bounce; taps answered with a pressed state */
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior-y:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;font-size:16px}
+img,canvas,a{-webkit-user-drag:none}
+.trow:active,a.game:active,.tile:active,nav.seg a:active,a.more:active,.chips button:active,details.how summary:active{opacity:.6}
+nav.tabs a:active{background:var(--cor-soft)}
 </style>
 </head>
 <body>
