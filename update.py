@@ -224,14 +224,23 @@ def backup():
 
 def main():
     lock = os.path.join(HERE, ".update.lock")
-    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 3 * 3600:
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) >= 3 * 3600:
+        os.remove(lock)                                    # left behind by a crashed run
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)   # atomic: only one run can create it
+    except FileExistsError:
         log("another update is running; skipping")
         return
-    open(lock, "w").close()
+    os.write(fd, str(os.getpid()).encode())
+    os.close(fd)
     try:
         ok = _main()
     finally:
-        os.remove(lock)
+        try:
+            if open(lock).read().strip() == str(os.getpid()):
+                os.remove(lock)
+        except OSError:
+            pass
     sys.exit(0 if ok else 1)
 
 
