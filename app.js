@@ -7,7 +7,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const FEED = (folder) => (LOCAL && QS.get("feed")) || `https://sidearmstats.com/${folder}/whockey/game.json?detail=full`;
-const TEAM = "cortland";
+let TEAM = "cortland";          // the focus team in live feeds (focus.json, via season.json)
 const POLL_LIVE = 10000, POLL_IDLE = 60000;
 // ?demo=YYYY-MM-DD replays that finished game through the live tracker (DEMO_SPEED game seconds per second)
 const DEMO = QS.get("demo"), DEMO_SPEED = Number(QS.get("speed")) || 30;
@@ -50,9 +50,10 @@ async function boot() {
     S = await r.json();
     try { TEAMS = await (await fetch(`data/teams.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || Date.now()}`)).json(); } catch (e) { TEAMS = null; }
   } catch (e) {
-    $("#loading").textContent = "Couldn't load the season data. Check your connection and reload.";
+    $("#loading").textContent = "Couldn't load the season data. Check your connection, then pull down to refresh.";
     return;
   }
+  if (S.focus && S.focus.feed_match) TEAM = S.focus.feed_match;
   if (!S.players[player]) player = topScorer();
   render();
   offlineNote();
@@ -137,7 +138,7 @@ function pageHead(tab, sub) {
 
 // Long explanations fold into a "How this works" toggle at the end of their section
 function foldNotes() {
-  for (const sec of document.querySelectorAll("#app section.panel")) {
+  for (const sec of document.querySelectorAll("#app section.panel:not(.nofold)")) {      // explanation pages stay open
     const notes = [...sec.querySelectorAll(":scope > p.note")].filter((n) => n.textContent.length > 170);
     if (!notes.length) continue;
     const d = document.createElement("details");
@@ -208,7 +209,7 @@ function render() {
   } else {
     if (r.sub === "record") { add(`<section class="panel" id="scorecard"></section>`); renderScorecard(); }
     else if (r.sub === "ratings") { add(`<section class="panel" id="ratings"></section>`); renderRatings(); }
-    else add(`<section class="panel"><h2>How the odds work</h2>${modelNote()}</section>`);
+    else add(`<section class="panel nofold"><h2>How the odds work</h2>${modelNote()}</section>`);
     add(`<p class="meta pg" id="updated" style="text-align:center">Stats updated ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>`);
   }
   foldNotes();
@@ -245,7 +246,7 @@ function renderUpNext() {
   const next = S.games.filter((g) => !g.final && g !== fg && g.date >= t).slice(0, 3);
   const last = S.games.filter((g) => g.final && g !== fg).slice(-2).reverse();
   el.innerHTML = `<div class="between"><h2>Coming up</h2><a class="more" href="#cortland/schedule">Full schedule</a></div>
-    <div class="games">${next.map(scheduleRow).join("") || `<p class="empty">Nothing else on the schedule.</p>`}</div>
+    <div class="games">${next.map(scheduleRow).join("") || `<p class="empty">No more games on the schedule this season.</p>`}</div>
     ${last.length ? `<h2>Recent</h2><div class="games">${last.map(scheduleRow).join("")}</div>` : ""}`;
 }
 
@@ -501,7 +502,7 @@ function drawOther(g, feed, names) {
 const teamCache = {};
 async function renderTeamPage(slug, num) {
   const app = $("#app");
-  app.insertAdjacentHTML("beforeend", `<a class="back" href="#teams">← All teams</a><section class="panel" id="tp"><p class="empty">Loading…</p></section>`);
+  app.insertAdjacentHTML("beforeend", `<a class="back" href="#teams">← All teams</a><section class="panel" id="tp"><p class="empty">Loading the team…</p></section>`);
   let T = teamCache[slug];
   if (!T) {
     try { T = teamCache[slug] = await (await fetch(`data/teams/${slug}.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); }
@@ -687,7 +688,7 @@ function renderLive() {
   const el = $("#live");
   if (!el) return;
   const g = focusGame();
-  if (!g) { el.innerHTML = `<p class="empty">No games on the schedule.</p>`; return; }
+  if (!g) { el.innerHTML = `<p class="empty">No games scheduled yet. Cortland's games show up here as soon as the schedule is posted.</p>`; return; }
   const isToday = g.date === todayET();
   const haveLive = live && live.game === g && live.walk;
   if (g.final && !haveLive) return renderFinalCard(el, g);
@@ -1326,8 +1327,8 @@ function renderScorecard() {
   el.innerHTML = `<div class="between"><h2>How the odds have done</h2><span class="meta">${n} game${n > 1 ? "s" : ""}</span></div>
     <div class="stats3">
       <div class="stat"><b>${favWins}/${favGames}</b><small>favourites (55%+) that won</small></div>
-      <div class="stat"><b>${(brier / n).toFixed(3)}</b><small>Brier score (coin flip ${(coin / n).toFixed(3)}; lower is better)</small></div>
-      <div class="stat"><b>${(ll / n).toFixed(2)}</b><small>log loss (coin flip ${Math.log(3).toFixed(2)})</small></div>
+      <div class="stat"><b>${Math.round(Math.exp(-ll / n) * 100)}%</b><small>chance the odds gave what actually happened, on average (guessing: 33%)</small></div>
+      ${S.track_record && S.track_record.games ? `<div class="stat"><b>${Math.round(Math.exp(-S.track_record.log_loss) * 100)}%</b><small>same, for all ${S.track_record.games} D3 games logged before they were played</small></div>` : ""}
     </div>
     <div class="games">${rows.reverse().join("")}</div>
     <p class="note">Each game is graded on the opening odds the model had before it was played: the odds actually published, or, for games before the site existed, rebuilt from only the games played before that date.</p>`;
@@ -1344,12 +1345,16 @@ function renderRatings() {
     <div class="tbl"><table><thead><tr><th>Team</th><th>Record</th><th>Goals for /60</th><th>against /60</th><th>Net</th></tr></thead><tbody>
     ${rows.map(([t, r]) => `<tr class="${t === "Cortland" ? "us" : ""}"><td>${tlink(t)}</td><td>${esc(r.record)}</td><td>${r.gf60.toFixed(2)}</td><td>${r.ga60.toFixed(2)}</td><td>${signed(+(r.gf60 - r.ga60).toFixed(2))}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note">Expected goals against an average team on neutral ice, from every game Cortland's opponents have played this season (box scores from each school's site). ${bt.validation ? `Honest test: every game of last season (${bt.validation.games}) predicted from only the games before it, with the model's settings fixed in advance: log loss ${bt.validation.log_loss.toFixed(3)} vs ${bt.validation.no_ratings.toFixed(3)} with no ratings (lower is better), and the team it favored won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). ` : ""}This season so far: ${bt.games} games, log loss ${best.toFixed(3)}.</p>`;
+    <p class="note">How many goals each team would score and allow in a game against an average team on neutral ice, from this season's box scores and last season's results.</p>
+    ${bt.validation ? `<p class="note">Tested honestly on all ${bt.validation.games} games of last season, each predicted using only the games before it: the odds gave the real result ${Math.round(Math.exp(-bt.validation.log_loss) * 100)}% on average, against ${Math.round(Math.exp(-bt.validation.no_ratings) * 100)}% with no ratings, and the favored team won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). This season so far: ${Math.round(Math.exp(-best) * 100)}% on ${bt.games} games. (In model-speak: log loss ${bt.validation.log_loss.toFixed(3)}.)</p>` : ""}`;
 }
 
 function modelNote() {
   const R = S.ratings;
-  return `<p class="note" style="margin-top:10px">Each team's remaining goals follow a Poisson process. Starting rates come from team ratings fitted to this season's box scores${R.prior_scale && (R.prior_scale[0] || R.prior_scale[1]) ? `, starting each team from last season's results (every 2025-26 D3 game, carried over at ${Math.round(R.prior_scale[0] * 100)}% strength for goals and ${Math.round(R.prior_scale[1] * 100)}% for shots, the amount that predicted this season's games best) and moving away from that as this season's games come in` : ""}: ${Math.round((1 - R.blend_goal_weight) * 100)}% from shots (× the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals, the mix that predicted past games best. Home ice is worth ×${R.home_goal_factor.toFixed(2)} goals. During a game the rates update from shots on goal (a team out-shooting its expected pace scores more), power plays (×2.2 for, ×0.3 against; ×3.6 on a 5-on-3), a team leading in the 3rd (×1.1) and pulled goalies (×2.5 for the attacking team, ×2 against). Those in-game settings were fitted to ${S.calibration ? S.calibration.games : "150+"} D3 women's games, keeping only changes that predicted better on both halves of the games. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and then stand as a tie; playoff overtime runs until someone scores. Finished games are replayed through the same model from their real play-by-play.</p>`;
+  const carry = R.prior_scale && (R.prior_scale[0] || R.prior_scale[1]);
+  return `<p class="note" style="margin-top:6px">Before a game, each team gets a scoring rate: how many goals it would be expected to score against this opponent. It comes from ${carry ? "last season's results, updated by" : ""} every game of this season (goals and shots, from the box scores), plus a little for home ice. From the two rates, the model works out how likely each final score is, and so the chance of a win, a tie or a loss.</p>
+    <p class="note">During a game, the same calculation runs on the time that's left, starting from the current score. The rates move with what's happening: a team out-shooting what was expected is pressing and scores more often; a power play, a 5-on-3 or a pulled goalie changes both teams' rates while it lasts. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and can end in a tie; playoff overtime goes until someone scores.</p>
+    <p class="note">The numbers behind it, for the curious: ${Math.round((1 - R.blend_goal_weight) * 100)}% of each rating from shots (at the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals; home ice ×${R.home_goal_factor.toFixed(2)} goals; power play ×2.2 for and ×0.3 against (×3.6 on a 5-on-3); pulled goalie ×2.5 for the attacking team and ×2 against; the team leading in the 3rd ×1.1. Every setting was chosen by how well it predicted real games it hadn't seen: the pregame odds on all 942 games of last season, and the live odds every 2 minutes through 941 of last season's games, where they beat odds that use only the score and the clock.</p>`;
 }
 
 // ---------- one game ----------

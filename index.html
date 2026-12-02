@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="rdl-version" content="b492ee87fd1b">
+<meta name="rdl-version" content="51f91e55a5ef">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#EAF0F5" media="(prefers-color-scheme: light)">
@@ -26,8 +26,8 @@
 :root{
   /* ice by day: cool blue-white rink, Cortland red, blue-line blue for opponents */
   --bg:#EAF0F5; --panel:#FFFFFF; --sunk:#E2EBF2; --fg:#13202E; --muted:#56687A; --line:#D2DEE8;
-  --cor:#C8102E; --cor-soft:#C8102E1a; --opp:#1F5C99; --opp-soft:#1F5C991a; --tie:#9AAAB8; --on-cor:#FFFFFF;
-  --good:#16804A; --warn:#A86A12; --hero:#C8102E;
+  --cor:#C8102E; --cor-soft:#C8102E1a; --opp:#1F5C99; --opp-soft:#1F5C991a; --tie:#8193A5; --on-cor:#FFFFFF;
+  --good:#16804A; --warn:#94590C; --hero:#C8102E;
   --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Barlow",system-ui,-apple-system,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -257,6 +257,8 @@ details.how .note{margin-top:8px}
 .tile{border-left:3px solid var(--cor)}
 @media (max-width:460px){.hero .score{font-size:2.9rem}.hero .big span{font-size:3.7rem}.hero .tn{font-size:1.15rem}.pagehead h2{font-size:1.85rem}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+/* iPhone's Text Size setting: zoom is off, so text follows the phone's setting instead (sizes are in rem) */
+@supports (font:-apple-system-body){html{font:-apple-system-body}body{font-size:.88rem}}
 
 /* feel like an app on a phone: no zoom, no text selection or long-press menus, no grey tap flash,
    no rubber-band bounce; taps answered with a pressed state */
@@ -291,9 +293,9 @@ button.showall{min-height:40px}
     <div class="hdr-r"><button class="iconbtn" id="findbtn" aria-label="Search teams and players"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <div class="rec" id="rec"></div></div>
   </header>
-  <p class="empty" id="loading">Loading the season…</p>
+  <p class="empty" id="loading" style="text-align:center;padding:40px 0">Loading the season…</p>
 </div>
-<script src="odds.js?v=b492ee87fd1b"></script>
-<script src="app.js?v=b492ee87fd1b"></script>
+<script src="odds.js?v=51f91e55a5ef"></script>
+<script src="app.js?v=51f91e55a5ef"></script>
 </body>
 </html>
