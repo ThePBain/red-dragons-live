@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """SUNYAC standings now and simulated to the end of the regular season.
 
 Played conference games come from the ratings crawl (box scores); remaining ones from each

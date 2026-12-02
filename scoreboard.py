@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Today's Division III women's hockey games with live stats, for the site's D3 scoreboard.
 
 Sidearm's cross-school list gives every game with a live stats link; this keeps women's hockey

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Check the built site's data before it's published: the shape the app expects, numbers that make
 sense, files that exist, and sizes a phone can load. Runs in every publish (test.py --quick), so a
 broken build is stopped here instead of breaking the app.   python3 check_site.py [site]

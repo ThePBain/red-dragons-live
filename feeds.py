@@ -1,4 +1,3 @@
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Find a game's saved stat sheet (Sidearm feed) for a Hudl broadcast.
 
 Three places, first match wins:

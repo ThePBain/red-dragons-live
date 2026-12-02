@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """One step that brings everything up to date and publishes the phone site.
 
   1. stat sheets for every played Cortland game (box scores; the live-feed copy wins when saved)

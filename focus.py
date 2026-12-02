@@ -1,4 +1,3 @@
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """The team the app is about (focus.json). Everything team-specific on the data side reads these,
 so pointing the app at another team means editing that file and rebuilding. The app's wording
 still names Cortland in places; see focus.json's neighbours in README for the list."""

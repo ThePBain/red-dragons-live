@@ -1,4 +1,3 @@
-// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // What the odds model reads from a feed, for test_feeds.py.  usage: node feed_summary.js <feed.json> <team>
 const O = require("../web/odds.js");
 const feed = require(require("path").resolve(process.argv[2]));

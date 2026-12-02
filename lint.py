@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Quick lint with nothing to install (runs before every publish via test.py --quick):
 
   - every Python file compiles under the Mac's own Python 3.9 (the LaunchAgents run it, so newer

@@ -1,4 +1,3 @@
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 # Game-day alerts for Cortland women's hockey, on GitHub's servers (no Mac needed).
 # Every 15 minutes a short job checks the schedule; when a game's window opens (20 min before
 # the start) it stays on and polls the home team's live stats feed every 20 s through the final,

@@ -1,4 +1,3 @@
-// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Win odds for a live feed, for the goal-alert tracker (same model as the site).
 // usage: node live_odds.js '<pre json>' [playoff] < feed.json   ->  {"p":[win,tie,loss],"shots":[us,them],"period":n}
 const O = require("../web/odds.js");

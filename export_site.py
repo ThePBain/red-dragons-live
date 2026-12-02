@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Build the public site's data: season.json + one compact sheet per played game.
 
 Everything the phone app needs that it can't read live:

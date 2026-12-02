@@ -1,4 +1,3 @@
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Saved copies of the few pages the site build reads (schedule page, Hudl replay list).
 
 Quick publishes (every change) use a copy up to MAX_AGE old, so they're fast and work offline.

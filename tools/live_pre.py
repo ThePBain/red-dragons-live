@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Pregame inputs for the live-odds test: for every game of a past season, the expected goals and
 shots the model would have given THAT MORNING (ratings from earlier games + the season before,
 settings as they are now). Writes data/live-eval-<season>.json for tools/evaluate_live.js.

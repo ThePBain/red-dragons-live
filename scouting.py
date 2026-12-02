@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Team stats from every converted box score (data/pbp): Cortland's own numbers and a scouting
 card for each opponent. Used by export_site.py.
 

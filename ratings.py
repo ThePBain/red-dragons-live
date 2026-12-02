@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Team ratings from real results, for the live odds model.
 
 1. Crawl: Cortland's and every opponent's Sidearm schedule page -> each played game's box

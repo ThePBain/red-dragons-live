@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Piece 2: map every second of a replay to the game clock.
 
 The broadcast's score bug (top-left) shows the period and clock. We grab it once per second,

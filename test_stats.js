@@ -1,4 +1,3 @@
-// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // node test_stats.js  — checks the page's clock + stats math against the real Buffalo State data.
 const assert = require("assert");
 const { execSync } = require("child_process");

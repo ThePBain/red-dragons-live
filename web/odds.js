@@ -1,4 +1,3 @@
-// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Live win probability for a hockey game, driven by the official live-stats feed.
 // Pure functions: used by the web app and by test_odds.js (node).
 //

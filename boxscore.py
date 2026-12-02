@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Stat sheets for games the live feed no longer holds: Sidearm box score pages -> live-feed JSON.
 
 Sidearm's live feed only keeps a school's latest game, but every game's box score page stays

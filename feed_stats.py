@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Piece 1: one player's game from the Sidearm live-stats feed.
 
 The feed already records goals, assists, shots, +/-, blocks, faceoffs and PIM per player,

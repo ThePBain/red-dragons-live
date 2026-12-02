@@ -7,8 +7,7 @@ game video. D3 hockey gets almost no coverage, so this builds the coverage from 
 live-stats feeds and box scores that schools already publish.
 
 - **The app:** https://thepbain.github.io/red-dragons-live/
-- **Video:** TODO (YouTube link)
-- CS50 final project (Harvard College), Fall 2026. See DESIGN.md for how it works and why, and AI-LOG.md for how AI was used.
+- How the odds work and what's been tested: MODEL.md. What runs where, and fixes: RUNBOOK.md.
 
 ## Requirements
 
@@ -20,12 +19,9 @@ live-stats feeds and box scores that schools already publish.
 - Only for the video tools: macOS (Apple Vision text recognition) and `ffmpeg`.
 
 Nothing needs configuring to run the tests or the app. The live system uses two secrets (names
-only: `NTFY_TOPIC` for alerts, `SITE_DEPLOY_KEY` for cloud publishing); neither is in this project
-and neither is needed to run it.
+only: `NTFY_TOPIC` for alerts, `SITE_DEPLOY_KEY` for cloud publishing); see RUNBOOK.md.
 
 ## Running it
-
-From the `project` folder:
 
 ```
 python3 test.py                  # every test: odds model, ratings, feed readers, standings,
@@ -39,12 +35,10 @@ Then open http://localhost:8000/ (a phone-width window looks best).
 - **See a live game without waiting for one:** http://localhost:8000/?demo=2026-12-01 replays the
   Dec 1 game at Williams through the live tracker at 30x speed (`&speed=60` for faster).
 - `python3 update.py --dry-run` rebuilds the whole site from the data in a scratch copy and lists what
-  would change; it publishes nothing. (On my Mac `python3 update.py` also publishes; in this copy it
-  can't, since there's no git repository or key.)
+  would change; it publishes nothing. `python3 update.py --quick` rebuilds and publishes.
 - `python3 tools/evaluate.py 2025-26` is the accuracy test of the pregame odds: every game of a past
   season predicted only from games before it.
-- The video tagger: `python3 server.py`, then http://localhost:4600 (needs the game streams, so it is
-  mostly useful on my Mac; `report.html` shows the saved tagging).
+- The video tagger: `python3 server.py`, then http://localhost:4600 (`report.html` shows the saved tagging).
 
 ## Using the app
 
@@ -59,7 +53,7 @@ Five tabs along the bottom:
 - **Teams:** every D3 women's team; tap one for its results, schedule, ratings and odds.
 - **More:** how the odds have done so far this season, team ratings, and how the odds work.
 
-Goal alerts reach phones through ntfy (`cortland-tracker/`), with the live odds in each alert.
+Goal alerts reach phones through ntfy (`~/cortland-tracker`), with the live odds in each alert.
 
 ## How it fits together
 

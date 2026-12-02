@@ -1,4 +1,3 @@
-// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 // Tune the live model's pace / tie / overtime settings honestly: fit on one season, test on another.
 // Pregame inputs come from tools/live_pre.py (ratings from earlier games only).
 //   node tools/fit_live.js 2025-26 2026-27     (fit season, test season)

@@ -1,4 +1,3 @@
-// Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 "use strict";
 // Red Dragons Live: season data from data/season.json (built on the Mac), live game state
 // straight from Sidearm's public live-stats feed (it allows cross-site requests).

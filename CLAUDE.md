@@ -1,14 +1,10 @@
 # Red Dragons Live: notes for Claude
 
-CS50 final project (Harvard College, Fall 2026). Submission due Sun Dec 6, 11:59 PM ET; staff check-in
-by Thu Dec 10. The course allows AI on the final project, but "the essence of the work must still be
-your own" and I must be able to explain every part of it. So:
+Explain changes in plain language and show me the diff before publishing. Don't make changes I
+haven't asked for.
 
-- Explain every change in plain language and show me the diff before it's published. Don't make
-  changes I haven't asked for.
-- Add each AI-assisted change to AI-LOG.md: what I asked, what you did, what I kept, changed or rejected.
-- Code freeze from Dec 6 through the check-in: real bug fixes only, each one explained to me first.
-- When I ask how something works, explain it; don't rewrite it.
+The `cs50` branch (folder ~/rink-tracker-cs50) is the frozen CS50 submission (due Dec 6, 2026). Don't
+change it unless I ask for a bug fix there.
 
 ## How things run
 - Edits to web/*, ratings.py, export_site.py, feeds.py, cloud/*, sheets/ and data/ratings.json
@@ -20,7 +16,6 @@ your own" and I must be able to explain every part of it. So:
   `--rollback [N]` and `--release` are for emergencies (RUNBOOK.md).
 - update.py runs under /usr/bin/python3 (3.9) on the Mac: no syntax newer than 3.9.
 - The goal alerts live in ~/cortland-tracker (cloud copy: site/alerts).
-- `python3 tools/make_submission.py` builds the CS50 zip (must stay under 15 MB).
 
 ## Rules
 - Never put the ntfy topic or any key in a tracked file (config.json stays untracked).

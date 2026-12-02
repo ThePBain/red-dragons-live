@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Every test in both projects, one command:   python3 ~/rink-tracker/test.py   (--quick: the fast ones)
 
   odds model        node test_odds.js          live odds on real games
   tagger math       node test_stats.js         shifts, ice time, possession, faceoffs
   feed readers      python3 test_feeds.py      all four readers agree on every saved game
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
-  goal alerts       test_tracker.py            ~/cortland-tracker (or ./cortland-tracker), under the Mac's Python 3.9
+  goal alerts       test_tracker.py            ~/cortland-tracker, under the Mac's Python 3.9
   lint              python3 lint.py            unused imports, Python 3.9 compatibility, every script parses
   site data         python3 check_site.py      the built data has the shape and sense the app expects
   tools             python3 test_tools.py      prediction log, publish comparison, health message
@@ -19,8 +18,6 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 import paths
 TRACKER = paths.TRACKER
-if not os.path.exists(os.path.join(TRACKER, "test_tracker.py")):
-    TRACKER = os.path.join(HERE, "cortland-tracker")    # the copy in the CS50 submission zip
 PY39 = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
 NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), "node")
 PY = sys.executable

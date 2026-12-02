@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """App icon and iPhone launch screens: the rink motif from the game card. Navy board, Cortland
 red center line, an ice-blue faceoff circle with a red dot. Run with a Python that has Pillow
 (the conda base one):  /opt/homebrew/Caskroom/miniconda/base/bin/python tools/make_icons.py"""

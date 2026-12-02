@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Box scores (goals AND shots) for every D3 women's game of a past season, for honest model tests.
 
   python3 tools/past_season.py 2025-26      -> data/boxscores-2025-26.json

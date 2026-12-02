@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Publish changes automatically: run every minute (LaunchAgent com.pbain.rink-publish).
 
 If anything the site is built from changed (app code, your tags, stat sheets, ratings, the
