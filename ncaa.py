@@ -508,7 +508,7 @@ def ncaa_results(first, last, verbose=False):
 
 UNMATCHED = set()                     # names seen on NCAA.com that match no eligible team (this run)
 # programs that show up on the D3 scoreboard but aren't NCAA-eligible D3 teams (yet)
-KNOWN_OUTSIDE = {"Hiram", "Saint Joseph (CT)", "Western Conn. St.", "Roger Williams", "Westfield St."}
+KNOWN_OUTSIDE = {"Hiram", "Saint Joseph (CT)", "Western Conn. St.", "WestConn", "Roger Williams", "Westfield St."}
 
 
 # ---------------------------------------------------------------- NPI
