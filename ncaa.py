@@ -237,25 +237,28 @@ def season_games(season, sites=None, verbose=False):
         for rec in pending:
             pair = frozenset((rec["home"], rec["away"]))
             d = date.fromisoformat(rec["date"])
-            twin = next((m for m in by_pair.get(pair, []) if m["src"] != rec["src"] and not m.get("_twinned")
+            # a game takes one copy per source (each school's page, NCAA.com); a real doubleheader
+            # stays two games because every source lists both
+            twin = next((m for m in by_pair.get(pair, []) if rec["src"] not in m["_srcs"]
                          and abs((date.fromisoformat(m["date"]) - d).days) == slack
                          and ("gh" not in rec or "gh" not in m or {m["gh"], m["ga"]} == {rec["gh"], rec["ga"]})), None)
             if twin:
-                twin["_twinned"] = True
+                twin["_srcs"].add(rec["src"])
                 twin["conf"] = True if True in (twin["conf"], rec["conf"]) else (
                     False if False in (twin["conf"], rec["conf"]) else None)
                 if "gh" not in twin and "gh" in rec:
                     twin.update({k: rec[k] for k in ("gh", "ga", "ot", "so", "home", "away")})
                 continue
             if slack == 0:
+                rec["_srcs"] = {rec["src"]}
                 by_pair.setdefault(pair, []).append(rec)
                 merged.append(rec)
             else:
                 left.append(rec)
         if slack == 0:
             # copies still unmatched after the exact pass get a second chance a day apart
-            unmatched = [m for m in merged if not m.get("_twinned")]
-            merged = [m for m in merged if m.get("_twinned")]
+            unmatched = [m for m in merged if len(m["_srcs"]) < 2]
+            merged = [m for m in merged if len(m["_srcs"]) >= 2]
             by_pair = {}
             for m in merged:
                 by_pair.setdefault(frozenset((m["home"], m["away"])), []).append(m)
@@ -264,6 +267,7 @@ def season_games(season, sites=None, verbose=False):
             merged += left
     for m in merged:
         m.pop("_twinned", None)
+        m.pop("_srcs", None)
         m.pop("src", None)
     for m in merged:
         if m["conf"] is None:          # neither page labels it: members meeting in the regular season
@@ -315,7 +319,19 @@ def ncaa_results(first, last, verbose=False):
     from datetime import date as _d, timedelta
     out, day, end = [], _d.fromisoformat(first), _d.fromisoformat(last)
     unknown = set()
+    # finished days are kept in the repo (the cloud job starts without the Mac's cache)
+    store_path = os.path.join(HERE, "data", "ncaa-days.json")
+    try:
+        store = json.load(open(store_path))
+    except (OSError, ValueError):
+        store = {}
     while day <= end:
+        key = day.isoformat()
+        if key in store and (_d.today() - day).days >= 4:
+            out += store[key]
+            day += timedelta(days=1)
+            continue
+        day_games = []
         url = f"https://www.ncaa.com/scoreboard/icehockey-women/d3/{day:%Y/%m/%d}/all-conf"
         recent = (_d.today() - day).days < 4
         try:
@@ -339,9 +355,14 @@ def ncaa_results(first, last, verbose=False):
             gh, ga = int(h.get("score") or 0), int(a.get("score") or 0)
             if so:      # a shootout "goal" isn't a goal: the game stands as a tie
                 gh = ga = min(gh, ga)
-            out.append({"date": day.isoformat(), "home": th, "away": ta, "gh": gh, "ga": ga,
-                        "ot": "OT" in fm or so, "so": so, "neutral": False, "post": False, "conf": None, "src": "ncaa"})
+            day_games.append({"date": day.isoformat(), "home": th, "away": ta, "gh": gh, "ga": ga,
+                              "ot": "OT" in fm or so, "so": so, "neutral": False, "post": False, "conf": None, "src": "ncaa"})
+        if page:
+            store[key] = day_games
+        out += day_games
         day += timedelta(days=1)
+    with open(store_path, "w") as f:
+        json.dump(store, f, separators=(",", ":"), sort_keys=True)
     if verbose and unknown:
         print("  NCAA.com names not matched (non-D3 or new aliases):", ", ".join(sorted(unknown))[:400], file=sys.stderr)
     return out
