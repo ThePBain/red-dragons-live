@@ -363,7 +363,8 @@ function renderAround() {
   const el = $("#around");
   if (!el || !around) return;
   const M = S.ncaa.what_matters;
-  const p = (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+  // simulated chances: whole points (6,000 simulated seasons are good to about ±1 point, so a tenth would be noise)
+  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   let field = M.base.field, top2 = M.base.top2;
   const rows = [];
   for (const x of around.games) {
@@ -829,8 +830,31 @@ function renderPregame(el, g, isToday) {
     ${scoutingBlock(g)}`;
 }
 
+// After the last game (no game left on the schedule, playoff slots included): a short season
+// wrap-up above the last final, until next season's schedule is posted.
+function seasonWrap() {
+  const t = todayET();
+  if (demoGame || S.games.some((g) => !g.final && g.status !== "postponed" && g.status !== "canceled" && g.date >= t)) return "";
+  const done = S.games.filter((g) => g.final);
+  if (!done.length || done[done.length - 1].date >= t) return "";
+  const gf = done.reduce((a, g) => a + g.final.us, 0), ga = done.reduce((a, g) => a + g.final.them, 0);
+  const top = topScorer(), tp = top && S.players[top];
+  const name = top ? esc((S.roster[top] || "#" + top).replace(/^\w\.\s*/, "")) : "";
+  const tr = S.track_record && S.track_record.games ? S.track_record : null;
+  return `<div class="panel">
+    <div class="between"><h2>Season over</h2><span class="meta">${esc(S.season || "")}</span></div>
+    <div class="stats3">
+      <div class="stat"><b>${record()}</b><small>record</small></div>
+      <div class="stat"><b>${gf}-${ga}</b><small>goals for and against</small></div>
+      ${tp ? `<div class="stat"><b>${(tp.g || 0) + (tp.a || 0)}</b><small>points, ${name} (#${esc(top)})</small></div>` : ""}
+    </div>
+    ${tr ? `<p class="meta" style="margin:8px 0 0">The odds' track record this season: ${tr.games} D3 games logged before they were played, favorite won ${Math.round(tr.favorite_won * 100)}%.</p>` : ""}
+    <p class="meta" style="margin:8px 0 0">Next season's games show up here as soon as the schedule is posted. <a href="#cortland/schedule">Every result</a> · <a href="#cortland/players">Player stats</a></p>
+  </div>`;
+}
+
 function renderFinalCard(el, g) {
-  el.innerHTML = `<div class="hero">
+  el.innerHTML = seasonWrap() + `<div class="hero">
     <div class="between"><h2>Last game, ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
     </div>

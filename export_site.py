@@ -11,7 +11,6 @@ Everything the phone app needs that it can't read live:
   python3 export_site.py [--out site]
 """
 import argparse
-import glob
 import json
 import math
 import os

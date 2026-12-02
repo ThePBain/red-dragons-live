@@ -6,8 +6,9 @@
   feed readers      python3 test_feeds.py      all four readers agree on every saved game
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
   goal alerts       test_tracker.py            ~/cortland-tracker, under the Mac's Python 3.9
-  site scripts      node --check               the published app parses
+  lint              python3 lint.py            unused imports, Python 3.9 compatibility, every script parses
   site data         python3 check_site.py      the built data has the shape and sense the app expects
+  tools             python3 test_tools.py      prediction log, publish comparison, health message
 """
 import os
 import subprocess
@@ -21,7 +22,7 @@ NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.
 PY = sys.executable
 
 SUITES = [   # (name, command, cwd, quick?)
-    ("site scripts", [NODE, "--check", "web/app.js"], HERE, True),
+    ("lint", [PY, "lint.py"], HERE, True),
     ("odds model", [NODE, "test_odds.js"], HERE, True),
     ("tagger math", [NODE, "test_stats.js"], HERE, True),
     ("feed readers", [PY, "test_feeds.py"], HERE, True),
@@ -29,6 +30,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("standings", [PY, "test_standings.py"], HERE, True),
     ("NCAA projection", [PY, "-W", "ignore", "test_ncaa.py"], HERE, True),
     ("site data", [PY, "check_site.py"], HERE, True),
+    ("tools", [PY, "-W", "ignore", "test_tools.py"], HERE, True),
     ("screens", [PY, "test_screens.py"], HERE, True),
     ("goal alerts", ["/usr/bin/python3", "test_tracker.py"], TRACKER, False),
 ]

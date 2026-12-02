@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Checks for the pieces around the model: the prediction log, the site data check, the publish
+comparison, the daily health message and the team pages' helpers.   python3 test_tools.py"""
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+SITE = os.path.join(HERE, "site")
+
+
+class PredictionLog(unittest.TestCase):
+    def setUp(self):
+        import predlog
+        self.predlog = predlog
+        self.tmp = tempfile.mkdtemp()
+        self.saved = predlog.LOG
+        predlog.LOG = os.path.join(self.tmp, "predlog.json")
+        self.R = json.load(open(os.path.join(HERE, "data", "ratings.json")))
+
+    def tearDown(self):
+        self.predlog.LOG = self.saved
+        shutil.rmtree(self.tmp)
+
+    def test_logs_coming_games_once_and_scores_them(self):
+        teams = sorted(self.R["teams"])[:4]
+        today = date.today()
+        soon = (today + timedelta(days=1)).isoformat()
+        later = (today + timedelta(days=9)).isoformat()
+        past = (today - timedelta(days=1)).isoformat()
+        remaining = [{"date": soon, "home": teams[0], "away": teams[1]},      # in the window: logged
+                     {"date": later, "home": teams[2], "away": teams[3]},     # too far ahead: not yet
+                     {"date": past, "home": teams[2], "away": teams[1]}]      # already played: never
+        self.predlog.update([], remaining, self.R)
+        log = json.load(open(self.predlog.LOG))
+        self.assertEqual(list(log), [f"{soon}|{teams[0]}|{teams[1]}"])
+        first = log[f"{soon}|{teams[0]}|{teams[1]}"]
+        self.assertAlmostEqual(sum(first["p"]), 1, places=2)
+        # a later build never replaces the first odds published
+        self.predlog.update([], remaining, self.R)
+        self.assertEqual(json.load(open(self.predlog.LOG))[f"{soon}|{teams[0]}|{teams[1]}"], first)
+        # the game is played: scored against the result (a shootout counts as a tie)
+        s = self.predlog.update([{"date": soon, "home": teams[0], "away": teams[1], "gh": 2, "ga": 2, "so": True}], [], self.R)
+        self.assertEqual(json.load(open(self.predlog.LOG))[f"{soon}|{teams[0]}|{teams[1]}"]["result"], 1)
+        self.assertEqual(s["games"], 1)
+        self.assertAlmostEqual(s["log_loss"], -math.log(first["p"][1]), places=3)
+
+
+@unittest.skipUnless(os.path.exists(os.path.join(SITE, "data", "season.json")), "no built site")
+class SiteCheck(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        shutil.copytree(SITE, self.tmp, ignore=shutil.ignore_patterns(".git", "games", "icons", "alerts"), dirs_exist_ok=True)
+        shutil.copytree(os.path.join(SITE, "data", "games"), os.path.join(self.tmp, "data", "games"), dirs_exist_ok=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def season(self):
+        return json.load(open(os.path.join(self.tmp, "data", "season.json")))
+
+    def write(self, S, raw=None):
+        with open(os.path.join(self.tmp, "data", "season.json"), "w") as f:
+            f.write(raw if raw is not None else json.dumps(S))
+
+    def test_real_site_passes(self):
+        import check_site
+        self.assertEqual(check_site.check(self.tmp), [])
+
+    def test_catches_broken_data(self):
+        import check_site
+        S = self.season()
+        played = next(g for g in S["games"] if g.get("final"))
+        played["final"]["sheet"] = "data/games/nope.json"                 # a sheet that isn't there
+        row = S["ncaa"]["table"][0]
+        row["champion"], row["final"] = 0.5, 0.1                           # title likelier than the final
+        S["games"][0]["venue"] = "road"
+        self.write(S)
+        problems = "\n".join(check_site.check(self.tmp))
+        self.assertIn("nope.json", problems)
+        self.assertIn("later round likelier", problems)
+        self.assertIn("venue", problems)
+
+    def test_catches_nan(self):
+        import check_site
+        S = self.season()
+        raw = json.dumps(S).replace('"us":', '"us": NaN, "x":', 1)
+        self.write(None, raw)
+        self.assertTrue(any("NaN" in p for p in check_site.check(self.tmp)))
+
+
+class PublishComparison(unittest.TestCase):
+    def test_flags_big_swings_without_new_games(self):
+        import diff_site
+        pre = lambda u, t: {"us": u, "them": t, "usShots": 30, "themShots": 25}
+        old = {"games": [{"id": "1", "opponent": "Oswego", "date": "2027-01-10", "pre": pre(2.5, 2.0)}],
+               "ncaa": {"games_played": 300, "table": [{"team": "Cortland", "field": 0.5, "champion": 0.05}]}}
+        new = json.loads(json.dumps(old))
+        new["games"][0]["pre"] = pre(1.5, 3.0)
+        new["ncaa"]["table"][0]["field"] = 0.7
+        out = diff_site.compare(old, new)
+        self.assertTrue(any("Oswego" in x for x in out))
+        self.assertTrue(any("NCAA Cortland field: 50% -> 70%" in x for x in out))
+        self.assertTrue(any("no new games" in x for x in out))
+        self.assertEqual(diff_site.compare(old, old), [])
+
+
+class HealthMessage(unittest.TestCase):
+    def run_health(self, checks, today_game=None):
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, "data"))
+            os.makedirs(os.path.join(tmp, "alerts"))
+            shutil.copy(os.path.join(HERE, "cloud", "health.py"), os.path.join(tmp, "alerts", "health.py"))
+            from datetime import datetime
+            json.dump({"v": "x", "built": datetime.now().isoformat(timespec="seconds")}, open(os.path.join(tmp, "version.json"), "w"))
+            json.dump({"checks": checks, "today_game": today_game}, open(os.path.join(tmp, "data", "health.json"), "w"))
+            env = {k: v for k, v in os.environ.items() if k not in ("NTFY_TOPIC", "GITHUB_TOKEN")} | {"DRY_RUN": "1"}
+            return subprocess.run([sys.executable, os.path.join(tmp, "alerts", "health.py")], capture_output=True, text=True, env=env).stdout
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_quiet_when_all_is_well(self):
+        out = self.run_health([{"name": "Team ratings", "ok": True, "detail": "fine"}])
+        self.assertNotIn("[would send]", out)
+
+    def test_says_what_broke(self):
+        out = self.run_health([{"name": "Missing scores", "ok": False, "detail": "9 games more than 2 days old with no score"}])
+        self.assertIn("[would send] Red Dragons Live needs a look", out)
+        self.assertIn("9 games", out)
+
+    def test_game_day_message(self):
+        g = {"opponent": "Utica", "start": "2026-12-04T19:00:00-05:00", "folder": "cortland"}
+        out = self.run_health([{"name": "Today's game: odds", "ok": True, "detail": "ready"}], g)
+        self.assertIn("Game day: Utica at 7:00 PM", out)
+        self.assertNotIn("needs a look", out)
+
+
+class TeamHelpers(unittest.TestCase):
+    def test_record_and_names(self):
+        import teams
+        self.assertEqual(teams.record([{"gf": 3, "ga": 1}, {"gf": 1, "ga": 2}, {"gf": 2, "ga": 2}]), "1-1-1")
+        self.assertEqual(teams.name_key("JOHNSON, CHRISTMAS"), teams.name_key(". Christmas Johnson"))
+        self.assertEqual(teams.slug("Wisconsin-Eau Claire"), "wisconsin-eau-claire")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

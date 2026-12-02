@@ -741,6 +741,9 @@ def conference_tournament(conf, seeds, S):
 _PAIRINGS = {}                         # pairings already worked out for a given field (simulations repeat fields)
 
 
+_QUARTERS = {}
+
+
 def build_bracket(field_npi, conf_of=CONF):
     """Seeds 1-3 (byes) and the first-round games from end-of-season NPI.
 
@@ -755,46 +758,57 @@ def build_bracket(field_npi, conf_of=CONF):
     seeds, rest = order[:3], order[3:]
     region = lambda t: "W" if conf_of.get(t) in WEST else "E"
 
-    key = (tuple(seeds), tuple(rest))
+    # the best pairing depends only on each unseeded team's conference and region, in NPI order, so
+    # the answer is cached by that pattern (as positions) and reused for any field with the same shape
+    key = tuple((conf_of.get(t), region(t)) for t in rest)
     if key in _PAIRINGS:
-        first = _PAIRINGS[key]
+        first = [(rest[i], rest[j]) for i, j in _PAIRINGS[key]]
+        first = [(h, v) if field_npi[h] >= field_npi[v] else (v, h) for h, v in first]
+        first.sort(key=lambda hv: -field_npi[hv[0]])
     else:
-        # every way to pair the unseeded teams (945 for ten), scored by the committee's priorities:
-        # never two teams of one conference, then stay within a region, then strongest vs weakest
+        # the best of every way to pair the unseeded teams (945 for ten), scored by the committee's
+        # priorities: never two teams of one conference, then stay within a region, then strongest vs
+        # weakest. Searched exactly by subsets (same answer, ties included, as listing all 945 in order).
         n_r = len(rest)
-
-        def matchings(items):
-            if not items:
-                yield []
-                return
-            h = items[0]
-            for k in range(1, len(items)):
-                for m in matchings(items[1:k] + items[k + 1:]):
-                    yield [(h, items[k])] + m
-        best_m, best_c = None, None
         rank = {t: i for i, t in enumerate(rest)}
-        for m in matchings(rest):
-            c = 0
-            for x, y in m:
-                if conf_of.get(x) == conf_of.get(y):
-                    c += 1000
-                if region(x) != region(y):
-                    c += 10
-                c += abs(rank[x] + rank[y] - (n_r - 1))
-            if best_c is None or c < best_c:
-                best_m, best_c = m, c
+        conf_r, reg_r = [conf_of.get(t) for t in rest], [region(t) for t in rest]
+        cost = [[(1000 if conf_r[i] == conf_r[j] else 0) + (10 if reg_r[i] != reg_r[j] else 0) + abs(i + j - (n_r - 1))
+                 for j in range(n_r)] for i in range(n_r)]
+        memo = {0: (0, [])}
+
+        def best(mask):              # cheapest pairing of the teams in `mask` (bits = positions)
+            if mask in memo:
+                return memo[mask]
+            i = (mask & -mask).bit_length() - 1          # lowest team left pairs with each other one in turn
+            out = None
+            rest_mask = mask & ~(1 << i)
+            m = rest_mask
+            while m:
+                j = (m & -m).bit_length() - 1
+                m &= m - 1
+                c, pairs = best(rest_mask & ~(1 << j))
+                c += cost[i][j]
+                if out is None or c < out[0]:
+                    out = (c, [(i, j)] + pairs)
+            memo[mask] = out
+            return out
+        best_m = [(rest[i], rest[j]) for i, j in best((1 << n_r) - 1)[1]]
         first = [(h, v) if field_npi[h] >= field_npi[v] else (v, h) for h, v in best_m]
         first.sort(key=lambda hv: -field_npi[hv[0]])
-        _PAIRINGS[key] = first
+        _PAIRINGS[key] = [(rank[h], rank[v]) for h, v in best_m]
     # quarterfinals: choose which first-round game each seed gets
     strength = sorted(range(len(first)), key=lambda i: field_npi[first[i][0]] + field_npi[first[i][1]])   # weakest first
-    best = None
-    for combo in itertools.permutations(range(len(first)), 3):
-        cost = sum(10 for s, gi in zip(seeds, combo) if region(s) != region(first[gi][0]))
-        cost += sum((3 - k) * strength.index(gi) for k, gi in enumerate(combo))      # top seed: weakest game
-        if best is None or cost < best[0]:
-            best = (cost, combo)
-    combo = best[1]
+    qkey = (tuple(region(s) for s in seeds), tuple(region(h) for h, _ in first), tuple(strength))
+    combo = _QUARTERS.get(qkey)
+    if combo is None:                 # depends only on regions and game strength order: cached by that
+        best = None
+        pos = {gi: k for k, gi in enumerate(strength)}
+        for c in itertools.permutations(range(len(first)), 3):
+            cost = sum(10 for s, gi in zip(seeds, c) if region(s) != region(first[gi][0]))
+            cost += sum((3 - k) * pos[gi] for k, gi in enumerate(c))      # top seed: weakest game
+            if best is None or cost < best[0]:
+                best = (cost, c)
+        combo = _QUARTERS[qkey] = best[1]
     others = [i for i in range(len(first)) if i not in combo]
     quarters = [(seeds[0], combo[0]), (seeds[1], combo[1]), (seeds[2], combo[2]), (others[0], others[1])]
     return {"seeds": seeds, "first_round": first, "quarters": quarters}
@@ -887,6 +901,8 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     champs = {c: Counter() for c in AQ_CONFERENCES}
     FOCUS = focus.TEAM
     outcomes = []          # per simulation: (each remaining game's result, Cortland's season)
+    in_conf = lambda g, members: g["home"] in members and g["away"] in members and g.get("conf")
+    played_conf = {c: [g for g in played if in_conf(g, set(CONFERENCES[c]))] for c in AQ_CONFERENCES}   # once, not every sim
     for _ in range(sims):
         S.draw()                       # this season's true strengths (rating uncertainty)
         season = list(played)
@@ -899,7 +915,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
         aq = {}
         for c in AQ_CONFERENCES:
             members = set(CONFERENCES[c])
-            cg = [g for g in season if g["home"] in members and g["away"] in members and g.get("conf")]
+            cg = played_conf[c] + [g for g in sim_games if in_conf(g, members)]
             order, _ = conference_table(c, cg)
             if FOCUS in members:
                 focus_seed = order.index(FOCUS) + 1

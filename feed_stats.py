@@ -63,7 +63,6 @@ def on_ice(narrative, abbrev_side):
 
 def player_events(feed, side, number):
     number = str(number)
-    other = "VisitingTeam" if side == "HomeTeam" else "HomeTeam"
     events = []
     for p in feed["Plays"]:
         who = p.get("Player") or {}

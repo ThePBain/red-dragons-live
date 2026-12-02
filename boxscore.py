@@ -166,7 +166,6 @@ def parse(page, date=None):
         elif m := re.match(rf"(?:EMPTY NET )?GOAL by ({re.escape(home)}|{re.escape(visitor)}) (.+?) \(([^)]*)\)(.*)", text):
             scorer = m.group(2)
             side = find(scorer) or ("HomeTeam" if m.group(1) == home else "VisitingTeam")
-            other = "HomeTeam" if side == "VisitingTeam" else "VisitingTeam"
             flags = m.group(3)
             strength = next((s for s in ("POWER-PLAY", "SHORT-HANDED", "EMPTY NET", "EVEN STRENGTH")
                              if s in flags), "EVEN STRENGTH")

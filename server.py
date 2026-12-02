@@ -9,7 +9,6 @@ GET  /api/report?player=10       every game with local data, for the report page
 PUT  /api/game/<id>/shifts       save {"player": "10", "shifts": [[on, off], ...], ...}
 """
 import argparse
-import glob
 import json
 import os
 import re
