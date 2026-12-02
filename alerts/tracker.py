@@ -609,7 +609,7 @@ def process(feed, gs, team_match, now):
     # so a lower score has to hold for CORRECTION_HOLD before it counts as a correction,
     # and a goal that comes back is never announced twice.
     events = []  # (period, clock, order, alert)
-    corrected = False
+    corrected = restored = False
     drops = gs.setdefault("drop_since", {})
     for side in SIDES:
         prev = int(gs["score"].get(side, 0))
@@ -637,6 +637,7 @@ def process(feed, gs, team_match, now):
                     seen = f"{side}|{gl['period']}|{gl['secs'] or 0}"
                     announced = gs.setdefault("announced", [])
                     if seen in announced:        # this goal was already sent (it went off and came back)
+                        restored = True
                         continue
                     announced.append(seen)
                 else:
@@ -673,6 +674,10 @@ def process(feed, gs, team_match, now):
                                          "priority": 3, "tags": ["stopwatch"], "click": click}))
 
     alerts = [e[3] for e in sorted(events, key=lambda e: e[:3])]
+    if restored and not corrected:
+        alerts.append({"title": f"Score update: {line(cur)}",
+                       "message": "A goal that came off the board is back on it.",
+                       "priority": 3, "tags": ["ice_hockey"], "click": click})
     if corrected:
         alerts.append({"title": f"Score correction: {line(cur)}",
                        "message": "A goal came off the board in the live stats.",
