@@ -13,3 +13,4 @@ update.log
 .publish-state.json
 .update.lock
 data/cache/
+.backup-state.json

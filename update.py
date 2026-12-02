@@ -37,6 +37,16 @@ def log(msg):
         f.write(line + "\n")
 
 
+def step_sync():
+    """sync(), where a code conflict stops the run (other failures, like being offline, don't)."""
+    try:
+        sync()
+    except CodeConflict:
+        raise
+    except Exception as e:
+        log(f"sync failed: {e}")
+
+
 def step(name, fn):
     try:
         fn()
@@ -100,6 +110,14 @@ def game_day_marker():
             return
 
 
+def held_on_github():
+    """Is there a HOLD in the private repo on GitHub right now?"""
+    g = lambda *a: subprocess.run(["git", "-C", HERE, *a], capture_output=True, text=True)
+    if g("fetch", "-q", "origin").returncode != 0:
+        return False
+    return g("cat-file", "-e", "origin/main:HOLD").returncode == 0
+
+
 def notable_changes():
     """Log the odds swings this build makes compared with what's published (diff_site.py)."""
     try:
@@ -138,25 +156,34 @@ def push():
             log("published")
             return
         # someone else (the Mac or the cloud job) published first: the site is fully generated,
-        # so put this build on top of theirs and push again
+        # so put this build on top of theirs and push again -- unless they rolled the site back or
+        # put it on hold since this run started (this run's copy of HOLD may be stale)
         if git("fetch", "-q", "origin").returncode != 0:
             break
+        if git("log", "-1", "--format=%s", "origin/main").stdout.startswith("Roll back") or held_on_github():
+            git("reset", "-q", "--hard", "origin/main")
+            log("the site was rolled back or put on hold meanwhile; not publishing over it")
+            return
         git("reset", "-q", "--soft", "origin/main")
         git("commit", "-q", "-m", f"Update {datetime.date.today().isoformat()}")
     raise RuntimeError(f"push failed (offline?): {r.stderr.strip()[:300]}")   # the watcher retries
 
 
-def resolve_autostash(git):
-    """git reports success even when putting local edits back on top of the cloud's commit
-    conflicts, leaving conflict markers in files. Data files are generated, so settle them here;
-    a conflict in code stops the run before anything broken is published."""
-    bad = git(HERE, "diff", "--name-only", "--diff-filter=U").stdout.split()
-    if not bad:
-        return
-    stage = lambda n, f: json.loads(git(HERE, "show", f":{n}:{f}").stdout or "{}")   # 2 cloud, 3 ours
-    code = [f for f in bad if not (f.endswith(".json") and f.startswith(("data/", "sheets/")))]
+class CodeConflict(RuntimeError):
+    """A merge conflict in code: stop the whole run (no build, no publish, no backup)."""
+
+
+def is_data(f):
+    return f.endswith(".json") and f.startswith(("data/", "sheets/", "feeds/"))
+
+
+def settle_data(git, repo, bad, label):
+    """Merge conflicted generated data files (stage 2 = GitHub's side, stage 3 = this Mac's).
+    A conflict in anything else is a CodeConflict."""
+    code = [f for f in bad if not is_data(f)]
     if code:
-        raise RuntimeError(f"merge conflict in {', '.join(code)}: fix by hand, nothing published")
+        raise CodeConflict(f"merge conflict in {', '.join(code)} ({label}): fix by hand, nothing published")
+    stage = lambda n, f: json.loads(git(repo, "show", f":{n}:{f}").stdout or "{}")
     for f in bad:
         cloud, mine = stage(2, f), stage(3, f)
         if f == "data/predictions.json":       # logged pregame odds: newest entry per game
@@ -169,11 +196,45 @@ def resolve_autostash(git):
                       "skip": sorted(set(cloud.get("skip", [])) | set(mine.get("skip", [])))}
         else:                                  # anything else generated: the cloud's copy (rebuilt later)
             merged = cloud
-        with open(os.path.join(HERE, f), "w") as fh:
+        with open(os.path.join(repo, f), "w") as fh:
             json.dump(merged, fh, indent=1, sort_keys=f == "data/predictions.json")
+    log(f"settled data conflicts with the cloud's update ({label}): {', '.join(bad)}")
+
+
+def resolve_autostash(git):
+    """git reports success even when putting local edits back on top of the cloud's commit
+    conflicts, leaving conflict markers in files. Data files are generated, so settle them here;
+    a conflict in code stops the run before anything broken is published."""
+    bad = git(HERE, "diff", "--name-only", "--diff-filter=U").stdout.split()
+    if not bad:
+        return
+    settle_data(git, HERE, bad, "local edits")
     git(HERE, "reset", "-q")
     git(HERE, "stash", "drop")
-    log(f"settled data conflicts with the cloud's update: {', '.join(bad)}")
+
+
+def settle_rebase(git, repo):
+    """A `pull --rebase` stopped on a conflict: data-only conflicts are merged and the rebase
+    continues (both machines commit generated data, so this is routine); anything else aborts.
+    Returns True if the rebase finished."""
+    for _ in range(50):                        # one round per local commit being replayed
+        if not os.path.isdir(os.path.join(repo, ".git", "rebase-merge")) and \
+                not os.path.isdir(os.path.join(repo, ".git", "rebase-apply")):
+            return True
+        bad = git(repo, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        if not bad:                            # nothing conflicted (an empty commit): skip it
+            if git(repo, "-c", "core.editor=true", "rebase", "--continue").returncode != 0:
+                git(repo, "rebase", "--skip")
+            continue
+        try:
+            settle_data(git, repo, bad, "rebase")
+        except CodeConflict:
+            git(repo, "rebase", "--abort")
+            raise
+        git(repo, "add", "--", *bad)
+        git(repo, "-c", "core.editor=true", "rebase", "--continue")
+    git(repo, "rebase", "--abort")
+    return False
 
 
 def sync():
@@ -181,9 +242,12 @@ def sync():
     published site (generated, so reset it). Offline: carry on with what's here."""
     git = lambda repo, *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
     if os.path.isdir(os.path.join(HERE, ".git")):
+        bad = git(HERE, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        if bad:                                # left over from an earlier run
+            settle_data(git, HERE, bad, "left over")
+            git(HERE, "add", "--", *bad)
         r = git(HERE, "pull", "-q", "--rebase", "--autostash")
-        if r.returncode != 0:
-            git(HERE, "rebase", "--abort")
+        if r.returncode != 0 and not settle_rebase(git, HERE):
             log(f"couldn't pull the cloud's data (offline?): {r.stderr.strip()[:200]}")
         resolve_autostash(git)
     if os.path.isdir(os.path.join(SITE, ".git")) and git(SITE, "fetch", "-q").returncode == 0:
@@ -229,18 +293,66 @@ def backup():
         if not os.path.isdir(os.path.join(repo, ".git")):
             continue
         git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
-        git("add", "-A")
-        if not git("status", "--porcelain").stdout.strip():
+        g2 = lambda r_, *a: subprocess.run(["git", "-C", r_, *a], capture_output=True, text=True)
+        if git("diff", "--name-only", "--diff-filter=U").stdout.strip():
+            log(f"backup of {os.path.basename(repo)} skipped: unresolved merge conflict (nothing committed)")
+            _backup_result(repo, False)
             continue
-        git("commit", "-m", describe(git))
+        git("add", "-A")
+        if git("status", "--porcelain").stdout.strip():
+            git("commit", "-m", describe(git))
+        if git("rev-list", "--count", "@{u}..HEAD").stdout.strip() in ("", "0"):
+            _backup_result(repo, True)
+            continue                                         # nothing waiting to go up
         r = git("pull", "-q", "--rebase", "--autostash")      # the cloud job may have pushed data
         if r.returncode != 0 or os.path.isdir(os.path.join(repo, ".git", "rebase-merge")):
-            # never leave the repo mid-rebase (that silently swallowed an edit once): back out, retry next run
-            git("rebase", "--abort")
-            log(f"backup of {os.path.basename(repo)} postponed: couldn't merge with GitHub ({(r.stderr or '').strip()[:160]})")
-            continue
+            # both machines commit generated data: merge it; never leave the repo mid-rebase
+            try:
+                done = settle_rebase(g2, repo)
+            except CodeConflict as e:
+                log(f"backup of {os.path.basename(repo)} postponed: {e}")
+                _backup_result(repo, False)
+                continue
+            if not done:
+                log(f"backup of {os.path.basename(repo)} postponed: couldn't merge with GitHub ({(r.stderr or '').strip()[:160]})")
+                _backup_result(repo, False)
+                continue
         r = git("push", "-q", "origin", "HEAD")
         log(f"backed up {os.path.basename(repo)}" if r.returncode == 0 else f"backup push failed for {repo}: {r.stderr.strip()[:200]}")
+        _backup_result(repo, r.returncode == 0)
+
+
+BACKUP_STATE = os.path.join(HERE, ".backup-state.json")
+
+
+def _backup_result(repo, ok):
+    """Count backup failures in a row; on the third, tell the phone (the cloud can't see the Mac)."""
+    try:
+        state = json.load(open(BACKUP_STATE))
+    except (OSError, ValueError):
+        state = {}
+    name = os.path.basename(repo)
+    n = 0 if ok else state.get(name, 0) + 1
+    state[name] = n
+    with open(BACKUP_STATE, "w") as f:
+        json.dump(state, f)
+    if n == 3:
+        notify("Red Dragons Live: Mac backup failing",
+               f"The Mac couldn't back up {name} to GitHub 3 times in a row, so the cloud job isn't getting "
+               f"your tags or code. See ~/rink-tracker/update.log.")
+
+
+def notify(title, message):
+    """A push to the alert channel, from the Mac (topic from the tracker's local config, never committed)."""
+    try:
+        import paths
+        import urllib.request
+        topic = json.load(open(os.path.join(paths.TRACKER, "config.json"))).get("ntfy_topic")
+        if topic:
+            urllib.request.urlopen(urllib.request.Request(f"https://ntfy.sh/{topic}", data=message.encode(),
+                                   headers={"Title": title, "Priority": "4", "Tags": "warning"}), timeout=20).read()
+    except Exception as e:
+        log(f"couldn't send the alert ({e})")
 
 
 def _private_git(*a):
@@ -298,6 +410,11 @@ def dry_run():
     import diff_site
     import export_site
     tmp = tempfile.mkdtemp(prefix="rdl-dry-")
+    keep = {}
+    for f in ("predictions.json", "predlog.json"):          # a practice build must not log odds
+        p = os.path.join(HERE, "data", f)
+        if os.path.exists(p):
+            keep[p] = open(p, "rb").read()
     try:
         shutil.copytree(SITE, tmp, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
         export_site.build(tmp)
@@ -323,17 +440,39 @@ def dry_run():
         return not problems
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        for p, b in keep.items():
+            with open(p, "wb") as f:
+                f.write(b)
+
+
+LOCK = os.path.join(HERE, ".update.lock")
+
+
+def lock_is_stale(lock=LOCK):
+    """A lock is stale when the run that made it is gone (crash, reboot). Runs can take hours,
+    so age alone doesn't decide; it's only the fallback when the file has no process id."""
+    try:
+        pid = int(open(lock).read().strip())
+    except (OSError, ValueError):
+        return os.path.exists(lock) and time.time() - os.path.getmtime(lock) >= 6 * 3600
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
 
 
 def main():
-    lock = os.path.join(HERE, ".update.lock")
-    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) >= 3 * 3600:
+    lock = LOCK
+    if os.path.exists(lock) and lock_is_stale(lock):
         os.remove(lock)                                    # left behind by a crashed run
     try:
         fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)   # atomic: only one run can create it
     except FileExistsError:
         log("another update is running; skipping")
-        return
+        sys.exit(75)                                       # not done: the watcher tries again next minute
     os.write(fd, str(os.getpid()).encode())
     os.close(fd)
     try:
@@ -370,7 +509,11 @@ def _main():
     import netcache
     netcache.REFRESH = not a.quick          # full runs always fetch fresh copies
     if not a.cloud:
-        step("sync", sync)
+        try:
+            step_sync()
+        except CodeConflict as e:
+            log(str(e))
+            return False
     # stats: the cloud job owns them; the Mac only steps in if the cloud has gone quiet
     if a.cloud or (not a.quick and (a.all or stats_stale())):
         step("sheets", sheets)

@@ -418,7 +418,9 @@ def build(out_dir):
         rec["oppRating"] = R["teams"].get(g["team"])
         if not g["playoff"] or g["team"] in R["teams"]:
             if g["start"] > now_iso and g["date"] >= datetime.now().date().isoformat():
-                predictions[g["id"]] = {"pre": rec["pre"], "at": now_iso[:16], "opponent": g["opponent"]}
+                old = predictions.get(g["id"])
+                if not old or old.get("pre") != rec["pre"]:    # unchanged odds keep their time (fewer merge conflicts)
+                    predictions[g["id"]] = {"pre": rec["pre"], "at": now_iso[:16], "opponent": g["opponent"]}
         rec["tbd"] = g["team"] not in R["teams"] and g["playoff"]   # playoff slot, opponent not known yet
         path = sheets.get(g["date"])
         feed = load(path) if path else None

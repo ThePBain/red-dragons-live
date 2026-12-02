@@ -36,8 +36,13 @@ def signature():
 
 
 def main():
-    if os.path.exists(os.path.join(HERE, ".update.lock")):
-        return                                   # a full update is running; it publishes too
+    lock = os.path.join(HERE, ".update.lock")
+    if os.path.exists(lock):
+        sys.path.insert(0, HERE)
+        import update
+        if not update.lock_is_stale(lock):
+            return                               # a full update is running; it publishes too
+        os.remove(lock)                          # left by a run that died: don't wait hours for it
     sig, newest = signature()
     state = {}
     try:
@@ -50,7 +55,8 @@ def main():
         return                                   # still being edited; next minute
     r = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "--quick"], cwd=HERE)
     if r.returncode == 0:
-        json.dump({"sig": signature()[0], "at": time.time()}, open(STATE, "w"))
+        # the signature from BEFORE the build: anything saved during it still counts as new
+        json.dump({"sig": sig, "at": time.time()}, open(STATE, "w"))
 
 
 if __name__ == "__main__":
