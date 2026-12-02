@@ -44,7 +44,7 @@ const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-
 
 // clock direction helpers live in odds.js (the alerts use the same ones)
 const headerElapsed = (feed, dir) => O.headerElapsed(feed, dir);
-const headerDir = (feed) => O.headerDir(feed);
+const headerDir = (feed, margin) => O.headerDir(feed, margin);
 
 // ---------- boot ----------
 async function boot() {
@@ -683,7 +683,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const STOPS = /^(Goal|Penalty)$/;
 const WHISTLE = /end of period|period end|timeout|time out|stoppage|icing|offside/i;
 function clockTrack(prev, feed) {
-  const dir = (prev && prev.dir) || (feed.Game.HasStarted ? headerDir(feed) : null);   // decided once a play exists, then kept
+  // which way the header counts: decided once a play shows it clearly, then kept
+  const dir = (prev && prev.dir) || (feed.Game.HasStarted ? headerDir(feed, 60) : null);
   const now = Date.now(), P = feed.Game.Period || 1;
   const plays0 = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
   if (!dir)                                  // direction unknown yet: trust only the plays
@@ -693,7 +694,10 @@ function clockTrack(prev, feed) {
   const last = plays[plays.length - 1];
   const whistle = !!last && last.ClockSeconds >= e - 2 && (STOPS.test(last.Type) || WHISTLE.test(last.Narrative || ""));
   if (!prev || prev.p !== P || !prev.dir) return { p: P, e, t: now, rate: 1, running: !whistle && e > 0, whistle, dir };
-  if (e < prev.e - 0.5) return { ...prev, whistle: prev.whistle };                  // stale copy: ignore it
+  if (e < prev.e - 0.5) {                                                            // stale copy: ignore it...
+    const n = (prev.back || 0) + 1;                // ...unless it keeps going backwards: then the direction was
+    return n >= 4 ? clockTrack(null, feed) : { ...prev, back: n, whistle: prev.whistle };   // guessed wrong; decide again
+  }
   if (e > prev.e + 0.5) {                                                            // moved: running
     const rate = Math.min(1, Math.max(0.3, (e - prev.e) / Math.max(1, (now - prev.t) / 1000)));
     return { p: P, e, t: now, rate, running: !whistle, whistle, dir };
@@ -1042,7 +1046,7 @@ function renderPlayer() {
     const side = O.side(live.feed, TEAM);
     const row = live.feed.Stats[side].PlayerGroups.Skaters.Values.find((r) => r.Uni === player);
     const done = live.walk.state.final;
-    if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${row.PlusMinus || 0}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
+    if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${esc(row.PlusMinus || 0)}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
   }
   const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
   el.innerHTML = `
@@ -1083,7 +1087,7 @@ function scheduleRow(g) {
   if (g.final) {
     const pw = pregameThen(g)[0];
     return `<a class="game" href="#g-${g.date}"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
-      <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)}, ${g.final.source}</small></span>
+      <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)}, ${esc(g.final.source)}</small></span>
       <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay</small></span></a>`;
   }
   if (g.status === "postponed") return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>

@@ -43,7 +43,9 @@ async function savedFirst(req) {
   const network = fetch(req).then((res) => {
     if (res.ok) save(cache, req, res.clone());
     return res;
-  }).catch(() => saved);
+  // offline and this exact version was never saved (the page updated but its scripts didn't make
+  // it): the previous version of the file beats an app stuck on "Loading"
+  }).catch(async () => saved || (await cache.match(req, { ignoreSearch: true })) || Response.error());
   return saved || network;
 }
 
