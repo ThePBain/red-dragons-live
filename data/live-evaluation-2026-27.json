@@ -1,0 +1,138 @@
+{
+ "score and clock only": {
+  "moments": 7953,
+  "log_loss": 0.4725,
+  "brier": 0.2666,
+  "close_games": 0.7039,
+  "calibration": [
+   {
+    "range": "0-10%",
+    "n": 4325,
+    "predicted": 0.022,
+    "actual": 0.011
+   },
+   {
+    "range": "10-20%",
+    "n": 1305,
+    "predicted": 0.147,
+    "actual": 0.102
+   },
+   {
+    "range": "20-30%",
+    "n": 1206,
+    "predicted": 0.253,
+    "actual": 0.252
+   },
+   {
+    "range": "30-40%",
+    "n": 1090,
+    "predicted": 0.35,
+    "actual": 0.389
+   },
+   {
+    "range": "40-50%",
+    "n": 1286,
+    "predicted": 0.445,
+    "actual": 0.432
+   },
+   {
+    "range": "50-60%",
+    "n": 811,
+    "predicted": 0.551,
+    "actual": 0.492
+   },
+   {
+    "range": "60-70%",
+    "n": 809,
+    "predicted": 0.648,
+    "actual": 0.666
+   },
+   {
+    "range": "70-80%",
+    "n": 825,
+    "predicted": 0.753,
+    "actual": 0.796
+   },
+   {
+    "range": "80-90%",
+    "n": 890,
+    "predicted": 0.853,
+    "actual": 0.93
+   },
+   {
+    "range": "90-100%",
+    "n": 3359,
+    "predicted": 0.976,
+    "actual": 0.994
+   }
+  ]
+ },
+ "full live model (app)": {
+  "moments": 7953,
+  "log_loss": 0.4689,
+  "brier": 0.2645,
+  "close_games": 0.6991,
+  "calibration": [
+   {
+    "range": "0-10%",
+    "n": 4358,
+    "predicted": 0.022,
+    "actual": 0.01
+   },
+   {
+    "range": "10-20%",
+    "n": 1270,
+    "predicted": 0.146,
+    "actual": 0.107
+   },
+   {
+    "range": "20-30%",
+    "n": 1224,
+    "predicted": 0.25,
+    "actual": 0.239
+   },
+   {
+    "range": "30-40%",
+    "n": 1127,
+    "predicted": 0.35,
+    "actual": 0.381
+   },
+   {
+    "range": "40-50%",
+    "n": 1188,
+    "predicted": 0.446,
+    "actual": 0.448
+   },
+   {
+    "range": "50-60%",
+    "n": 812,
+    "predicted": 0.549,
+    "actual": 0.491
+   },
+   {
+    "range": "60-70%",
+    "n": 815,
+    "predicted": 0.646,
+    "actual": 0.661
+   },
+   {
+    "range": "70-80%",
+    "n": 817,
+    "predicted": 0.754,
+    "actual": 0.793
+   },
+   {
+    "range": "80-90%",
+    "n": 909,
+    "predicted": 0.851,
+    "actual": 0.93
+   },
+   {
+    "range": "90-100%",
+    "n": 3386,
+    "predicted": 0.977,
+    "actual": 0.993
+   }
+  ]
+ }
+}

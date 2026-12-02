@@ -1,137 +1,137 @@
 {
  "score and clock only": {
-  "moments": 28473,
-  "log_loss": 0.6884,
-  "brier": 0.3407,
-  "close_games": 0.9546,
+  "moments": 23697,
+  "log_loss": 0.4571,
+  "brier": 0.2566,
+  "close_games": 0.6533,
   "calibration": [
    {
     "range": "0-10%",
-    "n": 14707,
-    "predicted": 0.024,
-    "actual": 0.02
+    "n": 13432,
+    "predicted": 0.023,
+    "actual": 0.021
    },
    {
     "range": "10-20%",
-    "n": 5049,
-    "predicted": 0.15,
-    "actual": 0.13
+    "n": 3969,
+    "predicted": 0.148,
+    "actual": 0.152
    },
    {
     "range": "20-30%",
-    "n": 4917,
-    "predicted": 0.246,
-    "actual": 0.205
+    "n": 3458,
+    "predicted": 0.245,
+    "actual": 0.27
    },
    {
     "range": "30-40%",
-    "n": 4251,
+    "n": 2956,
     "predicted": 0.351,
-    "actual": 0.308
+    "actual": 0.397
    },
    {
     "range": "40-50%",
-    "n": 4357,
+    "n": 3158,
     "predicted": 0.444,
-    "actual": 0.39
+    "actual": 0.496
    },
    {
     "range": "50-60%",
-    "n": 3105,
-    "predicted": 0.549,
-    "actual": 0.466
+    "n": 2243,
+    "predicted": 0.55,
+    "actual": 0.58
    },
    {
     "range": "60-70%",
-    "n": 3169,
+    "n": 2518,
     "predicted": 0.651,
-    "actual": 0.601
+    "actual": 0.689
    },
    {
     "range": "70-80%",
-    "n": 3007,
-    "predicted": 0.751,
-    "actual": 0.719
+    "n": 2490,
+    "predicted": 0.752,
+    "actual": 0.825
    },
    {
     "range": "80-90%",
-    "n": 3572,
-    "predicted": 0.851,
-    "actual": 0.853
+    "n": 3091,
+    "predicted": 0.852,
+    "actual": 0.9
    },
    {
     "range": "90-100%",
-    "n": 10812,
-    "predicted": 0.976,
-    "actual": 0.975
+    "n": 10079,
+    "predicted": 0.977,
+    "actual": 0.984
    }
   ]
  },
  "full live model (app)": {
-  "moments": 28473,
-  "log_loss": 0.6707,
-  "brier": 0.3299,
-  "close_games": 0.9293,
+  "moments": 23697,
+  "log_loss": 0.4553,
+  "brier": 0.2554,
+  "close_games": 0.6508,
   "calibration": [
    {
     "range": "0-10%",
-    "n": 14728,
-    "predicted": 0.024,
-    "actual": 0.02
+    "n": 13501,
+    "predicted": 0.023,
+    "actual": 0.022
    },
    {
     "range": "10-20%",
-    "n": 5172,
-    "predicted": 0.15,
-    "actual": 0.13
+    "n": 3992,
+    "predicted": 0.148,
+    "actual": 0.153
    },
    {
     "range": "20-30%",
-    "n": 5007,
-    "predicted": 0.247,
-    "actual": 0.204
+    "n": 3440,
+    "predicted": 0.246,
+    "actual": 0.278
    },
    {
     "range": "30-40%",
-    "n": 4375,
-    "predicted": 0.351,
-    "actual": 0.286
+    "n": 2967,
+    "predicted": 0.352,
+    "actual": 0.375
    },
    {
     "range": "40-50%",
-    "n": 4250,
+    "n": 3073,
     "predicted": 0.445,
-    "actual": 0.406
+    "actual": 0.518
    },
    {
     "range": "50-60%",
-    "n": 3082,
-    "predicted": 0.549,
-    "actual": 0.477
+    "n": 2271,
+    "predicted": 0.55,
+    "actual": 0.585
    },
    {
     "range": "60-70%",
-    "n": 3041,
+    "n": 2422,
     "predicted": 0.652,
-    "actual": 0.599
+    "actual": 0.681
    },
    {
     "range": "70-80%",
-    "n": 2903,
-    "predicted": 0.751,
-    "actual": 0.734
+    "n": 2458,
+    "predicted": 0.752,
+    "actual": 0.821
    },
    {
     "range": "80-90%",
-    "n": 3561,
-    "predicted": 0.851,
-    "actual": 0.865
+    "n": 3134,
+    "predicted": 0.852,
+    "actual": 0.898
    },
    {
     "range": "90-100%",
-    "n": 10827,
-    "predicted": 0.976,
-    "actual": 0.979
+    "n": 10136,
+    "predicted": 0.977,
+    "actual": 0.985
    }
   ]
  }

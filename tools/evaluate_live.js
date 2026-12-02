@@ -18,7 +18,9 @@ function snapshots(feed, g, o) {
   // walk the whole game once to get the result, then walk up to each sample time
   const full = O.walk(feed, null, g.pre, { side: "HomeTeam", playoff: g.playoff });
   const st = full.state;
-  const y = st.us > st.them ? 0 : st.us < st.them ? 2 : 1;
+  const [fh, fa] = g.final;
+  if (!(st.us === fh && st.them === fa) && !(g.so && st.us === st.them)) return [];   // incomplete play-by-play
+  const y = g.result;
   const end = Math.max(3600, st.elapsed);
   const out = [];
   for (let x = 0; x < Math.min(end, 3600 + 300); x += STEP) {

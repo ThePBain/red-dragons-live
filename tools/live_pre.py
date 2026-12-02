@@ -18,12 +18,18 @@ import ratings   # noqa: E402
 
 
 def main(season):
-    box = json.load(open(os.path.join(HERE, "data", f"boxscores-{season}.json")))["games"]
+    current = season == ratings.SEASON
+    src = ratings.CACHE if current else os.path.join(HERE, "data", f"boxscores-{season}.json")
+    box = json.load(open(src))["games"]
+    if current:      # this season's cache keys have no scheme; play-by-play lives in data/pbp
+        box = {"https://" + k: dict(g, home=ratings.canon(g["names"][0]), away=ratings.canon(g["names"][1]))
+               if g.get("names") else g for k, g in box.items()}
     feeds = {}
-    for p in glob.glob(os.path.join(HERE, "data", f"pbp-{season}", "*.json")):
+    for p in glob.glob(os.path.join(HERE, "data", "pbp" if current else f"pbp-{season}", "*.json")):
         meta = json.load(open(p)).get("Meta") or {}
-        if meta.get("url") in box:
-            feeds[meta["url"]] = os.path.relpath(p, HERE)
+        url = meta.get("url") or ("https://" + meta["key"] if meta.get("key") else None)
+        if url in box:
+            feeds[url] = os.path.relpath(p, HERE)
     games = sorted(((u, g) for u, g in box.items() if u in feeds), key=lambda ug: ug[1]["date"])
     all_box = evaluate.season_games(season)
     S0 = ratings.SETTINGS
@@ -46,8 +52,11 @@ def main(season):
                    "them": ratings.blended(gm, sm, pct, w, g["away"], g["home"], af),
                    "usShots": ratings.expect(sm, g["home"], g["away"], hf),
                    "themShots": ratings.expect(sm, g["away"], g["home"], af)}
+            # the official result (box score): overtime goals count, a shootout leaves it a tie
+            res = 1 if g.get("so") or g["gh"] == g["ga"] else 0 if g["gh"] > g["ga"] else 2
             out.append({"feed": feeds[url], "date": d, "home": g["home"], "away": g["away"],
-                        "playoff": bool(g.get("post")), "pre": pre})
+                        "playoff": bool(g.get("post")), "pre": pre,
+                        "result": res, "final": [g["gh"], g["ga"]], "so": bool(g.get("so"))})
     finally:
         ratings.FEW_GAMES = saved
     path = os.path.join(HERE, "data", f"live-eval-{season}.json")
