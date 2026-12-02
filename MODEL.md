@@ -19,6 +19,8 @@ for "spreading the odds out" until the third said no).
 | Pregame odds, 2024-25 (905 games) | `python3 tools/evaluate.py 2024-25` | 0.785 |
 | Pregame ideas, every season | `python3 tools/try_ideas.py 2025-26 2026-27 2024-25` | see below |
 | Live odds, 2025-26 (23,697 moments) | `node tools/evaluate_live.js 2025-26` | 0.455 (score and clock only: 0.457) |
+| Live odds, 2024-25 (20,265 moments, never used for tuning) | `node tools/evaluate_live.js 2024-25` | 0.499 (score and clock only: 0.501) |
+| Live odds, 2026-27 so far (7,953 moments) | `node tools/evaluate_live.js 2026-27` | 0.469 (score and clock only: 0.473) |
 | Real track record (odds logged before games) | `python3 predlog.py` | started Dec 1, 2026 |
 
 ## Pregame odds (ratings.py)

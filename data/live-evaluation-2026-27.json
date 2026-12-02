@@ -75,13 +75,13 @@
   "calibration": [
    {
     "range": "0-10%",
-    "n": 4358,
+    "n": 4357,
     "predicted": 0.022,
     "actual": 0.01
    },
    {
     "range": "10-20%",
-    "n": 1270,
+    "n": 1271,
     "predicted": 0.146,
     "actual": 0.107
    },
@@ -99,15 +99,15 @@
    },
    {
     "range": "40-50%",
-    "n": 1188,
+    "n": 1189,
     "predicted": 0.446,
-    "actual": 0.448
+    "actual": 0.447
    },
    {
     "range": "50-60%",
-    "n": 812,
+    "n": 811,
     "predicted": 0.549,
-    "actual": 0.491
+    "actual": 0.492
    },
    {
     "range": "60-70%",
