@@ -31,21 +31,42 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 2. On the Mac: `python3 ~/rink-tracker/update.py --quick` rebuilds and publishes now (tests run first; a failing test blocks the publish and says why).
 3. If it says "another update is running", wait a minute (only one update runs at a time).
 
+**A publish broke something (the app looks wrong after an update)**
+1. `python3 ~/rink-tracker/update.py --rollback` lists the recent publishes; `--rollback 1` puts the
+   site back one publish (2 = two back, ...). History is kept, nothing is deleted.
+2. A rollback also puts the site **on hold** (a `HOLD` file in the private repo), so neither the Mac
+   nor the cloud job publishes over it.
+3. Fix the code, check it with `python3 update.py --dry-run` (builds a copy, checks it, lists the
+   odds that would move; publishes nothing), then `python3 update.py --release` and publish.
+
 **The live clock or score looks wrong**
 - The app reads the home team's official live stats. Scorers fix mistakes; the app ignores a lower score unless it lasts 90 seconds.
 - "clock stopped / clock running" under the score says whether the app thinks play is on.
 - "No new plays for X min" means the scorer is behind; odds are as of the last play.
 
 **A team's numbers look off**
-- Check `site/data/health.json` (or the health message): "Every team's results" and "Team names" flag schedule pages that stopped reading and new name spellings. New spellings go in `ratings.ALIASES`.
+- Check `site/data/health.json` (or the health message): "Every team's games", "Missing scores",
+  "Score disagreements" and "Team names" flag schedule pages that stopped reading, games with no
+  score, two sources disagreeing on a score (the home school's is used), and new name spellings.
+  New spellings go in `ratings.ALIASES`.
+- Anna Maria (Dec 2026): its site moved and shows a maintenance page, and no opponent lists them, so
+  they have no results. Listed in `ncaa.KNOWN_NO_GAMES`; take it out once their page is back.
+
+**Health messages**
+- "Cloud minutes": the private repo gets 2,000 free GitHub Actions minutes a month; the season job
+  uses about 1,000. The check warns at 85% on pace, or if runs start taking 15+ minutes.
+- If the alert channel (ntfy) itself can't be reached, the daily health job fails instead of
+  messaging, and GitHub emails you about the failed run.
 
 **Phone shows an old version**
 - Close the app completely and reopen it. If it still looks old, pull down from the top to refresh.
 
 ## Routine checks
-- `python3 test.py`: everything (math, feeds, screens, alerts). `python3 test.py --quick` runs before every publish.
+- `python3 test.py`: everything (lint, math, feeds, site data, screens, alerts). `python3 test.py --quick` runs before every publish.
+- Every publish logs the odds that moved 10+ points (`update.log`, "change:" lines); big moves with no new games usually mean a bug.
 - `python3 tools/evaluate.py 2025-26`: the honest accuracy test of the pregame odds.
 - `node tools/evaluate_live.js 2025-26`: the same for the live odds.
+- `MODEL.md`: how the odds work, every setting's test, and the ideas already tried and rejected.
 - February: `python3 tools/npi_check.py official.txt` once the NCAA publishes its NPI table.
 
 ## Needs you

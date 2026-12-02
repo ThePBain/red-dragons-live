@@ -305,8 +305,13 @@ def dry_run():
         print("\ndata check: " + ("ok" if not problems else f"{len(problems)} problem(s)"))
         for p in problems:
             print("  " + p)
-        with open(os.path.join(SITE, "data", "season.json")) as f:
-            old = json.load(f)
+        subprocess.run(["git", "-C", SITE, "fetch", "-q", "origin"], capture_output=True)
+        live = subprocess.run(["git", "-C", SITE, "show", "origin/main:data/season.json"], capture_output=True, text=True).stdout
+        if live:
+            old = json.loads(live)                       # what phones have now
+        else:
+            with open(os.path.join(SITE, "data", "season.json")) as f:
+                old = json.load(f)
         with open(os.path.join(tmp, "data", "season.json")) as f:
             new = json.load(f)
         lines = diff_site.compare(old, new)
@@ -314,7 +319,7 @@ def dry_run():
         for line in lines:
             print("  " + line)
         changed = subprocess.run(["diff", "-rq", "-x", ".git", SITE, tmp], capture_output=True, text=True).stdout.strip().splitlines()
-        print(f"{len(changed)} file(s) would change")
+        print(f"{len(changed)} file(s) differ from the local copy of the site")
         return not problems
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
