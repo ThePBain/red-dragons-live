@@ -18,7 +18,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ncaa       # noqa: E402
-import ratings    # noqa: E402
+import ratings
+import focus     # noqa: E402
 import scouting   # noqa: E402
 
 
@@ -140,7 +141,7 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             "ncaa": {k: o[k] for k in ("field", "aq", "at_large", "bye", "semis", "champion", "npi_proj")} if o else None,
             "conference": conf_tables.get(conf, []),
             "stats": stats,
-            "vs_cortland": [g for g in mine if g["opp"] == "Cortland"] if team != "Cortland" else [],
+            "vs_cortland": [g for g in mine if g["opp"] == focus.TEAM] if team != focus.TEAM else [],   # vs the focus team
         }
         with open(os.path.join(out_dir, "data", "teams", f"{slug(team)}.json"), "w") as f:
             json.dump(page, f, separators=(",", ":"), sort_keys=True)

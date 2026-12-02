@@ -12,7 +12,6 @@ const BASIC = { ...O.DEFAULTS, shotWeight: 0, pp: 1, sh: 1, pp2: 1, enFor: 1, en
 const MODELS = { "score and clock only": BASIC, "full live model (app)": O.DEFAULTS };
 const STEP = 120;
 
-function stateAt(w, x) { return w; }
 
 function snapshots(feed, g, o) {
   // walk the whole game once to get the result, then walk up to each sample time

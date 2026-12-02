@@ -119,3 +119,14 @@ watching the game. Piece 6 then cuts down the tapping.
   games (no Cortland replay) still show in the report with her official line.
   Games before 2026-11-28 other than Buffalo State have no saved sheet.
 - Away games stream on the home school's service, which isn't covered yet.
+
+
+## Pointing the app at another team (groundwork)
+
+`focus.json` names the team the app is about. The data side reads it through `focus.py`:
+ratings crawl, NCAA projection ("what matters"), team pages, scouting, pregame odds and the live
+feed matching. To follow another team: edit `focus.json`, set the alert tracker's `config.json`
+(schedule URL, home feed folder, focus player), and rebuild. Still written for Cortland:
+- the app's wording (`web/app.js`: "Cortland wins", page titles, tiles), about 60 places;
+- the conference race (`standings.py`: SUNYAC members and rules);
+- game replays (`hudl.py`: Cortland's Hudl site, `hudl_site` in focus.json is ready for it).

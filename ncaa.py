@@ -26,7 +26,8 @@ from datetime import date
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import netcache    # noqa: E402
-import ratings     # noqa: E402
+import ratings
+import focus     # noqa: E402
 import standings   # noqa: E402
 
 SIMS = 6000
@@ -100,7 +101,7 @@ def rows(page):
 def discover_sites(verbose=True):
     """{team: site root} for every team in TEAMS, found by walking schedule pages' opponent links."""
     sites = json.load(open(SITES)) if os.path.exists(SITES) else {}
-    sites.setdefault("Cortland", ratings.CORTLAND_SITE)
+    sites.setdefault(focus.TEAM, ratings.CORTLAND_SITE)
     seen, queue = set(), list(sites.values())
     while queue and len([t for t in TEAMS if t in sites]) < len(TEAMS):
         site = queue.pop(0)
@@ -741,7 +742,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     stat = {t: Counter() for t in TEAMS}
     npi_sum = Counter()
     champs = {c: Counter() for c in AQ_CONFERENCES}
-    FOCUS = "Cortland"
+    FOCUS = focus.TEAM
     outcomes = []          # per simulation: (each remaining game's result, Cortland's season)
     for _ in range(sims):
         S.draw()                       # this season's true strengths (rating uncertainty)
@@ -964,5 +965,5 @@ if __name__ == "__main__":
     for g in b["first_round"]:
         print(f"  {g['away']} at {g['home']} ({g['home_win']:.0%})")
     print("first four out:", b["first_out"])
-    c = next(r for r in out["table"] if r["team"] == "Cortland")
+    c = next(r for r in out["table"] if r["team"] == focus.TEAM)
     print("Cortland:", c)

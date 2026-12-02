@@ -41,7 +41,8 @@ def prev_season(s):
 
 SEASON = os.environ.get("RDL_SEASON") or season_for()
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
-CORTLAND_SITE = "https://cortlandreddragons.com"
+import focus  # noqa: E402
+CORTLAND_SITE = focus.SITE      # the focus team's site (focus.json)
 PATHS = ("/sports/womens-ice-hockey/schedule/{s}", "/sports/whockey/schedule/{s}",
          "/sports/womens-hockey/schedule/{s}")
 
@@ -131,7 +132,7 @@ def canon(name):
 def team_sites():
     """{canonical team: site root} from Cortland's schedule (it links every opponent)."""
     page = get(CORTLAND_SITE + PATHS[0].format(s=SEASON))
-    sites = {"Cortland": CORTLAND_SITE}
+    sites = {focus.TEAM: CORTLAND_SITE}
     for li in re.findall(r'<li[^>]*class="[^"]*sidearm-schedule-game [^"]*"[^>]*>.*?</li>\s*(?=<li|</ul>)', page, re.S):
         opp = re.search(r'sidearm-schedule-game-opponent-name[^>]*>(.*?)</div>', li, re.S)
         link = re.search(r'href="(https?://(?!cortlandreddragons)[^"/]+)', li)
@@ -233,7 +234,7 @@ def crawl(verbose=True, depth=2, max_sites=140):
     cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {"games": {}, "skip": []}
     sites = team_sites()
     level = {t: 1 for t in sites}
-    level["Cortland"] = 0
+    level[focus.TEAM] = 0
     # every Division III team (ncaa.py finds their sites), so the national projection has ratings for all
     d3 = os.path.join(HERE, "data", "d3-sites.json")
     if os.path.exists(d3):

@@ -29,7 +29,8 @@ import netcache      # noqa: E402
 import ratings       # noqa: E402
 import hudl          # noqa: E402
 
-TEAM = "cortland"
+import focus  # noqa: E402
+TEAM = focus.FEED_MATCH
 
 
 def load(p, default=None):
@@ -81,11 +82,11 @@ def pre_rates(R, team, home):
     gm, sm = tuple(m["goals"]), tuple(m["shots"])
     w, pct = R["blend_goal_weight"], R["shooting_pct"]
     hf = 1.0 if home == "home" else 0.0 if home == "away" else 0.5
-    us = ratings.blended(gm, sm, pct, w, "Cortland", team, hf)
-    them = ratings.blended(gm, sm, pct, w, team, "Cortland", 1 - hf)
+    us = ratings.blended(gm, sm, pct, w, focus.TEAM, team, hf)
+    them = ratings.blended(gm, sm, pct, w, team, focus.TEAM, 1 - hf)
     return {"us": round(us, 3), "them": round(them, 3),
-            "usShots": round(ratings.expect(sm, "Cortland", team, hf), 2),
-            "themShots": round(ratings.expect(sm, team, "Cortland", 1 - hf), 2)}
+            "usShots": round(ratings.expect(sm, focus.TEAM, team, hf), 2),
+            "themShots": round(ratings.expect(sm, team, focus.TEAM, 1 - hf), 2)}
 
 
 def compact(feed):
@@ -260,7 +261,7 @@ def build(out_dir):
     pred_path = os.path.join(HERE, "data", "predictions.json")
     predictions = load(pred_path, {})
     now_iso = datetime.now().astimezone().isoformat()
-    season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": "Cortland", "season": ratings.SEASON,
+    season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": focus.TEAM, "focus": focus.ALL, "season": ratings.SEASON,
               "ratings": {k: R.get(k) for k in ("updated", "games", "shooting_pct", "blend_goal_weight", "home_goal_factor", "backtest", "prior_scale")}
               | {"teams": R["teams"]},
               "games": [], "players": {}, "roster": {}, "lines": {}}
@@ -329,7 +330,7 @@ def build(out_dir):
     # team stats and scouting cards from every converted box score
     import scouting
     pbp = scouting.load_feeds()
-    season["teamStats"] = scouting.team_stats("Cortland", pbp)
+    season["teamStats"] = scouting.team_stats(focus.TEAM, pbp)
     upcoming = {g["team"] for g in season["games"] if not g.get("final") and not g.get("tbd")}
     season["scouting"] = {t: st for t in sorted(upcoming) if (st := scouting.team_stats(t, pbp))}
     try:
