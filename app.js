@@ -519,7 +519,7 @@ function drawOther(g, feed, names) {
       <p class="meta">This page follows the game by itself once the official live stats start.</p>` : ""}
     <p class="meta">${w ? "From the official live stats · refreshes every 20 seconds. " : ""}Odds are for ${esc(names.us)} (left) using the same model as Cortland's games.</p>`;
   { const n = el.querySelector("#ogChart"); if (keep_ogChart && n) n.replaceWith(keep_ogChart); }
-  if (w && pre) drawChart($("#ogChart"), w.series.concat(st.final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
+  if (w && pre) drawChart($("#ogChart"), w.series.concat(st.final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
 }
 
 // ---------- one team ----------
@@ -777,7 +777,7 @@ function renderLive() {
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
       : `<p class="meta" id="liveMeta">Official live stats, updated ${lastSeen}s ago<span>${final ? "" : live.clk && !live.clk.running ? ". Clock stopped." : est > 3 ? ". Clock running, estimated between updates." : ""}</span></p>`}`;
   { const n = el.querySelector("#liveChart"); if (keep_liveChart && n) n.replaceWith(keep_liveChart); }
-  drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
+  drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
 }
 
 // Minutes since the feed last added a play, when that's long enough to worry about (but not
@@ -907,7 +907,7 @@ function eventLog(w, g, newestFirst, names) {
 }
 
 // ---------- chart ----------
-function drawChart(cv, series, events, endX) {
+function drawChart(cv, series, events, endX, otLen = 300) {
   if (!cv) return;
   const r = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
   if (!W) return;
@@ -960,8 +960,9 @@ function drawChart(cv, series, events, endX) {
   for (const [x, q] of series) { if (x <= hx + 0.01) ph = q; else break; }
   const goals = { us: 0, them: 0 };
   for (const e of events) if (e.kind === "goal" && e.x <= hx) goals[e.team]++;
-  const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4;
-  const left = hx < 3600 ? 1200 - (hx - (per - 1) * 1200) : Math.max(0, (T - 3600) - (hx - 3600));
+  // overtime periods are 5 minutes (regular season) or 20 (playoffs, as many as it takes)
+  const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4 + Math.min(Math.floor((hx - 3600) / otLen), 9);
+  const left = hx < 3600 ? 1200 - (hx - (per - 1) * 1200) : Math.max(0, otLen - (hx - 3600 - (per - 4) * otLen));
   const us = cv.dataset.us || "", them = cv.dataset.them || "";
   const cx = X(hx), cy = Y(ph), bottom = H - padB;
   // crosshair: a quiet line top to bottom and a ringed dot on the odds line
@@ -1452,7 +1453,7 @@ async function renderGamePage(date) {
       <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays</small></div>
     </div>
     <ul class="log">${eventLog(w, g, false)}</ul>`;
-  drawChart($("#gameChart"), w.series, w.events, end);
+  drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
   const side = O.side(feed, TEAM);
   const rows = feed.Stats[side].PlayerGroups.Skaters.Values.slice().sort((a, b) => num(b.Points) - num(a.Points) || num(b.Shots) - num(a.Shots));
   const tags = (g.video && g.video.tags) || {};
@@ -1460,7 +1461,7 @@ async function renderGamePage(date) {
     <thead><tr><th scope="col">Player</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">Att</th><th scope="col">+/-</th><th scope="col">Blk</th><th scope="col">FO</th><th scope="col">TOI</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.Uni === player ? "us" : ""}"><td>#${esc(r.Uni)} ${esc(r.Name)}</td><td>${num(r.Goals)}</td><td>${num(r.Assists)}</td><td>${num(r.Shots)}</td><td>${num(r.ShotAttempts)}</td><td>${esc(r.PlusMinus || 0)}</td><td>${num(r.BlockShot)}</td><td>${num(r.FaceoffWon) + num(r.FaceoffLost) ? num(r.FaceoffWon) + "-" + num(r.FaceoffLost) : ""}</td><td>${tags[r.Uni] && tags[r.Uni].summary ? mmss(tags[r.Uni].summary.toi) : ""}</td></tr>`).join("")}</tbody></table></div>
     ${Object.keys(tags).length ? `<p class="note">TOI comes from shifts tagged on the replay.</p>` : ""}`;
-  window.onresize = () => drawChart($("#gameChart"), w.series, w.events, end);
+  window.onresize = () => drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
 }
 
 window.addEventListener("resize", () => { if (live && live.walk && !location.hash.startsWith("#g-")) renderLive(); });

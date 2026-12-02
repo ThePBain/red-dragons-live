@@ -223,12 +223,13 @@
       for (const [sx, t] of shotLog) if (sx > x - win && sx <= x) st.recent[t]++;
     };
     const events = [], series = [];
-    const abs = (p) => (p.Period <= 3 ? (p.Period - 1) * REG + p.ClockSeconds : 3 * REG + (p.Period - 4) * REG + p.ClockSeconds);
+    const otLen = st.playoff ? REG : (opts.otMinutes || 5) * 60;
+    const abs = (p) => (p.Period <= 3 ? (p.Period - 1) * REG + p.ClockSeconds : 3 * REG + (p.Period - 4) * otLen + p.ClockSeconds);
     const sync = (x, period) => {
       const prev = st.elapsed;
       st.elapsed = x; st.period = period;
       const plen = period <= 3 ? REG : (st.playoff ? REG : (opts.otMinutes || 5) * 60);
-      st.left = Math.max(0, period <= 3 ? period * REG - x : plen - (x - 3 * REG - (period - 4) * REG));
+      st.left = Math.max(0, period <= 3 ? period * REG - x : plen - (x - 3 * REG - (period - 4) * otLen));
       // power plays tick down
       const dt = x - prev;
       st.ppStack = st.ppStack.map((p) => ({ ...p, left: p.left - dt })).filter((p) => p.left > 0);
@@ -241,7 +242,8 @@
     const whoA = (ab) => (ab === A.us ? "us" : ab === A.them ? "them" : null);
     for (const p of feed.Plays || []) {
       // a shootout (logged as Goal plays at clock -1) decides standings only: the game ended tied
-      if (/shootout/i.test(p.Narrative || "") || (p.ClockSeconds ?? 0) < 0) {
+      // (in the regular season anything after the one overtime is the shootout, however it's logged)
+      if (/shootout/i.test(p.Narrative || "") || (p.ClockSeconds ?? 0) < 0 || (!st.playoff && p.Period > 4)) {
         if (!st.final) { st.final = true; mark(st.elapsed); }
         continue;
       }
