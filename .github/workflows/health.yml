@@ -15,6 +15,7 @@ jobs:
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TZ: America/New_York      # build times in version.json are Eastern
     steps:
       - uses: actions/checkout@v4
       - name: Check

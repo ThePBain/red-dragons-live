@@ -599,6 +599,12 @@ def process(feed, gs, team_match, now):
                      "priority": 3, "tags": ["ice_hockey"], "click": click}]
         return []
 
+    # A feed that suddenly has no plays at all was reset (scorer's software restarting), not a game
+    # where every goal came off: wait for it to come back instead of "correcting" to 0-0 and then
+    # announcing every goal again.
+    if not plays and any(int(v) for v in gs["score"].values()):
+        return []
+
     # gs["score"] is what we've announced. Scorers sometimes delete and re-enter a goal,
     # so a lower score has to hold for CORRECTION_HOLD before it counts as a correction,
     # and a goal that comes back is never announced twice.
@@ -628,6 +634,11 @@ def process(feed, gs, team_match, now):
                     if sum(1 for x in side_goals[: i + 1] if x["scorer"] == gl["scorer"]) == 3:
                         msg = "HAT TRICK! " + msg
                     key = (gl["period"], gl["secs"] or 0, 0)
+                    seen = f"{side}|{gl['period']}|{gl['secs'] or 0}"
+                    announced = gs.setdefault("announced", [])
+                    if seen in announced:        # this goal was already sent (it went off and came back)
+                        continue
+                    announced.append(seen)
                 else:
                     msg = "Scorer not entered yet."
                     key = (period, 10**6, 0)
@@ -969,6 +980,11 @@ def publish_site():
 
 # ---------------------------------------------------------------- commands
 
+def playable(g):
+    """Postponed or canceled games aren't followed (a postponed game reappears on its new date)."""
+    return g.get("status") not in ("postponed", "canceled")
+
+
 def cmd_run(cfg, args):
     lock = open(LOCK_PATH, "w")
     try:
@@ -991,7 +1007,8 @@ def cmd_run(cfg, args):
                 state["schedule_at"] = time.time() - SCHEDULE_REFRESH + 3600
             save_json(STATE_PATH, state)
         now = datetime.now(TZ)
-        games = [g for g in state.get("schedule") or [] if not state["games"].get(g["id"], {}).get("done")]
+        games = [g for g in state.get("schedule") or [] if not state["games"].get(g["id"], {}).get("done")
+                 and playable(g)]
         active = next((g for g in games if window(g)[0] <= now <= window(g)[1]), None)
         if active:
             with KeepAwake():
@@ -1020,7 +1037,7 @@ def cmd_cloud(cfg, args):
     job_end = now + timedelta(minutes=args.max_minutes)
     soon = now + timedelta(minutes=args.lookahead)
     games = [g for g in state["schedule"] if not state["games"].get(g["id"], {}).get("done")
-             and window(g)[0] <= soon and window(g)[1] > now]
+             and playable(g) and window(g)[0] <= soon and window(g)[1] > now]
     if not games:
         nxt = min((window(g)[0] for g in state["schedule"] if window(g)[0] > now), default=None)
         log(f"No game in the next {args.lookahead} minutes" + (f"; next window opens {nxt:%a %b %d %H:%M}" if nxt else ""))
