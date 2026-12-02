@@ -39,3 +39,24 @@ def _read(path):
     with open(path) as f:
         text = f.read()
     return json.loads(text) if path.endswith(".json") else text
+
+
+def prune(max_age_days=45):
+    """Clear out the cache: NCAA.com scoreboard pages for finished days (their results live in
+    data/ncaa-days.json), schedule pages from past seasons, and anything untouched for 45 days."""
+    import re
+    import time
+    import ratings
+    keep_season = (ratings.SEASON, f"{ratings.SEASON[:4]}-{int(ratings.SEASON[:4]) + 1}", ratings.prev_season(ratings.SEASON))
+    now, freed, n = time.time(), 0, 0
+    for f in os.listdir(DIR):
+        p = os.path.join(DIR, f)
+        age = (now - os.path.getmtime(p)) / 86400
+        old_board = f.startswith("ncaa-sb-") and age > 5
+        m = re.search(r"-(\d{4}-\d{2,4})-\d\.html$", f)
+        old_season = f.startswith("sched-") and m and m.group(1) not in keep_season
+        if old_board or old_season or age > max_age_days:
+            freed += os.path.getsize(p)
+            os.remove(p)
+            n += 1
+    return n, freed

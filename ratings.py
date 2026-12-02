@@ -47,9 +47,23 @@ PATHS = ("/sports/womens-ice-hockey/schedule/{s}", "/sports/whockey/schedule/{s}
          "/sports/womens-hockey/schedule/{s}")
 
 
-def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
-        return r.read().decode("utf-8", "replace")
+def get(url, tries=3):
+    """A page, politely: if the site is busy or briefly failing (429, 5xx, timeouts), wait and try
+    again (honouring Retry-After); a page that doesn't exist (404 etc.) fails at once."""
+    import urllib.error
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or k == tries - 1:
+                raise
+            wait = e.headers.get("Retry-After") if e.headers else None
+            time.sleep(min(30, float(wait)) if wait and str(wait).isdigit() else 2 * 3 ** k)
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if k == tries - 1:
+                raise
+            time.sleep(2 * 3 ** k)
 
 
 def clean(s):
@@ -516,8 +530,9 @@ def fit_all(games, sd, scale, w, prior=None):
     pg, ps = prior if prior else (prior_means(scale[0]), prior_means(scale[1]))
     gm = fit(games, ("gh", "ga"), sd, mean=pg)
     sm = fit(games, ("sh", "sa"), sd, mean=ps)
-    tot_g = sum(g["gh"] + g["ga"] for g in games)
-    tot_s = sum(g["sh"] + g["sa"] for g in games if g["sh"] and g["sa"])
+    with_shots = [g for g in games if g.get("sh") and g.get("sa")]          # shooting rate: same games on both sides
+    tot_g = sum(g["gh"] + g["ga"] for g in with_shots)
+    tot_s = sum(g["sh"] + g["sa"] for g in with_shots)
     pct = tot_g / tot_s if tot_s else 0.09
     teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
     gsd, ssd = rating_sd(games, gm, ("gh", "ga"), sd), rating_sd(games, sm, ("sh", "sa"), sd)
@@ -547,9 +562,31 @@ def fit_all(games, sd, scale, w, prior=None):
     return out
 
 
+def score_only_games(games):
+    """Games NCAA.com's scoreboard has but no box score does (between schools whose sites block
+    automated reads): their goals count in the goal ratings; the shot ratings skip them."""
+    path = os.path.join(HERE, "data", "ncaa-days.json")
+    try:
+        days = json.load(open(path))
+    except (OSError, ValueError):
+        return []
+    from datetime import timedelta
+    have = {(g["date"], frozenset((g["home"], g["away"]))) for g in games}
+    out = []
+    for day in days.values():
+        for g in day:
+            d = date.fromisoformat(g["date"])
+            if any(((d + timedelta(k)).isoformat(), frozenset((g["home"], g["away"]))) in have for k in (-1, 0, 1)):
+                continue
+            out.append({"date": g["date"], "home": g["home"], "away": g["away"], "gh": g["gh"], "ga": g["ga"],
+                        "sh": None, "sa": None, "ot": g["ot"], "so": g["so"], "neutral": False})
+    return out
+
+
 def cmd_fit():
     cache = json.load(open(CACHE))
     games = unique_games(cache)
+    games += score_only_games(games)        # tested: slightly better predictions on games not yet seen
     # Settings are fixed, not re-tuned daily on this season's small sample: tools/evaluate.py --tune
     # picked these independently on 2025-26 (942 games) and 2026-27, predicting every game from
     # earlier games only. The backtest below just reports how they're doing this season.

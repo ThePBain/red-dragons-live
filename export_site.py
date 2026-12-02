@@ -205,6 +205,13 @@ def write_health(out_dir, season):
         check("Every team's results", with_games >= need, f"{with_games} of {len(ix.get('teams', []))} teams have results")
     except Exception as e:
         check("Every team's results", False, f"couldn't read the team index ({e})")
+    try:
+        import ncaa as _n
+        new_names = sorted(_n.UNMATCHED - _n.KNOWN_OUTSIDE)
+        check("Team names", not new_names, "all matched" if not new_names else
+              "new names to match (add to ratings.ALIASES): " + ", ".join(new_names)[:200])
+    except Exception:
+        pass
     nc = season.get("ncaa") or {}
     check("NCAA projection", bool(nc.get("table")), f"{nc.get('games_played', 0)} games in the simulation")
     sb = load(os.path.join(out_dir, "data", "scoreboard.json"), {})

@@ -261,6 +261,14 @@ def _main():
     if a.cloud or (not a.quick and (a.all or stats_stale())):
         step("sheets", sheets)
         step("ratings", ratings)
+    if not a.quick and not a.cloud:
+        try:
+            import netcache
+            n, freed = netcache.prune()
+            if n:
+                log(f"cache: cleared {n} old files ({freed / 1e6:.0f} MB)")
+        except Exception as e:
+            log(f"cache cleanup skipped: {e}")
     if not a.no_video and not a.quick and not a.cloud:
         step("video", video)
     ok = step("export", export)

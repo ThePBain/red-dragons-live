@@ -366,9 +366,15 @@ def ncaa_results(first, last, verbose=False):
         day += timedelta(days=1)
     with open(store_path, "w") as f:
         json.dump(store, f, separators=(",", ":"), sort_keys=True)
+    UNMATCHED.update(unknown)
     if verbose and unknown:
         print("  NCAA.com names not matched (non-D3 or new aliases):", ", ".join(sorted(unknown))[:400], file=sys.stderr)
     return out
+
+
+UNMATCHED = set()                     # names seen on NCAA.com that match no eligible team (this run)
+# programs that show up on the D3 scoreboard but aren't NCAA-eligible D3 teams (yet)
+KNOWN_OUTSIDE = {"Hiram", "Saint Joseph (CT)", "Western Conn. St.", "Roger Williams", "Westfield St."}
 
 
 # ---------------------------------------------------------------- NPI
