@@ -1,3 +1,4 @@
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Replays real feeds from samples/ through the alert logic.  Run: python3 test_tracker.py"""
 
 import copy
