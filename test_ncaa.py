@@ -125,6 +125,22 @@ class Merging(unittest.TestCase):
         self.assertEqual((out[0]["gh"], out[0]["ga"]), (3, 2))
         self.assertEqual(len(ncaa.DISAGREEMENTS), 1)
 
+    def test_schedule_pages_a_day_apart(self):
+        # Cortland lists Oswego on Fri, Oswego lists it on Sat: one game. A real series (both list both days): two.
+        def pages(listing):
+            saved = ncaa.team_games
+            ncaa.team_games = lambda team, site, season: listing.get(team, [])
+            try:
+                return ncaa.season_games("2099-00", sites={t: "x" for t in listing})[1]
+            finally:
+                ncaa.team_games = saved
+        row = lambda d, opp, venue: {"date": d, "opp": opp, "venue": venue, "exhibition": False, "conf": True, "post": False}
+        one = pages({"Cortland": [row("2099-01-15", "Oswego", "home")], "Oswego": [row("2099-01-16", "Cortland", "away")]})
+        self.assertEqual(len(one), 1)
+        two = pages({"Cortland": [row("2099-01-15", "Oswego", "home"), row("2099-01-16", "Oswego", "away")],
+                     "Oswego": [row("2099-01-15", "Cortland", "away"), row("2099-01-16", "Cortland", "home")]})
+        self.assertEqual(len(two), 2)
+
     def test_a_weekend_series_stays_two_games(self):
         m = [self.rec("2026-11-20", "Cortland", "Oswego", 3, 2, "Cortland", "Oswego"),
              self.rec("2026-11-21", "Oswego", "Cortland", 1, 4, "Cortland", "Oswego")]

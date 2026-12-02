@@ -270,6 +270,11 @@ def season_games(season, sites=None, verbose=False):
                 by_pair.setdefault(pair, []).append(rec)
                 merged.append(rec)
             else:
+                # still alone a day later: another source's lone copy a day away can pair with it
+                # (one school lists Friday, the other Saturday); a real weekend series has both
+                # schools listing both days, so its games were already paired above
+                rec["_srcs"] = {rec["src"]}
+                by_pair.setdefault(pair, []).append(rec)
                 left.append(rec)
         if slack == 0:
             # copies still unmatched after the exact pass get a second chance a day apart
@@ -323,8 +328,9 @@ def _settle_disagreements(merged):
             rank = lambda m: (0 if m["_srcs"] == {m["home"]} else 1 if m["_srcs"] == {"ncaa"} else 2)
             keep, lose = (a, b) if rank(a) <= rank(b) else (b, a)
             score = lambda m: f"{m['gh']}-{m['ga']}" if m["home"] == keep["home"] else f"{m['ga']}-{m['gh']}"
-            DISAGREEMENTS.append((keep["date"], keep["home"], keep["away"],
-                                  [(next(iter(m["_srcs"])), score(m)) for m in (keep, lose)]))
+            if score(keep) != score(lose):            # same score a day apart: just a date mix-up
+                DISAGREEMENTS.append((keep["date"], keep["home"], keep["away"],
+                                      [(next(iter(m["_srcs"])), score(m)) for m in (keep, lose)]))
             drop.add(id(lose))
             break
     return [m for m in merged if id(m) not in drop]

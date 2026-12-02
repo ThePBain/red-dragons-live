@@ -44,7 +44,7 @@ const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-
 
 // clock direction helpers live in odds.js (the alerts use the same ones)
 const headerElapsed = (feed, dir) => O.headerElapsed(feed, dir);
-const headerDir = (feed) => O.headerDir(feed);
+const headerDir = (feed, margin) => O.headerDir(feed, margin);
 
 // ---------- boot ----------
 async function boot() {
@@ -1046,7 +1046,7 @@ function renderPlayer() {
     const side = O.side(live.feed, TEAM);
     const row = live.feed.Stats[side].PlayerGroups.Skaters.Values.find((r) => r.Uni === player);
     const done = live.walk.state.final;
-    if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${row.PlusMinus || 0}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
+    if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${esc(row.PlusMinus || 0)}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
   }
   const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
   el.innerHTML = `
@@ -1087,7 +1087,7 @@ function scheduleRow(g) {
   if (g.final) {
     const pw = pregameThen(g)[0];
     return `<a class="game" href="#g-${g.date}"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
-      <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)}, ${g.final.source}</small></span>
+      <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)}, ${esc(g.final.source)}</small></span>
       <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay</small></span></a>`;
   }
   if (g.status === "postponed") return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
