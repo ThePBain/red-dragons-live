@@ -1,3 +1,4 @@
+# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 # Daily health check for Red Dragons Live: a push alert only when something is wrong, plus a
 # morning "ready for tonight" note on Cortland game days. Source: ~/rink-tracker/cloud (synced by update.py).
 name: Health check
