@@ -141,6 +141,24 @@ class Merging(unittest.TestCase):
                      "Oswego": [row("2099-01-15", "Cortland", "away"), row("2099-01-16", "Cortland", "home")]})
         self.assertEqual(len(two), 2)
 
+    def test_late_ncaa_com_game_between_members_is_a_playoff(self):
+        import ratings
+        y = int(ratings.SEASON[:4]) + 1
+        row = lambda d, opp, venue: {"date": d, "opp": opp, "venue": venue, "exhibition": False, "conf": True, "post": False}
+        listing = {"Curry": [row(f"{y}-02-14", "Suffolk", "home")], "Suffolk": [row(f"{y}-02-14", "Curry", "away")]}
+        late = {"date": f"{y}-02-25", "home": "Curry", "away": "Suffolk", "gh": 3, "ga": 2, "ot": True, "so": False,
+                "neutral": False, "post": False, "conf": None, "src": "ncaa"}
+        saved = ncaa.team_games, ncaa.ncaa_results
+        ncaa.team_games = lambda team, site, season: listing.get(team, [])
+        ncaa.ncaa_results = lambda first, last, verbose=False: [dict(late)]
+        try:
+            played, _ = ncaa.season_games(ratings.SEASON, sites={t: "x" for t in listing})
+        finally:
+            ncaa.team_games, ncaa.ncaa_results = saved
+        g = next(g for g in played if g["date"].endswith("02-25"))
+        self.assertTrue(g["post"])
+        self.assertFalse(g["conf"])
+
     def test_a_weekend_series_stays_two_games(self):
         m = [self.rec("2026-11-20", "Cortland", "Oswego", 3, 2, "Cortland", "Oswego"),
              self.rec("2026-11-21", "Oswego", "Cortland", 1, 4, "Cortland", "Oswego")]

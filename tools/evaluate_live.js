@@ -32,8 +32,7 @@ function snapshots(feed, g, o) {
     const plen = period <= 3 ? 1200 : (g.playoff ? 1200 : 300);
     const base = period <= 3 ? (period - 1) * 1200 : 3600;
     const dt = x - s.elapsed;
-    const ss = { ...s, period, left: plen - (x - base), elapsed: x };
-    if (ss.pp) { ss.pp = { ...ss.pp, left: ss.pp.left - dt }; if (ss.pp.left <= 0) ss.pp = null; }
+    const ss = O.tick({ ...s, period, left: plen - (x - base), elapsed: x }, dt);
     out.push({ x, p: O.prob(g.pre, ss, o), y, close: Math.abs(s.us - s.them) <= 1 });
   }
   return out;

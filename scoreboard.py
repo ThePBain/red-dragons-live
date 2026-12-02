@@ -112,8 +112,17 @@ def build(day=None):
     with open(os.path.join(netcache.DIR, "scoreboard-folders.json"), "w") as f:
         json.dump(known, f)
     R = json.load(open(ratings.OUT))
+    try:
+        import ncaa
+        post = lambda x: ncaa.postseason(x["home_team"], x["away_team"], day.isoformat())
+    except Exception:
+        post = lambda x: False
     for x in out:
         del x["_key"]
+        try:
+            x["playoff"] = bool(post(x))             # playoff overtime runs until a goal
+        except Exception:
+            x["playoff"] = False
         # pregame expected goals and shots (home team's view) for the live tracker on the phone
         if x["home_team"] in R["teams"] and x["away_team"] in R["teams"]:
             x["pre"] = pre_rates(R, x["home_team"], x["away_team"], 0.5 if x["site"] else 1.0)

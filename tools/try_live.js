@@ -27,8 +27,7 @@ for (const season of ["2025-26", "2026-27"]) {
     for (let x = 3180; x < 3600; x += STEP) {
       const s = O.walk(feed, null, g.pre, { side: "HomeTeam", playoff: g.playoff, upTo: x }).state;
       if (s.final) break;
-      const dt = x - s.elapsed, st = { ...s, period: 3, left: 3600 - x, elapsed: x };
-      if (st.pp) { st.pp = { ...st.pp, left: st.pp.left - dt }; if (st.pp.left <= 0) st.pp = null; }
+      const dt = x - s.elapsed, st = O.tick({ ...s, period: 3, left: 3600 - x, elapsed: x }, dt);
       snaps.push({ pre: g.pre, st, y: g.result, en: !!(s.en && (s.en.us || s.en.them)) });
     }
   }

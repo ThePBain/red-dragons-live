@@ -43,8 +43,8 @@ const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f
 const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
 
 // clock direction helpers live in odds.js (the alerts use the same ones)
-const headerElapsed = (feed, dir) => O.headerElapsed(feed, dir);
-const headerDir = (feed, margin) => O.headerDir(feed, margin);
+const headerElapsed = (feed, dir, playoff) => O.headerElapsed(feed, dir, playoff);
+const headerDir = (feed, margin, playoff) => O.headerDir(feed, margin, playoff);
 
 // ---------- boot ----------
 async function boot() {
@@ -332,20 +332,16 @@ function aroundOdds(x) {
     return { p: cortHome ? p : [p[2], p[1], p[0]], label, score: "" };
   }
   const b = boardGame(x), f = b && b.folder && around.feeds[b.folder];
-  const start = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false };
+  const start = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!(b && b.playoff) };
   const homeIsBoardHome = b && b.home_team === x.home;
   if (b && b.pre) {
     let p = O.prob(b.pre, start), label = b.time ? `starts ${b.time}` : "not started", hs = 0, as_ = 0;
     if (f && feedDate(f) === board.date && f.Game.HasStarted) {
       const side = sameTeam(f.Game.HomeTeam.Name, b.home) ? "HomeTeam" : "VisitingTeam";
-      const w = O.walk(f, null, b.pre, { side });
-      const st = w.state;
+      const w = O.walk(f, null, b.pre, { side, playoff: !!b.playoff });
+      let st = w.state;
       if (f.Game.IsComplete) st.final = true;
-      if (!st.final && f.Game.Period >= st.period) {
-        const plen = f.Game.Period <= 3 ? 1200 : 300, played = Math.min(plen, O.headerElapsed(f));
-        const base = f.Game.Period <= 3 ? (f.Game.Period - 1) * 1200 : 3600 + (f.Game.Period - 4) * plen;
-        if (base + played >= st.elapsed) { st.period = f.Game.Period; st.left = plen - played; st.elapsed = base + played; }
-      }
+      st = O.headerClock(f, st, !!b.playoff);     // the header's clock, only when it can be trusted
       p = O.prob(b.pre, st); hs = st.us; as_ = st.them;
       label = st.final ? `Final` : `${PER(st.period)} ${mmss(st.left)}`;
     }
@@ -473,6 +469,7 @@ async function renderOtherGame(id) {
     if (route().page !== "live" || route().id !== id || !$("#og")) return;
     let feed = null;
     try { feed = await (await fetch(`https://sidearmstats.com/${g.folder}/whockey/game.json?detail=full`, { cache: "no-store" })).json(); } catch (e) {}
+    if (route().page !== "live" || route().id !== id || !$("#og")) return;     // left this game while loading
     const ok = feed && feedDate(feed) === board.date && (sameTeam(feed.Game.HomeTeam.Name, g.home) || sameTeam(feed.Game.VisitingTeam.Name, g.home));
     drawOther(g, ok ? feed : null, names);
     otherTimer = setTimeout(tick, ok && feed.Game.HasStarted && !feed.Game.IsComplete ? POLL_LIVE : POLL_IDLE);
@@ -484,14 +481,15 @@ function drawOther(g, feed, names) {
   const el = $("#og");
   if (!el) return;
   const pre = g.pre;
-  const startSt = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false };
+  const startSt = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!g.playoff };
   const homeSide = feed && sameTeam(feed.Game.HomeTeam.Name, g.home) ? "HomeTeam" : "VisitingTeam";
   const preG = O.withPP(feed ? O.goalieAdjust(pre, feed, homeSide, g.home_team, g.away_team, S.goalies) : pre, g.home_team, g.away_team, S.pp);
-  const w = feed && feed.Game.HasStarted ? O.walk(feed, null, preG, { side: homeSide }) : null;
-  const st = w ? w.state : startSt;
+  const w = feed && feed.Game.HasStarted ? O.walk(feed, null, preG, { side: homeSide, playoff: !!g.playoff }) : null;
+  let st = w ? w.state : startSt;
   if (w && feed.Game.IsComplete) st.final = true;
+  if (w) st = O.headerClock(feed, st, !!g.playoff);    // the header's clock, only when it can be trusted
   const [pw, pt, pl] = pre ? O.prob(preG, st) : [null, null, null];
-  const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(feed.Game.Period)} · ${mmss((feed.Game.Period <= 3 || feed.Game.ClockSeconds > 300 ? 1200 : 300) - headerElapsed(feed))}`;
+  const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(st.period)} · ${mmss(st.left)}`;
   const side = (key, label, rec) => `<div class="side ${key === "them" ? "r" : ""}"><span class="tn ${key === "us" ? "c-cor" : "c-opp"}">${tlink(key === "us" ? g.home_team : g.away_team, label)}</span><span class="ts">${key === "us" ? (g.site ? "Neutral" : "Home") : (g.site ? "Neutral" : "Away")}</span></div>`;
   const keep_ogChart = el.querySelector("#ogChart");
   el.innerHTML = `<div class="hero">
@@ -521,7 +519,7 @@ function drawOther(g, feed, names) {
       <p class="meta">This page follows the game by itself once the official live stats start.</p>` : ""}
     <p class="meta">${w ? "From the official live stats · refreshes every 20 seconds. " : ""}Odds are for ${esc(names.us)} (left) using the same model as Cortland's games.</p>`;
   { const n = el.querySelector("#ogChart"); if (keep_ogChart && n) n.replaceWith(keep_ogChart); }
-  if (w && pre) drawChart($("#ogChart"), w.series.concat(st.final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
+  if (w && pre) drawChart($("#ogChart"), w.series.concat(st.final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
 }
 
 // ---------- one team ----------
@@ -650,7 +648,7 @@ async function tickLive() {
         const nPlays = (feed.Plays || []).length;
         const changedAt = live && live.game === g && live.nPlays === nPlays ? live.changedAt : Date.now();
         const before = live && live.game === g && live.walk ? live.walk.state : null;
-        live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed), nPlays, changedAt };
+        live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed, !!g.playoff), nPlays, changedAt };
         // read goals and the final aloud for screen readers (the live region is announced politely)
         if (before) {
           const s = w.state, line = `Cortland ${s.us}, ${g.opponent} ${s.them}.`;
@@ -682,21 +680,21 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 //  - stale cached copies that jump backwards are ignored.
 const STOPS = /^(Goal|Penalty)$/;
 const WHISTLE = /end of period|period end|timeout|time out|stoppage|icing|offside/i;
-function clockTrack(prev, feed) {
+function clockTrack(prev, feed, playoff = false) {
   // which way the header counts: decided once a play shows it clearly, then kept
-  const dir = (prev && prev.dir) || (feed.Game.HasStarted ? headerDir(feed, 60) : null);
+  const dir = (prev && prev.dir) || (feed.Game.HasStarted ? headerDir(feed, 60, playoff) : null);
   const now = Date.now(), P = feed.Game.Period || 1;
   const plays0 = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
   if (!dir)                                  // direction unknown yet: trust only the plays
     return { p: P, e: plays0.length ? plays0[plays0.length - 1].ClockSeconds : 0, t: now, rate: 1, running: false, whistle: false, dir: null };
-  const e = headerElapsed(feed, dir);
+  const e = headerElapsed(feed, dir, playoff);
   const plays = (feed.Plays || []).filter((p) => p.Period === P && (p.ClockSeconds ?? -1) >= 0);
   const last = plays[plays.length - 1];
   const whistle = !!last && last.ClockSeconds >= e - 2 && (STOPS.test(last.Type) || WHISTLE.test(last.Narrative || ""));
   if (!prev || prev.p !== P || !prev.dir) return { p: P, e, t: now, rate: 1, running: !whistle && e > 0, whistle, dir };
   if (e < prev.e - 0.5) {                                                            // stale copy: ignore it...
     const n = (prev.back || 0) + 1;                // ...unless it keeps going backwards: then the direction was
-    return n >= 4 ? clockTrack(null, feed) : { ...prev, back: n, whistle: prev.whistle };   // guessed wrong; decide again
+    return n >= 4 ? clockTrack(null, feed, playoff) : { ...prev, back: n, whistle: prev.whistle };   // guessed wrong; decide again
   }
   if (e > prev.e + 0.5) {                                                            // moved: running
     const rate = Math.min(1, Math.max(0.3, (e - prev.e) / Math.max(1, (now - prev.t) / 1000)));
@@ -713,13 +711,15 @@ function liveNow() {
   const period = Math.max(st.period, f.Game.Period || 1);
   const plen = period <= 3 ? 1200 : (live.game.playoff ? 1200 : 300);
   const ck = live.clk;
-  let clock = Math.max(ck && ck.p === period ? ck.e : headerElapsed(f), period === st.period ? plen - st.left : 0);
+  let clock = Math.max(ck && ck.p === period ? ck.e : ck && ck.dir ? headerElapsed(f, ck.dir, !!live.game.playoff) : 0,
+    period === st.period ? plen - st.left : 0);
   const est = ck && ck.running && ck.p === period ? Math.min(25, ck.rate * (Date.now() - ck.t) / 1000) : 0;
   clock = Math.min(plen, clock + est);
   const base = period <= 3 ? (period - 1) * 1200 : 3600 + (period - 4) * plen;
   const dt = base + clock - st.elapsed;
   st.period = period; st.left = plen - clock; st.elapsed = base + clock;
-  if (st.pp) st.pp = { ...st.pp, left: st.pp.left - dt }; if (st.pp && st.pp.left <= 0) st.pp = null;
+  const ticked = O.tick(st, dt);                  // each penalty runs down on its own
+  st.pp = ticked.pp; st.ppStack = ticked.ppStack;
   return { st, est };
 }
 
@@ -777,7 +777,7 @@ function renderLive() {
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
       : `<p class="meta" id="liveMeta">Official live stats, updated ${lastSeen}s ago<span>${final ? "" : live.clk && !live.clk.running ? ". Clock stopped." : est > 3 ? ". Clock running, estimated between updates." : ""}</span></p>`}`;
   { const n = el.querySelector("#liveChart"); if (keep_liveChart && n) n.replaceWith(keep_liveChart); }
-  drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
+  drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
 }
 
 // Minutes since the feed last added a play, when that's long enough to worry about (but not
@@ -907,7 +907,7 @@ function eventLog(w, g, newestFirst, names) {
 }
 
 // ---------- chart ----------
-function drawChart(cv, series, events, endX) {
+function drawChart(cv, series, events, endX, otLen = 300) {
   if (!cv) return;
   const r = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
   if (!W) return;
@@ -960,8 +960,9 @@ function drawChart(cv, series, events, endX) {
   for (const [x, q] of series) { if (x <= hx + 0.01) ph = q; else break; }
   const goals = { us: 0, them: 0 };
   for (const e of events) if (e.kind === "goal" && e.x <= hx) goals[e.team]++;
-  const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4;
-  const left = hx < 3600 ? 1200 - (hx - (per - 1) * 1200) : Math.max(0, (T - 3600) - (hx - 3600));
+  // overtime periods are 5 minutes (regular season) or 20 (playoffs, as many as it takes)
+  const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4 + Math.min(Math.floor((hx - 3600) / otLen), 9);
+  const left = hx < 3600 ? 1200 - (hx - (per - 1) * 1200) : Math.max(0, otLen - (hx - 3600 - (per - 4) * otLen));
   const us = cv.dataset.us || "", them = cv.dataset.them || "";
   const cx = X(hx), cy = Y(ph), bottom = H - padB;
   // crosshair: a quiet line top to bottom and a ringed dot on the odds line
@@ -1434,7 +1435,8 @@ async function renderGamePage(date) {
   app.insertAdjacentHTML("beforeend", `<a class="back" href="#cortland/schedule">← Schedule</a><section class="panel" id="gamePanel"><p class="empty">Loading the game…</p></section><section class="panel" id="gameLines"></section>`);
   if (!g) { $("#gamePanel").innerHTML = `<p class="empty">No finished game on ${esc(date)}.</p>`; return; }
   let feed;
-  try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { $("#gamePanel").innerHTML = `<p class="empty">Couldn't load this game's stats.</p>`; return; }
+  try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { if ($("#gamePanel")) $("#gamePanel").innerHTML = `<p class="empty">Couldn't load this game's stats.</p>`; return; }
+  if (!$("#gamePanel") || location.hash !== `#g-${date}`) return;     // moved on while it loaded
   const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
   const st = w.state, [pw] = pregame(g);
   const end = Math.max(3600, st.elapsed);

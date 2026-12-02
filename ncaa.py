@@ -21,7 +21,7 @@ import random
 import re
 import sys
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -262,6 +262,7 @@ def season_games(season, sites=None, verbose=False):
                     twin["so_winner"] = rec["so_winner"] if twin["home"] == rec["home"] else {"home": "away", "away": "home"}[rec["so_winner"]]
                 twin["conf"] = True if True in (twin["conf"], rec["conf"]) else (
                     False if False in (twin["conf"], rec["conf"]) else None)
+                twin["post"] = bool(twin.get("post") or rec.get("post"))     # any source saying playoff
                 if "gh" not in twin and "gh" in rec:
                     twin.update({k: rec[k] for k in ("gh", "ga", "ot", "so", "home", "away")})
                 continue
@@ -291,6 +292,19 @@ def season_games(season, sites=None, verbose=False):
         m.pop("_twinned", None)
         m.pop("_srcs", None)
         m.pop("src", None)
+    # games no school page labels (NCAA.com's): after a conference's last labelled regular-season
+    # game, a meeting of two members is its tournament; after selection Sunday, everything is NCAA
+    last_reg = {}
+    for m in merged:
+        if m.get("conf") is True:
+            c = CONF[m["home"]]
+            last_reg[c] = max(last_reg.get(c, ""), m["date"])
+    sel = selection_day(min((m["date"] for m in merged), default=date.today().isoformat()))
+    for m in merged:
+        if m["conf"] is None and not m["post"]:
+            same = CONF[m["home"]] == CONF[m["away"]]
+            if (same and m["date"] > last_reg.get(CONF[m["home"]], "9999")) or m["date"] > sel:
+                m["post"], m["conf"] = True, False
     for m in merged:
         if m["conf"] is None:          # neither page labels it: members meeting in the regular season
             m["conf"] = CONF[m["home"]] == CONF[m["away"]] and not m["post"]
@@ -689,12 +703,73 @@ def conference_table(conf, games, rule=None):
     return order, pts
 
 
-def conference_tournament(conf, seeds, S):
-    """(champion, playoff games) for one conference under its format; higher seed hosts unless noted."""
+def postseason(home, away, day, games=None):
+    """Is a game between these teams on this day a playoff game (overtime until a goal)? From the
+    schedule pages (a playoff copy within a day), else the season's shape: a conference meeting after
+    that conference's last regular-season game, or anything after NCAA selection Sunday."""
+    if games is None:
+        if not LAST_RUN:
+            season_games(ratings.SEASON)
+        games = LAST_RUN.get("played", []) + LAST_RUN.get("remaining", [])
+    h, a = ratings.canon(home), ratings.canon(away)
+    pair = frozenset((h, a))
+    d = date.fromisoformat(day)
+    near = [g for g in games if frozenset((g["home"], g["away"])) == pair and abs((date.fromisoformat(g["date"]) - d).days) <= 1]
+    if near:
+        return any(g.get("post") for g in near)
+    if day > selection_day(day):
+        return True
+    c = CONF.get(h)
+    if c and c == CONF.get(a):
+        last = max((g["date"] for g in games if g.get("conf") is True and CONF.get(g["home"]) == c), default="9999")
+        return day > last
+    return False
+
+
+def selection_day(any_date):
+    """NCAA selection Sunday for the season containing `any_date`: the second Sunday of March."""
+    d = date.fromisoformat(any_date)
+    y = d.year + 1 if d.month >= 8 else d.year
+    first = date(y, 3, 1)
+    return (first + timedelta(days=(6 - first.weekday()) % 7 + 7)).isoformat()
+
+
+def conference_tournament(conf, seeds, S, real=()):
+    """(champion, simulated playoff games) for one conference under its format; higher seed hosts
+    unless noted. `real`: tournament games already played (they decide their matchups instead of a
+    simulation, and aren't returned, since the season's games already include them)."""
     games = []
     rank = {t: i for i, t in enumerate(seeds)}
+    played = {}
+    for g in sorted(real, key=lambda g: g["date"]):
+        played.setdefault(frozenset((g["home"], g["away"])), []).append(g)
+
+    def actual(x, y):
+        """The next real game between x and y: (winner, game), or None."""
+        q = played.get(frozenset((x, y)))
+        if not q:
+            return None
+        g = q.pop(0)
+        if g["gh"] == g["ga"]:
+            w = g["home"] if g.get("so_winner") == "home" else g["away"] if g.get("so_winner") == "away" else min((x, y), key=rank.get)
+        else:
+            w = g["home"] if g["gh"] > g["ga"] else g["away"]
+        return w, g
+
+    # a team that lost a real single-elimination game is out, even when the simulated seeding
+    # pairs teams differently from the real bracket (series formats: a loss doesn't end a series)
+    out_ = set()
+    if CONF_RULES[conf]["format"] != "eight_series":
+        for g in real:
+            if g["gh"] != g["ga"]:
+                out_.add(g["away"] if g["gh"] > g["ga"] else g["home"])
 
     def play(x, y, site=None):
+        a = actual(x, y)
+        if a:
+            return a[0]
+        if (x in out_) != (y in out_):
+            return y if x in out_ else x
         hi, lo = sorted((x, y), key=rank.get)
         home = site or hi
         away = lo if home == hi else hi
@@ -725,12 +800,19 @@ def conference_tournament(conf, seeds, S):
             # two games at the higher seed, first to 3 points (2 a win, 1 an OT loss), then a mini-game
             pts = {hi: 0, lo: 0}
             for _ in range(2):
-                w, g = S.playoff(hi, lo)
-                games.append(g)
+                a = actual(hi, lo)
+                if a:
+                    w, g = a
+                else:
+                    w, g = S.playoff(hi, lo)
+                    games.append(g)
                 pts[w] += 2
-                if g["ot"]:
+                if g.get("ot"):
                     pts[lo if w == hi else hi] += 1
             if pts[hi] == pts[lo]:
+                a = actual(hi, lo)
+                if a:
+                    return a[0]
                 w, g = S.playoff(hi, lo)
                 games.append(g)
                 return w
@@ -909,6 +991,10 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     outcomes = []          # per simulation: (each remaining game's result, Cortland's season)
     in_conf = lambda g, members: g["home"] in members and g["away"] in members and g.get("conf")
     played_conf = {c: [g for g in played if in_conf(g, set(CONFERENCES[c]))] for c in AQ_CONFERENCES}   # once, not every sim
+    # conference tournament games already played (before NCAA selection: later meetings are NCAA games)
+    sel = selection_day(played[0]["date"] if played else today)
+    played_post = {c: [g for g in played if g.get("post") and g["date"] <= sel and
+                       g["home"] in CONFERENCES[c] and g["away"] in CONFERENCES[c]] for c in AQ_CONFERENCES}
     for _ in range(sims):
         S.draw()                       # this season's true strengths (rating uncertainty)
         season = list(played)
@@ -926,7 +1012,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
             if FOCUS in members:
                 focus_seed = order.index(FOCUS) + 1
             n = {"six_byes2_reseed": 6, "five_byes3": 5, "four": 4, "eight_one_site": 8, "eight_series": 8}[CONF_RULES[c]["format"]]
-            champ, pg = conference_tournament(c, order[:n], S)
+            champ, pg = conference_tournament(c, order[:n], S, played_post[c])
             aq[c] = champ
             champs[c][champ] += 1
             season += pg

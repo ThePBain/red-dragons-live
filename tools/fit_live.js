@@ -24,8 +24,7 @@ function snapshots(season) {
       const s = O.walk(feed, null, g.pre, { side: "HomeTeam", playoff: g.playoff, upTo: x }).state;
       if (s.final) break;
       const per = Math.floor(x / 1200) + 1, dt = x - s.elapsed;
-      const st = { ...s, period: per, left: per * 1200 - x, elapsed: x };
-      if (st.pp) { st.pp = { ...st.pp, left: st.pp.left - dt }; if (st.pp.left <= 0) st.pp = null; }
+      const st = O.tick({ ...s, period: per, left: per * 1200 - x, elapsed: x }, dt);
       out.push({ pre: g.pre, st, y, tied: s.us === s.them });
     }
   }

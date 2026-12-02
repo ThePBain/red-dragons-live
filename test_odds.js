@@ -112,3 +112,35 @@ near(poPP[0] + poPP[2], 1, 1e-9);
 // without a pulled goalie or power play nothing changed: equal teams still symmetric
 near(O.prob({ us: 2.5, them: 2.5 }, mid)[0], O.prob({ us: 2.5, them: 2.5 }, mid)[2], 1e-9);
 console.log("ok");
+
+// 7. check-up fixes (Dec 2026)
+{
+  // a 5-on-3 becomes a 5-on-4 when the first penalty ends between plays, not even strength
+  const w = O.walk(synth([
+    { Period: 1, ClockSeconds: 100, Type: "Period", Narrative: "Start of power play for COR." },
+    { Period: 1, ClockSeconds: 150, Type: "Period", Narrative: "Start of power play for COR." },
+    { Period: 1, ClockSeconds: 200, Type: "Shot", Narrative: "Shot" },
+  ]), "cortland", pre, { side: "HomeTeam" });
+  assert.ok(w.state.pp.two);
+  const later = O.tick(w.state, 21);                    // 221 s: the first penalty (100 + 120) is over
+  assert.ok(later.pp && later.pp.team === "us" && !later.pp.two && later.pp.left === 49, JSON.stringify(later.pp));
+  // a power play running past the end of regulation counts in overtime
+  const endReg = { ...start, period: 3, left: 10, elapsed: 3590, pp: { team: "us", left: 120 } };
+  const noPP = O.prob(pre, { ...endReg, pp: { team: "us", left: 5 } })[0];
+  assert.ok(O.prob(pre, endReg)[0] > noPP + 0.02, "OT power play ignored");
+  // the pulled goalie is back once her team ties it, even if the feed logs her late
+  const en = O.walk(synth([
+    { Period: 3, ClockSeconds: 1000, Type: "Goal", Narrative: "Goal by WIL X", Player: { Team: "VisitingTeam" } },
+    { Period: 3, ClockSeconds: 1100, Type: "Sub", Narrative: "EMPTY NET at goalie for COR." },
+    { Period: 3, ClockSeconds: 1150, Type: "Goal", Narrative: "Goal by COR Y", Player: { Team: "HomeTeam" } },
+  ]), "cortland", pre, { side: "HomeTeam" });
+  assert.strictEqual(en.state.en.us, false);
+  // a major (when the feed says so) runs 5 minutes and a goal doesn't end it
+  const maj = O.walk(synth([
+    { Period: 1, ClockSeconds: 100, Type: "Penalty", Narrative: "Penalty on Smith, Ann WIL 5 minutes for Checking." },
+    { Period: 1, ClockSeconds: 100, Type: "Period", Narrative: "Start of power play for COR." },
+    { Period: 1, ClockSeconds: 160, Type: "Goal", Narrative: "Goal by COR X (POWER-PLAY)", Player: { Team: "HomeTeam" } },
+  ]), "cortland", pre, { side: "HomeTeam" });
+  assert.ok(maj.state.pp && maj.state.pp.left === 240, JSON.stringify(maj.state.pp));
+  console.log("ok check-up fixes");
+}
