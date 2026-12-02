@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Live phone alerts for SUNY Cortland women's hockey.
 
 During each game this watches the home team's Sidearm live stats feed (the
