@@ -105,6 +105,29 @@ class Replays(unittest.TestCase):
         titles = [a["title"] for a in tracker.process(reviewed, gs, "cortland", later)]
         self.assertEqual(titles, ["Score correction: Cortland 0, Potsdam 1"])
 
+    def test_feed_reset_does_not_resend_goals(self):
+        # the feed comes back empty (0-0, no plays) for minutes, then restored: no "correction",
+        # and no goal is announced a second time
+        gs, restored, _ = self._through_first_cortland_goal()
+        wiped = copy.deepcopy(restored)
+        wiped["Plays"] = []
+        for s in ("HomeTeam", "VisitingTeam"):
+            wiped["Game"][s]["Score"] = 0
+        sent = []
+        for t in range(1000, 1000 + int(tracker.CORRECTION_HOLD) * 3, 20):
+            sent += tracker.process(wiped, gs, "cortland", float(t))
+        sent += tracker.process(restored, gs, "cortland", 2000.0)
+        self.assertEqual([a["title"] for a in sent], [])
+
+    def test_goal_off_and_back_after_the_hold_is_a_score_update(self):
+        # a real correction (the goal stays off past the hold) and then the scorer puts it back
+        gs, restored, reviewed = self._through_first_cortland_goal()
+        tracker.process(reviewed, gs, "cortland", 1000.0)
+        titles = [a["title"] for a in tracker.process(reviewed, gs, "cortland", 1000.0 + tracker.CORRECTION_HOLD)]
+        self.assertEqual(titles, ["Score correction: Cortland 0, Potsdam 1"])
+        back = [a["title"] for a in tracker.process(restored, gs, "cortland", 1200.0 + tracker.CORRECTION_HOLD)]
+        self.assertEqual(back, ["Score update: Cortland 1, Potsdam 1"])
+
     def test_goal_deleted_and_reentered_sends_nothing(self):
         # live at Holy Cross 2026-10-18: the scorer pulled a goal and re-entered it 20s later
         gs, restored, reviewed = self._through_first_cortland_goal()
@@ -274,11 +297,11 @@ class Focus(unittest.TestCase):
 class Cloud(unittest.TestCase):
     """cmd_cloud: follow a game whose window is open; resume if the job (not the game) ran out."""
 
-    def run_cloud(self, start_in_min, final, max_minutes=340):
+    def run_cloud(self, start_in_min, final, max_minutes=340, status=None):
         import tempfile, types
         now = tracker.datetime.now(tracker.TZ)
         game = {"id": "g1", "start": (now + tracker.timedelta(minutes=start_in_min)).isoformat(), "tba": False,
-                "date": now.date().isoformat(), "venue": "home", "opponent": "Potsdam"}
+                "date": now.date().isoformat(), "venue": "home", "opponent": "Potsdam", "status": status}
         calls = []
 
         def fake_follow(cfg, g, state, notifier, folder=None, deadline=None, state_path=None):
@@ -300,6 +323,10 @@ class Cloud(unittest.TestCase):
             finally:
                 for k, v in saved.items():
                     setattr(tracker, k, v)
+
+    def test_postponed_game_is_left_alone(self):
+        calls, _ = self.run_cloud(start_in_min=10, final=True, status="postponed")
+        self.assertEqual(calls, [])
 
     def test_far_away_game_is_left_alone(self):
         calls, _ = self.run_cloud(start_in_min=120, final=True)
