@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="rdl-version" content="0b5302f337e8">
+<meta name="rdl-version" content="ae31e1a51ce1">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#c8102e">
@@ -206,33 +206,34 @@ nav.seg{display:flex;gap:4px;background:var(--sunk);border-radius:12px;padding:4
 nav.seg::-webkit-scrollbar{display:none}
 nav.seg a{flex:1 0 auto;text-align:center;padding:9px 12px;border-radius:9px;text-decoration:none;color:var(--muted);font:600 .9rem var(--body);white-space:nowrap}
 nav.seg a.on{background:var(--panel);color:var(--cor);box-shadow:0 1px 0 var(--line)}
-/* the game card: a red jumbotron over a rink's center line and faceoff circle */
+/* the game card: an arena scoreboard. Deep navy board, Cortland red as the accent, opponent in
+   ice blue, a faint red center line and faceoff circle behind the score */
 .hero{position:relative;overflow:hidden;margin:-16px -16px 0;padding:18px 16px 16px;border-radius:14px 14px 0 0;
-  background:var(--hero);color:#fff;display:flex;flex-direction:column;gap:14px;
-  --fg:#fff; --muted:rgba(255,255,255,.8); --line:rgba(255,255,255,.26); --cor:#fff; --cor-soft:rgba(255,255,255,.16);
-  --opp:#0E2235; --opp-soft:rgba(14,34,53,.2); --tie:rgba(255,255,255,.5); --panel:#A30C24; --sunk:rgba(0,0,0,.17)}
+  background:#102235;color:#fff;display:flex;flex-direction:column;gap:14px;
+  --fg:#FFFFFF; --muted:rgba(225,236,246,.7); --line:rgba(225,236,246,.13); --cor:#FF5A6B; --cor-soft:rgba(255,90,107,.16);
+  --opp:#8CC4F2; --opp-soft:rgba(140,196,242,.16); --tie:rgba(225,236,246,.32); --panel:#0A1726; --sunk:rgba(255,255,255,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{background:#17304A;box-shadow:inset 0 0 0 1px #24405C}}
+:root[data-theme="dark"] .hero{background:#17304A;box-shadow:inset 0 0 0 1px #24405C}
 .hero:last-child{border-radius:14px;margin-bottom:-18px}
-.hero::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:5px;transform:translateX(-50%);background:rgba(255,255,255,.07);pointer-events:none}
-.hero::after{content:"";position:absolute;left:50%;top:34px;width:168px;height:168px;transform:translateX(-50%);border:2px solid rgba(255,255,255,.09);border-radius:50%;pointer-events:none}
+.hero::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;transform:translateX(-50%);background:rgba(255,90,107,.16);pointer-events:none}
+.hero::after{content:"";position:absolute;left:50%;top:34px;width:168px;height:168px;transform:translateX(-50%);border:2px solid rgba(140,196,242,.1);border-radius:50%;pointer-events:none}
 .hero>*{position:relative;z-index:1}
-.hero .score{font-size:3.6rem}
+.hero .score{font-size:3.6rem;color:#fff}
 .hero .tn{font-size:1.55rem}
-.hero .c-opp,.hero .tn.c-opp,.hero .smalls b.c-opp{color:#0E2235}
-.hero .tn.c-cor{color:#fff}
-.hero .clk{color:rgba(255,255,255,.85)}
-.hero .probs{border-top-color:rgba(255,255,255,.26)}
-.hero .big span{color:#fff;font-size:4.6rem}
-.hero .bar{height:12px;border-radius:6px;background:rgba(255,255,255,.2)}
-.hero .pill{background:rgba(0,0,0,.18);color:#fff}
-.hero .pill.live{background:#fff;color:#C8102E}
-.hero a.tl{text-decoration-color:rgba(255,255,255,.55)}
-.hero .swing span{background:rgba(0,0,0,.16);color:rgba(255,255,255,.85)}
+.hero .tn.c-cor{color:var(--cor)}
+.hero .c-opp,.hero .tn.c-opp,.hero .smalls b.c-opp{color:var(--opp)}
+.hero .clk{color:rgba(225,236,246,.8)}
+.hero .probs{border-top-color:var(--line)}
+.hero .big span{color:var(--cor);font-size:4.6rem}
+.hero .bar{height:12px;border-radius:6px;background:rgba(255,255,255,.08)}
+.hero .pill{background:rgba(255,255,255,.1);color:#fff}
+.hero .pill.live{background:var(--cor);color:#fff}
+.hero a.tl{text-decoration-color:rgba(225,236,246,.45)}
+.hero .swing span{background:var(--sunk);color:var(--muted)}
 .hero .swing b{color:#fff}
-.hero p.why,.hero .meta{color:rgba(255,255,255,.85)}
+.hero p.why,.hero .meta{color:var(--muted)}
 .hero .meta b{color:#fff}
-.hero a.back{color:#fff}
-.hero h2{color:rgba(255,255,255,.92);font-size:1.05rem}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{--hero:#C8102E}}
+.hero h2{color:rgba(225,236,246,.85);font-size:1.05rem}
 /* tab bar: the current section gets a soft red pill */
 nav.tabs a.on{color:var(--cor);background:var(--cor-soft)}
 nav.tabs a{margin:4px 2px}
@@ -257,7 +258,7 @@ details.how .note{margin-top:8px}
   </header>
   <p class="empty" id="loading">Loading the season…</p>
 </div>
-<script src="odds.js?v=0b5302f337e8"></script>
-<script src="app.js?v=0b5302f337e8"></script>
+<script src="odds.js?v=ae31e1a51ce1"></script>
+<script src="app.js?v=ae31e1a51ce1"></script>
 </body>
 </html>

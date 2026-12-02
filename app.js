@@ -848,17 +848,35 @@ function drawChart(cv, series, events, endX) {
   for (const e of events) if (e.kind === "goal" && e.x <= hx) goals[e.team]++;
   const per = hx < 3600 ? Math.floor(hx / 1200) + 1 : 4;
   const left = hx < 3600 ? 1200 - (hx - (per - 1) * 1200) : Math.max(0, (T - 3600) - (hx - 3600));
-  const us = cv.dataset.us || "Win odds", them = cv.dataset.them || "";
-  g.strokeStyle = col("--fg"); g.lineWidth = 1; g.setLineDash([3, 3]);
-  g.beginPath(); g.moveTo(X(hx), padT); g.lineTo(X(hx), H - padB); g.stroke(); g.setLineDash([]);
-  g.fillStyle = col("--cor"); g.strokeStyle = col("--panel"); g.lineWidth = 2;
-  g.beginPath(); g.arc(X(hx), Y(ph), 5, 0, 7); g.fill(); g.stroke();
-  const txt = `${PER(per)} ${mmss(left)} · ${us === "Cortland" ? "COR" : us} ${goals.us}–${goals.them}${them ? " " + them : ""} · ${us} ${Math.round(ph * 100)}%`;
-  g.font = "600 11.5px Barlow,system-ui,sans-serif"; g.textBaseline = "middle";
-  const tw = g.measureText(txt).width + 14, bx = Math.min(W - tw - 4, Math.max(padL, X(hx) - tw / 2)), by = padT + 6;
-  g.fillStyle = col("--panel"); g.strokeStyle = col("--line"); g.lineWidth = 1;
-  g.beginPath(); g.roundRect ? g.roundRect(bx, by, tw, 22, 6) : g.rect(bx, by, tw, 22); g.fill(); g.stroke();
-  g.fillStyle = col("--fg"); g.textAlign = "left"; g.fillText(txt, bx + 7, by + 11);
+  const us = cv.dataset.us || "", them = cv.dataset.them || "";
+  const cx = X(hx), cy = Y(ph), bottom = H - padB;
+  // crosshair: a quiet line top to bottom and a ringed dot on the odds line
+  g.strokeStyle = col("--muted"); g.globalAlpha = 0.55; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(cx, padT - 8); g.lineTo(cx, bottom); g.stroke(); g.globalAlpha = 1;
+  g.fillStyle = col("--cor"); g.strokeStyle = col("--panel"); g.lineWidth = 2.5;
+  g.beginPath(); g.arc(cx, cy, 5.5, 0, 7); g.fill(); g.stroke();
+  const pill = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
+  // the value, big, with the score then underneath, in a chip beside the dot (flips left near the edge)
+  const val = Math.round(ph * 100) + "%";
+  const score = `${us === "Cortland" ? "COR" : us} ${goals.us}–${goals.them}${them ? " " + them : ""}`;
+  g.textBaseline = "middle"; g.textAlign = "left";
+  g.font = "700 18px 'Barlow Condensed',Barlow,system-ui,sans-serif"; const w1 = g.measureText(val).width;
+  g.font = "600 10.5px Barlow,system-ui,sans-serif"; const w2 = g.measureText(score).width;
+  const vw = Math.max(w1, w2) + 16, vh = 38;
+  let vx = cx + 11; if (vx + vw > W - 4) vx = cx - 11 - vw;
+  const vy = Math.max(padT - 6, Math.min(bottom - vh - 14, cy - vh / 2));
+  g.fillStyle = col("--cor"); pill(vx, vy, vw, vh, 8); g.fill();
+  g.fillStyle = "#fff";
+  g.font = "700 18px 'Barlow Condensed',Barlow,system-ui,sans-serif"; g.fillText(val, vx + 8, vy + 13);
+  g.globalAlpha = 0.9; g.font = "600 10.5px Barlow,system-ui,sans-serif"; g.fillText(score, vx + 8, vy + 28); g.globalAlpha = 1;
+  // the moment, as a pill on the time axis
+  const when = `${PER(per)} ${mmss(left)}`;
+  g.font = "600 11px Barlow,system-ui,sans-serif";
+  const tw = g.measureText(when).width + 12, th = 18;
+  const tx = Math.max(2, Math.min(W - tw - 2, cx - tw / 2)), ty = bottom - th / 2 + 2;
+  g.fillStyle = col("--fg"); pill(tx, ty, tw, th, 9); g.fill();
+  g.fillStyle = col("--panel"); g.textAlign = "center"; g.fillText(when, tx + tw / 2, ty + th / 2 + 0.5);
+  g.textAlign = "left";
 }
 
 // Scrubbing: press (or hover with a mouse) and slide along the chart to see earlier odds. Up-and-
