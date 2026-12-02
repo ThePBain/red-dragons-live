@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Most of this file's code was written by Claude Code (Anthropic) from my requests and decisions. See AI-LOG.md.
 """Daily health check for Red Dragons Live (runs on GitHub's servers, see health.yml).
 
 Sends a push alert to the same ntfy channel as the goal alerts, ONLY when something is wrong:
