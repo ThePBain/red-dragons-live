@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="rdl-version" content="6a4a61b1fe1d">
+<meta name="rdl-version" content="c043ac9ecb76">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://sidearmstats.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -53,6 +53,7 @@ h2{font:700 1.3rem/1.1 var(--display);letter-spacing:.01em;color:var(--fg);margi
 h3{font:700 1.35rem/1.1 var(--display);text-transform:uppercase;margin:0}
 .rec{font:700 1.4rem var(--display);text-align:right;line-height:1}
 .rec small{display:block;font:500 .78rem var(--body);color:var(--muted)}
+[hidden]{display:none!important}   /* .panel sets display:flex, which would otherwise show hidden panels as empty boxes */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .between{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -311,7 +312,7 @@ button.showall{min-height:40px}
   </header>
   <p class="empty" id="loading" style="text-align:center;padding:40px 0">Loading the season…</p>
 </div>
-<script src="odds.js?v=6a4a61b1fe1d"></script>
-<script src="app.js?v=6a4a61b1fe1d"></script>
+<script src="odds.js?v=c043ac9ecb76"></script>
+<script src="app.js?v=c043ac9ecb76"></script>
 </body>
 </html>

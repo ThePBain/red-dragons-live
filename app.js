@@ -378,6 +378,7 @@ function renderAround() {
     field += nowF - avg("field"); top2 += nowT - avg("top2");
     rows.push({ x, o, dF: nowF - avg("field") });
   }
+  if (!rows.length) { el.hidden = true; return; }          // nothing tonight we can put odds on: no empty panel
   rows.sort((a, b) => (b.x.own - a.x.own) || Math.abs(b.dF) - Math.abs(a.dF));
   const d = (v) => { const n = Math.round(v * 1000) / 10; return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n.toFixed(1)}</small>` : `<small class="meta">±0</small>`; };
   el.hidden = false;
@@ -830,8 +831,31 @@ function renderPregame(el, g, isToday) {
     ${scoutingBlock(g)}`;
 }
 
+// After the last game (no game left on the schedule, playoff slots included): a short season
+// wrap-up above the last final, until next season's schedule is posted.
+function seasonWrap() {
+  const t = todayET();
+  if (demoGame || S.games.some((g) => !g.final && g.status !== "postponed" && g.status !== "canceled" && g.date >= t)) return "";
+  const done = S.games.filter((g) => g.final);
+  if (!done.length || done[done.length - 1].date >= t) return "";
+  const gf = done.reduce((a, g) => a + g.final.us, 0), ga = done.reduce((a, g) => a + g.final.them, 0);
+  const top = topScorer(), tp = top && S.players[top];
+  const name = top ? esc((S.roster[top] || "#" + top).replace(/^\w\.\s*/, "")) : "";
+  const tr = S.track_record && S.track_record.games ? S.track_record : null;
+  return `<div class="panel">
+    <div class="between"><h2>Season over</h2><span class="meta">${esc(S.season || "")}</span></div>
+    <div class="stats3">
+      <div class="stat"><b>${record()}</b><small>record</small></div>
+      <div class="stat"><b>${gf}-${ga}</b><small>goals for and against</small></div>
+      ${tp ? `<div class="stat"><b>${(tp.g || 0) + (tp.a || 0)}</b><small>points, ${name} (#${esc(top)})</small></div>` : ""}
+    </div>
+    ${tr ? `<p class="meta" style="margin:8px 0 0">The odds' track record this season: ${tr.games} D3 games logged before they were played, favorite won ${Math.round(tr.favorite_won * 100)}%.</p>` : ""}
+    <p class="meta" style="margin:8px 0 0">Next season's games show up here as soon as the schedule is posted. <a href="#cortland/schedule">Every result</a> · <a href="#cortland/players">Player stats</a></p>
+  </div>`;
+}
+
 function renderFinalCard(el, g) {
-  el.innerHTML = `<div class="hero">
+  el.innerHTML = seasonWrap() + `<div class="hero">
     <div class="between"><h2>Last game, ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
     </div>
@@ -1017,7 +1041,8 @@ function renderPlayer() {
   if (live && live.walk && live.feed.Game.HasStarted) {
     const side = O.side(live.feed, TEAM);
     const row = live.feed.Stats[side].PlayerGroups.Skaters.Values.find((r) => r.Uni === player);
-    if (row) liveLine = `<p class="meta"><span class="pill live">Live</span> today: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${row.PlusMinus || 0}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
+    const done = live.walk.state.final;
+    if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${row.PlusMinus || 0}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
   }
   const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
   el.innerHTML = `
@@ -1122,7 +1147,8 @@ const short = (n) => (n || "").replace(/^University of /, "").replace(/ (Univers
 function renderBoard() {
   const el = $("#d3");
   if (!el || !board) return;
-  el.hidden = false;
+  el.hidden = !(board.games && board.games.length && board.date === todayET());   // no games today: no empty panel
+  if (el.hidden) return;
   const status = (g) => {
     const L = g.live;
     if (!L || !L.started) return "";
@@ -1392,7 +1418,9 @@ function modelNote() {
   const carry = R.prior_scale && (R.prior_scale[0] || R.prior_scale[1]);
   return `<p class="note" style="margin-top:6px">Before a game, each team gets a scoring rate: how many goals it would be expected to score against this opponent. It comes from ${carry ? "last season's results, updated by" : ""} every game of this season (goals and shots, from the box scores), plus a little for home ice. From the two rates, the model works out how likely each final score is, and so the chance of a win, a tie or a loss.</p>
     <p class="note">During a game, the same calculation runs on the time that's left, starting from the current score. The rates move with what's happening: a team out-shooting what was expected is pressing and scores more often; a power play, a 5-on-3 or a pulled goalie changes both teams' rates while it lasts. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and can end in a tie; playoff overtime goes until someone scores.</p>
-    <p class="note">The numbers behind it, for the curious: ${Math.round((1 - R.blend_goal_weight) * 100)}% of each rating from shots (at the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals; home ice ×${R.home_goal_factor.toFixed(2)} goals; power play ×2.2 for and ×0.3 against (×3.6 on a 5-on-3); pulled goalie ×2.5 for the attacking team and ×2 against; the team leading in the 3rd ×1.1. Every setting was chosen by how well it predicted real games it hadn't seen: the pregame odds on all 942 games of last season, and the live odds every 2 minutes through 941 of last season's games, where they beat odds that use only the score and the clock.</p>`;
+    <p class="note">The numbers behind it, for the curious: ${Math.round((1 - R.blend_goal_weight) * 100)}% of each rating from shots (at the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals; home ice ×${R.home_goal_factor.toFixed(2)} goals; power play ×2.2 for and ×0.3 against (×3.6 on a 5-on-3); pulled goalie ×2.5 for the attacking team and ×2 against; the team leading in the 3rd ×1.1. Every setting was chosen by how well it predicted real games it hadn't seen: the pregame odds on all 942 games of last season, and the live odds every 2 minutes through 941 of last season's games, where they beat odds that use only the score and the clock.</p>
+    <p class="note">How exact: game odds are calculated directly, so they show tenths. Season, SUNYAC and NCAA chances come from ${(S.ncaa && S.ncaa.sims || 6000).toLocaleString()} simulated seasons and are good to about a point either way, so they're shown in whole points.</p>
+    <p class="note">These are a model's estimates for following the season, not predictions to bet on: hockey is random, and a 70% favorite loses 3 times in 10. Data: each school's official live stats and box scores (Sidearm Stats), schedules from the schools' athletics sites, and NCAA.com's scoreboard for games those don't have. Not affiliated with SUNY Cortland, the SUNYAC or the NCAA.</p>`;
 }
 
 // ---------- one game ----------
