@@ -44,3 +44,4 @@ into data sources and league rules; the statistical testing; the code reviews.
 
 | Date | What I asked | What the AI did | Kept / changed / rejected |
 |---|---|---|---|
+| Dec 2 | Get the project ready for CS50 submission | Wrote CLAUDE.md, this log, the grader README, `tools/make_submission.py`; one-line AI notes at the top of every source file; a fresh copy now falls back to `site/alerts` and runs the bundled alert tests | (fill in) |
