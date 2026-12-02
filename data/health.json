@@ -1,5 +1,5 @@
 {
- "built": "2026-12-02T04:30",
+ "built": "2026-12-02T06:40",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -37,11 +37,6 @@
    "name": "Score disagreements",
    "ok": true,
    "detail": "none"
-  },
-  {
-   "name": "Cloud minutes",
-   "ok": true,
-   "detail": "37 of 2000 free minutes used this month over 6 runs (about 6.2 min each; on pace for ?)"
   },
   {
    "name": "NCAA projection",
