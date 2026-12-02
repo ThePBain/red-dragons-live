@@ -37,9 +37,9 @@ Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-l
   ratings that pick their own pull-toward-average by backtest; model scorecard (each game graded
   on the odds published before it, logged in `data/predictions.json`, or rebuilt from earlier
   games only); opponent scouting + Cortland team stats (`scouting.py`); SUNYAC race (`standings.py`,
-  10,000-run simulation, assumes 2 pts/win 1/tie); D3 scoreboard (`scoreboard.py`, every D3
-  women's game with live stats today, scores live from each feed); Kate alerts (her goals and
-  assists called out, her penalties, season line on finals) in the alert tracker.
+  10,000-run simulation, verified points rules); D3 scoreboard (`scoreboard.py`, every D3
+  women's game with live stats today, scores live from each feed); followed-player alerts (that player's goals and
+  assists called out, their penalties, season line on finals) in the alert tracker.
 - **Auto-publish**: `watch.py` runs every minute (LaunchAgent `com.pbain.rink-publish`); if the
   app code, tags, sheets, ratings or the alert tracker changed and have sat for 15 s, it runs
   `update.py --quick` (rebuild + push). The site stamps `version.json` and script URLs; open pages

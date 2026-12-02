@@ -110,7 +110,7 @@ def push():
         log("site unchanged; nothing to publish")
         return
     if git("status", "--porcelain").stdout.strip():
-        git("commit", "-m", f"Update {datetime.date.today().isoformat()}")
+        git("commit", "-m", "Site: " + describe(git).replace("Code: ", "").replace("Data: ", ""))
     for attempt in range(3):
         r = git("push", "-q", "origin", "HEAD")
         if r.returncode == 0:
@@ -179,6 +179,28 @@ def stats_stale(days=2):
         return True
 
 
+def describe(git):
+    """A commit message that says what changed: 'Code: web/app.js, ncaa.py' / 'Data: ratings, 12 box scores'."""
+    names = [n for n in git("diff", "--cached", "--name-only").stdout.split() if n]
+    if not names:
+        return f"Update {datetime.date.today().isoformat()}"
+    code = [n for n in names if n.endswith((".py", ".js", ".html", ".css", ".yml", ".md", ".swift", ".json")) and
+            not n.startswith(("data/", "sheets/", "games/", "feeds/", "alerts/")) and n not in ("version.json",)]
+    data = [n for n in names if n not in code]
+    groups = {}
+    for n in data:
+        key = ("play-by-play files" if "/pbp" in n or n.startswith("data/pbp") else "stat sheets" if n.startswith("sheets/")
+               else "team pages" if n.startswith("data/teams/") else "game feeds" if "feeds/" in n or n.startswith("games/")
+               else os.path.splitext(os.path.basename(n))[0])
+        groups[key] = groups.get(key, 0) + 1
+    parts = []
+    if code:
+        parts.append("Code: " + ", ".join(code[:4]) + (f" +{len(code) - 4} more" if len(code) > 4 else ""))
+    if groups:
+        parts.append("Data: " + ", ".join(f"{c} {k}" if c > 1 else k for k, c in sorted(groups.items(), key=lambda kv: -kv[1])[:5]))
+    return "; ".join(parts)
+
+
 def backup():
     """Commit and push both projects to their private repos (tags, sheets, code)."""
     import paths
@@ -189,8 +211,13 @@ def backup():
         git("add", "-A")
         if not git("status", "--porcelain").stdout.strip():
             continue
-        git("commit", "-m", f"Backup {datetime.date.today().isoformat()}")
-        git("pull", "-q", "--rebase", "--autostash")          # the cloud job may have pushed data
+        git("commit", "-m", describe(git))
+        r = git("pull", "-q", "--rebase", "--autostash")      # the cloud job may have pushed data
+        if r.returncode != 0 or os.path.isdir(os.path.join(repo, ".git", "rebase-merge")):
+            # never leave the repo mid-rebase (that silently swallowed an edit once): back out, retry next run
+            git("rebase", "--abort")
+            log(f"backup of {os.path.basename(repo)} postponed: couldn't merge with GitHub ({(r.stderr or '').strip()[:160]})")
+            continue
         r = git("push", "-q", "origin", "HEAD")
         log(f"backed up {os.path.basename(repo)}" if r.returncode == 0 else f"backup push failed for {repo}: {r.stderr.strip()[:200]}")
 
