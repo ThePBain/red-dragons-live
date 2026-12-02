@@ -324,6 +324,16 @@ class Cloud(unittest.TestCase):
                 for k, v in saved.items():
                     setattr(tracker, k, v)
 
+    def test_doubleheader_game_two_ignores_game_one_final(self):
+        g1 = {"id": "g1", "date": "2027-01-09"}
+        g2 = {"id": "g2", "date": "2027-01-09"}
+        feed = {"Game": {"IsComplete": True, "Period": 3, "HomeTeam": {"Score": 3}, "VisitingTeam": {"Score": 1}}}
+        state = {"schedule": [g1, g2], "games": {"g1": {"done": True, "final_sig": tracker.final_sig(feed)}}}
+        self.assertTrue(tracker.earlier_final(state, g2, feed, {}))
+        live = {"Game": {"IsComplete": False, "Period": 1, "HomeTeam": {"Score": 0}, "VisitingTeam": {"Score": 0}}}
+        self.assertFalse(tracker.earlier_final(state, g2, live, {}))
+        self.assertFalse(tracker.earlier_final({"schedule": [g2], "games": {}}, g2, feed, {}))
+
     def test_postponed_game_is_left_alone(self):
         calls, _ = self.run_cloud(start_in_min=10, final=True, status="postponed")
         self.assertEqual(calls, [])

@@ -766,8 +766,8 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                     continue
 
             light = fetch_feed(folder, sport, "game")
-            if not feed_is_game(light, game["date"], team):
-                time.sleep(PREGAME_POLL)  # feed still shows an older game; the SID hasn't loaded today's yet
+            if not feed_is_game(light, game["date"], team) or earlier_final(state, game, light, engine):
+                time.sleep(PREGAME_POLL)  # feed still shows an older game (or game 1 of a doubleheader)
                 continue
             note_activity(engine, light, time.time())
             header_rate(engine, light, time.time())
@@ -779,6 +779,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
             save_json(state_path, state)
             if engine.get("final"):
                 gst["done"] = True
+                gst["final_sig"] = final_sig(light)
                 save_json(state_path, state)
                 log(f"Final for {label}")
                 log(header_summary(engine))
@@ -792,6 +793,23 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
     gst["done"] = True
     save_json(state_path, state)
     return False
+
+
+def final_sig(feed):
+    g = feed.get("Game") or {}
+    return [(g.get("HomeTeam") or {}).get("Score"), (g.get("VisitingTeam") or {}).get("Score"), g.get("Period")]
+
+
+def earlier_final(state, game, light, engine):
+    """Doubleheaders: the feed only holds one game, and game 1's finished feed carries the same date.
+    Before this game has been seen live, a finished feed matching a same-day game already done is
+    still game 1."""
+    if engine.get("init") or not (light.get("Game") or {}).get("IsComplete"):
+        return False
+    sig = final_sig(light)
+    return any(o["id"] != game["id"] and o.get("date") == game["date"] and
+               (state.get("games", {}).get(o["id"]) or {}).get("final_sig") == sig
+               for o in state.get("schedule") or [])
 
 
 def header_rate(engine, light, now):
