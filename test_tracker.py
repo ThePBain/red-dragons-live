@@ -112,6 +112,36 @@ class Replays(unittest.TestCase):
         self.assertEqual(tracker.process(restored, gs, "cortland", 1020.0), [])
         self.assertEqual(tracker.process(restored, gs, "cortland", 1200.0), [])
 
+    def test_goal_recredited_to_another_player_sends_nothing(self):
+        # the scorer fixes who scored: same score, different name on the goal
+        gs, restored, _ = self._through_first_cortland_goal()
+        fixed = copy.deepcopy(restored)
+        for p in fixed["Plays"]:
+            if p.get("Type") == "Goal":
+                p["Narrative"] = p["Narrative"].replace("by COR", "by COR Somebody,Else")
+                (p.get("Player") or {}).update(FirstName="Else", LastName="Somebody")
+                break
+        self.assertEqual(tracker.process(fixed, gs, "cortland", 1000.0), [])
+        self.assertEqual(tracker.process(fixed, gs, "cortland", 1200.0), [])
+
+    def test_goal_entered_late_alerts_once(self):
+        # a goal typed in late lands earlier in the play list than plays logged after it: one alert
+        snaps = list(tracker.snapshots(sample("cortland-potsdam-2026-02-25.json")))
+        gs = {}
+        for k, snap in enumerate(snaps[:19]):                  # up to just before the 1-1 goal
+            tracker.note_activity(gs, snap, k * 20.0)
+            tracker.process(snap, gs, "cortland", k * 20.0)
+        after = copy.deepcopy(snaps[21])
+        plays = after["Plays"]
+        gi = max(i for i, q in enumerate(plays) if q.get("Type") == "Goal")
+        goal = plays.pop(gi)
+        plays.insert(max(0, gi - 3), goal)                     # entered late: sits among earlier plays
+        titles = []
+        for t in (1000.0, 1020.0, 1200.0):
+            tracker.note_activity(gs, after, t)
+            titles += [x["title"] for x in tracker.process(after, gs, "cortland", t)]
+        self.assertEqual(sum(1 for x in titles if "goal" in x.lower()), 1, titles)
+
     def test_single_assist_has_no_blank_name(self):
         goals = tracker.goal_list(sample("cortland-at-oswego-2026-02-28.json")["Plays"])
         self.assertEqual(goals[0]["assists"], ["Emma McLean"])
