@@ -9,6 +9,9 @@
 
 Run by hand, by the daily LaunchAgent, and by the goal-alert tracker after each final.
   python3 update.py [--no-push] [--no-video] [--quiet]
+  python3 update.py --dry-run        build a copy and show what would change; publishes nothing
+  python3 update.py --rollback [N]   put the site back N publishes and hold it there (no N: list them)
+  python3 update.py --release        end a hold and publish normally again
 """
 import argparse
 import datetime
@@ -22,6 +25,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, "site")
 LOG = os.path.join(HERE, "update.log")
+HOLD = os.path.join(HERE, "HOLD")      # while this file exists (it's committed, so the cloud sees it too), nothing publishes
 os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")
 sys.path.insert(0, HERE)
 
@@ -96,7 +100,23 @@ def game_day_marker():
             return
 
 
+def notable_changes():
+    """Log the odds swings this build makes compared with what's published (diff_site.py)."""
+    try:
+        import diff_site
+        old = subprocess.run(["git", "-C", SITE, "show", "HEAD:data/season.json"], capture_output=True, text=True).stdout
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            new = json.load(f)
+        for line in diff_site.compare(json.loads(old), new) if old else []:
+            log("  change: " + line)
+    except Exception as e:
+        log(f"  (couldn't compare with the published site: {e})")
+
+
 def push():
+    if os.path.exists(HOLD):
+        log(f"site is on hold, not publishing ({open(HOLD).read().strip()[:120]}); python3 update.py --release ends it")
+        return
     import test
     if not test.run(quick=True):          # never publish a broken model or app
         raise RuntimeError("tests failed; not publishing (run python3 test.py to see why)")
@@ -110,6 +130,7 @@ def push():
         log("site unchanged; nothing to publish")
         return
     if git("status", "--porcelain").stdout.strip():
+        notable_changes()
         git("commit", "-m", "Site: " + describe(git).replace("Code: ", "").replace("Data: ", ""))
     for attempt in range(3):
         r = git("push", "-q", "origin", "HEAD")
@@ -222,6 +243,83 @@ def backup():
         log(f"backed up {os.path.basename(repo)}" if r.returncode == 0 else f"backup push failed for {repo}: {r.stderr.strip()[:200]}")
 
 
+def _private_git(*a):
+    return subprocess.run(["git", "-C", HERE, *a], capture_output=True, text=True)
+
+
+def _hold(on, reason=""):
+    """Turn the hold on or off and share it through the private repo, so the cloud job obeys it too."""
+    if on:
+        with open(HOLD, "w") as f:
+            f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {reason}\n")
+    elif os.path.exists(HOLD):
+        os.remove(HOLD)
+    _private_git("add", "-A", "HOLD")
+    _private_git("commit", "-q", "-m", "Hold the site: " + reason if on else "Release the site hold", "--", "HOLD")
+    _private_git("pull", "-q", "--rebase", "--autostash")
+    r = _private_git("push", "-q", "origin", "HEAD")
+    if r.returncode != 0:
+        print(f"  couldn't share the hold with the cloud job ({r.stderr.strip()[:160]}); it may publish over it")
+
+
+def rollback(n):
+    """Put the published site back to how it was n publishes ago, then hold it there."""
+    git = lambda *a: subprocess.run(["git", "-C", SITE, *a], capture_output=True, text=True)
+    git("fetch", "-q", "origin")
+    git("reset", "-q", "--hard", "origin/main")
+    commits = git("log", "--format=%h|%ad|%s", "--date=format:%a %b %d %-I:%M %p", "-15").stdout.strip().splitlines()
+    if n is None:
+        print("Recent publishes (newest first). python3 update.py --rollback N puts the site back N of them:")
+        for i, c in enumerate(commits):
+            h, when, msg = c.split("|", 2)
+            print(f"  {i:2d}  {when}  {msg[:90]}")
+        return True
+    if not 1 <= n < len(commits):
+        print(f"pick 1-{len(commits) - 1}")
+        return False
+    target = commits[n].split("|")[0]
+    git("reset", "-q", "--hard", target)            # that version's files...
+    git("reset", "-q", "--soft", "origin/main")     # ...as a new publish on top (history is kept)
+    git("commit", "-q", "-m", f"Roll back to {target} ({n} publishes back)")
+    r = git("push", "-q", "origin", "HEAD")
+    if r.returncode != 0:
+        print(f"push failed: {r.stderr.strip()[:200]}")
+        return False
+    _hold(True, f"rolled back to {target}")
+    log(f"rolled the site back to {target} ({n} publishes back) and put it on hold; python3 update.py --release when fixed")
+    return True
+
+
+def dry_run():
+    """Build into a copy of the site, check it, and show what would change. Publishes nothing."""
+    import shutil
+    import tempfile
+    import check_site
+    import diff_site
+    import export_site
+    tmp = tempfile.mkdtemp(prefix="rdl-dry-")
+    try:
+        shutil.copytree(SITE, tmp, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
+        export_site.build(tmp)
+        problems = check_site.check(tmp)
+        print("\ndata check: " + ("ok" if not problems else f"{len(problems)} problem(s)"))
+        for p in problems:
+            print("  " + p)
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            old = json.load(f)
+        with open(os.path.join(tmp, "data", "season.json")) as f:
+            new = json.load(f)
+        lines = diff_site.compare(old, new)
+        print("compared with what's published: " + ("no big changes" if not lines else ""))
+        for line in lines:
+            print("  " + line)
+        changed = subprocess.run(["diff", "-rq", "-x", ".git", SITE, tmp], capture_output=True, text=True).stdout.strip().splitlines()
+        print(f"{len(changed)} file(s) would change")
+        return not problems
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     lock = os.path.join(HERE, ".update.lock")
     if os.path.exists(lock) and time.time() - os.path.getmtime(lock) >= 3 * 3600:
@@ -251,7 +349,18 @@ def _main():
     ap.add_argument("--quick", action="store_true", help="just rebuild the site from what's here and publish")
     ap.add_argument("--cloud", action="store_true", help="GitHub Actions: sheets, ratings, publish (no video/backup)")
     ap.add_argument("--all", action="store_true", help="on the Mac: also refresh sheets and ratings")
+    ap.add_argument("--dry-run", action="store_true", help="build a copy, check it, show what would change; publish nothing")
+    ap.add_argument("--rollback", nargs="?", type=int, const=-1, default=None, metavar="N",
+                    help="put the site back N publishes and hold it (no N: list recent publishes)")
+    ap.add_argument("--release", action="store_true", help="end a hold and publish normally")
     a = ap.parse_args()
+    if a.rollback is not None:
+        return rollback(None if a.rollback == -1 else a.rollback)
+    if a.dry_run:
+        return dry_run()
+    if a.release:
+        _hold(False)
+        log("hold released")
     log("update started" + (" (quick)" if a.quick else ""))
     import netcache
     netcache.REFRESH = not a.quick          # full runs always fetch fresh copies

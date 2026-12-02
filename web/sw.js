@@ -3,17 +3,31 @@
 //  - the page and data (season, team pages, scoreboard): network first, but if the network hasn't
 //    answered within 2.5 s, the saved copy is shown (and the fresh one replaces it when it arrives);
 //  - scripts, fonts and images: the saved copy at once, refreshed in the background.
-const CACHE = "rdl-v1";
+// One saved copy per file: the app asks for files with ?v=<version>, so without this every update
+// would add another copy and the phone's storage would keep growing.
+const CACHE = "rdl-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);   // earlier layouts
+  await self.clients.claim();
+})()));
 
 const isData = (url) => url.pathname.endsWith(".json") || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+
+async function save(cache, req, res) {
+  const file = (u) => u.origin + u.pathname;
+  const mine = file(new URL(req.url));
+  for (const k of await cache.keys()) {                 // drop older versions of the same file
+    if (file(new URL(k.url)) === mine && k.url !== req.url) await cache.delete(k);
+  }
+  await cache.put(req, res);
+}
 
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   const network = fetch(req).then((res) => {
-    if (res.ok) cache.put(req, res.clone());
+    if (res.ok) save(cache, req, res.clone());
     return res;
   });
   const timeout = new Promise((resolve) => setTimeout(resolve, 2500, null));
@@ -27,7 +41,7 @@ async function savedFirst(req) {
   const cache = await caches.open(CACHE);
   const saved = await cache.match(req);
   const network = fetch(req).then((res) => {
-    if (res.ok) cache.put(req, res.clone());
+    if (res.ok) save(cache, req, res.clone());
     return res;
   }).catch(() => saved);
   return saved || network;
