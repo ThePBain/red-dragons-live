@@ -19,21 +19,10 @@ process.stdin.on("end", () => {
   try { ppTable = JSON.parse(require("fs").readFileSync(process.env.RDL_SEASON || require("path").join(__dirname, "..", "site", "data", "season.json"))).pp; } catch (e) {}
   const pre2 = them ? O.withPP(O.goalieAdjust(pre, feed, O.side(feed, "cortland"), us, them, goalies), us, them, ppTable) : pre;
   const w = O.walk(feed, "cortland", pre2, { playoff });
-  const st = w.state;
-  // the feed's own clock can be ahead of the last play
-  const g = feed.Game || {};
-  if (g.IsComplete) st.final = true;
-  if (!st.final && g.Period >= st.period && g.ClockSeconds != null) {
-    // headers count up on some feeds and down on others; only move time forward
-    const plen = g.Period <= 3 ? 1200 : (playoff ? 1200 : 300);
-    const played = Math.min(plen, O.headerElapsed(feed));
-    const base = g.Period <= 3 ? (g.Period - 1) * 1200 : 3600 + (g.Period - 4) * plen;
-    if (base + played >= st.elapsed) {
-      st.period = g.Period;
-      st.left = Math.max(0, plen - played);
-      st.elapsed = base + played;
-    }
-  }
+  let st = w.state;
+  if ((feed.Game || {}).IsComplete) st.final = true;
+  // the feed's own clock can be ahead of the last play; use it only when it can be trusted
+  st = O.headerClock(feed, st, playoff);
   process.stdout.write(JSON.stringify({ p: O.prob(pre2, st), shots: [st.shots.us, st.shots.them], period: st.period,
                                         left: Math.round(st.left), final: st.final }));
 });

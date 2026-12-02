@@ -78,6 +78,18 @@ const out = JSON.parse(execFileSync("node", ["tools/live_odds.js", JSON.stringif
 assert.strictEqual(out.period, 3);
 const late = O.prob(pre, { ...start, period: 3, left: 120, elapsed: 3480 });
 near(out.p[0], late[0], 1e-6);
+// a count-down header sitting at 20:00 early in a period is not "the period is over" (Dec 1, 2026 at Williams)
+const lead = [{ Period: 2, ClockSeconds: 591, Type: "Goal", Narrative: "Goal by COR Bertrand,Carlen", Player: { Team: "HomeTeam" } },
+  { Period: 2, ClockSeconds: 1200, Type: "Period", Narrative: "Period END." }];
+const run = (plays, game) => JSON.parse(execFileSync("node", ["tools/live_odds.js", JSON.stringify(pre)], { input: JSON.stringify(synth(plays, game)) }));
+let r = run(lead, { Period: 3, ClockSeconds: 1200 });                  // new period, no plays yet
+assert.ok(r.p[0] < 0.95 && (3 - r.period) * 1200 + r.left === 1200, `start of the 3rd up 1-0 read as ${JSON.stringify(r)}`);
+r = run([...lead, { Period: 3, ClockSeconds: 0, Type: "Period", Narrative: "Period START." },
+  { Period: 3, ClockSeconds: 168, Type: "Goal", Narrative: "Goal by WIL Rosenberg,Zoe", Player: { Team: "VisitingTeam" } }],
+  { Period: 3, ClockSeconds: 1200 });                                  // header still 20:00 after a goal at 2:48
+assert.ok(r.left > 1000, `1-1 early in the 3rd read as ${r.left}s left`);
+r = run([...lead, { Period: 3, ClockSeconds: 168, Type: "Shot", Narrative: "Shot" }], { Period: 3, ClockSeconds: 1000 });   // a working countdown
+assert.strictEqual(r.left, 1000);
 
 // 7. a pulled goalie on a power play (6-on-4) helps more than either alone; OT power plays count
 const late3 = { ...start, period: 3, left: 90, elapsed: 3510, them: 1 };

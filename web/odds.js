@@ -162,6 +162,27 @@
     return dir === "down" ? plen - c : c;
   }
 
+  // Move a walked state's clock up to the feed header's, only when the header can be trusted: a play
+  // in the same period must show which way it counts, and it can't be far ahead of the last play.
+  // (Williams' header counts down and sat at 20:00 into the 3rd on Dec 1, 2026; read as counting up,
+  // that looked like the period was over and the goal alerts showed 100% and a 56% tie.)
+  function headerClock(feed, st, playoff, maxAhead = 300) {
+    const g = feed.Game || {};
+    if (st.final || !(g.Period >= st.period) || g.ClockSeconds == null) return st;
+    const dir = headerDir(feed);
+    if (!dir) return st;
+    const plen = g.Period <= 3 ? REG : (playoff ? REG : 300);
+    const played = Math.min(plen, headerElapsed(feed, dir));
+    const last = [...(feed.Plays || [])].reverse().find((p) => p.Period === g.Period && (p.ClockSeconds ?? -1) >= 0);
+    if (!last || played - last.ClockSeconds > maxAhead) return st;
+    const base = g.Period <= 3 ? (g.Period - 1) * REG : 3600 + (g.Period - 4) * plen;
+    if (base + played < st.elapsed) return st;          // only ever move time forward
+    const dt = base + played - st.elapsed;
+    const out = { ...st, period: g.Period, left: Math.max(0, plen - played), elapsed: base + played };
+    if (out.pp) { out.pp = { ...out.pp, left: out.pp.left - dt }; if (out.pp.left <= 0) out.pp = null; }
+    return out;
+  }
+
   // Walk the play-by-play to a state at elapsed game second `upTo` (Infinity = latest).
   // Returns {state, events: [{x, kind, team, text}], series: [[x, pUs]]} when pre is given.
   function walk(feed, team, pre, opts = {}) {
@@ -293,6 +314,6 @@
     return { ...pre, ppf: { us: t(usTeam)[0] * t(themTeam)[1], them: t(themTeam)[0] * t(usTeam)[1] } };
   }
 
-  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed, goalieInNet, goalieAdjust, withPP };
+  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed, headerClock, goalieInNet, goalieAdjust, withPP };
   if (typeof module !== "undefined") module.exports = api; else root.RinkOdds = api;
 })(this);
