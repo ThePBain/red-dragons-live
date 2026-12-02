@@ -77,7 +77,11 @@ function record() {
 function focusGame() {
   if (demoGame) return demoGame;
   const t = todayET();
-  return S.games.find((g) => g.date === t && !g.tbd) || S.games.find((g) => !g.final && !g.tbd && g.date >= t) || [...S.games].reverse().find((g) => g.final);
+  const ok = (g) => !g.tbd && g.status !== "postponed";
+  // today's unfinished game first (a doubleheader's second game takes over after the first ends),
+  // else today's last final, else the next game, else the last one
+  return S.games.find((g) => g.date === t && ok(g) && !g.final) || [...S.games].reverse().find((g) => g.date === t && g.final)
+    || S.games.find((g) => !g.final && ok(g) && g.date >= t) || [...S.games].reverse().find((g) => g.final);
 }
 
 // ---------- pages and tabs ----------
@@ -982,6 +986,8 @@ function scheduleRow(g) {
       <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>opening odds ${pct(pw)} · ${g.final.source}</small></span>
       <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay</small></span></a>`;
   }
+  if (g.status === "postponed") return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+    <span class="o">${vs(g)} ${esc(g.opponent)}<small>new date to be announced</small></span><span class="r">Postponed</span></div>`;
   if (g.tbd) return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
     <span class="o">${esc(g.opponent)}<small>opponent not set yet</small></span><span class="r">–</span></div>`;
   const [pw, pt, pl] = pregame(g);
