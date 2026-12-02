@@ -8521,6 +8521,134 @@
     "Wilkes",
     "Elmira"
    ]
+  },
+  "cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-4-7-williams/boxscore/12167": {
+   "date": "2026-12-01",
+   "home": "Williams",
+   "away": "Cortland",
+   "gh": 2,
+   "ga": 1,
+   "sh": 30,
+   "sa": 38,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Cortland"
+   ]
+  },
+  "ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/cortland/boxscore/18140": {
+   "date": "2026-12-01",
+   "home": "Williams",
+   "away": "Cortland",
+   "gh": 2,
+   "ga": 1,
+   "sh": 30,
+   "sa": 38,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Cortland"
+   ]
+  },
+  "ucpioneers.com/sports/womens-ice-hockey/stats/2026-2027/hamilton-college/boxscore/16369": {
+   "date": "2026-12-01",
+   "home": "Utica",
+   "away": "Hamilton",
+   "gh": 3,
+   "ga": 4,
+   "sh": 21,
+   "sa": 35,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Utica",
+    "Hamilton"
+   ]
+  },
+  "athletics.hamilton.edu/sports/womens-ice-hockey/stats/2026-27/utica-university/boxscore/6821": {
+   "date": "2026-12-01",
+   "home": "Utica",
+   "away": "Hamilton",
+   "gh": 3,
+   "ga": 4,
+   "sh": 21,
+   "sa": 35,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Utica",
+    "Hamilton"
+   ]
+  },
+  "gocolbymules.com/sports/womens-ice-hockey/stats/2026-27/university-of-new-england/boxscore/20401": {
+   "date": "2026-12-01",
+   "home": "Colby",
+   "away": "New England",
+   "gh": 4,
+   "ga": 2,
+   "sh": 45,
+   "sa": 19,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Colby",
+    "U New England"
+   ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/-14-colby/boxscore/8692": {
+   "date": "2026-12-01",
+   "home": "Colby",
+   "away": "New England",
+   "gh": 4,
+   "ga": 2,
+   "sh": 45,
+   "sa": 19,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#14 Colby",
+    "Univ. of New England"
+   ]
+  },
+  "nicholsathletics.com/sports/womens-ice-hockey/stats/2026-27/salem-state-university/boxscore/12122": {
+   "date": "2026-12-01",
+   "home": "Nichols",
+   "away": "Salem St",
+   "gh": 5,
+   "ga": 1,
+   "sh": 40,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Nichols",
+    "Salem St."
+   ]
+  },
+  "bantamsports.com/sports/womens-ice-hockey/stats/2026-27/suffolk-university/boxscore/11087": {
+   "date": "2026-12-01",
+   "home": "Trinity",
+   "away": "Suffolk",
+   "gh": 8,
+   "ga": 2,
+   "sh": 55,
+   "sa": 11,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Trinity",
+    "Suffolk"
+   ]
   }
  },
  "skip": [
