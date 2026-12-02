@@ -389,7 +389,7 @@ KNOWN_OUTSIDE = {"Hiram", "Saint Joseph (CT)", "Western Conn. St.", "Roger Willi
 
 # ---------------------------------------------------------------- NPI
 
-def npi(games, iters=40):
+def npi(games, iters=40, init=None):
     """NCAA Power Index for every team from finished games (dicts with home/away/gh/ga/ot/neutral/post).
 
     Per game: 25% result (win 100, tie 50, loss 0; a regular-season overtime win 67 / loss 33)
@@ -414,31 +414,39 @@ def npi(games, iters=40):
             else:
                 res, wt, win = 0.5, 1.0, False
             sides.setdefault(us, []).append((them, res, wt, win))
-    val = {t: 50.0 for t in sides}
+    # the same calculation with less overhead per game (it runs inside every simulated season)
+    wr, sosw, qwb, qm, minw = P["win_pct"] * 100, P["sos"], P["qwb"], P["qwb_mult"], P["min_wins"]
+    teams = list(sides)
+    idx = {t: i for i, t in enumerate(teams)}
+    rows = [[(idx.get(them, -1), res, wt, win) for them, res, wt, win in sides[t]] for t in teams]
+    val = [(init or {}).get(t, 50.0) for t in teams]
     for _ in range(iters):
-        new = {}
-        for t, gs in sides.items():
-            items = []
-            for them, res, wt, win in gs:
-                o = val.get(them, 50.0)
-                v = P["win_pct"] * 100 * res + P["sos"] * o
-                if res > 0.5 and o > P["qwb"]:
-                    v += P["qwb_mult"] * (o - P["qwb"]) * (res if res < 1 else 1)
-                items.append((v, wt, win))
-            tot = sum(v * w for v, w, _ in items)
-            wsum = sum(w for _, w, _ in items)
+        new = [50.0] * len(teams)
+        for i, gs in enumerate(rows):
+            tot = wsum = 0.0
+            wins = []
+            for j, res, wt, win in gs:
+                o = val[j] if j >= 0 else 50.0
+                v = wr * res + sosw * o
+                if res > 0.5 and o > qwb:
+                    v += qm * (o - qwb) * (res if res < 1 else 1)
+                tot += v * wt
+                wsum += wt
+                if win:
+                    wins.append((v, wt))
             # a win never hurts: drop the weakest wins below the average while more than 9 wins remain
-            wins = sorted((x for x in items if x[2]), key=lambda x: x[0])
-            kept = len(wins)
-            for v, w, _ in wins:
-                if kept <= P["min_wins"] or wsum <= w or v >= tot / wsum:
-                    break
-                tot -= v * w
-                wsum -= w
-                kept -= 1
-            new[t] = tot / wsum if wsum else 50.0
+            if len(wins) > minw:
+                wins.sort()
+                kept = len(wins)
+                for v, w in wins:
+                    if kept <= minw or wsum <= w or v >= tot / wsum:
+                        break
+                    tot -= v * w
+                    wsum -= w
+                    kept -= 1
+            new[i] = tot / wsum if wsum else 50.0
         val = new
-    return val
+    return dict(zip(teams, val))
 
 
 # ---------------------------------------------------------------- conference tournaments
@@ -550,12 +558,28 @@ class Season:
         return (home if h > a else away), g
 
 
+# Tiebreakers for teams level on points, in order (conference games only; see RULES for sources).
+#  h2h: head-to-head points among the tied teams; h2h_reg / h2h_regot / h2h_wins: head-to-head
+#  regulation / regulation+OT / all wins; reg, regot, wins: those wins in all conference games.
+TIEBREAKS = {
+    "MIAC": ["h2h", "reg", "regot", "wins"],             # MIAC policy book (June 2026) 7.2.1.1
+    "NESCAC": ["h2h_reg", "h2h_regot", "h2h_wins", "wins"],   # NESCAC championship manual (2025)
+    "NCHA": ["h2h", "reg", "regot", "wins"],             # NCHA tiebreaker criteria page
+    "UCHC": ["h2h", "wins", "reg"],                      # UCHC women's tiebreakers (2020, latest found)
+}
+DEFAULT_TIEBREAK = ["h2h", "wins"]                     # SUNYAC, MAC, CNE: not published anywhere reachable
+
+
 def conference_table(conf, games, rule=None):
     """Teams in standings order from finished conference games (dicts with gh/ga/ot/so)."""
     rule = rule or CONF_RULES[conf]
     members = CONFERENCES[conf]
     tally = {t: [0, 0, 0, 0, 0] for t in members}       # reg W, OT/SO W, OT/SO L, T, L
-    h2h = {}
+    so_w = {t: 0 for t in members}                        # shootout wins (inside OT/SO W)
+    h2h, hw = {}, {}                                      # head-to-head points; head-to-head wins by kind
+    def add_win(w, l, kind):
+        k = hw.setdefault((w, l), {"reg": 0, "ot": 0, "so": 0})
+        k[kind] += 1
     for g in games:
         h, a = g["home"], g["away"]
         if g.get("so") and rule["shootout"]:
@@ -568,6 +592,8 @@ def conference_table(conf, games, rule=None):
                 w, l = (h, a) if win == "home" else (a, h)
                 tally[w][1] += 1
                 tally[l][2] += 1
+                so_w[w] += 1
+                add_win(w, l, "so")
                 pts_h, pts_a = (rule["points"][1], rule["points"][2]) if win == "home" else (rule["points"][2], rule["points"][1])
         elif g["gh"] == g["ga"]:
             for t in (h, a):
@@ -579,22 +605,41 @@ def conference_table(conf, games, rule=None):
                 tally[w][1] += 1
                 tally[l][2] += 1
                 pw, pl = rule["points"][1], rule["points"][2]
+                add_win(w, l, "ot")
             else:
                 tally[w][0] += 1
                 tally[l][4] += 1
                 pw, pl = rule["points"][0], 0
+                add_win(w, l, "reg")
             pts_h, pts_a = (pw, pl) if w == h else (pl, pw)
         h2h[(h, a)] = h2h.get((h, a), 0) + pts_h
         h2h[(a, h)] = h2h.get((a, h), 0) + pts_a
     pts = {t: conf_points(rule, *tally[t][:4]) for t in members}
+    order_keys = TIEBREAKS.get(conf, DEFAULT_TIEBREAK)
+
+    def key(t, tied):
+        out = []
+        others = [o for o in tied if o != t]
+        for k in order_keys:
+            if k == "h2h":
+                out.append(-sum(h2h.get((t, o), 0) for o in others))
+            elif k.startswith("h2h_"):
+                kinds = {"h2h_reg": ("reg",), "h2h_regot": ("reg", "ot"), "h2h_wins": ("reg", "ot", "so")}[k]
+                out.append(-sum(hw.get((t, o), {}).get(x, 0) for o in others for x in kinds))
+            elif k == "reg":
+                out.append(-tally[t][0])
+            elif k == "regot":
+                out.append(-(tally[t][0] + tally[t][1] - so_w[t]))
+            elif k == "wins":
+                out.append(-(tally[t][0] + tally[t][1]))
+        return tuple(out) + (t,)
     groups = {}
     for t in members:
         groups.setdefault(pts[t], []).append(t)
     order = []
     for p in sorted(groups, reverse=True):
         tied = groups[p]
-        hh = {t: sum(h2h.get((t, o), 0) for o in tied if o != t) for t in tied}
-        order += sorted(tied, key=lambda t: (-hh[t], -(tally[t][0] + tally[t][1]), t))
+        order += sorted(tied, key=lambda t: key(t, tied))
     return order, pts
 
 
@@ -653,25 +698,65 @@ def conference_tournament(conf, seeds, S):
 
 # ---------------------------------------------------------------- the NCAA bracket
 
+_PAIRINGS = {}                         # pairings already worked out for a given field (simulations repeat fields)
+
+
 def build_bracket(field_npi, conf_of=CONF):
     """Seeds 1-3 (byes) and the first-round games from end-of-season NPI.
 
-    The committee pairs teams by geography (within 500 miles, no flights where possible) and keeps
-    conference rivals apart in the first round. In 2026 it effectively paired the 5 best unseeded
-    teams at home against the 5 lowest, so that's the approximation used here."""
+    What the committee did in 2024-2026: first-round games stay within the East or the West
+    whenever conference rules allow (all of 2024's and 2025's did; 2026 crossed only because most
+    western unseeded teams were MIAC teams, who can't meet in the first round). So: within each
+    region the strongest team hosts the weakest from another conference; teams left over cross
+    regions. Each seed then gets a first-round winner from its own region where possible, the
+    top seed the weakest game."""
+    import itertools
     order = sorted(field_npi, key=lambda t: -field_npi[t])
     seeds, rest = order[:3], order[3:]
-    hosts, visitors = rest[:5], rest[5:][::-1]          # 4th best hosts the weakest, and so on
-    for i in range(5):                                   # no first-round conference rematch
-        if conf_of[hosts[i]] == conf_of[visitors[i]]:
-            for j in range(5):
-                if j != i and conf_of[hosts[i]] != conf_of[visitors[j]] and conf_of[hosts[j]] != conf_of[visitors[i]]:
-                    visitors[i], visitors[j] = visitors[j], visitors[i]
-                    break
-    first = list(zip(hosts, visitors))
-    # quarterfinals: seed 1 gets the winner of the weakest-hosted game, 2 the next, 3 the next;
-    # the two strongest first-round games meet each other (hosted by the higher NPI)
-    quarters = [(seeds[0], 4), (seeds[1], 3), (seeds[2], 2), (0, 1)]
+    region = lambda t: "W" if conf_of.get(t) in WEST else "E"
+
+    key = (tuple(seeds), tuple(rest))
+    if key in _PAIRINGS:
+        first = _PAIRINGS[key]
+    else:
+        # every way to pair the unseeded teams (945 for ten), scored by the committee's priorities:
+        # never two teams of one conference, then stay within a region, then strongest vs weakest
+        n_r = len(rest)
+
+        def matchings(items):
+            if not items:
+                yield []
+                return
+            h = items[0]
+            for k in range(1, len(items)):
+                for m in matchings(items[1:k] + items[k + 1:]):
+                    yield [(h, items[k])] + m
+        best_m, best_c = None, None
+        rank = {t: i for i, t in enumerate(rest)}
+        for m in matchings(rest):
+            c = 0
+            for x, y in m:
+                if conf_of.get(x) == conf_of.get(y):
+                    c += 1000
+                if region(x) != region(y):
+                    c += 10
+                c += abs(rank[x] + rank[y] - (n_r - 1))
+            if best_c is None or c < best_c:
+                best_m, best_c = m, c
+        first = [(h, v) if field_npi[h] >= field_npi[v] else (v, h) for h, v in best_m]
+        first.sort(key=lambda hv: -field_npi[hv[0]])
+        _PAIRINGS[key] = first
+    # quarterfinals: choose which first-round game each seed gets
+    strength = sorted(range(len(first)), key=lambda i: field_npi[first[i][0]] + field_npi[first[i][1]])   # weakest first
+    best = None
+    for combo in itertools.permutations(range(len(first)), 3):
+        cost = sum(10 for s, gi in zip(seeds, combo) if region(s) != region(first[gi][0]))
+        cost += sum((3 - k) * strength.index(gi) for k, gi in enumerate(combo))      # top seed: weakest game
+        if best is None or cost < best[0]:
+            best = (cost, combo)
+    combo = best[1]
+    others = [i for i in range(len(first)) if i not in combo]
+    quarters = [(seeds[0], combo[0]), (seeds[1], combo[1]), (seeds[2], combo[2]), (others[0], others[1])]
     return {"seeds": seeds, "first_round": first, "quarters": quarters}
 
 
@@ -726,8 +811,10 @@ RULES = {
         "Pairings: the committee groups teams by geography (within 500 miles) and keeps conference rivals apart; "
         "the projection pairs the 5 best unseeded teams at home with the 5 lowest, as the 2026 bracket roughly did.",
         "Seeds: the top 3 in NPI. Selection uses NPI only, as the manual says.",
-        "Conference tournaments: CNE, MAC, NESCAC, UCHC and NCHA standings points come from a 2024-25 secondary "
-        "source; tiebreakers assumed head-to-head, then wins.",
+        "Conference tournaments: CNE, MAC, UCHC and NCHA standings points come from a 2024-25 secondary source "
+        "(MIAC and NESCAC are from their own manuals). Tiebreakers follow the MIAC (2026), NESCAC (2025) and NCHA "
+        "rules and the UCHC's 2020 rules; SUNYAC, MAC and CNE publish none we could reach, so head-to-head then wins "
+        "is assumed.",
         "WIAC, LEC and MASCAC tournaments (no automatic bid) aren't simulated; their games would move NPI a little.",
         "Schedules come from each school's website; a few block automated reads (Curry, Suffolk, Johnson & Wales, "
         "Endicott, Albertus Magnus, Conn. College, Concordia Moorhead, MASCAC schools), so their games come from "
@@ -781,7 +868,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
             aq[c] = champ
             champs[c][champ] += 1
             season += pg
-        nv = npi(season, iters=20)
+        nv = npi(season, iters=10, init=now_npi)        # warm start from today's NPI
         for t in TEAMS:
             npi_sum[t] += nv.get(t, 0)
         auto = set(aq.values())

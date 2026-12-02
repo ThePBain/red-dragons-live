@@ -256,6 +256,14 @@ details.how .note{margin-top:8px}
 .tile{border-left:3px solid var(--cor)}
 @media (max-width:460px){.hero .score{font-size:2.9rem}.hero .big span{font-size:3.7rem}.hero .tn{font-size:1.15rem}.pagehead h2{font-size:1.85rem}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+/* a Mac or wide screen: two columns, the game card on the left; single-section pages stay readable */
+@media (min-width:1024px){
+  .wrap{max-width:1120px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:18px;row-gap:14px;align-items:start}
+  .wrap>header.top,.wrap>.pg,.wrap>.back,.wrap>#loading,.wrap>#offline,.wrap>p.meta{grid-column:1/-1}
+  .wrap>#live{grid-row:span 4}
+  .wrap>section.panel:only-of-type{grid-column:1/-1;justify-self:center;width:min(100%,820px)}
+  .wrap>nav.seg{grid-column:1/-1;justify-self:start;min-width:420px}
+}
 /* iPhone's Text Size setting: zoom is off, so text follows the phone's setting instead (sizes are in rem) */
 @supports (font:-apple-system-body){html{font:-apple-system-body}body{font-size:.88rem}}
 

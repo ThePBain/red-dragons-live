@@ -283,9 +283,15 @@ async function pollAround() {
   clearTimeout(aroundTimer);
   if (!around || !$("#around")) return;
   if (document.visibilityState !== "visible") { aroundTimer = setTimeout(pollAround, 60000); return; }
+  around.last = around.last || {};
   await Promise.all(around.games.filter((x) => !x.own).map(async (x) => {
     const b = boardGame(x);
     if (!b || !b.folder) return;
+    const f = around.feeds[b.folder], now = Date.now();
+    if (f && f.Game && f.Game.IsComplete) return;                                  // finished: nothing more to fetch
+    const startsIn = b.start ? Date.parse(b.start) - now : 0;
+    if (startsIn > 20 * 60000 && now - (around.last[b.folder] || 0) < 5 * 60000) return;   // hours away: every 5 min
+    around.last[b.folder] = now;
     try { around.feeds[b.folder] = await (await fetch(`https://sidearmstats.com/${b.folder}/whockey/game.json?detail=full`, { cache: "no-store" })).json(); }
     catch (e) { /* keep the last copy */ }
   }));
@@ -635,7 +641,8 @@ async function tickLive() {
         live = { game: g, waiting: true, fetchedAt: Date.now() };
       }
     } catch (e) {
-      live = { ...(live || {}), game: g, error: "Couldn't reach the live stats feed. Retrying." };
+      const last = live && live.fetchedAt && live.game === g ? new Date(live.fetchedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
+      live = { ...(live || {}), game: g, error: `Can't reach ${g.folder}'s live stats right now${last ? ` (last update ${last})` : ""}. Trying again every few seconds.` };
     }
     try { if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); if (around && $("#around")) renderAround(); } }
     catch (e) { console.error(e); }          // a display problem must never stop the live updates
@@ -711,7 +718,7 @@ function renderLive() {
     return O.prob(pre, s2)[0];
   };
   const sig = [g.date, st.us, st.them, st.period, final, st.pp && st.pp.team, st.pp && st.pp.two, st.en.us, st.en.them,
-    pct(pw), pct(pt), pct(pl), w.events.length, staleFor(), live.clk && live.clk.running, est > 3].join("|");
+    pct(pw), pct(pt), pct(pl), w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || ""].join("|");
   if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: just the clock
     const c = el.querySelector(".clk"); if (c) c.textContent = clockTxt;
     const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = `From the official live stats · updated ${lastSeen}s ago`;
@@ -726,6 +733,7 @@ function renderLive() {
     ${probsBlock(pw, pt, pl, opp, g.playoff)}
     ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
     ${!final ? whyMoved(w, st, pw, opp) : ""}
+    ${!final && live.error ? `<p class="warn">${esc(live.error)}</p>` : ""}
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
     <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     </div>
@@ -1241,7 +1249,7 @@ function renderNcaa() {
       <div class="bcol"><h4>Frozen Four</h4>${ff}</div>
       <div class="bcol"><h4>Champion</h4>${champBox}</div>
     </div></div>
-    <p class="note">The most likely field, seeded by projected NPI. First round: that game's win odds. Quarterfinals and Frozen Four: each team's chance to win that round in this bracket, with the chance it gets there in small print. The champion column comes from the full simulation (${N.sims.toLocaleString()} seasons), so it includes teams that may not make this exact bracket. First teams out: ${B.first_out.map(esc).join(", ")}.</p>
+    <p class="note">The most likely field, seeded by projected NPI. First round: that game's win odds. Quarterfinals and Frozen Four: each team's chance to win that round in this bracket, with the chance it gets there in small print. The champion column comes from the full simulation (${N.sims.toLocaleString()} seasons), so it includes teams that may not make this exact bracket. First teams out: ${B.first_out.map((t) => esc(disp(t))).join(", ")}.</p>
     <div class="tbl"><table class="tight"><thead><tr><th>Team</th><th>NPI</th><th>In</th><th>AQ</th><th>At-lg</th><th>Bye</th><th>Title</th></tr></thead><tbody>
       ${list.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${tlink(r.team)}<small class="meta"> ${esc(r.conf)}</small></td><td>${r.npi_now.toFixed(1)}</td>
         <td>${p(r.field)}</td><td>${p(r.aq)}</td><td>${p(r.at_large)}</td><td>${p(r.bye)}</td><td>${p(r.champion)}</td></tr>`).join("")}
@@ -1261,7 +1269,7 @@ function renderNcaa() {
 
 // ---------- scouting and team stats ----------
 const pctOr = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
-const formChips = (last) => last.map((x) => `<span class="pill" title="${esc(dateTxt(x.date, { month: "short", day: "numeric" }))} ${x.home ? "vs" : "at"} ${esc(x.opp)}" style="${x.gf > x.ga ? "background:var(--good);color:var(--panel)" : x.gf < x.ga ? "background:var(--cor-soft);color:var(--cor)" : ""}">${x.gf > x.ga ? "W" : x.gf < x.ga ? "L" : "T"} ${x.gf}-${x.ga}</span>`).join(" ");
+const formChips = (last) => last.map((x) => `<span class="pill" title="${esc(dateTxt(x.date, { month: "short", day: "numeric" }))} ${x.home ? "vs" : "at"} ${esc(disp(x.opp))}" style="${x.gf > x.ga ? "background:var(--good);color:var(--panel)" : x.gf < x.ga ? "background:var(--cor-soft);color:var(--cor)" : ""}">${x.gf > x.ga ? "W" : x.gf < x.ga ? "L" : "T"} ${x.gf}-${x.ga}</span>`).join(" ");
 
 function scoutingBlock(g) {
   const t = S.scouting && S.scouting[g.team];

@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Screen tests: open every page of the built site in headless Chrome and check it really renders
+(the other tests check the math, not the screens).  python3 test_screens.py
+
+Serves site/ on a local port, loads each page with Chrome's --dump-dom after the scripts have run,
+and looks for what must be on it. Skips (passes, with a note) when Chrome isn't installed."""
+import functools
+import http.server
+import os
+import re
+import shutil
+import socketserver
+import subprocess
+import sys
+import threading
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = os.path.join(HERE, "site")
+CHROMES = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome") or "",
+           shutil.which("chromium") or "", shutil.which("chromium-browser") or ""]
+CHROME = next((c for c in CHROMES if c and os.path.exists(c)), None)
+
+# page -> things that must appear in the rendered page (regexes)
+PAGES = {
+    "#today": [r'id="live"[^>]*>.*?(Cortland|CORTLAND)', r"Today"],
+    "#cortland/players": [r'id="player"', r"#\d+ "],
+    "#cortland/schedule": [r"<h2>Schedule</h2>", r'class="game'],
+    "#standings/matters": [r"What matters for Cortland"],
+    "#standings/sunyac": [r"SUNYAC race", r"Playoff bracket"],
+    "#standings/ncaa": [r"NCAA tournament", r"Projected bracket"],
+    "#teams": [r'class="trow"'],
+    "#t/williams": [r"WILLIAMS|Williams", r"Players|Coming up|Results"],
+    "#more/how": [r"How the odds work", r"scoring rate"],
+}
+NEVER = [r"Couldn't load", r"TypeError", r"undefined</", r">NaN<", r"NaN%"]
+
+
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+@unittest.skipUnless(CHROME and os.path.exists(os.path.join(SITE, "index.html")), "Chrome or the built site isn't available")
+class Screens(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = functools.partial(_Quiet, directory=SITE)
+        cls.httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+        cls.port = cls.httpd.server_address[1]
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def render(self, page):
+        url = f"http://localhost:{self.port}/{page}"
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+                            "--virtual-time-budget=8000", "--window-size=390,844", "--dump-dom", url],
+                           capture_output=True, text=True, timeout=60)
+        return r.stdout
+
+    def test_every_page_renders(self):
+        problems = []
+        for page, musts in PAGES.items():
+            dom = self.render(page)
+            for m in musts:
+                if not re.search(m, dom, re.S):
+                    problems.append(f"{page}: missing {m!r}")
+            for n in NEVER:
+                if re.search(n, dom):
+                    problems.append(f"{page}: shows {n!r}")
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_all_teams_listed(self):
+        dom = self.render("#teams")
+        self.assertGreaterEqual(dom.count('class="trow"'), 70)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

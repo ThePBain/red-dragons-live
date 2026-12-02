@@ -27,6 +27,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("clock sync", [PY, "test_clocksync.py"], HERE, False),
     ("standings", [PY, "test_standings.py"], HERE, True),
     ("NCAA projection", [PY, "-W", "ignore", "test_ncaa.py"], HERE, True),
+    ("screens", [PY, "test_screens.py"], HERE, True),
     ("goal alerts", ["/usr/bin/python3", "test_tracker.py"], TRACKER, False),
 ]
 
