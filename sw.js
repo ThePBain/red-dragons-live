@@ -24,12 +24,18 @@ async function save(cache, req, res) {
   await cache.put(req, res);
 }
 
-async function networkFirst(req) {
-  const cache = await caches.open(CACHE);
-  const network = fetch(req).then((res) => {
-    if (res.ok) save(cache, req, res.clone());
+// The page gets its answer first and the fresh copy is saved after: settle() hands that save to
+// waitUntil, so the phone doesn't stop the worker halfway through it (iOS does) and keep an old copy.
+function fetchAndSave(req, cache, settle) {
+  return fetch(req).then((res) => {
+    settle(res.ok ? save(cache, req, res.clone()) : null);
     return res;
-  });
+  }, (err) => { settle(null); throw err; });
+}
+
+async function networkFirst(req, settle) {
+  const cache = await caches.open(CACHE);
+  const network = fetchAndSave(req, cache, settle);
   const timeout = new Promise((resolve) => setTimeout(resolve, 2500, null));
   const first = await Promise.race([network.catch(() => null), timeout]);
   if (first) return first;
@@ -37,15 +43,13 @@ async function networkFirst(req) {
   return saved || network;                       // nothing saved yet: wait for the network after all
 }
 
-async function savedFirst(req) {
+async function savedFirst(req, settle) {
   const cache = await caches.open(CACHE);
   const saved = await cache.match(req);
-  const network = fetch(req).then((res) => {
-    if (res.ok) save(cache, req, res.clone());
-    return res;
+  const network = fetchAndSave(req, cache, settle)
   // offline and this exact version was never saved (the page updated but its scripts didn't make
   // it): the previous version of the file beats an app stuck on "Loading"
-  }).catch(async () => saved || (await cache.match(req, { ignoreSearch: true })) || Response.error());
+    .catch(async () => saved || (await cache.match(req, { ignoreSearch: true })) || Response.error());
   return saved || network;
 }
 
@@ -54,10 +58,13 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.pathname.endsWith("/version.json")) return;               // always the real answer
-  if (url.origin === location.origin) {
-    e.respondWith(isData(url) ? networkFirst(req) : savedFirst(req));
-  } else if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
-    e.respondWith(savedFirst(req));
-  }
+  const handle = (strategy) => {
+    let settle;
+    const saving = new Promise((resolve) => { settle = (p) => resolve(p && p.catch(() => {})); });
+    e.respondWith(strategy(req, settle).catch((err) => { settle(null); throw err; }));
+    e.waitUntil(saving);
+  };
+  if (url.origin === location.origin) handle(isData(url) ? networkFirst : savedFirst);
+  else if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) handle(savedFirst);
   // everything else (live stats feeds, NCAA pages) goes straight to the network
 });

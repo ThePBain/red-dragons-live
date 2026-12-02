@@ -1,5 +1,5 @@
 {
- "built": "2026-12-02T10:53",
+ "built": "2026-12-02T11:08",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -20,8 +20,8 @@
   },
   {
    "name": "Team names",
-   "ok": true,
-   "detail": "all matched"
+   "ok": false,
+   "detail": "new names to match (add to ratings.ALIASES): WestConn"
   },
   {
    "name": "Every team's games",
@@ -39,14 +39,9 @@
    "detail": "none"
   },
   {
-   "name": "Cloud minutes",
-   "ok": true,
-   "detail": "55 of 2000 free minutes used this month over 8 runs (about 6.9 min each; on pace for 1049)"
-  },
-  {
    "name": "NCAA projection",
    "ok": true,
-   "detail": "285 games in the simulation"
+   "detail": "279 games in the simulation"
   },
   {
    "name": "D3 scoreboard",
