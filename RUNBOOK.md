@@ -30,6 +30,9 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 1. The health check messages you if the site is 30+ hours old.
 2. On the Mac: `python3 ~/rink-tracker/update.py --quick` rebuilds and publishes now (tests run first; a failing test blocks the publish and says why).
 3. If it says "another update is running", wait a minute (only one update runs at a time).
+4. A Mac publish that didn't go out (offline, a failing test, or the cloud published newer ratings
+   while the Mac was building) is tried again by the watcher every 5 minutes. The Mac never puts
+   older ratings over the cloud's.
 
 **A publish broke something (the app looks wrong after an update)**
 1. `python3 ~/rink-tracker/update.py --rollback` lists the recent publishes; `--rollback 1` puts the
