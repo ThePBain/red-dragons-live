@@ -54,6 +54,11 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   New spellings go in `ratings.ALIASES`.
 - Anna Maria (Dec 2026): its site moved and shows a maintenance page, and no opponent lists them, so
   they have no results. Listed in `ncaa.KNOWN_NO_GAMES`; take it out once their page is back.
+- Mass Liberal Arts (Dec 2, 2026): moved to PrestoSports (`athletics.mcla.edu/sports/wice/...`), which
+  answers automated reads with an empty bot check (not worked around). The old schedule URL is a 404,
+  so the app keeps using the last saved copy of their schedule; results still come from opponents and
+  NCAA.com. A postponed MCLA game would stay on the schedule until this is sorted out.
+- Names NCAA.com uses for programs that aren't NCAA-eligible go in `ncaa.KNOWN_OUTSIDE` (e.g. "WestConn").
 
 **Health messages**
 - "Cloud minutes": the private repo gets 2,000 free GitHub Actions minutes a month; the season job
