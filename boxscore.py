@@ -250,7 +250,7 @@ def parse(page, date=None):
     def team(side, name, sc):
         return {"Id": abbr.get(side, ""), "Name": name, "Score": sc, "Url": ""}
 
-    return {
+    return repair_ids({
         "Game": {"Type": "boxscore", "Date": date or "", "IsComplete": True, "HasStarted": True,
                  "Period": n_periods, "ClockSeconds": 1200,
                  "Rules": {"PeriodMinutes": 20, "OTMinutes": 5, "ClockDirection": "Up"},
@@ -260,7 +260,62 @@ def parse(page, date=None):
             "Goalies": {"Title": "Goalies", "Values": goalie_rows[side]}}} for side in ("HomeTeam", "VisitingTeam")},
         "Plays": plays,
         "Unmatched": unmatched,
-    }
+    })
+
+
+def repair_ids(feed):
+    """Make each team's Id the code its play-by-play uses ("MIDDLEBU", "WORCESTE"...). Box scores
+    abbreviate teams freely, and a guess from the text can pick up a word from a penalty name
+    ("CROSS" checking), which loses that team's power plays. The codes in "power play for X" and
+    "at goalie for X" lines are the real ones; each is matched to a side by the players named with it."""
+    plays = feed.get("Plays") or []
+    text = [p.get("Narrative") or "" for p in plays]
+    codes = set()
+    for t in text:
+        codes.update(re.findall(r"(?:power play for|at goalie for) ([A-Z][A-Z0-9]{0,11})\b", t))
+    g = feed["Game"]
+    sides = ("HomeTeam", "VisitingTeam")
+    if g["HomeTeam"].get("Id") and g["HomeTeam"].get("Id") == g["VisitingTeam"].get("Id"):
+        for s in sides:                       # one code on both teams can't be right: work both out again
+            g[s]["Id"] = ""
+    if not codes or all(g[s].get("Id") in codes for s in sides):
+        return feed
+    names = {}            # every word of every player's name, per side ("C. JOHNSON", ". CHRISTMAS JOHNSON")
+    for s in sides:
+        groups = feed["Stats"][s]["PlayerGroups"]
+        names[s] = {w for grp in ("Skaters", "Goalies") for r in groups[grp]["Values"]
+                    for w in re.split(r"[\s.,]+", (r.get("Name") or "").upper()) if len(w) > 2}
+    votes = {c: {s: 0 for s in sides} for c in codes}
+    for t in text:
+        for name, code in re.findall(r"Penalty on (.+?) ([A-Z][A-Z0-9]{0,11}) for", t) + \
+                [(m[0], m[1]) for m in re.findall(r"^(.+?) at goalie for ([A-Z][A-Z0-9]{0,11})\.", t)]:
+            if code not in votes:
+                continue
+            n = [w for w in re.split(r"[\s.,]+", name.upper()) if len(w) > 2]
+            for s in sides:
+                if any(w in names[s] for w in n):
+                    votes[code][s] += 1
+    for c, v in sorted(votes.items(), key=lambda cv: -max(cv[1].values())):
+        best = max(sides, key=v.get)
+        other = sides[1] if best == sides[0] else sides[0]
+        if v[best] > v[other] and g[best].get("Id") not in codes and g[other].get("Id") != c:
+            g[best]["Id"] = c
+    # codes that are just a school's initial ("N" for Nazareth): match by the name's first letter
+    for s in sides:
+        if g[s].get("Id") in codes:
+            continue
+        first = re.sub(r"^[#\s\d/]*(?:university of |college of |the )?", "", (g[s].get("Name") or "").lower())[:1].upper()
+        other = sides[1] if s == sides[0] else sides[0]
+        if first and first in codes and g[other].get("Id") != first:
+            other_first = re.sub(r"^[#\s\d/]*(?:university of |college of |the )?", "", (g[other].get("Name") or "").lower())[:1].upper()
+            if other_first != first:
+                g[s]["Id"] = first
+    # one code left over and one side without a real code: they go together
+    left = codes - {g[s].get("Id") for s in sides}
+    loose = [s for s in sides if g[s].get("Id") not in codes]
+    if len(left) == 1 and len(loose) == 1:
+        g[loose[0]]["Id"] = left.pop()
+    return feed
 
 
 # ---------------------------------------------------------------- the season

@@ -1453,7 +1453,7 @@ async function renderGamePage(date) {
       <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays</small></div>
     </div>
     <ul class="log">${eventLog(w, g, false)}</ul>`;
-  drawChart($("#gameChart"), w.series, w.events, end);
+  drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
   const side = O.side(feed, TEAM);
   const rows = feed.Stats[side].PlayerGroups.Skaters.Values.slice().sort((a, b) => num(b.Points) - num(a.Points) || num(b.Shots) - num(a.Shots));
   const tags = (g.video && g.video.tags) || {};
@@ -1461,7 +1461,7 @@ async function renderGamePage(date) {
     <thead><tr><th scope="col">Player</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">Att</th><th scope="col">+/-</th><th scope="col">Blk</th><th scope="col">FO</th><th scope="col">TOI</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.Uni === player ? "us" : ""}"><td>#${esc(r.Uni)} ${esc(r.Name)}</td><td>${num(r.Goals)}</td><td>${num(r.Assists)}</td><td>${num(r.Shots)}</td><td>${num(r.ShotAttempts)}</td><td>${esc(r.PlusMinus || 0)}</td><td>${num(r.BlockShot)}</td><td>${num(r.FaceoffWon) + num(r.FaceoffLost) ? num(r.FaceoffWon) + "-" + num(r.FaceoffLost) : ""}</td><td>${tags[r.Uni] && tags[r.Uni].summary ? mmss(tags[r.Uni].summary.toi) : ""}</td></tr>`).join("")}</tbody></table></div>
     ${Object.keys(tags).length ? `<p class="note">TOI comes from shifts tagged on the replay.</p>` : ""}`;
-  window.onresize = () => drawChart($("#gameChart"), w.series, w.events, end);
+  window.onresize = () => drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
 }
 
 window.addEventListener("resize", () => { if (live && live.walk && !location.hash.startsWith("#g-")) renderLive(); });

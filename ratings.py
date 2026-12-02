@@ -235,7 +235,7 @@ def parse_box(page):
             return None
         for r in re.findall(r"<tr.*?</tr>", tb, re.S):
             c = [clean(x) for x in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)]
-            if c and c[1] == "Totals" or (len(c) > 1 and c[0] == "" and c[1] == "Totals"):
+            if len(c) > 4 and c[1] == "Totals":
                 try:
                     return int(c[-1]) + int(c[4])     # saves + goals against
                 except ValueError:
@@ -293,10 +293,15 @@ def crawl(verbose=True, depth=2, max_sites=140):
                 cache["skip"].append(key)
                 continue
             try:
-                g = parse_box(get(url))
-            except Exception as e:
+                page = get(url)
+            except Exception as e:             # network trouble: try again next crawl
                 print(f"    {url}: {e}")
                 continue
+            try:
+                g = parse_box(page)
+            except Exception as e:             # a page we can't read: don't download it again every crawl
+                print(f"    {url}: unreadable box score, skipped ({e})")
+                g = None
             time.sleep(0.8)
             if g:
                 cache["games"][key] = g
@@ -503,9 +508,10 @@ def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35, scale=(0
             continue
         gm = fit(past, ("gh", "ga"), prior_sd, iters=60, mean=prior_means(scale[0]))
         sm = fit(past, ("sh", "sa"), prior_sd, iters=60, mean=prior_means(scale[1]))
+        # shooting rate over the games that have shots (score-only games have goals but no shots)
         tot_g = sum(g["gh"] + g["ga"] for g in past)
         tot_s = sum((g["sh"] or 0) + (g["sa"] or 0) for g in past if g["sh"] and g["sa"]) or 1
-        pct = tot_g / tot_s if tot_s > 1 else 0.09
+        pct = sum(g["gh"] + g["ga"] for g in past if g["sh"] and g["sa"]) / tot_s if tot_s > 1 else 0.09
         for g in today:
             actual = 0 if g["gh"] > g["ga"] else 2 if g["gh"] < g["ga"] else 1
             if g["ot"] and not g["so"]:
@@ -641,7 +647,7 @@ def model_before(date_iso, games=None):
         sm = fit(past, ("sh", "sa"), sd, mean=prior_means(sc[1]))
     finally:
         FEW_GAMES = saved
-    tot_g = sum(g["gh"] + g["ga"] for g in past)
+    tot_g = sum(g["gh"] + g["ga"] for g in past if g["sh"] and g["sa"])          # same games as the shots
     tot_s = sum(g["sh"] + g["sa"] for g in past if g["sh"] and g["sa"])
     return {"model": {"goals": list(gm), "shots": list(sm)}, "blend_goal_weight": R_["blend_goal_weight"],
             "shooting_pct": tot_g / tot_s if tot_s else R_["shooting_pct"], "games_before": len(past)}
