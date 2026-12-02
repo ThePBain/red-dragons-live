@@ -1347,8 +1347,15 @@ async function checkVersion() {
     const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
     const { v } = await r.json();
     if (v && v !== VERSION) {
-      if (document.visibilityState === "visible") location.reload();
-      else document.addEventListener("visibilitychange", () => location.reload(), { once: true });
+      // phones may keep the page itself for up to 10 minutes (GitHub's cache), so a plain reload can
+      // bring back the old copy: load it at an address that includes the new version instead
+      let tried = null;
+      try { tried = sessionStorage.getItem("rdl-tried-v"); sessionStorage.setItem("rdl-tried-v", v); } catch (e) {}
+      if (tried === v) return;                       // already tried this version once this visit
+      const q = new URLSearchParams(location.search); q.set("v", v);
+      const go = () => location.replace(`${location.pathname}?${q}${location.hash}`);
+      if (document.visibilityState === "visible") go();
+      else document.addEventListener("visibilitychange", go, { once: true });
     }
   } catch (e) { /* offline: try again later */ }
 }
