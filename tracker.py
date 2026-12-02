@@ -236,7 +236,11 @@ def parse_schedule(page):
         venue = ("away" if "sidearm-schedule-away-game" in tag
                  else "home" if "sidearm-schedule-home-game" in tag else "neutral")
         gid = re.search(r'data-game-id="(\d+)"', tag)
+        text = re.sub(r"<[^>]+>", " ", seg)
+        status = ("canceled" if re.search(r"\bcancel+ed\b", text, re.I)
+                  else "postponed" if re.search(r"\bpostponed\b", text, re.I) else None)
         games.append({
+            "status": status,
             "id": gid.group(1) if gid else f"{start:%Y%m%d}-{norm(opponent)}",
             "start": start.isoformat(),
             "date": start.date().isoformat(),
