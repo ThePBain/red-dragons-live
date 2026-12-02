@@ -1,0 +1,74 @@
+# How the odds work, and what's been tested
+
+The plain-language version of the model behind Red Dragons Live: what it does, each setting and
+the test behind it, and the ideas that were tried and **rejected** (so they aren't tried again
+without a new reason). For the app's own short version, see More → How it works.
+
+## The rule for changing anything
+
+Every change is tested **out of sample**: each game is predicted only from games played before it,
+with the settings frozen, and scored against the real result (log loss; lower is better). A setting
+is chosen on one season and must also help on the other seasons, by more than noise (about 0.002 in
+log loss), or it isn't kept. Small samples (this season, a few hundred games) count, but a gain only
+there isn't enough.
+
+| Test | Command | Current result |
+|---|---|---|
+| Pregame odds, 2025-26 (942 games) | `python3 tools/evaluate.py 2025-26` | 0.747 (no ratings: 1.007; last season only: 0.816) |
+| Pregame ideas, every season | `python3 tools/try_ideas.py 2025-26 2026-27 2024-25` | see below |
+| Live odds, 2025-26 (23,697 moments) | `node tools/evaluate_live.js 2025-26` | 0.455 (score and clock only: 0.457) |
+| Real track record (odds logged before games) | `python3 predlog.py` | started Dec 1, 2026 |
+
+## Pregame odds (ratings.py)
+
+- **Ratings.** Every D3 women's team gets an attack and a defence rating, fitted to every game's
+  goals (Poisson regression, home ice included). The same is done for shots on goal, and the two
+  are averaged half and half (`blend_goal_weight` 0.5): shots are steadier evidence early in a season.
+- **Last season as the starting point.** Each team starts where last season's results left it
+  (`prior_scale` 1.0) and moves as games come in; a team with few games is held closer to that
+  (`few_games` 4, `prior_sd` 0.5). Tested: last-season-plus-this-season beat this-season-only on
+  both test seasons.
+- **Score-only games.** Games NCAA.com lists but no box score has (schools whose sites block
+  automated reads) count in the goal ratings; the shot ratings skip them.
+- **Odds from expected goals.** Each team's expected goals become win / tie / loss chances
+  (independent Poisson scores), then 5 minutes of 3-on-3 overtime (regular season) or sudden death
+  (playoffs).
+- **Goalie in net and power plays** (live and at puck drop): a goalie's save % against her team's,
+  pulled hard toward average, at half strength; each team's power-play and penalty-kill rates,
+  pulled toward average. Both improved the odds on two seasons.
+
+## Live odds (web/odds.js)
+
+From the official live stats feed: the score, the clock, power plays (5-on-3s too), pulled goalies,
+shots so far (they nudge each team's scoring rate, `shotWeight` 0.6), and the time left. The rest
+of the game is simulated as goals at each team's current rate; settings in `DEFAULTS` were fitted
+on 156 games and kept only where they helped both halves of those games.
+
+## Season and tournament chances (standings.py, ncaa.py)
+
+The rest of the season is played out 6,000 times (SUNYAC table: 10,000) from the ratings, with the
+real tiebreakers, conference tournament formats, the NCAA Power Index formula and the committee's
+bracket habits (checked against the 2024-2026 brackets). With 6,000 runs a 50% chance is good to
+about ±0.6 points, so those chances are shown in whole points; game odds are calculated exactly and
+show tenths.
+
+## Tried and rejected
+
+| Idea | Result | When |
+|---|---|---|
+| Rating uncertainty in season simulations | didn't predict final standings better (5 dates last season) | Nov 2026 |
+| Separate tie rate by conference | no gain out of sample | Nov 2026 |
+| Roster turnover (shrink last season by returning scoring) | no gain | Nov 2026 |
+| Refitting live tie / pace settings | the two seasons disagreed | Nov 2026 |
+| Late-game lead / trail scoring refit | the two seasons disagreed | Nov 2026 |
+| Home ice by rink | too few games per rink | Nov 2026 |
+| Recency weighting (older games count less; 45 / 90 / 180-day half-lives) | no better on either season; 45 days worse | Dec 2026 |
+| Blowout cap (a margin over 3 / 4 / 5 goals counts as that) | worse on both seasons: big wins carry real information | Dec 2026 |
+| Pulled-goalie rates as measured (puller 2.9x, other team 3.5x normal) | better on 2025-26, worse on 2026-27; kept 2.5x / 2x | Dec 2026 |
+
+## Open
+
+- **Spreading the pregame odds out** (rating differences x 1.08): better on both seasons (0.0015
+  and 0.0034), but under the bar on 2025-26. Waiting on a third season (2024-25) to decide.
+- **Ice-time estimate** ("~5 min" error): needs two fully tagged games to check.
+- **NPI**: compare with the official table in February (`tools/npi_check.py`).

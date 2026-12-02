@@ -52,6 +52,7 @@ h2{font:700 1.3rem/1.1 var(--display);letter-spacing:.01em;color:var(--fg);margi
 h3{font:700 1.35rem/1.1 var(--display);text-transform:uppercase;margin:0}
 .rec{font:700 1.4rem var(--display);text-align:right;line-height:1}
 .rec small{display:block;font:500 .78rem var(--body);color:var(--muted)}
+[hidden]{display:none!important}   /* .panel sets display:flex, which would otherwise show hidden panels as empty boxes */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .between{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
