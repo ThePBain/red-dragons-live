@@ -363,7 +363,8 @@ function renderAround() {
   const el = $("#around");
   if (!el || !around) return;
   const M = S.ncaa.what_matters;
-  const p = (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+  // simulated chances: whole points (6,000 simulated seasons are good to about ±1 point, so a tenth would be noise)
+  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   let field = M.base.field, top2 = M.base.top2;
   const rows = [];
   for (const x of around.games) {
