@@ -55,6 +55,7 @@ async function boot() {
   }
   if (!S.players[player]) player = topScorer();
   render();
+  offlineNote();
   window.addEventListener("hashchange", render);
   // iPhone Safari ignores "no zoom" in the page settings: stop pinch zoom here
   for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
@@ -64,7 +65,7 @@ async function boot() {
     if (location.hash === "#teams") { const q = $("#tq"); q && q.focus(); } else location.hash = "#teams";
   };
   if (DEMO) startDemo(DEMO); else tickLive();
-  setInterval(() => { if (live && live.walk && !location.hash.startsWith("#g-")) renderLive(); }, 1000);
+  setInterval(() => { if (document.visibilityState === "visible" && live && live.walk && !location.hash.startsWith("#g-")) renderLive(); }, 1000);
 }
 
 function record() {
@@ -162,14 +163,22 @@ function navBar(active) {
 }
 
 let lastPage = null;
+// each page keeps its scroll position: back from a team or game page lands where you were
+const scrolls = {};
+let pendingScroll = 0;
+function restoreScroll() { if (pendingScroll != null) window.scrollTo(0, pendingScroll); }
 function render() {
   $("#rec").innerHTML = `${record()}<small>${esc(S.season)}</small>`;
   const app = $("#app");
   const r = route();
   navBar(r.tab);
   app.querySelectorAll("section, .back, #loading, .pg").forEach((el) => el.remove());
-  const key = location.hash;
-  if (key !== lastPage) window.scrollTo(0, 0);
+  const key = location.hash || "#";
+  if (key !== lastPage) {                              // remember where you were on the page you left
+    if (lastPage != null) scrolls[lastPage] = window.scrollY;
+    pendingScroll = scrolls[key] || 0;
+    requestAnimationFrame(restoreScroll);
+  }
   lastPage = key;
   if (TABS.some((t) => t[0] === r.page)) { lastTab = r.page; try { localStorage.setItem("rdl-tab", r.page); } catch (e) {} }
   const add = (html) => app.insertAdjacentHTML("beforeend", html);
@@ -269,6 +278,7 @@ function boardGame(x) {
 async function pollAround() {
   clearTimeout(aroundTimer);
   if (!around || !$("#around")) return;
+  if (document.visibilityState !== "visible") { aroundTimer = setTimeout(pollAround, 60000); return; }
   await Promise.all(around.games.filter((x) => !x.own).map(async (x) => {
     const b = boardGame(x);
     if (!b || !b.folder) return;
@@ -374,8 +384,19 @@ function renderTeamList() {
   el.innerHTML = `<input id="tq" class="search" type="search" placeholder="Search a team, conference or player" autocomplete="off" value="${esc(teamQuery)}" aria-label="Search teams and players">
     <div id="tres"></div>`;
   const input = $("#tq");
-  input.oninput = () => { teamQuery = input.value; drawTeamResults(); };
+  input.oninput = () => { teamQuery = input.value; loadPlayers(); drawTeamResults(); };
+  if (teamQuery) loadPlayers();
   try { if (sessionStorage.getItem("rdl-focus-search")) { sessionStorage.removeItem("rdl-focus-search"); input.focus(); } } catch (e) {}
+  drawTeamResults();
+}
+
+// the player list (for search) loads the first time someone searches
+let PLAYERS = null, playersLoading = false;
+async function loadPlayers() {
+  if (PLAYERS || playersLoading) return;
+  playersLoading = true;
+  try { PLAYERS = await (await fetch(`data/players.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); }
+  catch (e) { PLAYERS = []; }
   drawTeamResults();
 }
 
@@ -397,7 +418,7 @@ function drawTeamResults() {
   const hit = (s) => words.every((w) => s.toLowerCase().includes(w));
   const teams = TEAMS.teams.filter((t) => hit(`${t.team} ${disp(t.team)} ${t.conf}`));
   const bySlug = Object.fromEntries(TEAMS.teams.map((t) => [t.slug, t]));
-  const people = TEAMS.players.filter(([n, num, s]) => hit(`${n} ${(bySlug[s] || {}).team || ""}`) || q === "#" + num && false).slice(0, 25);
+  const people = (PLAYERS || []).filter(([n, num, s]) => hit(`${n} ${(bySlug[s] || {}).team || ""}`) || q === "#" + num && false).slice(0, 25);
   box.innerHTML = `${teams.length ? `<h4 class="grp">Teams</h4><div class="tlist">${teams.map(teamRow).join("")}</div>` : ""}
     ${people.length ? `<h4 class="grp">Players</h4><div class="tlist">${people.map(([n, num, s]) => {
       const href = s === "cortland" && S.players[num] ? `#cortland` : `#t/${s}/${encodeURIComponent(num)}`;
@@ -542,6 +563,7 @@ async function renderTeamPage(slug, num) {
         <div class="stat"><b>${p(T.ncaa.at_large)}</b><small>gets an at-large bid</small></div>
         <div class="stat"><b>${p(T.ncaa.semis)}</b><small>reaches the Frozen Four</small></div>
       </div></section>` : ""}`;
+  requestAnimationFrame(restoreScroll);
   document.querySelectorAll(".showall").forEach((b) => (b.onclick = () => {
     const box = b.previousElementSibling.classList.contains("clip") ? b.previousElementSibling : b.parentNode.querySelector(".clip");
     box.classList.add("open"); b.remove();
@@ -579,7 +601,10 @@ async function startDemo(date) {
 }
 
 // ---------- live ----------
+let liveTimer = null;
 async function tickLive() {
+  clearTimeout(liveTimer);
+  if (document.visibilityState !== "visible" && !DEMO) { liveTimer = setTimeout(tickLive, 60000); return; }   // screen off: rest
   const g = S && focusGame();
   let wait = POLL_IDLE;
   if (g && g.date === todayET() && g.folder && !g.final) {
@@ -598,7 +623,9 @@ async function tickLive() {
         const nPlays = (feed.Plays || []).length;
         const changedAt = live && live.game === g && live.nPlays === nPlays ? live.changedAt : Date.now();
         live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed), nPlays, changedAt };
-        wait = feed.Game.HasStarted ? POLL_LIVE : POLL_IDLE;
+        const plays = feed.Plays || [], lastPlay = plays[plays.length - 1] || {};
+        const intermission = /period end|end of (?:the )?(?:\w+ )*period/i.test(lastPlay.Narrative || "");
+        wait = !feed.Game.HasStarted || feed.Game.IsComplete ? POLL_IDLE : intermission ? 30000 : POLL_LIVE;
       } else {
         live = { game: g, waiting: true, fetchedAt: Date.now() };
       }
@@ -608,8 +635,9 @@ async function tickLive() {
     try { if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); if (around && $("#around")) renderAround(); } }
     catch (e) { console.error(e); }          // a display problem must never stop the live updates
   }
-  setTimeout(tickLive, wait);
+  liveTimer = setTimeout(tickLive, wait);
 }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S && !DEMO) tickLive(); });
 
 // Is the game clock running? The feed has no flag for it and only updates in jumps, so:
 //  - stopped when the newest play is a whistle (goal, penalty, end of period, timeout) at the
@@ -676,6 +704,14 @@ function renderLive() {
     if (st.pp && st.pp.team === team) s2.pp = null;
     return O.prob(g.pre, s2)[0];
   };
+  const sig = [g.date, st.us, st.them, st.period, final, st.pp && st.pp.team, st.pp && st.pp.two, st.en.us, st.en.them,
+    pct(pw), pct(pt), pct(pl), w.events.length, staleFor(), live.clk && live.clk.running, est > 3].join("|");
+  if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: just the clock
+    const c = el.querySelector(".clk"); if (c) c.textContent = clockTxt;
+    const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = `From the official live stats · updated ${lastSeen}s ago`;
+    return;
+  }
+  el.dataset.sig = sig;
   const keep_liveChart = el.querySelector("#liveChart");
   el.innerHTML = `<div class="hero">
     <div class="between"><h2>${final ? "Final" : "Live"}, ${esc(dateTxt(g.date))}</h2>
@@ -696,7 +732,7 @@ function renderLive() {
     ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
     <ul class="log">${eventLog(w, g, true)}</ul>
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
-      : `<p class="meta">From the official live stats · updated ${lastSeen}s ago${final ? "" : live.clk && !live.clk.running ? " · clock stopped" : est > 3 ? " · clock running, estimated between updates" : ""}</p>`}`;
+      : `<p class="meta" id="liveMeta">From the official live stats · updated ${lastSeen}s ago<span>${final ? "" : live.clk && !live.clk.running ? " · clock stopped" : est > 3 ? " · clock running, estimated between updates" : ""}</span></p>`}`;
   { const n = el.querySelector("#liveChart"); if (keep_liveChart && n) n.replaceWith(keep_liveChart); }
   drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600);
 }
@@ -1020,6 +1056,7 @@ async function loadScoreboard() {
 
 async function pollBoard() {
   clearTimeout(boardTimer);
+  if (document.visibilityState !== "visible") { boardTimer = setTimeout(pollBoard, 60000); return; }
   const feeds = {};
   await Promise.all([...new Set(board.games.map((g) => g.folder).filter(Boolean))].map(async (f) => {
     try { feeds[f] = await (await fetch(`https://sidearmstats.com/${f}/whockey/game.json`, { cache: "no-store" })).json(); } catch (e) {}
@@ -1374,4 +1411,38 @@ async function checkVersion() {
 }
 setInterval(checkVersion, 120000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkVersion(); });
+// pull down from the top of a page to refresh (a home-screen app has no reload button)
+(function pullToRefresh() {
+  let y0 = null, pulled = 0, pill = null;
+  const show = (txt) => {
+    if (!pill) { pill = document.createElement("div"); pill.className = "ptr"; document.body.appendChild(pill); }
+    pill.textContent = txt; pill.style.opacity = "1";
+  };
+  const hide = () => { if (pill) pill.style.opacity = "0"; };
+  document.addEventListener("touchstart", (e) => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !e.target.closest("canvas") ? e.touches[0].clientY : null; pulled = 0; }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    pulled = e.touches[0].clientY - y0;
+    if (pulled > 30) show(pulled > 90 ? "Release to refresh" : "Pull to refresh");
+    else hide();
+  }, { passive: true });
+  document.addEventListener("touchend", () => {
+    if (y0 != null && pulled > 90) { show("Refreshing…"); const q = new URLSearchParams(location.search); q.set("r", Date.now()); location.replace(`${location.pathname}?${q}${location.hash}`); }
+    else hide();
+    y0 = null;
+  }, { passive: true });
+})();
+
+// keep a copy on the phone for instant opening and weak signal at the rink (see sw.js)
+if ("serviceWorker" in navigator && !LOCAL) navigator.serviceWorker.register("sw.js").catch(() => {});
+// say so when the data on screen is a saved copy because there's no connection
+function offlineNote() {
+  const off = !navigator.onLine;
+  let el = $("#offline");
+  if (off && !el && S) {
+    $("header.top").insertAdjacentHTML("afterend", `<p class="warn" id="offline">No connection: showing the data saved ${esc(new Date(S.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}.</p>`);
+  } else if (!off && el) el.remove();
+}
+window.addEventListener("online", offlineNote);
+window.addEventListener("offline", offlineNote);
 boot();

@@ -152,10 +152,13 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             if not any(p[0] == k["name"] and p[2] == slug(team) for p in people):
                 people.append([k["name"], k["num"], slug(team)])
     index.sort(key=lambda x: (x["npi_rank"] or 999, x["team"]))
-    out = {"teams": index, "players": people, "conferences": list(ncaa.CONFERENCES), "display": DISPLAY}
+    out = {"teams": index, "conferences": list(ncaa.CONFERENCES), "display": DISPLAY}
     with open(os.path.join(out_dir, "data", "teams.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"), sort_keys=True)
-    return out
+    # the player list is only needed for search: its own file, loaded the first time someone searches
+    with open(os.path.join(out_dir, "data", "players.json"), "w") as f:
+        json.dump(people, f, separators=(",", ":"), sort_keys=True)
+    return dict(out, players=people)
 
 
 if __name__ == "__main__":
