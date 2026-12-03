@@ -1,0 +1,3 @@
+{"v": 1, "columns": ["id", "sport", "game_key", "kind", "team", "period", "clock_seconds", "penalty_seconds", "player", "removed", "created_at"], "rows": [
+
+]}
