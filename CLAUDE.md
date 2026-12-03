@@ -3,8 +3,8 @@
 Explain changes in plain language and show me the diff before publishing. Don't make changes I
 haven't asked for.
 
-The `cs50` branch (folder ~/rink-tracker-cs50) is the frozen CS50 submission (due Dec 6, 2026). Don't
-change it unless I ask for a bug fix there.
+The CS50 submission is a separate private repo, ThePBain/red-dragons-live-cs50 (folder ~/rink-tracker-cs50),
+frozen Dec 2, 2026 (due Dec 6). Don't change it unless I ask for a bug fix there.
 
 ## How things run
 - Edits to web/*, ratings.py, export_site.py, feeds.py, cloud/*, sheets/ and data/ratings.json
