@@ -44,6 +44,22 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def do_GET(self):
+        # scorer-mode test: the real page plus a script that taps through a game (never in the site)
+        if self.path.startswith("/scortest.html"):
+            with open(os.path.join(SITE, "index.html")) as f:
+                body = f.read().replace("</body>", '<script src="test_scorer_screen.js"></script></body>').encode()
+        elif self.path.startswith("/test_scorer_screen.js"):
+            with open(os.path.join(HERE, "test_scorer_screen.js"), "rb") as f:
+                body = f.read()
+        else:
+            return super().do_GET()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html" if self.path.startswith("/scortest") else "text/javascript")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
 
 @unittest.skipUnless(CHROME and os.path.exists(os.path.join(SITE, "index.html")), "Chrome or the built site isn't available")
 class Screens(unittest.TestCase):
@@ -93,6 +109,24 @@ class Screens(unittest.TestCase):
         self.assertRegex(dom, r'(?s)id="live"[^>]*>.*?(Live|Final)')
         for n in NEVER:
             self.assertNotRegex(dom, n)
+
+    def test_scorer_mode_taps(self):
+        # typing survives other taps, the time nudges, "Added" shows and clears, and a second goal's editor
+        # starts clean (it once got the first goal's team and player)
+        import html
+        url = f"http://localhost:{self.port}/scortest.html"
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--virtual-time-budget=15000",
+                            "--window-size=390,844", "--dump-dom", url], capture_output=True, text=True, timeout=90)
+        m = re.search(r'<pre id="result">(.*?)</pre>', r.stdout, re.S)
+        self.assertTrue(m, "the scorer test didn't finish")
+        got = html.unescape(m.group(1))
+        for line in ['editor open after goal: true', 'typed time kept after a shot tap: "12:34"', 'typed player kept: "17"',
+                     'added line: "✓ Added: Shot on goal, Cortland"', 'after -10 s: "12:24"', 'after +10 s twice: "12:44"',
+                     'new editor\'s player is empty: ""', 'added line cleared after 2.5 s: ""']:
+            self.assertIn(line, got)
+        self.assertIn("Cortland goal (17)", got)                   # the first goal saved with what was typed
+        self.assertNotIn("ERROR", got)
+        self.assertRegex(got, r'new editor is for the other team: "(?!Cortland)')
 
     def test_all_teams_listed(self):
         dom = self.render("#teams")

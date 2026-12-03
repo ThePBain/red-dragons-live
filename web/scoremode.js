@@ -41,6 +41,16 @@ function announceGoals(before, s, g) {
 
 let scEdit = null;                    // the entry open in the editor
 let scClearAt = 0;                    // "tap again to delete": armed until this time
+let scOk = null;                      // the last tap, shown briefly under the buttons: {text, until}
+// What's typed in the open editor and not saved yet: a tap on another button redraws the page, and
+// the typing must survive it (the editor is redrawn from the saved entry otherwise)
+function scDraft() {
+  const f = $("#scForm");
+  if (!f || !f.dataset.id) return null;
+  const v = {};
+  for (const el of f.elements) if (el.name) v[el.name] = el.value;
+  return { id: f.dataset.id, v };             // the entry this form was typed for (not whatever opens next)
+}
 function renderScorer() {
   $("#app").insertAdjacentHTML("beforeend", `<a class="back" href="#today">← Today</a><section class="panel" id="scorer"></section>`);
   drawScorer();
@@ -56,6 +66,7 @@ function scorerClock() {
 function drawScorer() {
   const el = $("#scorer");
   if (!el) return;
+  const draft = scDraft();
   const g = focusGame();
   if (!g || g.demo || !SC) { el.innerHTML = `<p class="empty">There's no game to score right now.</p>`; return; }
   const sg = scoreGame(g), all = SC.load(sg), entries = SC.ordered(all, g.playoff);
@@ -82,6 +93,7 @@ function drawScorer() {
       <button type="button" data-clear>${armed ? "Tap again to delete them" : "Clear old entries"}</button></div>` : ""}
     ${scoreboard(g, score[us], score[them], clockTxt)}
     <div class="scgrid">${col(us)}${col(them)}</div>
+    <p class="scok" id="scOk" aria-hidden="true">${scOk && scOk.until > Date.now() ? esc(scOk.text) : ""}</p>
     <div id="scEdit"></div>
     ${over ? `<p class="meta"><b>Final.</b> To reopen the game, undo or edit the last entry.${feed.Scorer.after ? ` ${feed.Scorer.after} ${feed.Scorer.after === 1 ? "entry" : "entries"} after the final ${feed.Scorer.after === 1 ? "isn't" : "aren't"} counted.` : ""}</p>` : ""}
     <div class="row"><button type="button" data-add="period_end"${over ? " disabled" : ""}>End of ${PER(now.period)}</button>
@@ -94,24 +106,40 @@ function drawScorer() {
     <p class="note">Each tap is saved on this phone at once, at the time on the clock above, which runs on from your last entry at a typical pace. A goal or a penalty opens an editor, so you can set the scoreboard's exact time and the player. For now your entries stay on this phone.</p>
     ${entries.length && !old ? `<button type="button" class="showall" data-clear>${armed ? `Tap again to delete all ${entries.length} entries` : "Clear all entries"}</button>` : ""}`;
   const e = scEdit && all.find((x) => x.id === scEdit && !x.removed);
-  if (e) drawEditor(g, e, name, us, them); else scEdit = null;
+  if (e) drawEditor(g, e, name, us, them, draft && draft.id === e.id ? draft.v : null); else scEdit = null;
   bindScorer(el, g, sg);
 }
-function drawEditor(g, e, name, us, them) {
+function drawEditor(g, e, name, us, them, typed = null) {
   const plen = SC.perLen(e.period, g.playoff), periods = [];
   for (let p = 1; p <= (g.playoff ? 7 : 4); p++) periods.push(`<option value="${p}"${p === e.period ? " selected" : ""}>${PER(p)}</option>`);
   const title = { goal: "Goal", shot: "Shot on goal", penalty: "Penalty", goalie_pulled: "Goalie pulled", goalie_back: "Goalie back in", period_end: "End of period" }[e.kind];
   const PENS = { 120: "2 min", 240: "4 min (double minor)", 300: "5 min (major)", 600: "10 min (misconduct: no power play)" };
-  $("#scEdit").innerHTML = `<form class="scedit" id="scForm" novalidate>
+  $("#scEdit").innerHTML = `<form class="scedit" id="scForm" data-id="${esc(e.id)}" novalidate>
     <h3>${title}</h3>
     ${e.team ? `<label>Team <select name="team">${[us, them].map((t) => `<option value="${t}"${t === e.team ? " selected" : ""}>${esc(name[t])}</option>`).join("")}</select></label>` : ""}
     <label>Period <select name="period">${periods.join("")}</select></label>
-    <label>Time left on the scoreboard <input name="left" inputmode="numeric" autocomplete="off" value="${mmss(plen - e.clock_seconds)}"></label>
+    <label>Time left on the scoreboard <span class="scnudge"><input name="left" inputmode="numeric" autocomplete="off" value="${mmss(plen - e.clock_seconds)}">
+      <button type="button" data-nudge="-10" aria-label="10 seconds less left">−10 s</button><button type="button" data-nudge="10" aria-label="10 seconds more left">+10 s</button></span></label>
     ${e.kind === "goal" || e.kind === "penalty" ? `<label>Player (optional) <input name="player" maxlength="40" autocomplete="off" placeholder="Number or name" value="${esc(e.player || "")}"></label>` : ""}
     ${e.kind === "penalty" ? `<label>Length <select name="pen">${SC.PEN.map((s) => `<option value="${s}"${s === (e.penalty_seconds || 120) ? " selected" : ""}>${PENS[s]}</option>`).join("")}</select></label>` : ""}
     <p class="warn" id="scErr" hidden></p>
     <div class="row"><button type="submit">Save</button><button type="button" data-remove="${esc(e.id)}">Remove entry</button><button type="button" data-close>Close</button></div>
   </form>`;
+  if (typed) {                                      // what you'd typed before the page redrew
+    const f = $("#scForm");
+    for (const [k, v] of Object.entries(typed)) if (f.elements[k]) f.elements[k].value = v;
+  }
+}
+// Save what's typed in the open editor, if the time reads right (before another entry's editor opens)
+function saveDraft(g, sg, draft) {
+  if (!draft) return;
+  const period = +draft.v.period, cs = SC.parseLeft(draft.v.left, SC.perLen(period, g.playoff));
+  if (cs == null) return;
+  const ch = { period, clock_seconds: cs };
+  if ("team" in draft.v) ch.team = draft.v.team;
+  if ("player" in draft.v) ch.player = String(draft.v.player || "").trim().slice(0, 40) || null;
+  if ("pen" in draft.v) ch.penalty_seconds = +draft.v.pen;
+  SC.update(sg, draft.id, ch);
 }
 function bindScorer(el, g, sg) {
   const changed = () => { drawScorer(); tickLive(); };
@@ -132,12 +160,24 @@ function bindScorer(el, g, sg) {
     const b = ev.target.closest("button");
     if (!b || b.type === "submit") return;
     const d = b.dataset;
+    if (d.nudge) {
+      const f = $("#scForm"), plen = SC.perLen(+f.elements.period.value, g.playoff);
+      const cs = SC.parseLeft(f.elements.left.value, plen);
+      if (cs == null) return;
+      f.elements.left.value = mmss(Math.min(plen, Math.max(0, plen - cs + +d.nudge)));
+      return;
+    }
     if (d.add) {
+      const draft = scDraft();
+      if (draft && (d.add === "goal" || d.add === "penalty")) saveDraft(g, sg, draft);   // its editor is about to close
       const at = SC.estimate(SC.load(sg), sg);
       if (d.add === "period_end") at.clock_seconds = SC.perLen(at.period, g.playoff);
       const e = SC.add(sg, { kind: d.add, team: d.team || null, period: at.period, clock_seconds: at.clock_seconds, penalty_seconds: d.add === "penalty" ? 120 : null });
       if (d.add === "goal" || d.add === "penalty") scEdit = e.id;
-      announce(`Added: ${b.textContent}${d.team ? ", " + (d.team === usSide(g) ? "Cortland" : g.opponent) : ""}.`);
+      const said = `Added: ${b.textContent}${d.team ? ", " + (d.team === usSide(g) ? "Cortland" : g.opponent) : ""}`;
+      announce(said + ".");
+      scOk = { text: `✓ ${said}`, until: Date.now() + 2500 };
+      setTimeout(() => { const o = $("#scOk"); if (o && scOk && scOk.until <= Date.now()) o.textContent = ""; }, 2600);
       changed();
       const ed = $("#scForm h3"), same = $(`#scorer button[data-add="${d.add}"]${d.team ? `[data-team="${d.team}"]` : ""}`);
       if (ed) { ed.tabIndex = -1; ed.focus({ preventScroll: true }); $("#scEdit").scrollIntoView({ block: "nearest" }); }
