@@ -1,5 +1,5 @@
 {
- "built": "2026-12-03T06:40",
+ "built": "2026-12-03T11:20",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -11,7 +11,7 @@
   {
    "name": "Team ratings",
    "ok": true,
-   "detail": "319 box scores, refit 1 day(s) ago"
+   "detail": "302 box scores, refit 0 day(s) ago"
   },
   {
    "name": "Every team's results",
@@ -65,8 +65,8 @@
   },
   {
    "name": "Teams in the ratings",
-   "ok": false,
-   "detail": "teams with no D3 games in the ratings (they shouldn't be there): Boston, Delaware, Lindenwood, Mercyhurst, Minnesota St, Penn St, Post, Rensselaer, Rit, Robert Morris, Syracuse"
+   "ok": true,
+   "detail": "82 teams; outside the NCAA's D3 list but playing D3 teams (new programs?): Hiram, Roger Williams, Saint Joseph, Westconn"
   },
   {
    "name": "NCAA projection",
