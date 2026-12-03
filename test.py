@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every test in both projects, one command:   python3 ~/rink-tracker/test.py   (--quick: the fast ones)
+"""Every test, one command:   python3 ~/rink-tracker/test.py   (--quick: the fast ones)
 
   odds model        node test_odds.js          live odds on real games
   tagger math       node test_stats.js         shifts, ice time, possession, faceoffs

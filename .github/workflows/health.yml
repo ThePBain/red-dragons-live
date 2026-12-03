@@ -1,5 +1,5 @@
 # Daily health check for Red Dragons Live: a push alert only when something is wrong, plus a
-# morning "ready for tonight" note on Cortland game days. Source: ~/rink-tracker/cloud (synced by update.py).
+# morning "ready for tonight" note on Cortland game days. Runs alerts/health.py from the published site (gh-pages), copied there from cloud/health.py.
 name: Health check
 on:
   schedule:
@@ -18,5 +18,7 @@ jobs:
       TZ: America/New_York      # build times in version.json are Eastern
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
       - name: Check
         run: python3 alerts/health.py

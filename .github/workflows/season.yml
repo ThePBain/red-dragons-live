@@ -1,6 +1,6 @@
 # Season updates without the Mac: new box scores -> stat sheets, ratings refit, site rebuilt and
-# published to ThePBain/red-dragons-live (deploy key SITE_DEPLOY_KEY, write access to that repo only).
-# New sheets/ratings are committed back here so the Mac picks them up. The Mac still does
+# published to this repo's gh-pages branch (GitHub Pages), then a goal-alert pass is started.
+# New sheets/ratings are committed back to main so the Mac picks them up. The Mac still does
 # replays (clock sync) and tagging.
 name: Season update
 on:
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
-  actions: read          # the health report reads this workflow's own run times (minutes used this month)
+  actions: write         # start the goal-alert pass after publishing; the health report reads run times
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -30,9 +30,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: ThePBain/red-dragons-live
+          ref: gh-pages
           path: site
-          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
       - name: Update sheets, ratings and the site
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -40,6 +39,11 @@ jobs:
           git config --global user.name "ThePBain"
           git config --global user.email "ThePBain@users.noreply.github.com"
           python3 update.py --cloud
+      - name: Start a goal-alert pass (on game days it follows the game)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run alerts.yml --ref main || echo "couldn't start the alert pass; the 15-minute schedule will"
       - name: Save new data back to this repo
         run: |
           git add sheets data/ratings.json data/boxscores.json data/pbp data/predictions.json data/predlog.json data/ncaa-days.json

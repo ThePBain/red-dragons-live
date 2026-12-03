@@ -6,6 +6,9 @@ haven't asked for.
 The CS50 submission is a separate private repo, ThePBain/red-dragons-live-cs50 (folder ~/rink-tracker-cs50),
 frozen Dec 2, 2026 (due Dec 6). Don't change it unless I ask for a bug fix there.
 
+Everything is one PUBLIC repo, ThePBain/red-dragons-live: code/data on `main` (~/rink-tracker), the
+built site on `gh-pages` (~/rink-tracker/site, GitHub Pages). Anything committed is public.
+
 ## How things run
 - Edits to web/*, ratings.py, export_site.py, feeds.py, cloud/*, sheets/ and data/ratings.json
   AUTO-PUBLISH within a minute (watch.py, LaunchAgent com.pbain.rink-publish). For anything bigger

@@ -23,6 +23,7 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, "site")
+SITE_BRANCH = "gh-pages"     # the published site: this repo's GitHub Pages branch, checked out in site/
 LOG = os.path.join(HERE, "update.log")
 HOLD = os.path.join(HERE, "HOLD")      # while this file exists (it's committed, so the cloud sees it too), nothing publishes
 os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")
@@ -110,7 +111,7 @@ def game_day_marker():
 
 
 def private_moved():
-    """Cloud only: has the private repo on GitHub moved past what this run checked out?"""
+    """Cloud only: has main on GitHub (code, tags, data) moved past what this run checked out?"""
     import paths
     if not paths.CLOUD:
         return False
@@ -128,7 +129,7 @@ def older_than_site(git):
     if paths.CLOUD or git("fetch", "-q", "origin").returncode != 0:
         return False
     try:
-        theirs = json.loads(git("show", "origin/main:data/season.json").stdout)["ratings"]
+        theirs = json.loads(git("show", f"origin/{SITE_BRANCH}:data/season.json").stdout)["ratings"]
         mine = json.load(open(os.path.join(SITE, "data", "season.json")))["ratings"]
         return (theirs["updated"], theirs["games"]) > (mine["updated"], mine["games"])
     except (ValueError, KeyError, TypeError, OSError):
@@ -136,7 +137,7 @@ def older_than_site(git):
 
 
 def held_on_github():
-    """Is there a HOLD in the private repo on GitHub right now?"""
+    """Is there a HOLD on main on GitHub right now?"""
     g = lambda *a: subprocess.run(["git", "-C", HERE, *a], capture_output=True, text=True)
     if g("fetch", "-q", "origin").returncode != 0:
         return False
@@ -177,7 +178,7 @@ def push():
         git("commit", "-m", "Site: " + describe(git).replace("Code: ", "").replace("Data: ", ""))
     for attempt in range(3):
         if older_than_site(git):
-            git("reset", "-q", "--hard", "origin/main")
+            git("reset", "-q", "--hard", f"origin/{SITE_BRANCH}")
             raise RuntimeError("the cloud published newer ratings during this build; not putting an older build "
                                "over them (the next try picks up the cloud's data first)")
         r = git("push", "-q", "origin", "HEAD")
@@ -189,8 +190,8 @@ def push():
         # put it on hold since this run started (this run's copy of HOLD may be stale)
         if git("fetch", "-q", "origin").returncode != 0:
             break
-        if git("log", "-1", "--format=%s", "origin/main").stdout.startswith("Roll back") or held_on_github():
-            git("reset", "-q", "--hard", "origin/main")
+        if git("log", "-1", "--format=%s", f"origin/{SITE_BRANCH}").stdout.startswith("Roll back") or held_on_github():
+            git("reset", "-q", "--hard", f"origin/{SITE_BRANCH}")
             log("the site was rolled back or put on hold meanwhile; not publishing over it")
             return
         if private_moved():
@@ -205,7 +206,7 @@ def push():
             if git("status", "--porcelain").stdout.strip():
                 git("commit", "-q", "-m", "Site: " + describe(git).replace("Code: ", "").replace("Data: ", ""))
             continue
-        git("reset", "-q", "--soft", "origin/main")
+        git("reset", "-q", "--soft", f"origin/{SITE_BRANCH}")
         git("commit", "-q", "-m", f"Update {datetime.date.today().isoformat()}")
     raise RuntimeError(f"push failed (offline?): {r.stderr.strip()[:300]}")   # the watcher retries
 
@@ -301,7 +302,7 @@ def sync():
             log(f"couldn't pull the cloud's data (offline?): {r.stderr.strip()[:200]}")
         resolve_autostash(git)
     if os.path.isdir(os.path.join(SITE, ".git")) and git(SITE, "fetch", "-q").returncode == 0:
-        git(SITE, "reset", "-q", "--hard", "origin/main")
+        git(SITE, "reset", "-q", "--hard", f"origin/{SITE_BRANCH}")
 
 
 def stats_stale(days=2):
@@ -337,7 +338,7 @@ def describe(git):
 
 
 def backup():
-    """Commit and push both projects to their private repos (tags, sheets, code)."""
+    """Commit and push the project (tags, sheets, code) to GitHub."""
     import paths
     for repo in (HERE, paths.TRACKER):
         if not os.path.isdir(os.path.join(repo, ".git")):
@@ -410,7 +411,7 @@ def _private_git(*a):
 
 
 def _hold(on, reason=""):
-    """Turn the hold on or off and share it through the private repo, so the cloud job obeys it too."""
+    """Turn the hold on or off and share it through GitHub (main), so the cloud job obeys it too."""
     if on:
         with open(HOLD, "w") as f:
             f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {reason}\n")
@@ -428,7 +429,7 @@ def rollback(n):
     """Put the published site back to how it was n publishes ago, then hold it there."""
     git = lambda *a: subprocess.run(["git", "-C", SITE, *a], capture_output=True, text=True)
     git("fetch", "-q", "origin")
-    git("reset", "-q", "--hard", "origin/main")
+    git("reset", "-q", "--hard", f"origin/{SITE_BRANCH}")
     commits = git("log", "--format=%h|%ad|%s", "--date=format:%a %b %d %-I:%M %p", "-15").stdout.strip().splitlines()
     if n is None:
         print("Recent publishes (newest first). python3 update.py --rollback N puts the site back N of them:")
@@ -441,7 +442,7 @@ def rollback(n):
         return False
     target = commits[n].split("|")[0]
     git("reset", "-q", "--hard", target)            # that version's files...
-    git("reset", "-q", "--soft", "origin/main")     # ...as a new publish on top (history is kept)
+    git("reset", "-q", "--soft", f"origin/{SITE_BRANCH}")     # ...as a new publish on top (history is kept)
     git("commit", "-q", "-m", f"Roll back to {target} ({n} publishes back)")
     r = git("push", "-q", "origin", "HEAD")
     if r.returncode != 0:
@@ -473,7 +474,7 @@ def dry_run():
         for p in problems:
             print("  " + p)
         subprocess.run(["git", "-C", SITE, "fetch", "-q", "origin"], capture_output=True)
-        live = subprocess.run(["git", "-C", SITE, "show", "origin/main:data/season.json"], capture_output=True, text=True).stdout
+        live = subprocess.run(["git", "-C", SITE, "show", f"origin/{SITE_BRANCH}:data/season.json"], capture_output=True, text=True).stdout
         if live:
             old = json.loads(live)                       # what phones have now
         else:

@@ -19,7 +19,7 @@ live-stats feeds and box scores that schools already publish.
 - Only for the video tools: macOS (Apple Vision text recognition) and `ffmpeg`.
 
 Nothing needs configuring to run the tests or the app. The live system uses two secrets (names
-only: `NTFY_TOPIC` for alerts, `SITE_DEPLOY_KEY` for cloud publishing); see RUNBOOK.md.
+only: `NTFY_TOPIC` for alerts, kept in GitHub's secret settings); see RUNBOOK.md.
 
 ## Running it
 
@@ -59,7 +59,8 @@ Goal alerts reach phones through ntfy (`alerts/`), with the live odds in each al
 
 ### Red Dragons Live (phone site)
 
-Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-live). Tests: `python3 test.py`
+Everything is one public repo, ThePBain/red-dragons-live: code and data on `main`, the built site on
+`gh-pages` (GitHub Pages; checked out in `site/`). Tests: `python3 test.py`
 (publishing runs the quick ones first and refuses to publish if they fail).
 - **Live**: on game day the page reads Sidearm's public live-stats feed directly (it allows
   cross-site requests), so it follows the game by itself anywhere, Mac on or off: score,
@@ -76,12 +77,11 @@ Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-l
 - **Update** (`update.py`): sheets, ratings, clock-sync new home replays, export
   (`export_site.py`), push. Runs at 6:38 AM and 11:45 PM (LaunchAgent `com.pbain.rink-update`).
 - Test a game day without a game: `site/index.html?today=2026-12-01&feed=sim.json`.
-- **Cloud season updates** (`.github/workflows/season.yml` in the private repo ThePBain/rink-tracker):
-  box scores, ratings, rebuild, publish (deploy key `SITE_DEPLOY_KEY`, write access to the site repo
-  only), new data committed back here. 6:38 AM, 1:45, 2:45, 5:15, 6:15 PM, 11:45 PM ET. The Mac
+- **Cloud season updates** (`.github/workflows/season.yml`):
+  box scores, ratings, rebuild, publish to `gh-pages`, new data committed back to `main`. 6:38 AM, 1:45, 2:45, 5:15, 6:15 PM, 11:45 PM ET. The Mac
   (`update.py`) pulls that data first, does replays and tags, and only refreshes stats itself if the
   cloud's ratings are 2+ days old. On game days the cloud publishes `alerts/next-game.json` ~1-3 h
-  before puck drop; that push starts the alerts workflow, so a late GitHub schedule can't miss a game.
+  before puck drop and then starts an alerts pass, so a late GitHub schedule can't miss a game.
 - **On the site since 2026-11-28 (to-do items 6-12)**: fitted in-game settings (`tools/calibrate.js`
   on every converted box score in `data/pbp/`, kept only where both halves of the games agree);
   ratings that pick their own pull-toward-average by backtest; model scorecard (each game graded
@@ -94,8 +94,8 @@ Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-l
   app code, tags, sheets, ratings or the alert tracker changed and have sat for 15 s, it runs
   `update.py --quick` (rebuild + push). The site stamps `version.json` and script URLs; open pages
   check every 2 minutes and on return to the tab, and reload themselves. Edit to phone: ~1 minute.
-- **Goal alerts** run on GitHub Actions in the same repo (`cloud/alerts.yml`, synced into
-  `site/.github/workflows/` by export; tracker source is `alerts/tracker.py`). Alerts
+- **Goal alerts** run on GitHub Actions in the same repo (`.github/workflows/alerts.yml`, running the
+  copy of `alerts/tracker.py` that the build publishes to `gh-pages`). Alerts
   carry the live win odds, the followed player's line, and open this site. The update runs at
   6:38 AM and 11:45 PM so a same-night game is on the site before morning.
 
