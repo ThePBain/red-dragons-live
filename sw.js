@@ -65,6 +65,5 @@ self.addEventListener("fetch", (e) => {
     e.waitUntil(saving);
   };
   if (url.origin === location.origin) handle(isData(url) ? networkFirst : savedFirst);
-  else if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) handle(savedFirst);
   // everything else (live stats feeds, NCAA pages) goes straight to the network
 });
