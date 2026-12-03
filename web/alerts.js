@@ -52,12 +52,12 @@ async function drawAlerts(note = "") {
     return say(iPhone() && !installed()
       ? `<p>On iPhone, alerts work in the app on your home screen:</p>
          <ol class="steps"><li>Tap the Share button <span aria-hidden="true">(the square with an arrow)</span>.</li>
-         <li>Tap <b>Add to Home Screen</b>.</li><li>Open Red Dragons Live from your home screen and come back here.</li></ol>`
+         <li>Tap <b>Add to Home Screen</b>.</li><li>Open the app from your home screen and come back here.</li></ol>`
       : `<p class="empty">This browser can't receive alerts. Try Chrome, Safari or Firefox, or the app on your home screen.</p>`);
   }
   if (Notification.permission === "denied") {
-    return say(`<p>Notifications are blocked for Red Dragons Live. Turn them on in your phone's settings
-      (iPhone: Settings → Notifications → Red Dragons Live), then come back here.</p>`);
+    return say(`<p>Notifications are blocked for this app. Turn them on in your phone's settings
+      (iPhone: Settings → Notifications → this app), then come back here.</p>`);
   }
   const sub = await currentSub();
   if (sub && Notification.permission === "granted") {

@@ -224,16 +224,16 @@ class DeriveTheme(unittest.TestCase):
     def test_cortland_red(self):
         t = ck.derive_theme("#C8102E", "#FFFFFF")
         light, dark, board = t["on"]["light"], t["on"]["dark"], t["on"]["board-light"]
-        # It already passes on all three light surfaces (5.88:1 on white, 5.05:1 on the sunken tile, the
-        # worst), so it's used exactly as the school publishes it
+        # It already passes on all three light surfaces (5.88:1 on white, 5.01:1 on the sea-foam sunken
+        # tile #E4EFED, the worst), so it's used exactly as the school publishes it
         self.assertEqual((light["ink"], light["mark"], light["moved"]), ("#C8102E", "#C8102E", 0.0))
         self.assertAlmostEqual(ck.contrast("#C8102E", "#FFFFFF"), 5.88, places=2)
-        self.assertAlmostEqual(light["ink_ratio"], 5.05, places=2)
-        # On the board (#101A23) alone, the brand plan computed #EC414B at 4.54:1, and we land on it
-        self.assertEqual((board["ink"], board["mark"]), ("#EC414B", "#CA142F"))
-        self.assertAlmostEqual(board["ink_ratio"], 4.54, places=2)
-        # The dark theme has to pass on its sunken tile (#18232D) too, so it is a little lighter
-        self.assertEqual((dark["ink"], dark["mark"]), ("#F54A53", "#D12035"))
+        self.assertAlmostEqual(light["ink_ratio"], 5.01, places=2)
+        # On the deep-water board (#0B3B40) red has to lift a long way: just past 4.5:1, still the same hue
+        self.assertEqual((board["ink"], board["mark"]), ("#FF7171", "#E93D48"))
+        self.assertAlmostEqual(board["ink_ratio"], 4.58, places=2)
+        # The dark theme has to pass on its sunken tile (#12302F) too, the lightest of the three
+        self.assertEqual((dark["ink"], dark["mark"]), ("#FF575D", "#DC2E3E"))
         self.assertGreaterEqual(dark["ink_ratio"], 4.5)
         self.assertLess(dark["ink_ratio"], 4.6)        # just enough lift, not more
         self.assertGreaterEqual(dark["mark_ratio"], 3.0)
@@ -255,7 +255,8 @@ class DeriveTheme(unittest.TestCase):
         t = ck.derive_theme("#002855", "#FFFFFF")
         o = t["on"]["dark"]
         self.assertTrue(o["fallback"] and o["outlined"])
-        self.assertEqual(o["ink"], "#E7EDF2")
+        self.assertEqual(o["ink"], "#E4F1EF")                    # the dark theme's --ink
+        self.assertEqual(ck.NEUTRAL_INKS, (load_tokens()["color"]["light"]["ink"], load_tokens()["color"]["dark"]["ink"]))
         self.assertEqual(o["swatch"], "#002855")
 
     def test_candidates(self):

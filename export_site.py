@@ -9,8 +9,10 @@ Everything the phone app needs that it can't read live:
   - team ratings + how well they would have predicted games already played.
 
   python3 export_site.py [--out site]
+  python3 export_site.py --web-only [--out site]   just the app's files (web/ -> site/), no data, no network
 """
 import argparse
+import html
 import json
 import math
 import os
@@ -30,6 +32,7 @@ import ratings       # noqa: E402
 import hudl          # noqa: E402
 
 import focus  # noqa: E402
+import brand  # noqa: E402
 TEAM = focus.FEED_MATCH
 
 
@@ -148,7 +151,7 @@ def tagged_for(date):
 
 
 # the app's scripts, in the order the page loads them (web/app.html; the service worker saves the same list)
-SCRIPTS = ["look.js", "odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
+SCRIPTS = ["look.js", "store.js", "odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
            "standings.js", "more.js", "alerts.js"]
 
 
@@ -166,6 +169,7 @@ def stamp(out_dir):
                 h.update(f.encode() + fh.read())
     with open(os.path.join(HERE, "web", "app.html")) as fh:
         h.update(fh.read().encode())
+    h.update(json.dumps(brand.load(), sort_keys=True).encode())   # a name-only change still reloads open phones
     v = h.hexdigest()[:12]
     page_path = os.path.join(out_dir, "index.html")
     with open(page_path) as fh:
@@ -183,6 +187,50 @@ def stamp(out_dir):
         with open(os.path.join(out_dir, "version.json"), "w") as fh:
             json.dump({"v": v, "built": datetime.now().isoformat(timespec="seconds")}, fh)
     return v
+
+
+# app files published only when web/ has them (check_site.py catches a page linking one that's missing)
+OPTIONAL = ["favicon.svg"]
+
+
+def fill_brand(text, b, escape):
+    """text with every %BRAND_<FIELD>% replaced by brand.load()'s <field>, through escape()."""
+    return re.sub(r"%BRAND_([A-Z_]+)%", lambda m: escape(b[m.group(1).lower()]) if m.group(1).lower() in b else m.group(0), text)
+
+
+def publish_web(out_dir, root=HERE):
+    """Write the app's files into out_dir: the scripts, the page (web/app.html -> index.html), the look,
+    the service worker, the manifest, icons and fonts, and remove files the site no longer uses.
+    The name and wording come from brand.load() (design/brand.json), filled into the page, the service
+    worker and the manifest. Fails closed: no brand, or a %BRAND_ placeholder left over, raises before
+    anything is written."""
+    b = brand.load(root=root)
+    web = os.path.join(root, "web")
+
+    def read(name):
+        with open(os.path.join(web, name), encoding="utf-8", newline="") as fh:   # bytes as they are
+            return fh.read()
+    files = {f: read(f) for f in SCRIPTS + ["look.css"]}
+    files.update({f: read(f) for f in OPTIONAL if os.path.exists(os.path.join(web, f))})
+    files["index.html"] = fill_brand(read("app.html"), b, lambda v: html.escape(v, quote=True))
+    files["sw.js"] = fill_brand(read("sw.js"), b, lambda v: json.dumps(v, ensure_ascii=False)[1:-1])
+    man = json.loads(read("manifest.json"))
+    man.update({k: b[k] for k in ("name", "short_name", "description", "theme_color", "background_color")})
+    files["manifest.json"] = json.dumps(man, indent=2, ensure_ascii=False) + "\n"
+    left = sorted(f for f, text in files.items() if "%BRAND_" in text)
+    if left:
+        raise brand.BrandError(f"unfilled %BRAND_ placeholder in {', '.join(left)}")
+    os.makedirs(out_dir, exist_ok=True)
+    for f, text in files.items():
+        with open(os.path.join(out_dir, f), "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+    shutil.copytree(os.path.join(web, "icons"), os.path.join(out_dir, "icons"), dirs_exist_ok=True)
+    shutil.copytree(os.path.join(web, "fonts"), os.path.join(out_dir, "fonts"), dirs_exist_ok=True)
+    gone = [f for f in OPTIONAL if not os.path.exists(os.path.join(web, f))]   # an optional file since removed
+    for retired in ["stats.js", "sim.json"] + gone:    # files the site no longer uses
+        if os.path.exists(os.path.join(out_dir, retired)):
+            os.remove(os.path.join(out_dir, retired))
+    return b
 
 
 def push_settings(flags, supabase):
@@ -502,6 +550,7 @@ def estimate_toi(sheets, skaters):
 
 
 def build(out_dir):
+    brand.load()        # no name chosen for this build: stop now, before the crawl, not after it
     R = load(ratings.OUT)
     if not R:
         sys.exit("no ratings.json yet: run  python3 ratings.py crawl && python3 ratings.py fit")
@@ -634,13 +683,7 @@ def build(out_dir):
         season["updated"] = old["updated"]
     with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
         json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
-    for src, dst in [(f, f) for f in SCRIPTS] + [("app.html", "index.html"), ("look.css", "look.css"), ("sw.js", "sw.js"), ("manifest.json", "manifest.json")]:
-        shutil.copy(os.path.join(HERE, "web", src), os.path.join(out_dir, dst))
-    shutil.copytree(os.path.join(HERE, "web", "icons"), os.path.join(out_dir, "icons"), dirs_exist_ok=True)
-    shutil.copytree(os.path.join(HERE, "web", "fonts"), os.path.join(out_dir, "fonts"), dirs_exist_ok=True)
-    for retired in ("stats.js", "sim.json"):          # files the site no longer uses
-        if os.path.exists(os.path.join(out_dir, retired)):
-            os.remove(os.path.join(out_dir, retired))
+    publish_web(out_dir)
     sync_alerts(out_dir)
     stamp(out_dir)
     played = [g for g in season["games"] if g.get("final")]
@@ -652,4 +695,14 @@ def build(out_dir):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "site"))
-    build(ap.parse_args().out)
+    ap.add_argument("--web-only", action="store_true",
+                    help="refresh just the app's files (web/) and the version stamp: no data, no network")
+    a = ap.parse_args()
+    try:
+        if a.web_only:
+            publish_web(a.out)
+            print(f"web files published to {a.out}, version {stamp(a.out)}")
+        else:
+            build(a.out)
+    except brand.BrandError as e:
+        sys.exit(f"export_site: brand: {e}")

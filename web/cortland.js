@@ -65,7 +65,7 @@ function renderPlayer() {
     row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
   }
   el.querySelectorAll("[data-num]").forEach((b) => (b.onclick = () => {
-    player = b.dataset.num; try { localStorage.setItem("rdl-player", player); } catch (e) {}
+    player = b.dataset.num; savePlayer(player);
     renderPlayer(); const on = el.querySelector(".chips .on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
   }));
 }

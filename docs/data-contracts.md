@@ -270,7 +270,7 @@ NCAA sample provenance:
 All new per-user state in the browser goes through one small object, so key names, versioning and
 the move from the old `rdl-*` keys happen in one place.
 
-- **Produced by (planned):** a new script loaded before app.js.
+- **Produced by:** web/store.js, loaded in `<head>` right after look.js (Round 2).
 - **Read by:** every screen.
 - **Today:** separate `localStorage` calls in app.js, cortland.js, teams.js, look.js and scorer.js.
 
@@ -279,7 +279,13 @@ Store.get(key, fallback)   -> value stored under "st:v1:" + key (JSON-parsed), o
 Store.set(key, value)      -> stores JSON.stringify(value); returns true, or false if storage failed
 Store.remove(key)
 Store.migrate()            -> one pass of the rdl-* copy below; runs at load, safe to run again
+Store.adoptLegacy(team)    -> a legacy visitor with no follows yet follows `team` (app.js calls it once
+                              season.json has loaded, with the build's own team)
+Store.player(team, season) / Store.setPlayer(team, season, num)
+Store.persistent           -> false when storage doesn't keep anything (the app then skips tips)
 ```
+
+store.js is the source of truth; this section describes it.
 
 None of these ever throws. In private browsing, or when storage is full or blocked, `get` returns
 the fallback and `set` returns `false`. The stored keys all start with `st:v1:` (a future change of
@@ -295,17 +301,19 @@ format means `st:v2:` plus a migration).
 | `sub:<tab>` | string | last sub-view inside that tab |
 | `tip:<k>` | `true` | the one-time tip `k` has been seen (e.g. `tip:refresh`) |
 
-**Migration from the old keys.** The migration copies and never deletes. Each target is written
-only if it doesn't exist yet. The `rdl-*` keys stay where they are, so the published app (and a
-rollback) still reads them.
+**Migration from the old keys.** The migration copies and never deletes, and a `migrated` marker
+makes it run once. The `rdl-*` keys stay where they are, so a rollback to the old app still reads
+them. Rollback safety: on every load, if `rdl-tab` or `rdl-player` differs from the value copied last
+time (the old app wrote it during a rollback), it is copied again. `rdl-look` alone doesn't make a
+legacy visitor (look.js owns it).
 
 | old key (localStorage) | new key | value |
 |---|---|---|
 | `rdl-tab` | `tab` | the same string |
 | `rdl-sub-<tab>` | `sub:<tab>` | the same string |
 | `rdl-tip-<k>` | `tip:<k>` | `"1"` becomes `true` |
-| `rdl-player` | `player:cortland:<season>` | the same number. The old app was about Cortland only. `<season>` is season.json `season` at migration time |
-| any `rdl-*` key present (a **legacy visitor**) and no `follows` yet | `follows` | `["cortland"]` |
+| `rdl-player` | `legacy:player`, then `player:<team>:<season>` | the same number, parked until season.json says which season it is; `Store.player()` moves it for the current season only |
+| any `rdl-*` key but `rdl-look` (a **legacy visitor**) and no `follows` yet | `follows` | `[<the build's team>]` via `adoptLegacy` |
 
 Keys the Store never touches, which stay raw (read and written directly, as today):
 

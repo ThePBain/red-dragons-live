@@ -351,8 +351,8 @@ class RatingsMath(unittest.TestCase):
 
 
 class NewLook(unittest.TestCase):
-    """The new look is in preview: every rule in web/look.css must apply only once it's switched on
-    (html[data-look="tide"]), so the published look can't change by accident."""
+    """The new look is the default (look.js marks html[data-look="tide"] unless a phone chose ?look=old):
+    every rule in web/look.css must still wait for that switch, so the old look stays whole for rollback."""
 
     def test_every_rule_waits_for_the_switch(self):
         import re
@@ -371,6 +371,22 @@ class NewLook(unittest.TestCase):
             page = f.read()
         self.assertIn('<link rel="stylesheet" href="look.css">', page)
         self.assertLess(page.index('src="look.js"'), page.index("<style>"))   # marked before anything draws
+
+    def test_the_phone_bar_matches_the_new_header(self):
+        # the page's theme-color tags are the new look's board (design tokens); look.js puts the old look's
+        # colors back only for a phone that chose it
+        import re
+        with open(os.path.join(HERE, "design", "tokens.json")) as f:
+            tok = json.load(f)["color"]
+        with open(os.path.join(HERE, "web", "app.html")) as f:
+            page = f.read()
+        metas = {m: c for c, m in re.findall(r'<meta name="theme-color" content="(#[0-9A-Fa-f]{6})" '
+                                              r'media="\(prefers-color-scheme: (\w+)\)">', page)}
+        self.assertEqual(metas, {"light": tok["light"]["board"], "dark": tok["dark"]["board"]})
+        with open(os.path.join(HERE, "web", "look.js")) as f:
+            js = f.read()
+        self.assertIn('=== "old"', js)
+        self.assertNotIn('=== "tide"', js)          # the preview's stored "tide" is just the default now
 
 
 class AppScripts(unittest.TestCase):
@@ -660,6 +676,17 @@ class HomeScreen(unittest.TestCase):
             with open(os.path.join(web, src), "rb") as f:
                 head = f.read(24)
             self.assertEqual(struct.unpack(">II", head[16:24]), size, src)
+
+    @unittest.skipUnless(os.path.exists(os.path.join(HERE, "site", "manifest.json")), "the built site isn't available")
+    def test_the_built_manifest_has_the_brand_name(self):
+        # what a phone installs: the built manifest (filled in by export_site.py), not the template in web/
+        with open(os.path.join(HERE, "design", "brand.json")) as f:
+            name = json.load(f)["targets"]["legacy"]["name"]
+        with open(os.path.join(HERE, "site", "manifest.json")) as f:
+            man = json.load(f)
+        self.assertEqual(man["name"], name)
+        self.assertEqual((man["id"], man["start_url"], man["scope"]), ("./", "./", "./"))
+        self.assertNotIn("%BRAND_", json.dumps(man))
 
 
 if __name__ == "__main__":

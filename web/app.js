@@ -1,11 +1,17 @@
 "use strict";
-// Red Dragons Live: season data from data/season.json (built on the Mac), live game state
+// The app: season data from data/season.json (built on the Mac), live game state
 // straight from Sidearm's public live-stats feed (it allows cross-site requests).
 // This file is the shared part (helpers, state, pages and tabs, staying current); each tab's
 // screens are in their own file (today, game, scoremode, cortland, teams, standings, more .js),
 // loaded after this one. The app starts once they've all loaded.
 const O = window.RinkOdds;
 const SC = window.RinkScorer;     // scorer mode: entries you make at the game (scorer.js)
+// what this phone remembers: tab, sections, player, tips, follows (store.js). If store.js didn't load (signal
+// lost mid-update, before the service worker saved it) the app still starts, just without memory.
+const ST = window.Store || { get: (k, d) => d, set: () => false, remove() {}, persistent: false, player: () => null,
+  setPlayer: () => false, adoptLegacy: () => [] };
+// the app's name, from the page (the build fills it in from design/brand.json); read once, before titles change
+const SITE = (document.querySelector('meta[name="application-name"]') || {}).content || document.title;
 const $ = (s, el = document) => el.querySelector(s);
 // On a local preview only: ?today=YYYY-MM-DD&feed=<url> pretends it's that game day and reads that feed
 const QS = new URLSearchParams(location.search);
@@ -21,8 +27,7 @@ let S = null;                 // season.json
 let TEAMS = null;             // teams.json: every D3 team (index for search and links)
 let teamsLoading = null;      // its fetch, while it's on the way
 let live = null;              // {game, feed, walk, fetchedAt, clockAt, clockWall, error}
-let player = null;           // the player you last picked (else the team's points leader)
-try { player = localStorage.getItem("rdl-player"); } catch (e) {}
+let player = null;           // the player you last picked this season (else the team's points leader); set in boot()
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -70,6 +75,8 @@ async function boot() {
     return;
   }
   if (S.focus && S.focus.feed_match) TEAM = S.focus.feed_match;
+  ST.adoptLegacy(focusId());   // a phone that used the one-team app follows that team (once; store.js)
+  player = ST.player(focusId(), S.season);
   if (!S.players[player]) player = topScorer();
   render();
   offlineNote();
@@ -114,8 +121,7 @@ const TABS = [
   ["teams", "Teams", '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'],
   ["more", "More", '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'],
 ];
-let lastTab = "today";
-try { lastTab = localStorage.getItem("rdl-tab") || "today"; } catch (e) {}
+let lastTab = ST.get("tab", "today");
 if (!TABS.some((t) => t[0] === lastTab)) lastTab = "today";   // a saved tab that's since been renamed or removed
 
 function route() {
@@ -147,7 +153,8 @@ function pickSub(tab, sub) {
   const list = SUBS[tab];
   if (!list) return null;
   if (sub && list.some((s) => s[0] === sub)) return sub;
-  try { const s = localStorage.getItem("rdl-sub-" + tab); if (list.some((x) => x[0] === s)) return s; } catch (e) {}
+  const s = ST.get("sub:" + tab, null);
+  if (list.some((x) => x[0] === s)) return s;
   return list[0][0];
 }
 function pageHead(tab, sub) {
@@ -187,7 +194,6 @@ function navBar(active) {
 
 // the browser tab / app switcher title, and what a screen reader announces, for each page
 function pageTitle(r) {
-  const SITE = "Red Dragons Live";
   if (r.page === "team") {
     const t = TEAMS && TEAMS.teams.find((x) => x.slug === r.slug);
     return `${t ? disp(t.team) : r.slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} · ${SITE}`;
@@ -246,14 +252,14 @@ function render() {
     requestAnimationFrame(restoreScroll);
   }
   lastPage = key;
-  if (TABS.some((t) => t[0] === r.page)) { lastTab = r.page; try { localStorage.setItem("rdl-tab", r.page); } catch (e) {} }
+  if (TABS.some((t) => t[0] === r.page)) { lastTab = r.page; ST.set("tab", r.page); }
   const add = (html) => app.insertAdjacentHTML("beforeend", html);
   if (r.page === "game") return renderGamePage(r.date);
   if (r.page === "team") return renderTeamPage(r.slug, r.num);
   if (r.page === "live") return renderOtherGame(r.id);
   if (r.page === "score") return renderScorer();
   if (r.page === "alerts") return renderAlertsPage();
-  if (r.sub) { try { localStorage.setItem("rdl-sub-" + r.page, r.sub); } catch (e) {} }
+  if (r.sub) ST.set("sub:" + r.page, r.sub);
   add(pageHead(r.page, r.sub));
   if (r.page === "today") {
     add(`<section class="panel" id="live"></section>
@@ -288,9 +294,10 @@ function render() {
 function announce(text) { const el = $("#sr"); if (el) el.textContent = text; }
 
 // ---------- one-time tips ----------
-const seenTip = (k) => { try { return localStorage.getItem("rdl-tip-" + k) === "1"; } catch (e) { return true; } };
+// a phone that can't keep anything (some private modes) never sees tips: they'd be back on every visit
+const seenTip = (k) => !ST.persistent || ST.get("tip:" + k, false) === true;
 function markTip(k) {
-  try { localStorage.setItem("rdl-tip-" + k, "1"); } catch (e) {}
+  ST.set("tip:" + k, true);
   document.querySelectorAll(`[data-tip="${k}"]`).forEach((el) => el.remove());
 }
 const tip = (k, text) => (seenTip(k) ? "" : `<p class="tip" data-tip="${k}" role="note">${esc(text)} <button class="tipx" data-tipx="${k}" aria-label="Dismiss tip">Got it</button></p>`);
@@ -298,6 +305,9 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-ti
 
 // ---------- links to team pages ----------
 const slugOf = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// the focus team's id (its slug), and saving the player picked on its pages, per season (store.js)
+const focusId = () => slugOf(S && S.team);
+const savePlayer = (num) => ST.setPlayer(focusId(), S.season, num);
 const knownTeam = (name) => TEAMS && TEAMS.teams.some((t) => t.team === name);
 // a team name that opens its page (plain text if we have no page for it)
 const disp = (name) => (TEAMS && TEAMS.display && TEAMS.display[name]) || name;
@@ -355,7 +365,7 @@ document.addEventListener("visibilitychange", () => {
     else hide();
   }, { passive: true });
   document.addEventListener("touchend", () => {
-    if (y0 != null && pulled > 90) { try { localStorage.setItem("rdl-tip-refresh", "1"); } catch (e) {} show("Refreshing…"); const q = new URLSearchParams(location.search); q.set("r", Date.now()); location.replace(`${location.pathname}?${q}${location.hash}`); }
+    if (y0 != null && pulled > 90) { ST.set("tip:refresh", true); show("Refreshing…"); const q = new URLSearchParams(location.search); q.set("r", Date.now()); location.replace(`${location.pathname}?${q}${location.hash}`); }
     else hide();
     y0 = null;
   }, { passive: true });

@@ -21,6 +21,29 @@ import make_tokens  # noqa: E402
 import make_style   # noqa: E402
 
 LOGOS = ("logo-a.svg", "logo-b.svg", "logo-c.svg")
+LOOK_CSS = os.path.join(HERE, "web", "look.css")
+
+# web/look.css may only use token colors, with one exception: the team colors below. They are data-driven
+# team colors (the followed team's and a default opponent's, as hand-picked for the preview), written into
+# look.css only until the runtime team-color step derives them from each team's own colors with
+# design/colorkit.py. Each one is named so it gets deleted with that step, not forgotten.
+LOOK_TEAM_COLORS = {
+    "#C8102E": "followed team's red as the school publishes it (--cor, --hero, --tide-us)",
+    "#FF7C82": "followed team's red lifted for text in the dark theme, on tinted rows and the dark board (--cor, dark)",
+    "#FF6F78": "followed team's red lifted for text on the board (.hero --cor)",
+    "#D12035": "followed team's chart water in the dark theme (--tide-us, dark)",
+    "#1A0508": "text on a chip in the followed team's dark-theme red (--on-cor, dark)",
+    "#3D6B70": "default opponent color, light (--opp)",
+    "#86B9BC": "default opponent color, dark (--opp, dark)",
+    "#9DB2B5": "default opponent's chart water, light (--tide-them)",
+    "#3E5C60": "default opponent's chart water, dark (--tide-them, dark)",
+    "#2E6268": "default opponent's chart water on the board (.hero --tide-them)",
+}
+# look.css's own names for token roles (renaming the CSS properties is a later step): each must hold the
+# token's value, so the look phones use and the tokens can't drift apart
+LOOK_ROLES = {"--bg": "bg", "--panel": "surface", "--sunk": "sunken", "--fg": "ink", "--muted": "ink-2",
+              "--line": "line", "--good": "positive", "--warn": "caution", "--sea": "board",
+              "--glass": "accent", "--tie": "tie"}
 SVG = "{http://www.w3.org/2000/svg}"
 
 PAGE = ("bg", "surface", "sunken")
@@ -140,7 +163,7 @@ class Contrast(unittest.TestCase):
         self.assertEqual(list(light), list(dark))
         for role in ("bg", "surface", "sunken", "ink", "ink-2", "line", "line-strong", "accent", "on-accent",
                      "positive", "negative", "caution", "live", "focus",
-                     "board", "on-board", "on-board-2", "accent-on-board", "on-accent-on-board",
+                     "tie", "board", "board-sunken", "on-board", "on-board-2", "accent-on-board", "on-accent-on-board",
                      "positive-on-board", "negative-on-board", "caution-on-board", "live-on-board", "focus-on-board"):
             self.assertIn(role, light)
 
@@ -262,6 +285,106 @@ class Logos(unittest.TestCase):
                                       "each shape is marked ink or tide so the style page can recolor it for dark")
                 self.assertGreaterEqual(len(colors), 1)
                 self.assertLessEqual(len(colors), 2, f"{name} uses {sorted(colors)}")
+
+
+def look_css():
+    with open(LOOK_CSS, encoding="utf-8") as f:
+        return re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+
+
+class LookCss(unittest.TestCase):
+    """web/look.css is what phones show, so its colors come from tokens.json (or the named team list)."""
+
+    def setUp(self):
+        self.css = look_css()
+        self.color = make_tokens.load()["color"]
+        self.values = {v.upper() for theme in self.color.values() for v in theme.values()}
+
+    def decls(self, selector):
+        """Custom properties in every rule whose selector is exactly this, in order (later ones win)."""
+        out = {}
+        for body in re.findall(re.escape(selector) + r"\{([^{}]*)\}", self.css):
+            out.update(re.findall(r"(--[\w-]+):\s*([^;}]+?)\s*(?:;|$)", body.strip()))
+        self.assertTrue(out, f"no rule for {selector}")
+        return out
+
+    def test_team_red_text_is_readable_where_it_sits(self):
+        # the team colors are exempt from the token list, so check their contrast here: --cor is text on the
+        # page surfaces, on its own tinted rows (--cor-soft over a surface) and on the game board
+        import colorkit
+        def over(rgba, bg):
+            f, a = rgba[:7], int(rgba[7:9], 16) / 255
+            fp, bp = colorkit.parse_hex(f), colorkit.parse_hex(bg)
+            return "#" + "".join("%02X" % round(x * a + y * (1 - a)) for x, y in zip(fp, bp))
+        for theme, sel in (("light", ':root[data-look="tide"]'), ("dark", ':root[data-look="tide"][data-theme="dark"]')):
+            d, c = self.decls(sel), self.color[theme]
+            cor, soft = d["--cor"], d["--cor-soft"]
+            for name in ("bg", "surface", "sunken"):
+                bg = c[name]
+                self.assertGreaterEqual(colorkit.contrast(cor, bg), 4.5, f"{theme} --cor on {name}")
+                if name != "sunken" or theme == "dark":   # tinted rows sit on the page and panels (and, dark, wells)
+                    self.assertGreaterEqual(colorkit.contrast(cor, over(soft, bg)), 4.5, f"{theme} --cor on its tint over {name}")
+        board_dark = re.search(r'\[data-theme="dark"\] \.hero\{[^}]*--cor:(#[0-9A-Fa-f]{6})', self.css)
+        self.assertTrue(board_dark, "no dark-board --cor override")
+        board_light = re.search(r'\.hero\{[^}]*?--cor:(#[0-9A-Fa-f]{6})', self.css).group(1)
+        for name in ("board", "board-sunken"):
+            self.assertGreaterEqual(colorkit.contrast(board_light, self.color["light"][name]), 4.5, f"light board --cor on {name}")
+            self.assertGreaterEqual(colorkit.contrast(board_dark.group(1), self.color["dark"][name]), 4.5, f"dark board --cor on {name}")
+
+    def test_every_hex_is_a_token_or_a_named_team_color(self):
+        found = re.findall(r"#[0-9A-Fa-f]+\b", self.css)
+        self.assertGreater(len(found), 30)
+        for lit in found:
+            with self.subTest(color=lit):
+                self.assertIn(len(lit), (7, 9), f"{lit}: write colors as #RRGGBB or #RRGGBBAA")
+                base = lit[:7].upper()                 # #RRGGBBAA: the alpha is a tint of a token color
+                self.assertTrue(base in self.values or base in LOOK_TEAM_COLORS,
+                                f"web/look.css uses {lit}, which is not in design/tokens.json")
+
+    def test_team_list_has_no_stale_or_token_entries(self):
+        used = {lit[:7].upper() for lit in re.findall(r"#[0-9A-Fa-f]+\b", self.css)}
+        for hexcolor, why in LOOK_TEAM_COLORS.items():
+            with self.subTest(color=hexcolor):
+                self.assertIn(hexcolor, used, f"{hexcolor} ({why}) is no longer in look.css: drop it from the list")
+                self.assertNotIn(hexcolor, self.values, f"{hexcolor} is a token now: drop it from the list")
+
+    def test_named_properties_hold_the_token_values(self):
+        light = self.decls(':root[data-look="tide"]')
+        dark = self.decls(':root[data-look="tide"][data-theme="dark"]')
+        for prop, role in LOOK_ROLES.items():
+            with self.subTest(prop=prop):
+                self.assertEqual(light[prop].upper(), self.color["light"][role])
+                self.assertEqual(dark.get(prop, light[prop]).upper(), self.color["dark"][role])
+        for prop, role in (("--on-sea", "on-board"), ("--on-sea-2", "on-board-2")):
+            for theme, decl in (("light", light), ("dark", dark)):
+                self.assertEqual(decl.get(prop, light[prop]).upper(), self.color[theme][role], f"{prop} ({theme})")
+
+    def test_phone_dark_setting_matches_the_dark_switch(self):
+        # The dark colors are written twice (the phone's setting, and data-theme="dark"): same values
+        m = re.search(r'@media \(prefers-color-scheme:dark\)\{:root\[data-look="tide"\]:not\(\[data-theme="light"\]\)\{([^{}]*)\}\}',
+                      self.css)
+        self.assertIsNotNone(m)
+        media = dict(re.findall(r"(--[\w-]+):\s*([^;}]+?)\s*(?:;|$)", m.group(1).strip()))
+        self.assertEqual(media, self.decls(':root[data-look="tide"][data-theme="dark"]'))
+
+    def test_header_mark(self):
+        rule = re.search(r'header\.top \.mark\{([^}]*)\}', self.css)
+        self.assertIsNotNone(rule, "no size rule for the header mark")
+        self.assertIn("width:30px", rule.group(1))
+        self.assertIn("height:30px", rule.group(1))
+        top = re.search(r'\.mark \.mk-top\{fill:([^;}]+)\}', self.css).group(1)
+        tide = re.search(r'\.mark \.mk-tide\{fill:([^;}]+)\}', self.css).group(1)
+        self.assertEqual(top, "var(--on-sea)")                          # on-board, via look.css's name
+        self.assertEqual(tide.upper(), self.color["light"]["accent-on-board"])
+        self.assertEqual(self.color["light"]["accent-on-board"], self.color["dark"]["accent-on-board"])
+
+    def test_board_parts_are_tokens(self):
+        hero = self.decls(':root[data-look="tide"] .hero')
+        self.assertEqual(hero["--panel"].upper(), self.color["light"]["board-sunken"])
+        self.assertEqual(hero["--muted"].upper(), self.color["light"]["on-board-2"])
+        pill = re.search(r'\.hero \.pill\.live\{background:([^;]+);color:([^;}]+)\}', self.css)
+        self.assertEqual(pill.group(1).upper(), self.color["light"]["accent-on-board"])
+        self.assertEqual(pill.group(2).upper(), self.color["light"]["on-accent-on-board"])
 
 
 class StylePage(unittest.TestCase):

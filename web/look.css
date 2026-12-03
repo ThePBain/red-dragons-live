@@ -1,9 +1,10 @@
-/* The new look, in preview (look.js turns it on per phone with ?look=new). Everything here applies
-   only under html[data-look="tide"], so the current look is untouched until it's switched on for
-   everyone. The idea: a harbour tide chart. A deep-water header and game board, sea-glass accents,
+/* The look (look.js switches it on for everyone; ?look=old opts a phone out, until the old look is
+   retired). Everything here applies only under html[data-look="tide"], so the old look stays intact as
+   the fallback. The idea: a harbour tide chart. A deep-water header and game board, sea-glass accents,
    arena-scoreboard numbers (Big Shoulders Display), and the win-chance chart drawn as two bodies of
-   water: Cortland's below the line, the opponent's above. Colors are the design tokens'
-   (design/tokens.json); the contrast of each text color is noted where it's set. */
+   water: your team's below the line, the opponent's above. Colors are the design tokens'
+   (design/tokens.json; test_design_tokens.py checks every hex here is a token value, apart from the
+   team colors it lists); the contrast of each text color is noted where it's set. */
 @font-face{font-family:"Big Shoulders Display";font-style:normal;font-weight:700 800;font-display:swap;src:url(fonts/big-shoulders-display.woff2) format("woff2")}
 
 :root[data-look="tide"]{
@@ -17,14 +18,18 @@
 }
 @media (prefers-color-scheme:dark){:root[data-look="tide"]:not([data-theme="light"]){
   --bg:#071B1E; --panel:#0C2629; --sunk:#12302F; --fg:#E4F1EF; --muted:#93B2AE; --line:#1F3B3F;  /* muted 7:1 */
-  --cor:#F54A53; --cor-soft:#F54A5326; --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B; --on-cor:#1A0508;  /* cor 4.6:1 */
+  --cor:#FF7C82; --cor-soft:#FF7C8226; --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B; --on-cor:#1A0508;  /* cor 4.6:1 or better, also on its own tinted rows */
   --good:#5BD08A; --warn:#E8AE4F; --glass:#4FCDC6; --glass-soft:#4FCDC622; --sea:#114148;
   --tide-us:#D12035; --tide-them:#3E5C60; --tide-line:#0C2629; color-scheme:dark}}
 :root[data-look="tide"][data-theme="dark"]{
   --bg:#071B1E; --panel:#0C2629; --sunk:#12302F; --fg:#E4F1EF; --muted:#93B2AE; --line:#1F3B3F;
-  --cor:#F54A53; --cor-soft:#F54A5326; --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B; --on-cor:#1A0508;
+  --cor:#FF7C82; --cor-soft:#FF7C8226; --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B; --on-cor:#1A0508;
   --good:#5BD08A; --warn:#E8AE4F; --glass:#4FCDC6; --glass-soft:#4FCDC622; --sea:#114148;
   --tide-us:#D12035; --tide-them:#3E5C60; --tide-line:#0C2629; color-scheme:dark}
+
+/* on the dark board the team red is lifted again: #FF7C82 is 4.5:1 on #114148 (5.8:1 in its well) */
+@media (prefers-color-scheme:dark){:root[data-look="tide"]:not([data-theme="light"]) .hero{--cor:#FF7C82; --cor-soft:rgba(255,124,130,.16)}}
+:root[data-look="tide"][data-theme="dark"] .hero{--cor:#FF7C82; --cor-soft:rgba(255,124,130,.16)}
 
 /* the header: a deep-water band reaching the screen's edges (and up under the status bar) */
 :root[data-look="tide"] header.top{background:var(--sea);color:var(--on-sea);padding:6px 0 18px;
@@ -34,6 +39,10 @@
 :root[data-look="tide"] .rec{font:800 1.7rem var(--display)}
 :root[data-look="tide"] .rec small{color:var(--on-sea-2)}
 :root[data-look="tide"] header.top .iconbtn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:var(--on-sea)}
+/* the header mark (logo A, split tide): the top half in the board's text color, the tide half in sea glass */
+:root[data-look="tide"] header.top .mark{width:30px;height:30px;flex:none}
+:root[data-look="tide"] header.top .mark .mk-top{fill:var(--on-sea)}
+:root[data-look="tide"] header.top .mark .mk-tide{fill:#4FCDC6}
 
 /* type: the scoreboard face for titles and numbers, sentence case */
 :root[data-look="tide"] h2{font:700 1.45rem/1.1 var(--display);letter-spacing:.005em}
@@ -50,9 +59,9 @@
 
 /* the game board: deep water instead of the arena */
 :root[data-look="tide"] .hero{background:var(--sea);box-shadow:none;border-radius:18px 18px 0 0;
-  --fg:#FFFFFF; --muted:#A3C7C3; --line:rgba(232,244,242,.14); --cor:#FF6F78; --cor-soft:rgba(255,111,120,.16);  /* 4.8:1 on the board */
+  --fg:#FFFFFF; --muted:#A3C7C3; --line:rgba(232,244,242,.14); --cor:#FF6F78; --cor-soft:rgba(255,111,120,.16);  /* 4.55:1 on the light board */
   --opp:#A3C7C3; --opp-soft:rgba(163,199,195,.16); --tie:rgba(232,244,242,.32); --panel:#082E32; --sunk:rgba(255,255,255,.07);
-  --tide-us:#C8102E; --tide-them:#2E6268; --tide-line:#F4FBFA}
+  --tide-us:#C8102E; --tide-them:#2E6268; --tide-line:#FFFFFF}
 :root[data-look="tide"] .hero:last-child{border-radius:18px}
 :root[data-look="tide"] .hero::before,:root[data-look="tide"] .hero::after{display:none}
 :root[data-look="tide"] .hero .pill.live{background:#4FCDC6;color:#06262A}

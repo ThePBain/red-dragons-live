@@ -7,7 +7,7 @@ and looks for what must be on it. Skips (passes, with a note) when Chrome isn't 
 
 RDL_TEST_SITE=<dir> serves another built site instead of site/ (a frozen fixture, say).
 
-A few test-only pages (scortest/pushtest/oldtab.html) are the real index.html with one test script
+A few test-only pages (scortest/pushtest/oldtab/storemigrate/storefresh.html) are the real index.html with one test script
 injected at a marker. If the marker isn't in the page (a renamed script, a reworded tag), building the
 page fails loudly (TestPages, which needs no Chrome) instead of quietly testing a page with no test in it."""
 import functools
@@ -56,6 +56,8 @@ TEST_PAGES = {
     "/scortest.html": (END_OF_BODY, "test_scorer_screen.js"),   # scorer mode: taps through a game
     "/pushtest.html": (FIRST_SCRIPT, "test_push_screen.js"),    # goal alerts: a stand-in push key
     "/oldtab.html": (FIRST_SCRIPT, "test_oldtab_screen.js"),    # a saved tab that no longer exists
+    "/storemigrate.html": (FIRST_SCRIPT, "test_store_screen.js"),   # a phone that used the one-team app
+    "/storefresh.html": (FIRST_SCRIPT, "test_store_screen.js"),     # a phone that never opened the app
 }
 TEST_SCRIPTS = {js for _, js in TEST_PAGES.values()}
 
@@ -131,12 +133,23 @@ class Screens(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
-    def render(self, page):
+    def render(self, page, profile=None):
+        """The page's DOM once its scripts have run. profile: a Chrome profile folder to keep between
+        renders (what the phone remembers, like a chosen look); without one each render starts fresh."""
         url = f"http://localhost:{self.port}/{page}"
-        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+        keep = [f"--user-data-dir={profile}"] if profile else []
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", *keep,
                             "--virtual-time-budget=8000", "--window-size=390,844", "--dump-dom", url],
                            capture_output=True, text=True, timeout=60)
         return r.stdout
+
+    def store_result(self, page):
+        import html
+        import json
+        dom = self.render(page)
+        m = re.search(r'<pre id="storeresult">(.*?)</pre>', dom, re.S)
+        self.assertTrue(m, f"{page}: the storage test didn't finish")
+        return json.loads(html.unescape(m.group(1))), dom
 
     def test_every_page_renders(self):
         problems = []
@@ -208,15 +221,29 @@ class Screens(unittest.TestCase):
         for n in NEVER:
             self.assertNotRegex(dom, n)
 
-    def test_the_new_look_in_preview(self):
-        # ?look=new turns the new look on (look.js marks the page before it draws); the pages still render
-        for page in ("?look=new#today", "?look=new#standings/matters", "?look=new#cortland/players"):
+    def test_the_new_look_is_the_default(self):
+        # a plain visit gets the new look (look.js marks the page before it draws); the pages still render
+        for page in ("#today", "#standings/matters", "#cortland/players", "?look=new#today"):
             dom = self.render(page)
             self.assertRegex(dom, r'<html[^>]*data-look="tide"', page)
             self.assertRegex(dom, r'id="(live|player)"|What matters for Cortland', page)
             for n in NEVER:
                 self.assertNotRegex(dom, n, page)
-        self.assertNotRegex(self.render("#today"), r'data-look=', "the current look stays the default")
+
+    def test_the_old_look_on_request_and_it_stays(self):
+        # ?look=old: the old look (no data-look), and the phone keeps it on later plain visits until ?look=new
+        import tempfile
+        profile = tempfile.mkdtemp(prefix="rdl-chrome-")
+        try:
+            dom = self.render("?look=old#today", profile)
+            self.assertNotRegex(dom, r"<html[^>]*data-look=", "?look=old")
+            self.assertRegex(dom, r'id="live"')
+            self.assertRegex(dom, r'<meta name="theme-color" content="#EAF0F5" media="\(prefers-color-scheme: light\)">')
+            self.assertNotRegex(self.render("#today", profile), r"<html[^>]*data-look=", "a later plain visit stays old")
+            self.assertRegex(self.render("?look=new#today", profile), r'<html[^>]*data-look="tide"', "?look=new")
+            self.assertRegex(self.render("#today", profile), r'<html[^>]*data-look="tide"', "back to the default")
+        finally:
+            shutil.rmtree(profile, ignore_errors=True)
 
     def test_the_tide_turned_card(self):
         # the new look names the goal the newest final swung on, under its chart; the current look doesn't
@@ -226,10 +253,43 @@ class Screens(unittest.TestCase):
         if not done:
             self.skipTest("no finished games yet")
         page = f"#g-{done[-1]['date']}"
-        dom = self.render("?look=new" + page)
+        dom = self.render(page)
         self.assertRegex(dom, r'class="turn"><b>(The tide turned|The biggest swing came) with \d+:\d\d left in (the \d\w\w|\d*OT)</b>')
         self.assertRegex(dom, r"goal(?: for [^<]+)? took Cortland from (<1|>99|\d+)% to (<1|>99|\d+)%\.")
-        self.assertNotIn('class="turn"', self.render(page))
+        self.assertNotIn('class="turn"', self.render("?look=old" + page))
+
+    def test_a_phone_from_the_one_team_app_keeps_its_place(self):
+        # its saved tab and player move into store.js's keys, it now follows the old app's team, and the
+        # old keys stay (a rollback still reads them)
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        team = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", S["team"].lower()))
+        num = sorted(S["players"], key=lambda n: (len(n), n))[-1]   # any real player, not the default pick
+        got, dom = self.store_result(f"storemigrate.html?num={num}")
+        self.assertTrue(got["drawn"], got)
+        self.assertEqual(got["follows"], [team])
+        self.assertEqual(got["persp"], team)
+        self.assertEqual(got["legacyTeam"], team)
+        self.assertEqual(got["tab"], "cortland")
+        self.assertRegex(dom, r'id="player"')                  # it opened on the tab it was on
+        self.assertEqual(got["players"], {f"player:{team}:{S['season']}": num})
+        self.assertIsNone(got["pendingPlayer"])
+        self.assertEqual(got["pickedChip"], num)
+        self.assertEqual(got["oldKeysKept"], {"tab": "cortland", "player": num})
+        for n in NEVER:
+            self.assertNotRegex(dom, n)
+
+    def test_a_new_phone_follows_nobody_yet(self):
+        got, dom = self.store_result("storefresh.html")
+        self.assertTrue(got["drawn"], got)
+        self.assertEqual(got["follows"], [])
+        self.assertIsNone(got["persp"])
+        self.assertIsNone(got["legacyTeam"])
+        self.assertEqual(got["players"], {})
+        self.assertFalse(got["migrated"]["legacy"], got["migrated"])
+        self.assertEqual(got["oldKeysKept"], {"tab": None, "player": None})
+        self.assertRegex(dom, r'id="live"')                    # Today, the default tab
 
     def test_all_teams_listed(self):
         dom = self.render("#teams")

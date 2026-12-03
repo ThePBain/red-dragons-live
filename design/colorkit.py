@@ -46,8 +46,17 @@ def token_surfaces(path=TOKENS):
 
 # Our surfaces by theme. Callers can pass their own dict instead (a value can be one hex or a list).
 SURFACES = token_surfaces()
+
+
+def token_inks(path=TOKENS):
+    """The brand's neutral text colors, --ink in the light and dark themes, read from the tokens."""
+    with open(path, encoding="utf-8") as f:
+        color = json.load(f)["color"]
+    return (color["light"]["ink"], color["dark"]["ink"])
+
+
 # The brand's neutral text colors (--ink light / dark). Whichever reads better on a surface is the fallback.
-NEUTRAL_INKS = ("#101A23", "#E7EDF2")
+NEUTRAL_INKS = token_inks()
 
 INK, MARK = 4.5, 3.0      # WCAG AA for text; 3:1 for graphics such as chart lines (WCAG 1.4.11)
 STEP = 0.005              # OKLCH lightness step while searching for contrast

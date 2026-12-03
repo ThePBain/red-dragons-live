@@ -18,7 +18,7 @@ BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams
           "index.html": 80_000}
 # every script the page loads (export_site.SCRIPTS) needs one, and only those: a new script without a
 # budget, or a budget left behind for a retired one, is a problem
-SCRIPT_BUDGET = {"look.js": 10_000, "odds.js": 60_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
+SCRIPT_BUDGET = {"look.js": 10_000, "store.js": 20_000, "odds.js": 60_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
                  "game.js": 80_000, "scoremode.js": 30_000, "cortland.js": 30_000, "teams.js": 30_000,
                  "more.js": 30_000, "standings.js": 40_000, "alerts.js": 30_000}
 
@@ -42,6 +42,27 @@ def budget_problems(scripts):
 
 # src/href values that aren't files in the site
 _REMOTE = ("#", "http:", "https:", "//", "data:", "mailto:", "tel:", "javascript:", "blob:")
+
+
+def missing_precache(site):
+    """Entries of the service worker's FIRST list (saved for offline use at install) that aren't in the
+    built site: the install skips a missing one silently, so that file would never work offline."""
+    try:
+        with open(os.path.join(site, "sw.js"), encoding="utf-8") as f:
+            m = re.search(r"const FIRST = \[(.*?)\];", f.read(), re.S)
+    except OSError:
+        return ["sw.js: missing"]
+    if not m:
+        return ["sw.js: no FIRST list found"]
+    body = m.group(1)
+    names = []
+    # a spread like ...["a", "b"].map((f) => `fonts/${f}.woff2`) expands each name through the template
+    for inner, tpl in re.findall(r"\.\.\.\[(.*?)\]\.map\(\(f\) => `([^`]*)`\)", body, re.S):
+        names += [tpl.replace("${f}", n) for n in re.findall(r'"([^"]+)"', inner)]
+    body = re.sub(r"\.\.\.\[.*?\]\.map\(\(f\) => `[^`]*`\)", "", body, flags=re.S)
+    names += re.findall(r'"([^"]+)"', body)
+    return [f"sw.js saves {n} for offline use, but it isn't in the site" for n in names
+            if n != "./" and not os.path.exists(os.path.join(site, n.split("?")[0]))]
 
 
 def missing_refs(site):
@@ -170,6 +191,7 @@ def check(site, refs=False):
     P += budget_problems(scripts)
     if refs:
         P += missing_refs(site)
+        P += missing_precache(site)
     for rel, cap in list(BUDGET.items()) + [(s, SCRIPT_BUDGET[s]) for s in scripts if s in SCRIPT_BUDGET]:
         p = os.path.join(site, rel)
         if os.path.exists(p) and os.path.getsize(p) > cap:

@@ -52,7 +52,7 @@ function drawTeamResults() {
     }).join("")}</div>` : ""}
     ${!teams.length && !people.length ? `<p class="empty">Nothing matches “${esc(teamQuery)}”.</p>` : ""}`;
   box.querySelectorAll('a[data-team="cortland"]').forEach((a) => (a.onclick = () => {
-    if (S.players[a.dataset.num]) { player = a.dataset.num; try { localStorage.setItem("rdl-player", player); } catch (e) {} }
+    if (S.players[a.dataset.num]) { player = a.dataset.num; savePlayer(player); }
   }));
 }
 

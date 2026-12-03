@@ -29,22 +29,18 @@
    "odds (text)": 3
   },
   "web/alerts.js": {
-   "Cortland": 3,
-   "Red Dragons Live": 3
+   "Cortland": 3
   },
   "web/app.html": {
    "Cortland": 4,
-   "Red Dragons": 1,
    "SUNYAC": 1,
-   "women's": 1,
-   "Red Dragons Live": 2
+   "women's": 1
   },
   "web/app.js": {
    "Cortland": 16,
    "SUNYAC": 4,
    "Division III/D3": 3,
    "America/New_York": 3,
-   "Red Dragons Live": 2,
    "odds (text)": 2
   },
   "web/cortland.js": {
@@ -59,20 +55,9 @@
    "women's": 1,
    "odds (text)": 5
   },
-  "web/look.css": {
-   "Cortland": 1
-  },
-  "web/manifest.json": {
-   "Cortland": 1,
-   "Red Dragons": 1,
-   "Division III/D3": 1,
-   "women's": 1,
-   "Red Dragons Live": 1,
-   "odds (text)": 1
-  },
   "web/more.js": {
-   "Cortland": 5,
-   "SUNYAC": 2,
+   "Cortland": 4,
+   "SUNYAC": 1,
    "Division III/D3": 2,
    "odds (text)": 19
   },
@@ -101,8 +86,7 @@
    "she/her": 3
   },
   "web/sw.js": {
-   "Cortland": 1,
-   "Red Dragons Live": 1
+   "Cortland": 1
   },
   "web/tagger.js": {
    "she/her": 22

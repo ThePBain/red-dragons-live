@@ -7,6 +7,7 @@ test or a missing suite fails, as it does before every publish)
   odds model        node test_odds.js          live odds on real games
   scorer mode       node test_scorer.js        typed-in entries give the same odds as the feed
   tagger math       node test_stats.js         shifts, ice time, possession, faceoffs
+  storage           node test_store.js         the phone's saved state (web/store.js) and the move from the old keys
   feed readers      python3 test_feeds.py      all four readers agree on every saved game
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
   standings         python3 test_standings.py  standings rules against the official tables
@@ -18,6 +19,8 @@ test or a missing suite fails, as it does before every publish)
   screens           python3 test_screens.py    every page renders in headless Chrome (RDL_TEST_SITE=<dir> for another site)
   publishing        python3 test_publish.py    publish, retry, rollback, hold, sync, backup, against a fake GitHub
   alert contract    python3 test_alert_contract.py  the contract between the goal alerts and the app
+  brand             python3 test_brand.py      the app's name comes only from design/brand.json; the build fails closed
+  icons             python3 test_icons.py      the app icons and logo mark
   goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
 """
 import os
@@ -42,6 +45,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("odds model", [NODE, "test_odds.js"], HERE, True),
     ("scorer mode", [NODE, "test_scorer.js"], HERE, True),
     ("tagger math", [NODE, "test_stats.js"], HERE, True),
+    ("storage", [NODE, "test_store.js"], HERE, True),
     ("feed readers", [PY, "test_feeds.py"], HERE, True),
     ("clock sync", [PY, "test_clocksync.py"], HERE, True),
     ("standings", [PY, "test_standings.py"], HERE, True),
@@ -53,12 +57,15 @@ SUITES = [   # (name, command, cwd, quick?)
     ("screens", [PY, "test_screens.py"], HERE, True),
     ("publishing", [PY, "-W", "ignore", "test_publish.py"], HERE, True),
     ("alert contract", [PY, "test_alert_contract.py"], HERE, True),
+    ("brand", [PY, "test_brand.py"], HERE, True),
+    ("icons", [PY, "test_icons.py"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
 ]
 
 
 UNITTEST = {"test_publish.py", "test_feeds.py", "test_standings.py", "test_ncaa.py", "test_tools.py", "test_screens.py", "test_tracker.py",
-            "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py"}
+            "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
+            "test_icons.py"}
 
 
 def skipped(out):

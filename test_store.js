@@ -1,0 +1,202 @@
+// node test_store.js  — web/store.js: get/set never throw, follows, and the copy from the old rdl-* keys.
+const assert = require("assert");
+const path = require("path");
+const FILE = path.join(__dirname, "web", "store.js");
+
+// a Map-backed localStorage with the browser's interface (getItem/setItem/removeItem/key/length)
+function shim(init) {
+  const m = new Map(Object.entries(init || {}));
+  return {
+    _m: m,
+    get length() { return m.size; },
+    key(i) { return i < m.size ? [...m.keys()][i] : null; },
+    getItem(k) { return m.has(k) ? m.get(k) : null; },
+    setItem(k, v) { m.set(String(k), String(v)); },
+    removeItem(k) { m.delete(k); },
+    clear() { m.clear(); },
+  };
+}
+// load store.js fresh (as a new page load would) against this storage; the page's
+// <meta name="legacy-team"> says which team the old app was about (team = null: no such tag)
+function load(storage, team) {
+  if (team === undefined) team = "cortland";
+  globalThis.document = { querySelector: (sel) => (sel === 'meta[name="legacy-team"]' && team !== null ? { content: team } : null) };
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { return storage; } });
+  delete require.cache[FILE];
+  return require(FILE);
+}
+const stKeys = (ls) => [...ls._m.keys()].filter((k) => k.startsWith("st:v1:")).sort();
+const J = (ls, k) => JSON.parse(ls.getItem("st:v1:" + k));
+
+// 1. new visitor: no follows, nothing migrated except the marker
+{
+  const ls = shim();
+  const S = load(ls);
+  assert.deepStrictEqual(S.follows(), []);
+  assert.strictEqual(S.persp(), null);
+  assert.deepStrictEqual(stKeys(ls), ["st:v1:migrated"]);
+  assert.strictEqual(S.persistent, true);
+}
+
+// 2. legacy visitor: follows cortland, tab/sub/player/tip copied, rdl keys untouched
+{
+  const init = { "rdl-tab": "cortland", "rdl-player": "12", "rdl-sub-cortland": "players", "rdl-tip-refresh": "1",
+    "rdl-look": "tide", "rdl-score-abc": "[]" };
+  const ls = shim(init);
+  const S = load(ls);
+  assert.deepStrictEqual(S.follows(), ["cortland"]);
+  assert.strictEqual(S.persp(), "cortland");
+  assert.strictEqual(S.get("tab"), "cortland");
+  assert.strictEqual(S.get("sub:cortland"), "players");
+  assert.strictEqual(S.get("tip:refresh"), true);
+  assert.strictEqual(J(ls, "legacy:player"), "12");
+  assert.strictEqual(S.legacyTeam(), "cortland");
+  assert.strictEqual(S.player("cortland", null), "12");
+  assert.strictEqual(S.player("ithaca", "2026-27"), null);   // the old number belongs to the old app's team only
+  for (const [k, v] of Object.entries(init)) assert.strictEqual(ls.getItem(k), v, k);
+  assert.deepStrictEqual(stKeys(ls), ["st:v1:follows", "st:v1:legacy:player", "st:v1:migrated",
+    "st:v1:sub:cortland", "st:v1:tab", "st:v1:tip:refresh"]);
+  // the season arrives: the number moves to its seasonal key
+  assert.strictEqual(S.player("cortland", "2026-27"), "12");
+  assert.strictEqual(J(ls, "player:cortland:2026-27"), "12");
+  assert.strictEqual(ls.getItem("st:v1:legacy:player"), null);
+  assert.strictEqual(S.player("cortland", "2027-28"), null);
+
+  // 3. idempotent: a second load changes nothing, and the user's later choices survive it
+  S.set("tab", "today"); S.unfollow("cortland"); S.setPlayer("cortland", "2026-27", "7");
+  const before = new Map(ls._m);
+  const S2 = load(ls);
+  assert.deepStrictEqual(new Map(ls._m), before);
+  assert.deepStrictEqual(S2.migrate(), []);
+  assert.deepStrictEqual(new Map(ls._m), before);
+  assert.strictEqual(S2.get("tab"), "today");
+  assert.deepStrictEqual(S2.follows(), []);
+  assert.strictEqual(S2.player("cortland", "2026-27"), "7");
+
+  // 7. rollback: the old app writes rdl-tab / rdl-player again; the next load copies the new values
+  ls.setItem("rdl-tab", "standings"); ls.setItem("rdl-player", "28");
+  const S3 = load(ls);
+  assert.strictEqual(S3.get("tab"), "standings");
+  assert.strictEqual(S3.player("cortland", "2026-27"), "28");
+  assert.deepStrictEqual(S3.follows(), []);                 // follows are only set on the first move
+  // ...and only once: the new app's own choice afterwards is not overwritten by the same old value
+  S3.set("tab", "more");
+  const S4 = load(ls);
+  assert.strictEqual(S4.get("tab"), "more");
+  assert.strictEqual(S4.player("cortland", "2026-27"), "28");
+}
+
+// 4. corrupt JSON in a st:v1 key -> the fallback, no throw
+{
+  const ls = shim({ "st:v1:follows": "[not json", "st:v1:tab": "{", "st:v1:persp": "nope", "st:v1:migrated": "%%" });
+  const S = load(ls);
+  assert.deepStrictEqual(S.follows(), []);
+  assert.strictEqual(S.get("tab", "today"), "today");
+  assert.strictEqual(S.get("persp", "x"), "x");
+  assert.strictEqual(S.persp(), null);
+  assert.ok(S.follow("ithaca"));
+  assert.deepStrictEqual(S.follows(), ["ithaca"]);
+  ls.setItem("st:v1:follows", JSON.stringify({ a: 1 }));     // valid JSON, wrong shape
+  assert.deepStrictEqual(S.follows(), []);
+  ls.setItem("st:v1:follows", JSON.stringify(["a", "a", 3, "", "b"]));
+  assert.deepStrictEqual(S.follows(), ["a", "b"]);
+}
+
+// 5. storage that throws on every access -> works in memory for this load, no throw
+{
+  const boom = () => { throw new Error("SecurityError"); };
+  const bad = { get length() { boom(); }, key: boom, getItem: boom, setItem: boom, removeItem: boom };
+  const S = load(bad);
+  assert.strictEqual(S.persistent, false);
+  assert.deepStrictEqual(S.follows(), []);
+  assert.strictEqual(S.set("tab", "teams"), false);
+  assert.strictEqual(S.get("tab"), "teams");
+  assert.strictEqual(S.follow("cortland"), false);
+  assert.deepStrictEqual(S.follows(), ["cortland"]);
+  S.remove("tab");
+  assert.strictEqual(S.get("tab", "today"), "today");
+  // the localStorage getter itself throwing (some blocked-cookie modes)
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, get: boom });
+  delete require.cache[FILE];
+  const S2 = require(FILE);
+  assert.strictEqual(S2.get("x", 1), 1);
+  assert.strictEqual(S2.set("x", 2), false);
+  assert.strictEqual(S2.get("x", 1), 2);
+  assert.deepStrictEqual(S2.migrate(), []);
+  // full storage (quota): reads work, writes stay in memory and report false
+  const full = shim({ "st:v1:tab": '"cortland"' });
+  full.setItem = () => { throw new Error("QuotaExceededError"); };
+  const S3 = load(full);
+  assert.strictEqual(S3.get("tab"), "cortland");
+  assert.strictEqual(S3.set("tab", "today"), false);
+  assert.strictEqual(S3.get("tab"), "today");
+}
+
+// 6. follow / unfollow round trip, no duplicates, order kept
+{
+  const ls = shim();
+  const S = load(ls);
+  assert.ok(S.follow("cortland")); assert.ok(S.follow("ithaca")); assert.ok(S.follow("cortland"));
+  assert.deepStrictEqual(S.follows(), ["cortland", "ithaca"]);
+  assert.ok(S.isFollowing("ithaca")); assert.ok(!S.isFollowing("oswego"));
+  assert.ok(S.unfollow("cortland")); assert.ok(S.unfollow("cortland"));
+  assert.deepStrictEqual(S.follows(), ["ithaca"]);
+  assert.strictEqual(S.persp(), "ithaca");
+  assert.ok(S.setPersp(null)); assert.strictEqual(S.persp(), null);
+  assert.ok(S.setPersp("oswego")); assert.strictEqual(S.persp(), "oswego");
+  assert.ok(S.unfollow("ithaca"));
+  assert.deepStrictEqual(S.follows(), []);
+  assert.deepStrictEqual(J(ls, "follows"), []);
+  assert.ok(S.setFollows(["a", "b", "a"]));
+  assert.deepStrictEqual(S.follows(), ["a", "b"]);
+  assert.strictEqual(S.follow(""), false);
+  // the returned list is a copy
+  S.follows().push("zzz");
+  assert.deepStrictEqual(S.follows(), ["a", "b"]);
+}
+
+// 8. rdl-look alone (and the raw session keys) do not make a legacy visitor
+{
+  const ls = shim({ "rdl-look": "tide" });
+  const S = load(ls);
+  assert.deepStrictEqual(S.follows(), []);
+  assert.deepStrictEqual(stKeys(ls), ["st:v1:migrated"]);
+  assert.strictEqual(ls.getItem("rdl-look"), "tide");
+}
+
+// 9. a legacy visitor who already has follows keeps them; set(undefined) removes
+{
+  const ls = shim({ "rdl-tab": "teams", "st:v1:follows": '["ithaca"]', "st:v1:tab": '"today"' });
+  const S = load(ls);
+  assert.deepStrictEqual(S.follows(), ["ithaca"]);
+  assert.strictEqual(S.get("tab"), "today");               // existing target not overwritten on first move
+  S.set("tab", undefined);
+  assert.strictEqual(ls.getItem("st:v1:tab"), null);
+}
+
+// 10. the page doesn't say which team the old app was about: nothing team-specific is guessed;
+// adoptLegacy(id) (or a later load whose page has the tag) finishes the move, once
+{
+  const ls = shim({ "rdl-tab": "cortland", "rdl-player": "9" });
+  const S = load(ls, null);
+  assert.deepStrictEqual(S.follows(), []);
+  assert.strictEqual(S.legacyTeam(), null);
+  assert.strictEqual(S.get("tab"), "cortland");
+  assert.strictEqual(S.player("cortland", "2026-27"), null);
+  const S2 = load(ls, "%LEGACY_TEAM%");                       // an unfilled build placeholder is not an id
+  assert.deepStrictEqual(S2.follows(), []);
+  assert.deepStrictEqual(S2.adoptLegacy("cortland"), ["follows"]);
+  assert.deepStrictEqual(S2.follows(), ["cortland"]);
+  assert.deepStrictEqual(S2.adoptLegacy("ithaca"), []);         // only once
+  assert.strictEqual(S2.player("cortland", "2026-27"), "9");
+  const before = new Map(ls._m);
+  load(ls, "cortland");
+  assert.deepStrictEqual(new Map(ls._m), before);
+  // a new visitor is never adopted
+  const ls2 = shim({ "rdl-look": "tide" });
+  const S3 = load(ls2, null);
+  assert.deepStrictEqual(S3.adoptLegacy("cortland"), []);
+  assert.deepStrictEqual(S3.follows(), []);
+}
+
+console.log("store ok");
