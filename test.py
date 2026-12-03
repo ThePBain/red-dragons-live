@@ -22,6 +22,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 import paths
 TRACKER = paths.TRACKER
+# the alert tracker's tests: next to the tracker that runs (the Mac's alerts/), else the repo's alerts/ (in
+# the cloud the tracker runs from site/alerts, a copy of the same tracker.py without its tests)
+ALERT_TESTS = TRACKER if os.path.exists(os.path.join(TRACKER, "test_tracker.py")) else os.path.join(HERE, "alerts")
 PY39 = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
 NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), "node")
 PY = sys.executable
@@ -39,7 +42,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("tools", [PY, "-W", "ignore", "test_tools.py"], HERE, True),
     ("screens", [PY, "test_screens.py"], HERE, True),
     ("publishing", [PY, "-W", "ignore", "test_publish.py"], HERE, True),
-    ("goal alerts", [PY39, "test_tracker.py"], TRACKER, True),     # goal alerts are published with the site
+    ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
 ]
 
 
