@@ -9,7 +9,7 @@ const STEP = 120;
 
 let skipped = 0;
 function snapshots(season) {
-  const games = JSON.parse(fs.readFileSync(path.join(HERE, "data", `live-eval-${season}.json`)));
+  const raw = JSON.parse(fs.readFileSync(path.join(HERE, "data", `live-eval-${season}.json`))); const games = raw.games || raw;
   const out = [];
   for (const g of games) {
     let feed;

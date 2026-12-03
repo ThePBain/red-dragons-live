@@ -1,138 +1,405 @@
 {
- "score and clock only": {
-  "moments": 20265,
-  "log_loss": 0.5012,
-  "brier": 0.2838,
-  "close_games": 0.7148,
-  "calibration": [
-   {
-    "range": "0-10%",
-    "n": 11359,
-    "predicted": 0.023,
-    "actual": 0.024
-   },
-   {
-    "range": "10-20%",
-    "n": 3620,
-    "predicted": 0.149,
-    "actual": 0.181
-   },
-   {
-    "range": "20-30%",
-    "n": 2892,
-    "predicted": 0.25,
-    "actual": 0.3
-   },
-   {
-    "range": "30-40%",
-    "n": 2779,
-    "predicted": 0.353,
-    "actual": 0.357
-   },
-   {
-    "range": "40-50%",
-    "n": 2622,
-    "predicted": 0.45,
-    "actual": 0.428
-   },
-   {
-    "range": "50-60%",
-    "n": 1943,
-    "predicted": 0.55,
-    "actual": 0.563
-   },
-   {
-    "range": "60-70%",
-    "n": 1926,
-    "predicted": 0.653,
-    "actual": 0.653
-   },
-   {
-    "range": "70-80%",
-    "n": 2268,
-    "predicted": 0.749,
-    "actual": 0.743
-   },
-   {
-    "range": "80-90%",
-    "n": 2621,
-    "predicted": 0.853,
-    "actual": 0.887
-   },
-   {
-    "range": "90-100%",
-    "n": 8500,
-    "predicted": 0.976,
-    "actual": 0.983
-   }
-  ]
+ "games": 667,
+ "step_seconds": 120,
+ "models": {
+  "score and clock only": {
+   "moments": 20265,
+   "log_loss": 0.4902,
+   "brier": 0.2765,
+   "close_games": 0.7003,
+   "calibration": [
+    {
+     "range": "0-10%",
+     "n": 11556,
+     "predicted": 0.023,
+     "actual": 0.024
+    },
+    {
+     "range": "10-20%",
+     "n": 3651,
+     "predicted": 0.148,
+     "actual": 0.173
+    },
+    {
+     "range": "20-30%",
+     "n": 2902,
+     "predicted": 0.25,
+     "actual": 0.287
+    },
+    {
+     "range": "30-40%",
+     "n": 2527,
+     "predicted": 0.35,
+     "actual": 0.348
+    },
+    {
+     "range": "40-50%",
+     "n": 2420,
+     "predicted": 0.448,
+     "actual": 0.436
+    },
+    {
+     "range": "50-60%",
+     "n": 1988,
+     "predicted": 0.55,
+     "actual": 0.558
+    },
+    {
+     "range": "60-70%",
+     "n": 1879,
+     "predicted": 0.652,
+     "actual": 0.659
+    },
+    {
+     "range": "70-80%",
+     "n": 2289,
+     "predicted": 0.75,
+     "actual": 0.746
+    },
+    {
+     "range": "80-90%",
+     "n": 2665,
+     "predicted": 0.852,
+     "actual": 0.888
+    },
+    {
+     "range": "90-100%",
+     "n": 8653,
+     "predicted": 0.976,
+     "actual": 0.985
+    }
+   ]
+  },
+  "live model, no goalie or PP tables": {
+   "moments": 20265,
+   "log_loss": 0.4892,
+   "brier": 0.2758,
+   "close_games": 0.6991,
+   "calibration": [
+    {
+     "range": "0-10%",
+     "n": 11570,
+     "predicted": 0.023,
+     "actual": 0.025
+    },
+    {
+     "range": "10-20%",
+     "n": 3637,
+     "predicted": 0.149,
+     "actual": 0.166
+    },
+    {
+     "range": "20-30%",
+     "n": 2922,
+     "predicted": 0.25,
+     "actual": 0.291
+    },
+    {
+     "range": "30-40%",
+     "n": 2560,
+     "predicted": 0.35,
+     "actual": 0.349
+    },
+    {
+     "range": "40-50%",
+     "n": 2426,
+     "predicted": 0.448,
+     "actual": 0.437
+    },
+    {
+     "range": "50-60%",
+     "n": 1950,
+     "predicted": 0.551,
+     "actual": 0.564
+    },
+    {
+     "range": "60-70%",
+     "n": 1885,
+     "predicted": 0.652,
+     "actual": 0.667
+    },
+    {
+     "range": "70-80%",
+     "n": 2264,
+     "predicted": 0.751,
+     "actual": 0.744
+    },
+    {
+     "range": "80-90%",
+     "n": 2665,
+     "predicted": 0.853,
+     "actual": 0.895
+    },
+    {
+     "range": "90-100%",
+     "n": 8651,
+     "predicted": 0.976,
+     "actual": 0.983
+    }
+   ]
+  },
+  "+ goalie in net": {
+   "moments": 20265,
+   "log_loss": 0.4891,
+   "brier": 0.2756,
+   "close_games": 0.6991,
+   "calibration": [
+    {
+     "range": "0-10%",
+     "n": 11493,
+     "predicted": 0.023,
+     "actual": 0.024
+    },
+    {
+     "range": "10-20%",
+     "n": 3667,
+     "predicted": 0.148,
+     "actual": 0.165
+    },
+    {
+     "range": "20-30%",
+     "n": 2929,
+     "predicted": 0.25,
+     "actual": 0.272
+    },
+    {
+     "range": "30-40%",
+     "n": 2620,
+     "predicted": 0.349,
+     "actual": 0.36
+    },
+    {
+     "range": "40-50%",
+     "n": 2420,
+     "predicted": 0.449,
+     "actual": 0.442
+    },
+    {
+     "range": "50-60%",
+     "n": 2003,
+     "predicted": 0.549,
+     "actual": 0.573
+    },
+    {
+     "range": "60-70%",
+     "n": 1915,
+     "predicted": 0.653,
+     "actual": 0.672
+    },
+    {
+     "range": "70-80%",
+     "n": 2240,
+     "predicted": 0.752,
+     "actual": 0.748
+    },
+    {
+     "range": "80-90%",
+     "n": 2655,
+     "predicted": 0.853,
+     "actual": 0.896
+    },
+    {
+     "range": "90-100%",
+     "n": 8588,
+     "predicted": 0.976,
+     "actual": 0.983
+    }
+   ]
+  },
+  "+ power-play strengths": {
+   "moments": 20265,
+   "log_loss": 0.4892,
+   "brier": 0.2758,
+   "close_games": 0.6992,
+   "calibration": [
+    {
+     "range": "0-10%",
+     "n": 11573,
+     "predicted": 0.023,
+     "actual": 0.025
+    },
+    {
+     "range": "10-20%",
+     "n": 3635,
+     "predicted": 0.149,
+     "actual": 0.165
+    },
+    {
+     "range": "20-30%",
+     "n": 2919,
+     "predicted": 0.25,
+     "actual": 0.293
+    },
+    {
+     "range": "30-40%",
+     "n": 2567,
+     "predicted": 0.351,
+     "actual": 0.349
+    },
+    {
+     "range": "40-50%",
+     "n": 2415,
+     "predicted": 0.448,
+     "actual": 0.436
+    },
+    {
+     "range": "50-60%",
+     "n": 1954,
+     "predicted": 0.551,
+     "actual": 0.563
+    },
+    {
+     "range": "60-70%",
+     "n": 1890,
+     "predicted": 0.652,
+     "actual": 0.667
+    },
+    {
+     "range": "70-80%",
+     "n": 2258,
+     "predicted": 0.751,
+     "actual": 0.745
+    },
+    {
+     "range": "80-90%",
+     "n": 2658,
+     "predicted": 0.853,
+     "actual": 0.894
+    },
+    {
+     "range": "90-100%",
+     "n": 8661,
+     "predicted": 0.976,
+     "actual": 0.983
+    }
+   ]
+  },
+  "full live model (app)": {
+   "moments": 20265,
+   "log_loss": 0.4892,
+   "brier": 0.2756,
+   "close_games": 0.6992,
+   "calibration": [
+    {
+     "range": "0-10%",
+     "n": 11498,
+     "predicted": 0.023,
+     "actual": 0.024
+    },
+    {
+     "range": "10-20%",
+     "n": 3654,
+     "predicted": 0.148,
+     "actual": 0.164
+    },
+    {
+     "range": "20-30%",
+     "n": 2938,
+     "predicted": 0.25,
+     "actual": 0.273
+    },
+    {
+     "range": "30-40%",
+     "n": 2615,
+     "predicted": 0.349,
+     "actual": 0.36
+    },
+    {
+     "range": "40-50%",
+     "n": 2419,
+     "predicted": 0.449,
+     "actual": 0.443
+    },
+    {
+     "range": "50-60%",
+     "n": 2006,
+     "predicted": 0.549,
+     "actual": 0.573
+    },
+    {
+     "range": "60-70%",
+     "n": 1918,
+     "predicted": 0.653,
+     "actual": 0.669
+    },
+    {
+     "range": "70-80%",
+     "n": 2239,
+     "predicted": 0.752,
+     "actual": 0.75
+    },
+    {
+     "range": "80-90%",
+     "n": 2651,
+     "predicted": 0.853,
+     "actual": 0.895
+    },
+    {
+     "range": "90-100%",
+     "n": 8592,
+     "predicted": 0.976,
+     "actual": 0.983
+    }
+   ]
+  }
  },
- "full live model (app)": {
-  "moments": 20265,
-  "log_loss": 0.4985,
-  "brier": 0.2821,
-  "close_games": 0.7116,
-  "calibration": [
-   {
-    "range": "0-10%",
-    "n": 11404,
-    "predicted": 0.023,
-    "actual": 0.024
-   },
-   {
-    "range": "10-20%",
-    "n": 3570,
-    "predicted": 0.149,
-    "actual": 0.168
-   },
-   {
-    "range": "20-30%",
-    "n": 2933,
-    "predicted": 0.25,
-    "actual": 0.305
-   },
-   {
-    "range": "30-40%",
-    "n": 2728,
-    "predicted": 0.352,
-    "actual": 0.353
-   },
-   {
-    "range": "40-50%",
-    "n": 2663,
-    "predicted": 0.448,
-    "actual": 0.441
-   },
-   {
-    "range": "50-60%",
-    "n": 1926,
-    "predicted": 0.55,
-    "actual": 0.556
-   },
-   {
-    "range": "60-70%",
-    "n": 1924,
-    "predicted": 0.652,
-    "actual": 0.66
-   },
-   {
-    "range": "70-80%",
-    "n": 2221,
-    "predicted": 0.751,
-    "actual": 0.742
-   },
-   {
-    "range": "80-90%",
-    "n": 2652,
-    "predicted": 0.852,
-    "actual": 0.893
-   },
-   {
-    "range": "90-100%",
-    "n": 8509,
-    "predicted": 0.976,
-    "actual": 0.982
-   }
-  ]
+ "differences": {
+  "app vs score and clock only": {
+   "diff": -0.0011,
+   "lo": -0.0037,
+   "hi": 0.0013
+  },
+  "app vs live model, no goalie or PP tables": {
+   "diff": 0,
+   "lo": -0.0021,
+   "hi": 0.0018
+  },
+  "app vs + goalie in net": {
+   "diff": 0,
+   "lo": -0.0001,
+   "hi": 0.0003
+  },
+  "app vs + power-play strengths": {
+   "diff": -0.0001,
+   "lo": -0.0022,
+   "hi": 0.0018
+  },
+  "goalie in net vs without": {
+   "diff": -0.0001,
+   "lo": -0.0022,
+   "hi": 0.0018
+  },
+  "power-play strengths vs without": {
+   "diff": 0,
+   "lo": -0.0001,
+   "hi": 0.0003
+  },
+  "power-play strengths vs without, during power plays": {
+   "diff": 0.0003,
+   "lo": -0.0005,
+   "hi": 0.0022
+  }
+ },
+ "puck_drop": {
+  "games": 667,
+  "log_loss": 0.6623,
+  "league_average": 0.9003,
+  "vs_league_average": {
+   "diff": -0.238,
+   "lo": -0.281,
+   "hi": -0.1918
+  },
+  "ties": {
+   "predicted": 0.092,
+   "actual": 0.075
+  }
+ },
+ "recalibration": {
+  "1": 0.4892,
+  "0.8": 0.5013,
+  "0.9": 0.493,
+  "1.1": 0.4889,
+  "1.2": 0.4916,
+  "1.3": 0.4968
  }
 }

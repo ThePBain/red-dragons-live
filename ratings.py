@@ -414,8 +414,9 @@ def d3_games(games):
 def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
     """Penalized Poisson ratings. Returns (base, home, attack{}, defence{}).
     `mean` = (attack{}, defence{}) to pull each team toward (last season), else toward average."""
-    teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
     mu_a, mu_d = mean or ({}, {})
+    # teams that haven't played yet keep their starting point (last season) rather than average
+    teams = sorted({g["home"] for g in games} | {g["away"] for g in games} | set(mu_a) | set(mu_d))
     att = {t: mu_a.get(t, 0.0) for t in teams}
     dfn = {t: mu_d.get(t, 0.0) for t in teams}
     obs = []   # (scorer, defender, is_home, goals, weight)
@@ -541,24 +542,25 @@ def blended(goal_m, shot_m, shoot_pct, w, team, opp, home_flag):
 
 
 def outcome_probs(lh, la):
-    """P(home win, tie after 60, away win) for independent Poisson goals."""
+    """P(home win, tie after 60, away win) for independent Poisson goals.
+    Enough goals are counted for the three to add up to 1 even in a mismatch (it once stopped at 14
+    goals, which dropped up to a quarter of a lopsided game's chances)."""
+    n = int(max(lh, la) + 10 * math.sqrt(max(lh, la, 1))) + 15
+
     def pois(l):
         p, out = math.exp(-l), []
-        for k in range(15):
+        for k in range(n):
             out.append(p)
             p *= l / (k + 1)
         return out
     ph, pa = pois(lh), pois(la)
-    w = t = l = 0.0
+    w = t = 0.0
+    below = 0.0                       # P(away scores fewer than i)
     for i, a in enumerate(ph):
-        for j, b in enumerate(pa):
-            if i > j:
-                w += a * b
-            elif i < j:
-                l += a * b
-            else:
-                t += a * b
-    return w, t, l
+        w += a * below
+        t += a * pa[i]
+        below += pa[i]
+    return w, t, max(0.0, 1.0 - w - t)
 
 
 def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35, scale=(0, 0)):

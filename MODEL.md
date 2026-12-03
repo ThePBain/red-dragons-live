@@ -15,13 +15,30 @@ for "spreading the odds out" until the third said no).
 
 | Test | Command | Current result |
 |---|---|---|
-| Pregame odds, 2025-26 (942 games) | `python3 tools/evaluate.py 2025-26` | 0.743 (no ratings: 1.007; last season only: 0.804). Was 0.747 before the Dec 1 team-name fixes |
-| Pregame odds, 2024-25 (905 games) | `python3 tools/evaluate.py 2024-25` | 0.778 (no ratings: 1.013; last season only: 0.907) |
+| Pregame odds, 2025-26 (942 games) | `python3 tools/evaluate.py 2025-26` | 0.737 (no ratings: 1.007; last season only: 0.804). Was 0.743 before the Dec 2 fixes below |
+| Pregame odds, 2024-25 (905 games) | `python3 tools/evaluate.py 2024-25` | 0.764 (no ratings: 1.013; last season only: 0.907). Was 0.778 |
+| Pregame odds, 2026-27 so far (289 games) | `python3 tools/evaluate.py 2026-27` | 0.724 (no ratings: 1.000). Was 0.737 |
 | Pregame ideas, every season | `python3 tools/try_ideas.py 2024-25 2025-26 2026-27` | see below (each idea runs in a fresh process) |
-| Live odds, 2025-26 (23,697 moments) | `node tools/evaluate_live.js 2025-26` | 0.455 (score and clock only: 0.457) |
-| Live odds, 2024-25 (20,265 moments, never used for tuning) | `node tools/evaluate_live.js 2024-25` | 0.499 (score and clock only: 0.501) |
-| Live odds, 2026-27 so far (7,953 moments) | `node tools/evaluate_live.js 2026-27` | 0.469 (score and clock only: 0.473) |
+| Live odds, 2025-26 (23,697 moments, 782 games) | `node tools/evaluate_live.js 2025-26` | 0.463 (score and clock only: 0.464; better by 0.0011, 95% range 0.0002 to 0.0033) |
+| Live odds, 2024-25 (20,265 moments, 667 games, never used for tuning) | `node tools/evaluate_live.js 2024-25` | 0.489 (score and clock only: 0.490; range -0.0013 to 0.0037) |
+| Live odds, 2026-27 so far (8,103 moments, 267 games) | `node tools/evaluate_live.js 2026-27` | 0.469 (score and clock only: 0.473; range -0.0003 to 0.0089) |
+| Published odds at puck drop (overtime included), all three seasons (1,716 games) | the same three runs | 0.635 vs league-average odds 0.887: better on every season, 95% ranges far from zero |
+| NCAA field odds, 2025-26 from Dec 1 / Jan 5 / Feb 1 / Feb 22 | `python3 tools/evaluate_ncaa.py 2025-26` | Brier 0.062 / 0.069 / 0.054 / 0.049 (today's NPI order: 0.091 / 0.132 / 0.091 / 0.091; everyone equal: 0.138); 9-10 of the real 13 among the 13 likeliest each time |
+| Season tables, rating uncertainty (`spread`) | `python3 tools/evaluate_season.py 2025-26` | spread 0 (ratings as fitted) still best for 1st place; its 80% points ranges held 82% (Dec 2 rerun) |
 | Real track record (odds logged before games) | `python3 predlog.py` | started Dec 1, 2026 |
+
+The live test (`tools/evaluate_live.js`) uses, for each game, the ratings, goalie table and
+power-play table the app would have had that morning (`tools/live_pre.py`, from earlier games only),
+and gives 95% ranges by resampling whole games (moments within one game aren't independent).
+More → Model record shows the pooled pregame calibration of all three seasons as a chart.
+
+## Bugs found by these tests (fixed Dec 2, 2026)
+- **A team's first game.** The fit only knew teams that had already played this season, so a team's
+  first game rated it exactly average instead of starting from last season. Fixed; in the first weeks
+  the odds now beat "no ratings" on all three seasons (to Nov 7: 0.903 / 0.686 / 0.839 vs 0.975 /
+  0.960 / 0.997), and October's predicted ties fell from 19% to 14%.
+- **Mismatches.** The win / tie / loss chances counted at most 14 goals a team, so a lopsided game's
+  chances added up to as little as 75%. Now they always add to 100%.
 
 ## Pregame odds (ratings.py)
 
@@ -39,7 +56,10 @@ for "spreading the odds out" until the third said no).
   (playoffs).
 - **Goalie in net and power plays** (live and at puck drop): a goalie's save % against her team's,
   pulled hard toward average, at half strength; each team's power-play and penalty-kill rates,
-  pulled toward average. Both improved the odds on two seasons.
+  pulled toward average. In the full live test (Dec 2) neither is distinguishable from noise: goalie
+  -0.0001 / +0.0013 / -0.0011 on 2024-25 / 2025-26 / 2026-27; power-play strengths during power
+  plays +0.0003 / -0.0008 / -0.0014, every 95% range crossing zero. Kept for now (they're small
+  either way); worth re-testing at the end of this season.
 
 ## Live odds (web/odds.js)
 
@@ -64,8 +84,9 @@ on 156 games and kept only where they helped both halves of those games.
 The rest of the season is played out 6,000 times (SUNYAC table: 10,000) from the ratings, with the
 real tiebreakers, conference tournament formats, the NCAA Power Index formula and the committee's
 bracket habits (checked against the 2024-2026 brackets). With 6,000 runs a 50% chance is good to
-about ±0.6 points, so those chances are shown in whole points; game odds are calculated exactly and
-show tenths.
+about ±0.6 points from simulation alone; the real uncertainty is larger (the ratings themselves are
+estimates), so every chance is shown in whole percents, and a game's odds come with a likely range
+while the ratings are still settling.
 
 ### Playoff details
 - Conference tournament games already played decide their matchups; a team that lost a real
@@ -104,6 +125,10 @@ from the clean rerun on all three seasons.)
 | Blowout cap (a margin over 3 / 4 / 5 goals counts as that) | the seasons disagree (cap 5: 2024-25 0.002 better, the other two worse); cap 3 worse everywhere | Dec 2026 |
 | Spreading the pregame odds out (rating differences x 1.08 to 1.4) | better on 2025-26 and 2026-27, worse on 2024-25 at every strength; pulling them in (x 0.92) is worse on all three, so x 1 stands | Dec 2026 |
 | Pulled-goalie rates as measured (puller 2.9x, other team 3.5x normal) | better on 2025-26, worse on 2026-27; kept 2.5x / 2x | Dec 2026 |
+| Pregame recalibration, odds^a (a 0.9 to 1.3) | a 1.05-1.1 better on 2025-26 and 2026-27, worse on 2024-25 | Dec 2026 |
+| Trimming underdogs (10-20% underdogs won 11%, not 15%, on all three seasons): move part of the underdog's win chance to the favourite, for all underdogs, under 30% or 10-25% | every form is worse on 2024-25, where 20-30% underdogs won more than predicted | Dec 2026 |
+| A team's first game from last season's ratings alone | after the first-game fix, gains under 0.002 on two of three seasons | Dec 2026 |
+| Live recalibration, odds^1.1 | better on all three seasons but by 0.0003 / 0.0022 / 0.0013, above noise on one only. A candidate: re-test at season's end | Dec 2026 |
 
 ## Open
 

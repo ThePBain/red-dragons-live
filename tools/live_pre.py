@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Pregame inputs for the live-odds test: for every game of a past season, the expected goals and
 shots the model would have given THAT MORNING (ratings from earlier games + the season before,
-settings as they are now). Writes data/live-eval-<season>.json for tools/evaluate_live.js.
+settings as they are now), plus the goalie and power-play tables the app would have had that morning
+(from the play-by-play of earlier games only), and league-average odds from the season before.
+Writes data/live-eval-<season>.json for tools/evaluate_live.js.
 
   python3 tools/live_pre.py 2025-26
 """
@@ -14,7 +16,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import evaluate  # noqa: E402
+import export_site  # noqa: E402
+import predlog   # noqa: E402
 import ratings   # noqa: E402
+import scouting  # noqa: E402
 
 
 def main(season):
@@ -31,6 +36,10 @@ def main(season):
         if url in box:
             feeds[url] = os.path.relpath(p, HERE)
     games = sorted(((u, g) for u, g in box.items() if u in feeds), key=lambda ug: ug[1]["date"])
+    # every converted game once, with its date, for the goalie and power-play tables
+    pbp = scouting.load_feeds([] if current else glob.glob(os.path.join(HERE, "data", f"pbp-{season}", "*.json")), season=season)
+    pbp = sorted(((scouting._feed_date(f), f) for f in pbp), key=lambda df: df[0])
+    tables = {}
     all_box = evaluate.season_games(season)
     S0 = ratings.SETTINGS
     prior = (evaluate.prior_from(season, S0["prior_scale"][0]), evaluate.prior_from(season, S0["prior_scale"][1]))
@@ -45,6 +54,10 @@ def main(season):
                                     S0["prior_sd"], S0["prior_scale"], S0["blend_goal_weight"], prior=prior)
                 cache = {d: R}
             R = cache[d]
+            if d not in tables:
+                before = [f for fd, f in pbp if fd and fd < d]
+                tables = {d: (export_site.goalie_factors(before), export_site.pp_factors(before))}
+            gf, ppf = tables[d]
             gm, sm = R["_gm"], R["_sm"]
             w, pct = R["blend_goal_weight"], R["shooting_pct"] or 0.085
             hf, af = (0.5, 0.5) if g.get("neutral") else (1.0, 0.0)
@@ -56,11 +69,13 @@ def main(season):
             res = 1 if g.get("so") or g["gh"] == g["ga"] else 0 if g["gh"] > g["ga"] else 2
             out.append({"feed": feeds[url], "date": d, "home": g["home"], "away": g["away"],
                         "playoff": bool(g.get("post")), "pre": pre,
+                        "goalies": {t: gf[t] for t in (g["home"], g["away"]) if t in gf},
+                        "pp": {t: ppf[t] for t in (g["home"], g["away"]) if t in ppf},
                         "result": res, "final": [g["gh"], g["ga"]], "so": bool(g.get("so"))})
     finally:
         ratings.FEW_GAMES = saved
     path = os.path.join(HERE, "data", f"live-eval-{season}.json")
-    json.dump(out, open(path, "w"))
+    json.dump({"base_p": predlog.base_rates(season), "games": out}, open(path, "w"))
     print(f"{len(out)} games with pregame inputs -> {path}")
 
 

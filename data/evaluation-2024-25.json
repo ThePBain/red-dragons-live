@@ -24,8 +24,8 @@
   },
   "last season only (never updated)": {
    "games": 905,
-   "log_loss": 0.9067,
-   "brier": 0.5099,
+   "log_loss": 0.8997,
+   "brier": 0.5082,
    "favorite_wins": 0.623,
    "ties_predicted": 0.133,
    "ties_actual": 0.151,
@@ -36,9 +36,9 @@
   },
   "this season only (the old model)": {
    "games": 905,
-   "log_loss": 0.7972,
+   "log_loss": 0.7969,
    "brier": 0.4588,
-   "favorite_wins": 0.642,
+   "favorite_wins": 0.643,
    "ties_predicted": 0.154,
    "ties_actual": 0.151,
    "goals_bias": 0.04,
@@ -48,131 +48,131 @@
   },
   "current model (frozen settings)": {
    "games": 905,
-   "log_loss": 0.7777,
-   "brier": 0.4457,
-   "favorite_wins": 0.657,
-   "ties_predicted": 0.141,
+   "log_loss": 0.7642,
+   "brier": 0.4365,
+   "favorite_wins": 0.673,
+   "ties_predicted": 0.139,
    "ties_actual": 0.151,
    "goals_bias": 0.09,
-   "goals_mae": 1.78,
-   "shots_bias": 0.1,
-   "shots_mae": 9.0
+   "goals_mae": 1.79,
+   "shots_bias": 0.2,
+   "shots_mae": 9.3
   }
  },
  "calibration": [
   {
    "range": "0-10%",
-   "games": 300,
-   "predicted": 0.051,
-   "actual": 0.047
+   "games": 314,
+   "predicted": 0.05,
+   "actual": 0.054
   },
   {
    "range": "10-20%",
-   "games": 226,
-   "predicted": 0.147,
-   "actual": 0.119
+   "games": 231,
+   "predicted": 0.146,
+   "actual": 0.108
   },
   {
    "range": "20-30%",
-   "games": 178,
-   "predicted": 0.251,
-   "actual": 0.315
+   "games": 188,
+   "predicted": 0.252,
+   "actual": 0.319
   },
   {
    "range": "30-40%",
-   "games": 204,
-   "predicted": 0.354,
-   "actual": 0.392
+   "games": 178,
+   "predicted": 0.353,
+   "actual": 0.348
   },
   {
    "range": "40-50%",
-   "games": 199,
-   "predicted": 0.449,
-   "actual": 0.382
+   "games": 169,
+   "predicted": 0.447,
+   "actual": 0.391
   },
   {
    "range": "50-60%",
-   "games": 139,
+   "games": 147,
    "predicted": 0.549,
-   "actual": 0.439
+   "actual": 0.449
   },
   {
    "range": "60-70%",
-   "games": 133,
+   "games": 135,
    "predicted": 0.651,
-   "actual": 0.692
+   "actual": 0.704
   },
   {
    "range": "70-80%",
-   "games": 175,
+   "games": 174,
    "predicted": 0.751,
-   "actual": 0.743
+   "actual": 0.753
   },
   {
    "range": "80-90%",
-   "games": 152,
-   "predicted": 0.848,
-   "actual": 0.882
+   "games": 159,
+   "predicted": 0.847,
+   "actual": 0.862
   },
   {
    "range": "90-100%",
-   "games": 104,
-   "predicted": 0.948,
-   "actual": 0.942
+   "games": 115,
+   "predicted": 0.953,
+   "actual": 0.948
   }
  ],
  "breakdown": {
   "East vs West": {
    "games": 19,
-   "log_loss": 0.7831,
-   "brier": 0.4583,
+   "log_loss": 0.8262,
+   "brier": 0.4892,
    "favorite_wins": 0.632,
-   "ties_predicted": 0.135,
+   "ties_predicted": 0.13,
    "ties_actual": 0.158,
    "goals_bias": 0.22,
-   "goals_mae": 2.18,
-   "shots_bias": 3.9,
-   "shots_mae": 7.8
+   "goals_mae": 2.19,
+   "shots_bias": 3.8,
+   "shots_mae": 7.9
   },
   "conference": {
    "games": 580,
-   "log_loss": 0.776,
-   "brier": 0.444,
-   "favorite_wins": 0.659,
+   "log_loss": 0.7737,
+   "brier": 0.4428,
+   "favorite_wins": 0.662,
    "ties_predicted": 0.143,
    "ties_actual": 0.159,
-   "goals_bias": 0.09,
-   "goals_mae": 1.71,
-   "shots_bias": -0.2,
+   "goals_bias": 0.07,
+   "goals_mae": 1.7,
+   "shots_bias": -0.4,
    "shots_mae": 8.8
   },
   "month 2024-10": {
    "games": 2,
-   "log_loss": 1.1973,
-   "brier": 0.793,
+   "log_loss": 2.0134,
+   "brier": 1.2261,
    "favorite_wins": 0.0,
-   "ties_predicted": 0.169,
+   "ties_predicted": 0.137,
    "ties_actual": 0.0,
-   "goals_bias": -0.12,
-   "goals_mae": 0.58,
-   "shots_bias": -10.7,
-   "shots_mae": 28.7
+   "goals_bias": -0.74,
+   "goals_mae": 1.2,
+   "shots_bias": -15.7,
+   "shots_mae": 33.7
   },
   "month 2024-11": {
    "games": 274,
-   "log_loss": 0.8001,
-   "brier": 0.4604,
-   "favorite_wins": 0.642,
-   "ties_predicted": 0.134,
+   "log_loss": 0.7523,
+   "brier": 0.4271,
+   "favorite_wins": 0.693,
+   "ties_predicted": 0.129,
    "ties_actual": 0.139,
-   "goals_bias": 0.16,
-   "goals_mae": 1.94,
-   "shots_bias": 2.4,
-   "shots_mae": 10.6
+   "goals_bias": 0.17,
+   "goals_mae": 1.97,
+   "shots_bias": 2.7,
+   "shots_mae": 11.6
   },
   "month 2024-12": {
    "games": 83,
-   "log_loss": 0.8347,
+   "log_loss": 0.8346,
    "brier": 0.4763,
    "favorite_wins": 0.651,
    "ties_predicted": 0.139,
@@ -184,8 +184,8 @@
   },
   "month 2025-01": {
    "games": 289,
-   "log_loss": 0.7838,
-   "brier": 0.4529,
+   "log_loss": 0.7824,
+   "brier": 0.4526,
    "favorite_wins": 0.661,
    "ties_predicted": 0.144,
    "ties_actual": 0.159,
@@ -196,8 +196,8 @@
   },
   "month 2025-02": {
    "games": 224,
-   "log_loss": 0.7181,
-   "brier": 0.4046,
+   "log_loss": 0.7168,
+   "brier": 0.4044,
    "favorite_wins": 0.679,
    "ties_predicted": 0.142,
    "ties_actual": 0.147,
@@ -220,20 +220,20 @@
   },
   "non-conference": {
    "games": 325,
-   "log_loss": 0.7806,
-   "brier": 0.4488,
-   "favorite_wins": 0.655,
-   "ties_predicted": 0.138,
+   "log_loss": 0.7473,
+   "brier": 0.4251,
+   "favorite_wins": 0.692,
+   "ties_predicted": 0.133,
    "ties_actual": 0.138,
-   "goals_bias": 0.09,
-   "goals_mae": 1.89,
-   "shots_bias": 0.6,
-   "shots_mae": 9.3
+   "goals_bias": 0.14,
+   "goals_mae": 1.95,
+   "shots_bias": 1.2,
+   "shots_mae": 10.1
   },
   "postseason": {
    "games": 47,
-   "log_loss": 0.6816,
-   "brier": 0.3826,
+   "log_loss": 0.6815,
+   "brier": 0.3825,
    "favorite_wins": 0.723,
    "ties_predicted": 0.152,
    "ties_actual": 0.149,
@@ -244,15 +244,15 @@
   },
   "same region": {
    "games": 886,
-   "log_loss": 0.7775,
-   "brier": 0.4454,
-   "favorite_wins": 0.658,
-   "ties_predicted": 0.141,
+   "log_loss": 0.7629,
+   "brier": 0.4353,
+   "favorite_wins": 0.674,
+   "ties_predicted": 0.14,
    "ties_actual": 0.151,
    "goals_bias": 0.09,
-   "goals_mae": 1.77,
-   "shots_bias": -0.0,
-   "shots_mae": 9.0
+   "goals_mae": 1.78,
+   "shots_bias": 0.1,
+   "shots_mae": 9.3
   }
  }
 }

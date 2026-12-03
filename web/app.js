@@ -266,7 +266,7 @@ function render() {
     add(`<section class="panel" id="teamlist"></section>`);
     renderTeamList();
   } else {
-    if (r.sub === "record") { add(`<section class="panel" id="scorecard"></section>`); renderScorecard(); }
+    if (r.sub === "record") { add(`<section class="panel" id="scorecard"></section><section class="panel" id="tested"></section>`); renderScorecard(); renderTested(); }
     else if (r.sub === "ratings") { add(`<section class="panel" id="ratings"></section>`); renderRatings(); }
     else add(`<section class="panel nofold"><h2>How the odds work</h2>${modelNote()}</section>`);
     add(`<p class="meta pg" id="updated" style="text-align:center">Stats updated ${esc(etStamp(S.updated))}</p>`);
@@ -1676,6 +1676,41 @@ function renderScorecard() {
     </div>
     <div class="games">${rows.reverse().join("")}</div>
     <p class="note">Each game is graded on the opening odds the model had before it was played: the odds actually published, or, for games before the site existed, rebuilt from only the games played before that date.</p>`;
+}
+
+// ---------- the honest tests on past seasons: every D3 game predicted only from games before it ----------
+function renderTested() {
+  const el = $("#tested"), T = S.tested;
+  if (!el) return;
+  if (!T || !T.calibration) { el.remove(); return; }
+  const chance = (ll) => Math.round(Math.exp(-ll) * 100);
+  const W = 330, H = 300, L = 58, B = 40, R = 14, Tp = 10;
+  const sx = (v) => L + v * (W - L - R), sy = (v) => H - B - v * (H - B - Tp);
+  const maxN = Math.max(...T.calibration.map((c) => c.n));
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const grid = ticks.map((t) => `<line x1="${sx(0)}" x2="${sx(1)}" y1="${sy(t)}" y2="${sy(t)}" stroke="var(--line)" stroke-width="1"/>
+    <text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${t * 100}%</text>
+    <text x="${sx(t)}" y="${H - B + 16}" text-anchor="middle" fill="var(--muted)" font-size="11">${t * 100}%</text>`).join("");
+  const dots = T.calibration.map((c) => `<circle cx="${sx(c.predicted).toFixed(1)}" cy="${sy(c.actual).toFixed(1)}" r="${(4 + 6 * Math.sqrt(c.n / maxN)).toFixed(1)}"
+    fill="var(--cor)" stroke="var(--panel)" stroke-width="2"><title>Odds of ${Math.round(c.predicted * 100)}% on average: it happened ${Math.round(c.actual * 100)}% of the time (${c.n} chances)</title></circle>`).join("");
+  const nc = T.ncaa && T.ncaa[0], first = nc && nc.dates[0];
+  const seasons = T.seasons.length;
+  el.innerHTML = `<div class="between"><h2>Tested on past seasons</h2><span class="meta">${T.games.toLocaleString()} games · ${seasons} season${seasons > 1 ? "s" : ""}</span></div>
+    <div class="stats3">
+      <div class="stat"><b>${chance(T.log_loss)}%</b><small>average chance the opening odds gave what happened after 60 minutes (no ratings: ${chance(T.no_ratings)}%)</small></div>
+      ${T.puck_drop ? `<div class="stat"><b>${chance(T.puck_drop.log_loss)}%</b><small>same for the published odds, overtime included, ${T.puck_drop.games.toLocaleString()} games (league-average odds: ${chance(T.puck_drop.league_average)}%)</small></div>` : ""}
+      ${first ? `<div class="stat"><b>${first.in_field} of 13</b><small>of the real NCAA field were among the 13 likeliest on ${esc(dateTxt(first.cut, { month: "short", day: "numeric" }))}, ${esc(nc.season)}</small></div>` : ""}
+    </div>
+    <svg class="relchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Odds against how often it happened, ${T.games} past games: ${T.calibration.map((c) => `${Math.round(c.predicted * 100)}% happened ${Math.round(c.actual * 100)}%`).join(", ")}">
+      ${grid}
+      <line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(1)}" y2="${sy(1)}" stroke="var(--tie)" stroke-width="1.5" stroke-dasharray="4 4"/>
+      ${dots}
+      <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="12">Odds the model gave</text>
+      <text transform="translate(12 ${(Tp + H - B) / 2}) rotate(-90)" text-anchor="middle" fill="var(--muted)" font-size="12">How often it happened</text>
+    </svg>
+    <p class="note">Each dot is a band of odds (each team's chance to win in 60 minutes); bigger dots, more games. On the dashed line the odds meant what they said. Underdogs given 10–20% won ${Math.round(T.calibration[1].actual * 100)}% of the time, a little less than the odds said; correcting that was tested and made one season worse, so it's left alone.</p>
+    <details class="how"><summary>As a table</summary><div class="tbl"><table><thead><tr><th scope="col">Odds</th><th scope="col">Chances</th><th scope="col">Average odds</th><th scope="col">Happened</th></tr></thead><tbody>
+      ${T.calibration.map((c) => `<tr><td>${esc(c.range)}</td><td>${c.n}</td><td>${Math.round(c.predicted * 100)}%</td><td>${Math.round(c.actual * 100)}%</td></tr>`).join("")}</tbody></table></div></details>`;
 }
 
 // ---------- ratings ----------
