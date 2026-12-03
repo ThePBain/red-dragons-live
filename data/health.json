@@ -1,5 +1,5 @@
 {
- "built": "2026-12-02T23:39",
+ "built": "2026-12-02T23:47",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -71,7 +71,7 @@
   {
    "name": "NCAA projection",
    "ok": true,
-   "detail": "276 games in the simulation"
+   "detail": "277 games in the simulation"
   },
   {
    "name": "D3 scoreboard",
