@@ -93,6 +93,12 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 - The alert job logs how often the feed's clock updated ("header clock: ... seconds between
   changes") at each final: GitHub → `red-dragons-live` → Actions → the game's "Game alerts" run. If
   the median is over 25 s, the app's clock estimate between updates should be revisited.
+- No live stats, or they stopped: Today → "Score this game yourself" (or "Live stats stopped? Score
+  it yourself"), or go to `#score`. Tap goals, shots on goal, penalties, pulled goalies and period
+  ends; a goal or penalty opens an editor for the scoreboard's time and the player. The Today card
+  then runs from your entries ("Your scoring"); if the game has a feed, the scoring page can switch
+  back to the official stats. Entries stay on that phone only (localStorage) for now; entries more
+  than 6 hours old aren't shown as live (a practice run won't take over game day: clear it anyway).
 
 ## Needs you
 - Ice-time accuracy: tag two full games in the Mac tagger (`python3 server.py`, then open http://localhost:4600) so the "~5 min" estimate can be checked against real ice time.

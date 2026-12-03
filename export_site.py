@@ -527,7 +527,7 @@ def build(out_dir):
         season["updated"] = old["updated"]
     with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
         json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
-    for src, dst in (("odds.js", "odds.js"), ("app.js", "app.js"), ("app.html", "index.html"), ("sw.js", "sw.js"),
+    for src, dst in (("odds.js", "odds.js"), ("scorer.js", "scorer.js"), ("app.js", "app.js"), ("app.html", "index.html"), ("sw.js", "sw.js"),
                      ("manifest.json", "manifest.json")):
         shutil.copy(os.path.join(HERE, "web", src), os.path.join(out_dir, dst))
     shutil.copytree(os.path.join(HERE, "web", "icons"), os.path.join(out_dir, "icons"), dirs_exist_ok=True)
