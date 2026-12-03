@@ -1,12 +1,12 @@
 {
  "12161": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Potsdam",
   "pre": {
-   "them": 1.373,
-   "themShots": 17.88,
-   "us": 3.181,
-   "usShots": 41.67
+   "them": 1.366,
+   "themShots": 17.84,
+   "us": 3.187,
+   "usShots": 41.78
   }
  },
  "12167": {
@@ -20,153 +20,153 @@
   }
  },
  "12168": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Utica",
   "pre": {
-   "them": 1.508,
-   "themShots": 20.86,
-   "us": 2.894,
-   "usShots": 35.22
+   "them": 1.513,
+   "themShots": 20.93,
+   "us": 2.879,
+   "usShots": 35.12
   }
  },
  "12169": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Manhattanville",
   "pre": {
    "them": 1.155,
-   "themShots": 15.79,
-   "us": 4.316,
-   "usShots": 46.56
+   "themShots": 15.82,
+   "us": 4.288,
+   "usShots": 46.42
   }
  },
  "12170": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Manhattanville",
   "pre": {
    "them": 1.155,
-   "themShots": 15.79,
-   "us": 4.316,
-   "usShots": 46.56
+   "themShots": 15.82,
+   "us": 4.288,
+   "usShots": 46.42
   }
  },
  "12171": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Albertus Magnus",
   "pre": {
-   "them": 1.317,
-   "themShots": 18.96,
-   "us": 3.649,
-   "usShots": 37.69
-  }
- },
- "12172": {
-  "at": "2026-12-02T12:31",
-  "opponent": "Albertus Magnus",
-  "pre": {
-   "them": 1.317,
-   "themShots": 18.96,
-   "us": 3.649,
-   "usShots": 37.69
-  }
- },
- "12173": {
-  "at": "2026-12-02T12:31",
-  "opponent": "Oswego",
-  "pre": {
-   "them": 2.001,
-   "themShots": 25.64,
-   "us": 2.329,
-   "usShots": 26.15
-  }
- },
- "12174": {
-  "at": "2026-12-02T12:31",
-  "opponent": "Canton",
-  "pre": {
-   "them": 1.454,
-   "themShots": 21.93,
-   "us": 2.468,
-   "usShots": 37.93
-  }
- },
- "12175": {
-  "at": "2026-12-02T12:31",
-  "opponent": "Morrisville",
-  "pre": {
-   "them": 0.929,
-   "themShots": 15.03,
-   "us": 5.084,
-   "usShots": 61.02
-  }
- },
- "12176": {
-  "at": "2026-12-02T12:31",
-  "opponent": "Morrisville",
-  "pre": {
-   "them": 0.961,
-   "themShots": 15.31,
-   "us": 4.91,
-   "usShots": 59.9
-  }
- },
- "12177": {
-  "at": "2026-12-02T12:31",
-  "opponent": "Buffalo St.",
-  "pre": {
-   "them": 1.43,
-   "themShots": 15.61,
-   "us": 4.071,
+   "them": 1.311,
+   "themShots": 18.93,
+   "us": 3.655,
    "usShots": 37.79
   }
  },
+ "12172": {
+  "at": "2026-12-03T11:02",
+  "opponent": "Albertus Magnus",
+  "pre": {
+   "them": 1.311,
+   "themShots": 18.93,
+   "us": 3.655,
+   "usShots": 37.79
+  }
+ },
+ "12173": {
+  "at": "2026-12-03T11:02",
+  "opponent": "Oswego",
+  "pre": {
+   "them": 1.993,
+   "themShots": 25.6,
+   "us": 2.331,
+   "usShots": 26.2
+  }
+ },
+ "12174": {
+  "at": "2026-12-03T11:02",
+  "opponent": "Canton",
+  "pre": {
+   "them": 1.448,
+   "themShots": 21.88,
+   "us": 2.474,
+   "usShots": 38.06
+  }
+ },
+ "12175": {
+  "at": "2026-12-03T11:02",
+  "opponent": "Morrisville",
+  "pre": {
+   "them": 0.923,
+   "themShots": 15.0,
+   "us": 5.089,
+   "usShots": 61.14
+  }
+ },
+ "12176": {
+  "at": "2026-12-03T11:02",
+  "opponent": "Morrisville",
+  "pre": {
+   "them": 0.962,
+   "themShots": 15.35,
+   "us": 4.884,
+   "usShots": 59.75
+  }
+ },
+ "12177": {
+  "at": "2026-12-03T11:02",
+  "opponent": "Buffalo St.",
+  "pre": {
+   "them": 1.434,
+   "themShots": 15.65,
+   "us": 4.052,
+   "usShots": 37.71
+  }
+ },
  "12178": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "William Smith",
   "pre": {
-   "them": 1.538,
-   "themShots": 22.34,
-   "us": 3.433,
-   "usShots": 34.76
+   "them": 1.54,
+   "themShots": 22.39,
+   "us": 3.416,
+   "usShots": 34.69
   }
  },
  "12179": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Canton",
   "pre": {
-   "them": 1.506,
-   "themShots": 22.34,
-   "us": 2.384,
-   "usShots": 37.24
+   "them": 1.509,
+   "themShots": 22.39,
+   "us": 2.375,
+   "usShots": 37.19
   }
  },
  "12180": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Oswego",
   "pre": {
-   "them": 2.072,
-   "themShots": 26.12,
-   "us": 2.249,
-   "usShots": 25.67
+   "them": 2.077,
+   "themShots": 26.19,
+   "us": 2.237,
+   "usShots": 25.6
   }
  },
  "12181": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Hamilton",
   "pre": {
-   "them": 2.763,
-   "themShots": 32.49,
-   "us": 1.884,
-   "usShots": 25.62
+   "them": 2.767,
+   "themShots": 32.6,
+   "us": 1.877,
+   "usShots": 25.6
   }
  },
  "12182": {
-  "at": "2026-12-02T12:31",
+  "at": "2026-12-03T11:02",
   "opponent": "Plattsburgh",
   "pre": {
-   "them": 2.677,
-   "themShots": 30.94,
-   "us": 1.899,
-   "usShots": 21.62
+   "them": 2.661,
+   "themShots": 30.84,
+   "us": 1.903,
+   "usShots": 21.69
   }
  }
 }

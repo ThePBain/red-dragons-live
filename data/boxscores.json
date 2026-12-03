@@ -8649,6 +8649,38 @@
     "Trinity",
     "Suffolk"
    ]
+  },
+  "stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-river-falls/boxscore/5182": {
+   "date": "2026-12-02",
+   "home": "Wisconsin-River Falls",
+   "away": "St. Catherine",
+   "gh": 7,
+   "ga": 0,
+   "sh": 54,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "UW-River Falls",
+    "St. Catherine"
+   ]
+  },
+  "uwrfsports.com/sports/womens-ice-hockey/stats/2026-27/st-kate-s/boxscore/8236": {
+   "date": "2026-12-02",
+   "home": "Wisconsin-River Falls",
+   "away": "St. Catherine",
+   "gh": 7,
+   "ga": 0,
+   "sh": 54,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "UW-River Falls",
+    "St. Catherine"
+   ]
   }
  },
  "skip": [
