@@ -1,0 +1,347 @@
+# Data contracts for the any-team app
+
+- **Status:** Draft, written Dec 3, 2026 (step C0). Nothing in the pipeline writes the new files yet.
+- **Who this is for:** anyone writing a pipeline step that produces these files, or an app screen that reads them.
+- **Samples:** small, real-shaped JSON under `fixtures/site/`. It uses the same paths as the published
+  site, so a test can treat `fixtures/site` as the site root.
+
+The app today follows one team (focus.json). Its data is keyed by the pipeline's canonical team
+names ("Cortland", "Buffalo State", "Jwu") and written from that team's side ("us"/"them"). The
+general app needs data that any team's fan can read: every team has a stable id, and every game
+is stored from the home team's side. This file defines those shapes. Per 0002 (strangler
+pattern), existing files and fields stay as they are, so old clients keep working. New data goes
+in new files or in new fields.
+
+Each section says:
+
+- **Produced by:** the step that writes the data. **(planned)** means no code writes it yet.
+- **Read by:** the screens that will use it.
+- **Today:** where the same information lives now, if it exists anywhere.
+
+## Conventions
+
+- **Team id:** lowercase ASCII, words joined by `-`. It is the slug `teams.slug()` makes from the
+  pipeline's canonical name: `cortland`, `buffalo-state`, `st-john-fisher`, `king-s`,
+  `connecticut-col`. **Ids are frozen:** each one equals the team's slug as of Dec 3, 2026, and it
+  stays the same even if the display name or canonical name changes later. Ids appear in URLs,
+  stored follows, push subscriptions and file names. Changing one would break all of those.
+- **Team references:** every new file refers to teams by id, never by display or canonical name.
+  The old files (season.json, the old fields in the team files, scoreboard.json) still use
+  canonical names.
+- **Dates:** `date` is the local calendar date of the game, `YYYY-MM-DD`, as the schedule pages
+  print it (Eastern for nearly every team). Times are ISO 8601 UTC with a `Z` (`start_utc`).
+  Build stamps (`updated`) use the format the pipeline already writes: local time,
+  `YYYY-MM-DDTHH:MM`.
+- **Season:** `"2026-27"`, the format `ratings.SEASON` uses (the season turns over on Aug 1).
+- **Unknown values are `null`.** Fields are never left out to mean "unknown". The only exception
+  is a field marked *optional*.
+- **Probabilities** are 0-1 numbers rounded to 3 or 4 places. **Rates** are goals or shots per 60
+  minutes.
+- **Player names in fixtures are placeholders** ("A. SKATER", "GOALIEA"). The jersey numbers and
+  stat lines come from the published team files. The repo is public, so fixtures don't copy player
+  names.
+
+## 1. Team registry: `registry/<league>/teams.json`, league `d3-womens-hockey`
+
+- **Produced by (planned):** a registry step built from `ncaa.CONFERENCES` and `ncaa.CONF`
+  (membership), `teams.DISPLAY` (names), data/d3-sites.json (`site`), `ratings.ALIASES` plus the
+  team names that box-score feeds use (`aliases`), and focus.json (the focus team's `short` and
+  `nickname`). Fixed at the start of the season and reviewed by hand. It is not rebuilt every night.
+- **Read by:** every screen. app.js uses it to turn ids into names, for search, and for the follow
+  picker. It replaces the `display` map in `site/data/teams.json`.
+- **Today:** spread across ncaa.py, teams.py, ratings.py and focus.json.
+- **Sample:** fixtures/site/registry/d3-womens-hockey/teams.json. Where the registry is published
+  on the site is still open (see Open questions).
+
+Top level: `{"league": "d3-womens-hockey", "sport": "whockey", "season": "2026-27", "teams": [...]}`.
+`sport` is the Sidearm sport code that feed URLs use. One entry per team:
+
+| field | type | meaning | example |
+|---|---|---|---|
+| `id` | string | frozen team id (see Conventions) | `"plattsburgh"` |
+| `canon` | string | *transition field*: the pipeline's canonical name, which is today's key in ratings.json and season.json. Drop it once the pipeline keys by id. | `"Plattsburgh"` |
+| `name` | string | display name: `teams.DISPLAY` when listed there, otherwise the canonical name | `"Plattsburgh"`, `"Johnson & Wales"` |
+| `short` | string or null | 2-4 letter code. The focus team's comes from focus.json. Other teams' come from the code their box-score feeds use most often; feeds don't always agree (Utica appears as UTC 8 times, UTI once, UTU once) | `"PLA"` |
+| `nickname` | string or null | team nickname. Only the focus team's is recorded today (focus.json); the rest are `null` until someone fills them in from a source | `"Red Dragons"` |
+| `conference` | string | conference code, a key of `ncaa.CONFERENCES` (2025-26 regional alignment) | `"SUNYAC"` |
+| `site` | string or null | athletics website (data/d3-sites.json) | `"https://gocardinalsports.com"` |
+| `live_host` | string or null | the team's folder on Sidearm live stats, the `<folder>` in `https://sidearmstats.com/<folder>/whockey/game.json`, used for its home games. `null` until recorded. Today only the alert tracker's private settings hold one, for the focus team | `null` |
+| `color` | string or null | `#rrggbb` team color. **Always `null` unless a source is recorded.** Don't guess colors from logos | `null` |
+| `aliases` | string[] | lowercase names schedules and feeds use for this team, in the form `ratings.canon` matches | `["plattsburgh", "plattsburgh st.", "plattsburgh state"]` |
+
+## 2. Neutral game record
+
+A game is stored once, from the home team's side, and the same record appears in every file that
+lists the game. It replaces the focus-team view in season.json `games[]` (`opponent`, `venue`,
+`us`/`them`) for new screens.
+
+- **Produced by (planned):** the export step. It joins `ncaa.season_games()` (every D3 game,
+  played and remaining) with the focus team's schedule (`export_site.schedule()`: start time,
+  feed folder) and with the pregame rates.
+- **Read by:** the team page (teams.js), Today (today.js), the game page (game.js).
+- **Today:** season.json `games[]` for the focus team only; scoreboard.json for today's games.
+
+| field | type | meaning | example |
+|---|---|---|---|
+| `id` | string | `{date}-{home}-{away}`, using team ids. A second game between the same two teams on the same date gets `-2`. The first game never has a suffix | `"2026-12-04-utica-cortland"`, doubleheader: `"2027-01-09-manhattanville-cortland-2"` (illustrative) |
+| `date` | string | local game date | `"2026-12-04"` |
+| `start_utc` | string or null | puck drop, UTC. `null` when the time is TBA or not recorded (the pipeline records times only for the focus team today) | `"2026-12-04T21:00:00Z"` |
+| `home` | string | home team id. On neutral ice, the team the schedule lists as home | `"utica"` |
+| `away` | string | away team id | `"cortland"` |
+| `neutral` | bool | played at a neutral site (no home ice in the model: hf 0.5) | `false` |
+| `playoff` | bool | conference or NCAA tournament game, where overtime runs until a goal (`ncaa.postseason`) | `false` |
+| `folder` | string or null | the Sidearm live-stats folder that will carry the game (usually the home team's `live_host`) | `null` |
+| `pre` | object or null | pregame expected goals and shots per 60, home side's view: `{home, away, homeShots, awayShots}`. For a finished game, the rates published before it (season.json `preThen`); `null` if none were recorded | `{"home": 1.513, "away": 2.879, "homeShots": 20.93, "awayShots": 35.12}` |
+| `final` | object or null | final score `{home, away}` (goals after overtime; a shootout doesn't add a goal). `null` until the game is final | `{"home": 4, "away": 3}` |
+
+Mapping from today's focus-team record: when the focus team is home, `home = us` and `away = them`
+(likewise for the shot fields), and the reverse when it is away. scoreboard.json's `pre` already
+uses the home team's view, as `us`/`them`.
+
+## 3. Additions to `site/data/teams/<id>.json`
+
+- **Produced by (planned):** `teams.build()` (called by `export_site.build()`).
+- **Read by:** the team page (teams.js), the player picker (today cortland.js), Today.
+- **Old fields stay:** `team`, `name`, `slug` (always equal to the id), `conf`, `record`,
+  `conf_record`, `results[]`, `upcoming[]`, `npi`, `npi_rank`, `teams`, `rating`, `ncaa`,
+  `conference[]`, `stats`, `vs_cortland[]`. They keep their current meaning (canonical names in
+  `opp` and `conference[].team`) until no published client reads them.
+- **Samples:** cortland.json, plattsburgh.json, utica.json and elmira.json under
+  fixtures/site/data/teams/. Each one is the real published file, trimmed, with placeholder player
+  names and the two new fields added.
+
+| field | type | meaning |
+|---|---|---|
+| `games` | game record[] | every regular-season and playoff game this team plays this season, played and remaining, sorted by `date`, as neutral game records (section 2). Exhibitions are left out, as they are in `results[]` today |
+| `roster` | object[] | one row per player seen in this season's box scores, after `teams.merge_players()`: `{num: string, name: string, pos: "skater" or "goalie", gp: int}`. Box scores only separate skaters from goalies, so `pos` has no finer positions. Rows follow the order of `stats.skaters` and then `stats.goalies` |
+
+The fixtures' `games[]` lists only games among the four sample teams. A real file lists every game.
+
+## 4. `site/data/league.json`
+
+The data shared by the whole league, which today sits inside season.json even though it isn't
+about one team.
+
+- **Produced by (planned):** `export_site.build()`. It comes from data/ratings.json (`model`,
+  `teams`), `export_site.goalie_factors()`, `export_site.pp_factors()`, and ncaa.py for the
+  tournament.
+- **Read by:** the live tracker and game page (app.js `livePre`, game.js: goalie and power-play
+  adjustments), the ratings screens (more.js, teams.js), Standings (the tournament).
+- **Today:** season.json `ratings`, `goalies` and `pp`. The model coefficients are only in
+  data/ratings.json, which isn't published.
+- **Sample:** fixtures/site/data/league.json.
+
+| field | type | meaning | example |
+|---|---|---|---|
+| `league`, `season`, `updated` | string | which league and season, and the build stamp | `"d3-womens-hockey"`, `"2026-27"` |
+| `model.goals` | `{base, home}` | goal model intercept and home-ice term (log scale): ratings.json `model.goals[0..1]` | `{"base": 0.7118, "home": 0.0592}` |
+| `model.shots` | `{base, home}` | the same for the shot model | `{"base": 3.2958, "home": 0.023}` |
+| `model.shooting_pct` | number | league shooting %, which turns expected shots into goals | `0.0843` |
+| `model.blend_goal_weight` | number | weight of the goal model in the goal/shot blend (`ratings.blended`) | `0.5` |
+| `model.home_goal_factor` | number | home-ice multiplier on goals, for display | `1.061` |
+| `model.ot_minutes` | int | regular-season overtime length; after it, a tie (`teams.odds`) | `5` |
+| `model.playoff_ot_until_goal` | bool | playoff overtime runs until a goal | `true` |
+| `ratings.updated`, `ratings.games`, `ratings.prior_scale` | | as in season.json `ratings` | |
+| `ratings.teams.<id>` | object | today's per-team rating fields (`attack`, `defence`, `gf60`, `ga60`, `gp`, `record`, `goals`, `sd`) plus **new** `coef: {goals: [att, def], shots: [att, def]}`, the team's coefficients from ratings.json `model`. With `coef` the app can compute pregame rates for any matchup (`ratings.expect` / `ratings.blended`) | see sample |
+| `goalies.<id>` | `{LASTNAME: number}` | multiplier on goals allowed with that goalie in net (`goalie_factors`; only goalies at least 1% from 1.0 are listed) | `{"GOALIEA": 1.019}` |
+| `pp.<id>` | `[pp, pk]` | power-play and penalty-kill multipliers on the power-play goal rate (`pp_factors`) | `[1.053, 0.883]` |
+| `tournament` | tournament descriptor | the NCAA tournament (section 7) | |
+
+## 5. `site/data/matters/<id>.json`
+
+"What matters" for one team: which results would change its NCAA chances most. There is one file
+per team, so any team someone follows can have the panel.
+
+- **Produced by (planned):** `ncaa.what_matters()`, run for every team (or every followed team)
+  from the same simulations `ncaa.simulate()` already runs.
+- **Read by:** Today (today.js "games that matter") and Standings (standings.js `#matters`).
+- **Today:** season.json `ncaa.what_matters`, for the focus team only, with canonical names.
+- **Sample:** fixtures/site/data/matters/cortland.json, the real Dec 3 values with names turned into
+  ids. It keeps only games among the sample teams.
+
+| field | type | meaning |
+|---|---|---|
+| `team` | string | team id |
+| `season`, `updated` | string | |
+| `days` | int | how many days ahead the key games look (21) |
+| `games_left` | int | games the team has left |
+| `base` | `{field, top2}` | chance of making the NCAA field, and of a top-2 conference finish (a first-round bye), before any result |
+| `by_finish[]` | `{seed, chance, field, aq}` | chance of each conference finish, and the NCAA field / automatic-bid chance given that finish |
+| `by_wins[]` | `{wins, chance, field}` | the same by total wins |
+| `games[]` | object | the team's key games: `{date, home, away, conf, own, swing, if: [{result, chance, field, top2}]}`. `result` is a team id or `"tie"`. `swing` is the gap in `field` between the best and worst result |
+| `soon[]` | object | the next few days' games anywhere that move the team's chances. Same shape as `games[]`, plus `neutral` and `clear` (whether one result is clearly better for the team) |
+
+`top2` is about the team's own conference. The name is kept from today's SUNYAC panel.
+
+## 6. `site/data/conferences/<conf>.json`
+
+`<conf>` is the conference code in lowercase (`sunyac`, `uchc`).
+
+- **Produced by (planned):** the export step. It comes from `ncaa.CONFERENCES` (members),
+  `ncaa.CONF_RULES` and `ncaa.TIEBREAKS` (rules), `ncaa.conference_table()` (table), and
+  `ncaa.AQ_CONFERENCES`. The SUNYAC race simulation (standings.py) stays in season.json for now.
+- **Read by:** Standings (standings.js), the team page's conference table (teams.js).
+- **Today:** the `conference[]` table in each team file, and season.json `standings` (SUNYAC only)
+  and `ncaa.conference_rules` (as free text).
+- **Samples:** sunyac.json and uchc.json under fixtures/site/data/conferences/.
+
+| field | type | meaning | example |
+|---|---|---|---|
+| `id` | string | lowercase code; also the file name | `"uchc"` |
+| `code` | string | code as written in `ncaa.CONFERENCES` and the registry's `conference` | `"UCHC"` |
+| `season`, `updated` | string | | |
+| `members` | string[] | team ids | `["albertus-magnus", ...]` |
+| `automatic_bid` | bool | the champion gets an NCAA automatic bid. The `automatic_bid` rule below records where this comes from | `true` |
+| `rules[]` | rule[] | the rules standings and simulations use, each with where it comes from (below) | |
+| `tournament` | tournament descriptor or null | the conference tournament (section 7). `null` for conferences without an automatic bid, whose tournaments aren't simulated (WIAC, LEC, MASCAC) | |
+| `table[]` | `{id, pts, rec}` | standings from finished conference games, in order (`ncaa.conference_table`). `rec` is `W-L-T` | `{"id": "nazareth", "pts": 12, "rec": "4-0-0"}` |
+
+### Rule entries
+
+Each entry: `{rule, value, status, source_url, note}`.
+
+| field | type | meaning |
+|---|---|---|
+| `rule` | string | one of the names below |
+| `value` | any | the value the code uses |
+| `status` | `"sourced"`, `"inferred"` or `"assumed"` | **sourced:** a published rule or announcement says so, and `source_url` points to it. **inferred:** worked out from published data, such as points that add up in a standings table, or checked against a source whose link isn't recorded. **assumed:** nothing found; the code's best guess |
+| `source_url` | string or null | where it comes from. A URL is required for `sourced`. Only URLs already recorded in the code or docs (ncaa.py `RULES["sources"]`, the standings.py sources) are used |
+| `note` | string or null | anything the status alone doesn't say: which season the source covers, known gaps |
+
+Rule names:
+
+- `points`: `{reg_win, ot_win, ot_loss, tie}`, standings points, from `CONF_RULES[c]["points"]`.
+  `tie` is `null` when every tie goes to a shootout (the code then counts 1.5).
+- `shootout_points`: bool. A shootout after a tied overtime gives a winner and points
+  (`CONF_RULES[c]["shootout"]`).
+- `tiebreak`: string[], the order from `TIEBREAKS[c]` or `DEFAULT_TIEBREAK`. The codes come from
+  `ncaa.conference_table`:
+  - `h2h`: head-to-head points among the tied teams.
+  - `h2h_reg`, `h2h_regot`, `h2h_wins`: head-to-head regulation, regulation plus overtime, and all
+    wins.
+  - `reg`, `regot`, `wins`: those wins in all conference games.
+  - `vs_order`: points against the other teams, from the top of the table down.
+  - `gd_tied`: goal differential among the tied teams.
+- `format`: the tournament format code (`CONF_RULES[c]["format"]`): `six_byes2_reseed`,
+  `five_byes3`, `four`, `eight_one_site` or `eight_series`.
+- `playoff_teams`, `byes`: ints. They describe the same format in numbers.
+- `automatic_bid`: bool.
+
+What the samples record, taken only from ncaa.py and standings.py as they are today:
+
+- **SUNYAC.**
+  - Points 2/2/1/1 and shootout `false`: *inferred*. They add up in USCHO's tables, and there is no
+    published legend.
+  - Format, 6 teams, 2 byes: *sourced*, from SUNY Canton's 2026-27 release.
+  - Tiebreak `["h2h", "wins"]`: *assumed*. The code itself says so, and the rule is known to be
+    incomplete.
+  - Automatic bid: *sourced*, from the NCAA manual.
+- **UCHC.**
+  - Points 3/2/1/1 and shootout `false`: *inferred*, a fit to the 2025-26 table.
+  - Tiebreak `["h2h", "wins", "reg"]`: *sourced*, from the UCHC's 2020-21 page.
+  - Format, 6 teams, 2 byes: *inferred*. ncaa.py says the 2026 UCHC releases confirm it but records
+    no URL, so it can't be marked sourced until someone adds the link.
+  - Automatic bid: *sourced*.
+
+## 7. Tournament descriptor
+
+The same shape for the NCAA tournament (`tournament` in `site/data/league.json`) and for conference tournaments
+(`conferences/<conf>.json` `tournament`).
+
+| field | type | meaning | NCAA example | SUNYAC example |
+|---|---|---|---|---|
+| `kind` | `"ncaa"` or `"conference"` | | `"ncaa"` | `"conference"` |
+| `year` | int | calendar year the tournament is played (spring) | `2027` | `2027` |
+| `field_size` | int | teams in it | `13` | `6` |
+| `byes` | int | teams that skip the first round | `3` | `2` |
+| `host` | string | a team id, when one team hosts the final rounds, or `"higher_seed"` when the higher seed hosts each game | `"plattsburgh"` (semifinals and final; earlier rounds at the higher-ranked team) | `"higher_seed"` |
+| `format` | string | *optional, conference only*: the `format` code above | | `"six_byes2_reseed"` |
+| `automatic_bids`, `at_large` | int | *optional, NCAA only*: 7 and 6 (`ncaa.AQ_CONFERENCES`, `ncaa.AT_LARGE`) | `7`, `6` | |
+| `rules[]` | rule[] | *NCAA only*: where field size, byes and host come from (same entry shape as section 6). Conference descriptors use the conference's own `rules[]` | see sample | |
+
+NCAA sample provenance:
+
+- Field of 13: *sourced* (2025-26 manual).
+- 3 byes: *inferred*. The 2026 bracket had them, and the manual's wording isn't quoted in the code.
+- Plattsburgh as host: *sourced* (USCHO, 2024 site selection).
+
+## 8. Browser Store API: `window.Store`
+
+All new per-user state in the browser goes through one small object, so key names, versioning and
+the move from the old `rdl-*` keys happen in one place.
+
+- **Produced by (planned):** a new script loaded before app.js.
+- **Read by:** every screen.
+- **Today:** separate `localStorage` calls in app.js, cortland.js, teams.js, look.js and scorer.js.
+
+```
+Store.get(key, fallback)   -> value stored under "st:v1:" + key (JSON-parsed), or fallback
+Store.set(key, value)      -> stores JSON.stringify(value); returns true, or false if storage failed
+Store.remove(key)
+Store.migrate()            -> one pass of the rdl-* copy below; runs at load, safe to run again
+```
+
+None of these ever throws. In private browsing, or when storage is full or blocked, `get` returns
+the fallback and `set` returns `false`. The stored keys all start with `st:v1:` (a future change of
+format means `st:v2:` plus a migration).
+
+| key (after `st:v1:`) | value | meaning |
+|---|---|---|
+| `follows` | string[] | the team ids the user follows, in the order they chose; the first is their main team |
+| `persp` | string or null | the team id whose side the app takes ("win chance" for this team, us/them wording). `null` means neutral (home/away). If not set, it defaults to `follows[0]` if there is one, otherwise `null` |
+| `onboarded` | `true` | the user finished or skipped the first-run team picker |
+| `player:<team>:<season>` | string | the jersey number chosen on that team's player screen that season, e.g. `player:cortland:2026-27` = `"28"` |
+| `tab` | string | last bottom tab (`"today"`, `"teams"`, ...) |
+| `sub:<tab>` | string | last sub-view inside that tab |
+| `tip:<k>` | `true` | the one-time tip `k` has been seen (e.g. `tip:refresh`) |
+
+**Migration from the old keys.** The migration copies and never deletes. Each target is written
+only if it doesn't exist yet. The `rdl-*` keys stay where they are, so the published app (and a
+rollback) still reads them.
+
+| old key (localStorage) | new key | value |
+|---|---|---|
+| `rdl-tab` | `tab` | the same string |
+| `rdl-sub-<tab>` | `sub:<tab>` | the same string |
+| `rdl-tip-<k>` | `tip:<k>` | `"1"` becomes `true` |
+| `rdl-player` | `player:cortland:<season>` | the same number. The old app was about Cortland only. `<season>` is season.json `season` at migration time |
+| any `rdl-*` key present (a **legacy visitor**) and no `follows` yet | `follows` | `["cortland"]` |
+
+Keys the Store never touches, which stay raw (read and written directly, as today):
+
+- `rdl-tried-v` and `rdl-focus-search` (sessionStorage: the reload-loop guard and the search-focus
+  hand-off in app.js);
+- `rdl-version` (not storage at all: the `<meta name="rdl-version">` tag stamped by export_site.py);
+- every `rdl-score-*` key, including `rdl-score-src-*` (scorer entries and the score-source
+  preference per game: scorer.js, scoremode.js).
+
+## 9. Files that exist today (unchanged, for reference)
+
+- `site/data/season.json`: written by `export_site.build()`. It holds the focus team's games (its
+  own view), players, ratings, goalies, pp, the NCAA projection (`ncaa`), the SUNYAC race
+  (`standings`), the track record and the build's health inputs. app.js loads it first.
+- `site/data/teams.json` and `site/data/players.json`: `teams.build()`. The index (`team`, `slug`,
+  `conf`, `record`, `npi`, `npi_rank`, `field`) plus `conferences` and `display`; the search list
+  `[name, num, slug]`.
+- `site/data/teams/<id>.json`: `teams.build()`; see section 3.
+- `site/data/scoreboard.json`: `scoreboard.build()`. It has `{date, games: [{id, start, time, home,
+  away, home_team, away_team, site, folder, link, playoff, pre?}]}`. `id` is Sidearm's game id,
+  `start` is Sidearm's UTC time, and `home`/`away` are as listed while `home_team`/`away_team` are
+  canonical names. `site` is set for a neutral site, and `pre` is the home team's view (`us` =
+  home). today.js reads it.
+- `site/data/games/<date>-<opponent>.json`: compact stat sheets for the focus team's played games
+  (`export_site.compact`).
+
+## Open questions
+
+1. Where the registry is published: as `site/registry/...`, or folded into `site/data/teams.json`?
+   The fixture keeps the path the brief gave, under `fixtures/site/`.
+2. `canon` in the registry is an addition to the brief. It is needed while ratings.json and the
+   ncaa.py output are keyed by canonical name.
+3. The game record has no `conf`, `ot` or `so`. Standings points and the "OT" label need them, and
+   for now they are only in `results[]`. Add them as `conf: bool` and `final.ot` / `final.so`?
+4. Should a legacy visitor also get `onboarded = true`, so the people who already use the app skip
+   the picker? The brief doesn't say. This doc leaves it unset.
+5. `rdl-look` (the new-look preview switch in look.js) isn't in the brief's migrate list or its
+   raw list. This doc treats it as raw.
+6. Nicknames, `live_host` and colors need a recorded source per team before they can be filled in.

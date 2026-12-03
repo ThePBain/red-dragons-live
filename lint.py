@@ -4,7 +4,8 @@
   - every Python file compiles under the Mac's own Python 3.9 (the LaunchAgents run it, so newer
     syntax would break the overnight update), and under this Python;
   - imports that are never used, and names assigned in a function but never read (often a typo);
-  - every JavaScript file the site or tools use parses (node --check).
+  - every JavaScript file parses (node --check): all of web/*.js, tools/*.js and test_*.js, found by glob,
+    so a new script is checked without being listed here.
 
   python3 lint.py        prints each problem; exits 1 if there are any"""
 import ast

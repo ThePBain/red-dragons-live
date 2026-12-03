@@ -1,0 +1,47 @@
+williams-cortland-2026-12-01.json 0/177	{"p":[0.28536954,0.124931952,0.589698508],"shots":[0,0],"period":1,"left":1200,"final":false}
+williams-cortland-2026-12-01.json 22/177	{"p":[0.290939735,0.139332751,0.569727514],"shots":[3,3],"period":1,"left":691,"final":false}
+williams-cortland-2026-12-01.json 44/177	{"p":[0.280261845,0.145065434,0.574672721],"shots":[5,9],"period":1,"left":365,"final":false}
+williams-cortland-2026-12-01.json 66/177	{"p":[0.293703465,0.156569463,0.549727072],"shots":[12,13],"period":2,"left":1200,"final":false}
+williams-cortland-2026-12-01.json 88/177	{"p":[0.289910327,0.18773003,0.522359644],"shots":[14,17],"period":2,"left":638,"final":false}
+williams-cortland-2026-12-01.json 110/177	{"p":[0.605439666,0.172391754,0.22216858],"shots":[20,19],"period":2,"left":265,"final":false}
+williams-cortland-2026-12-01.json 132/177	{"p":[0.284548513,0.289503508,0.425947979],"shots":[26,22],"period":3,"left":930,"final":false}
+williams-cortland-2026-12-01.json 154/177	{"p":[0.246394757,0.410002743,0.343602501],"shots":[32,25],"period":3,"left":474,"final":false}
+williams-cortland-2026-12-01.json 176/177	{"p":[0,0,1],"shots":[38,30],"period":3,"left":0,"final":true}
+williams-cortland-2026-12-01.json full/177	{"p":[0,0,1],"shots":[38,30],"period":3,"left":0,"final":true}
+cortland-potsdam-2026-02-25.json 0/165	{"p":[0.475677253,0.120565794,0.403756954],"shots":[0,0],"period":1,"left":1200,"final":false}
+cortland-potsdam-2026-02-25.json 20/165	{"p":[0.466873255,0.132356302,0.400770443],"shots":[5,3],"period":1,"left":630,"final":false}
+cortland-potsdam-2026-02-25.json 40/165	{"p":[0.457337528,0.145953241,0.396709232],"shots":[9,5],"period":1,"left":138,"final":false}
+cortland-potsdam-2026-02-25.json 60/165	{"p":[0.679980654,0.123761847,0.196257499],"shots":[15,5],"period":2,"left":997,"final":false}
+cortland-potsdam-2026-02-25.json 80/165	{"p":[0.874031138,0.063566214,0.062402648],"shots":[21,5],"period":2,"left":597,"final":false}
+cortland-potsdam-2026-02-25.json 100/165	{"p":[0.9055754,0.053376925,0.041047675],"shots":[24,11],"period":2,"left":116,"final":false}
+cortland-potsdam-2026-02-25.json 120/165	{"p":[0.985484049,0.009455063,0.005060888],"shots":[29,13],"period":3,"left":836,"final":false}
+cortland-potsdam-2026-02-25.json 140/165	{"p":[0.995558372,0.003125962,0.001315666],"shots":[33,15],"period":3,"left":611,"final":false}
+cortland-potsdam-2026-02-25.json 160/165	{"p":[0.999937775,4.8499e-05,1.3727e-05],"shots":[38,16],"period":3,"left":122,"final":false}
+cortland-potsdam-2026-02-25.json full/165	{"p":[1,0,0],"shots":[39,16],"period":3,"left":0,"final":true}
+cortland-potsdam-2026-02-25.json playoff 0/165	{"p":[0.538371465,0,0.461628535],"shots":[0,0],"period":1,"left":1200,"final":false}
+cortland-potsdam-2026-02-25.json playoff 41/165	{"p":[0.533233213,0,0.466766787],"shots":[9,5],"period":1,"left":138,"final":false}
+cortland-potsdam-2026-02-25.json playoff 82/165	{"p":[0.907693025,0,0.092306975],"shots":[22,5],"period":2,"left":585,"final":false}
+cortland-potsdam-2026-02-25.json playoff 123/165	{"p":[0.993195901,0,0.006804099],"shots":[29,13],"period":3,"left":786,"final":false}
+cortland-potsdam-2026-02-25.json playoff 164/165	{"p":[0.999997173,0,2.827e-06],"shots":[39,16],"period":3,"left":51,"final":false}
+cortland-potsdam-2026-02-25.json playoff full/165	{"p":[1,0,0],"shots":[39,16],"period":3,"left":0,"final":true}
+season_line 2	Season (9 gp): 1G 3A, 26 SOG, +/- +8, ~20 min/game
+season_line 4	Season (9 gp): 1G 4A, 12 SOG, +/- +4, ~22 min/game
+season_line 5	Season (8 gp): 1G 0A, 7 SOG, +/- -1, ~4 min/game
+season_line 7	Season (9 gp): 1G 1A, 10 SOG, +/- +3, ~15 min/game
+season_line 8	Season (9 gp): 3G 2A, 23 SOG, +/- +4, ~16 min/game
+season_line 10	Season (9 gp): 0G 1A, 14 SOG, +/- +2, ~6 min/game
+season_line 11	Season (8 gp): 3G 1A, 13 SOG, +/- +3, ~12 min/game
+season_line 12	Season (9 gp): 1G 2A, 9 SOG, +/- +5, ~10 min/game
+season_line 13	Season (9 gp): 3G 1A, 30 SOG, +/- +6, ~16 min/game
+season_line 16	Season (9 gp): 4G 5A, 27 SOG, +/- +3, ~24 min/game
+season_line 17	Season (9 gp): 1G 2A, 20 SOG, +/- +7, ~18 min/game
+season_line 18	Season (9 gp): 0G 1A, 7 SOG, +/- +1, ~4 min/game
+season_line 19	Season (4 gp): 0G 0A, 0 SOG, +/- +1, ~1 min/game
+season_line 20	Season (9 gp): 0G 2A, 16 SOG, +/- +4, ~20 min/game
+season_line 21	Season (4 gp): 0G 0A, 2 SOG, +/- -1, ~1 min/game
+season_line 22	Season (9 gp): 1G 6A, 14 SOG, +/- +5, ~27 min/game
+season_line 25	Season (9 gp): 1G 1A, 15 SOG, +/- +6, ~14 min/game
+season_line 26	Season (9 gp): 0G 1A, 3 SOG, +/- -1, ~7 min/game
+season_line 27	Season (9 gp): 4G 3A, 35 SOG, +/- +5, ~23 min/game
+season_line 28	Season (9 gp): 5G 4A, 44 SOG, +/- +8, ~29 min/game
+season_line 99	None

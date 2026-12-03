@@ -1,0 +1,124 @@
+{
+ "about": "lint_leaks.py: per-file, per-pattern counts that may only go down. Lower them with: python3 lint_leaks.py --update",
+ "patterns": [
+  "Cortland",
+  "COR",
+  "Red Dragons",
+  "SUNYAC",
+  "Division III/D3",
+  "women's",
+  "she/her",
+  "Frozen Four",
+  "America/New_York",
+  "Tidesway",
+  "Red Dragons Live",
+  "odds (text)"
+ ],
+ "counts": {
+  "cloud/health.py": {
+   "Cortland": 1,
+   "Red Dragons Live": 2,
+   "odds (text)": 1
+  },
+  "export_site.py": {
+   "Cortland": 6,
+   "COR": 1,
+   "SUNYAC": 1,
+   "Division III/D3": 8,
+   "she/her": 3,
+   "odds (text)": 3
+  },
+  "web/alerts.js": {
+   "Cortland": 3,
+   "Red Dragons Live": 3
+  },
+  "web/app.html": {
+   "Cortland": 4,
+   "Red Dragons": 1,
+   "SUNYAC": 1,
+   "women's": 1,
+   "Red Dragons Live": 2
+  },
+  "web/app.js": {
+   "Cortland": 16,
+   "SUNYAC": 4,
+   "Division III/D3": 3,
+   "America/New_York": 3,
+   "Red Dragons Live": 2,
+   "odds (text)": 2
+  },
+  "web/cortland.js": {
+   "Cortland": 6,
+   "she/her": 1,
+   "odds (text)": 1
+  },
+  "web/game.js": {
+   "Cortland": 26,
+   "COR": 2,
+   "Division III/D3": 4,
+   "women's": 1,
+   "odds (text)": 5
+  },
+  "web/look.css": {
+   "Cortland": 1
+  },
+  "web/manifest.json": {
+   "Cortland": 1,
+   "Red Dragons": 1,
+   "Division III/D3": 1,
+   "women's": 1,
+   "Red Dragons Live": 1,
+   "odds (text)": 1
+  },
+  "web/more.js": {
+   "Cortland": 5,
+   "SUNYAC": 2,
+   "Division III/D3": 2,
+   "odds (text)": 19
+  },
+  "web/odds.js": {
+   "Division III/D3": 1,
+   "women's": 1,
+   "she/her": 4
+  },
+  "web/report.js": {
+   "Cortland": 2,
+   "she/her": 2
+  },
+  "web/scoremode.js": {
+   "Cortland": 5
+  },
+  "web/scorer.js": {
+   "COR": 1
+  },
+  "web/standings.js": {
+   "Cortland": 19,
+   "SUNYAC": 15,
+   "Division III/D3": 1,
+   "Frozen Four": 2
+  },
+  "web/stats.js": {
+   "she/her": 3
+  },
+  "web/sw.js": {
+   "Cortland": 1,
+   "Red Dragons Live": 1
+  },
+  "web/tagger.js": {
+   "she/her": 22
+  },
+  "web/teams.js": {
+   "Cortland": 10,
+   "SUNYAC": 1,
+   "Division III/D3": 3,
+   "Frozen Four": 1
+  },
+  "web/today.js": {
+   "Cortland": 17,
+   "SUNYAC": 5,
+   "Division III/D3": 7,
+   "women's": 2,
+   "odds (text)": 3
+  }
+ }
+}

@@ -3,7 +3,13 @@
 (the other tests check the math, not the screens).  python3 test_screens.py
 
 Serves site/ on a local port, loads each page with Chrome's --dump-dom after the scripts have run,
-and looks for what must be on it. Skips (passes, with a note) when Chrome isn't installed."""
+and looks for what must be on it. Skips (passes, with a note) when Chrome isn't installed.
+
+RDL_TEST_SITE=<dir> serves another built site instead of site/ (a frozen fixture, say).
+
+A few test-only pages (scortest/pushtest/oldtab.html) are the real index.html with one test script
+injected at a marker. If the marker isn't in the page (a renamed script, a reworded tag), building the
+page fails loudly (TestPages, which needs no Chrome) instead of quietly testing a page with no test in it."""
 import functools
 import http.server
 import os
@@ -15,7 +21,7 @@ import threading
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE = os.path.join(HERE, "site")
+SITE = os.path.abspath(os.environ.get("RDL_TEST_SITE") or os.path.join(HERE, "site"))
 CHROMES = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome") or "",
            shutil.which("chromium") or "", shutil.which("chromium-browser") or ""]
 CHROME = next((c for c in CHROMES if c and os.path.exists(c)), None)
@@ -40,31 +46,75 @@ PAGES = {
 NEVER = [r"Couldn't load", r"TypeError", r"undefined</", r">NaN<", r"NaN%"]
 
 
+# where test scripts go in the page: before the earliest script in <head> (look.js; anything that loads
+# right after it, like a storage migration, then sees what the test seeded), or at the end of <body>
+FIRST_SCRIPT = '<script src="look.js'          # no closing quote: the built page has look.js?v=<hash>
+END_OF_BODY = "</body>"
+
+# test-only page -> (where its script goes, the script). Never part of the site.
+TEST_PAGES = {
+    "/scortest.html": (END_OF_BODY, "test_scorer_screen.js"),   # scorer mode: taps through a game
+    "/pushtest.html": (FIRST_SCRIPT, "test_push_screen.js"),    # goal alerts: a stand-in push key
+    "/oldtab.html": (FIRST_SCRIPT, "test_oldtab_screen.js"),    # a saved tab that no longer exists
+}
+TEST_SCRIPTS = {js for _, js in TEST_PAGES.values()}
+
+
+def inject(page, marker, tag):
+    """page with tag put just before the first marker; raises if the marker isn't there."""
+    if marker not in page:
+        raise ValueError(f"test injection: {marker!r} isn't in the page, so {tag!r} would never run")
+    return page.replace(marker, tag + marker, 1)
+
+
+def page_with_test(path, site=None):
+    """The body of a test-only page (path like "/pushtest.html"): the built index.html plus its script."""
+    marker, js = TEST_PAGES[path]
+    with open(os.path.join(site or SITE, "index.html")) as f:
+        return inject(f.read(), marker, f'<script src="{js}"></script>')
+
+
 class _Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
     def do_GET(self):
-        # scorer-mode test: the real page plus a script that taps through a game (never in the site)
-        if self.path.startswith("/scortest.html"):
-            with open(os.path.join(SITE, "index.html")) as f:
-                body = f.read().replace("</body>", '<script src="test_scorer_screen.js"></script></body>').encode()
-        elif self.path.startswith("/pushtest.html"):      # goal-alerts test: a stand-in push key, before the app loads
-            with open(os.path.join(SITE, "index.html")) as f:
-                body = f.read().replace('<script src="odds.js', '<script src="test_push_screen.js"></script><script src="odds.js', 1).encode()
-        elif self.path.startswith("/oldtab.html"):        # a saved tab that no longer exists
-            with open(os.path.join(SITE, "index.html")) as f:
-                body = f.read().replace('<script src="odds.js', '<script src="test_oldtab_screen.js"></script><script src="odds.js', 1).encode()
-        elif self.path.startswith(("/test_scorer_screen.js", "/test_push_screen.js", "/test_oldtab_screen.js")):
-            with open(os.path.join(HERE, self.path.split("?")[0].lstrip("/")), "rb") as f:
-                body = f.read()
+        path = self.path.split("?")[0].split("#")[0]
+        if path in TEST_PAGES:
+            try:
+                body, kind = page_with_test(path).encode(), "text/html"
+            except ValueError as e:                   # TestPages says why; Chrome just gets an error page
+                return self.send_error(500, str(e))
+        elif path.lstrip("/") in TEST_SCRIPTS:
+            with open(os.path.join(HERE, path.lstrip("/")), "rb") as f:
+                body, kind = f.read(), "text/javascript"
         else:
             return super().do_GET()
         self.send_response(200)
-        self.send_header("Content-Type", "text/html" if self.path.startswith(("/scortest", "/pushtest", "/oldtab")) else "text/javascript")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+
+@unittest.skipUnless(os.path.exists(os.path.join(SITE, "index.html")), "the built site isn't available")
+class TestPages(unittest.TestCase):
+    """The test-only pages really contain their test script (no Chrome needed)."""
+
+    def test_every_test_page_has_its_script(self):
+        for path, (marker, js) in TEST_PAGES.items():
+            page = page_with_test(path)
+            tag = f'<script src="{js}"></script>'
+            self.assertEqual(page.count(tag), 1, path)
+            if marker == FIRST_SCRIPT:     # ahead of every other script, so it runs first
+                self.assertEqual(page.index("<script"), page.index(tag), f"{path}: {js} isn't the first script")
+            self.assertTrue(os.path.exists(os.path.join(HERE, js)), js)
+
+    def test_a_missing_marker_fails_loudly(self):
+        with self.assertRaises(ValueError):
+            inject("<html><body>no scripts here</body></html>", FIRST_SCRIPT, '<script src="x.js"></script>')
+        with self.assertRaises(ValueError):
+            inject("<html>no body end</html>", END_OF_BODY, '<script src="x.js"></script>')
 
 
 @unittest.skipUnless(CHROME and os.path.exists(os.path.join(SITE, "index.html")), "Chrome or the built site isn't available")

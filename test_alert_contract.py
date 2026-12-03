@@ -1,0 +1,490 @@
+#!/usr/bin/env python3
+"""The contract the family goal alerts depend on, frozen so an app change can't quietly break them.
+   python3 test_alert_contract.py        (no network; a few seconds)
+
+The alerts (alerts/tracker.py on GitHub Actions) read the published site: data/season.json for the
+game's pre-game odds, playoff flag, goalie and power-play tables and the season lines, and run
+alerts/live_odds.js (tools/live_odds.js with its require rewritten to ../odds.js) on the live feed.
+
+  season data     the built site/data/season.json still has every field the alerts read, with the same
+                  types and formats (and the frozen copy in fixtures/alerts/season.json does too)
+  golden odds     live_odds.js, laid out as the workflow runs it, gives byte-identical output on saved
+                  Cortland feeds (fixtures/alerts/live_odds_golden.txt); the tracker's own live_odds()
+                  and season_line() agree with it
+  odds.js         loads under node as CommonJS, with side / walk / prob and the rest the script uses
+  legacy          manifest id/scope, the service worker's cache name and alert tap-through, the version
+                  meta, the require rewrite and the two workflows
+
+A deliberate model or output change: look at the diff, then refreeze with
+   python3 test_alert_contract.py --freeze           (rewrites the golden file only)
+   python3 test_alert_contract.py --freeze-season    (re-trims fixtures/alerts/season.json from site/)
+"""
+import copy
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import date
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIX = os.path.join(HERE, "fixtures", "alerts")
+SEASON_FIXTURE = os.path.join(FIX, "season.json")
+GOLDEN = os.path.join(FIX, "live_odds_golden.txt")
+SITE_SEASON = os.path.join(HERE, "site", "data", "season.json")
+SITE_PAGE = os.path.join(HERE, "site", "index.html")
+ODDS_JS = os.path.join(HERE, "web", "odds.js")
+LIVE_ODDS_JS = os.path.join(HERE, "tools", "live_odds.js")
+TRACKER_DIR = os.path.join(HERE, "alerts")
+EXPORT = os.path.join(HERE, "export_site.py")
+WORKFLOWS = os.path.join(HERE, ".github", "workflows")
+NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), None) \
+    or shutil.which("node")
+
+# saved Cortland feeds: Dec 1, 2026 at Williams (rebuilt from the box score; a game in the frozen season,
+# so the goalie and power-play adjustments run) and the real Sidearm feed of the Feb 25, 2026 SUNYAC
+# first round against Potsdam (a playoff game, not in this season's data)
+WILLIAMS = ("williams-cortland-2026-12-01.json", "2026-12-01")
+POTSDAM = ("cortland-potsdam-2026-02-25.json", "2026-02-25")
+DEFAULT_PRE = {"us": 2.6, "them": 2.4}          # what the tracker sends when the date isn't in the season
+
+# the rewrite export_site.py does when it copies the script into the published alerts/
+REWRITE = ('require("../web/odds.js")', 'require("../odds.js")')
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+JERSEY = re.compile(r"^\d{1,2}$")
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def is_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def is_int(x):
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def contract_problems(S, strict=True):
+    """Everything the alert path reads from season.json, with its type and format; [] when it all holds.
+    strict=False is for the live site: before the season's first converted games goalies/pp/players/est_toi
+    are empty and an opponent may have no pp entry yet, and the alert path copes with both (odds.js falls
+    back to [1,1], tracker.season_line returns None), so only types and formats are checked there."""
+    bad = []
+    if not isinstance(S, dict):
+        return ["season.json is not an object"]
+    # tools/live_odds.js: S.team (us), S.goalies[team][LASTNAME], S.pp[team] = [pp, pk], games[].date/team
+    if not (isinstance(S.get("team"), str) and S["team"]):
+        bad.append("team: not a non-empty string")
+    elif S["team"] != "Cortland":
+        bad.append(f"team: {S['team']!r}, the alerts follow 'Cortland'")
+    G = S.get("goalies")
+    if not isinstance(G, dict) or (strict and not G):
+        bad.append("goalies: not a non-empty object")
+    else:
+        for t, v in G.items():
+            if not isinstance(v, dict) or not all(isinstance(k, str) and is_num(x) for k, x in v.items()):
+                bad.append(f"goalies[{t!r}]: not {{LASTNAME: number}}")
+                break
+            if any(k != k.upper() for k in v):
+                bad.append(f"goalies[{t!r}]: names not upper case (odds.js matches them upper case)")
+                break
+    P = S.get("pp")
+    if not isinstance(P, dict) or (strict and not P):
+        bad.append("pp: not a non-empty object")
+    else:
+        for t, v in P.items():
+            if not (isinstance(v, list) and len(v) == 2 and all(is_num(x) for x in v)):
+                bad.append(f"pp[{t!r}]: not [pp, pk] numbers")
+                break
+        if strict and isinstance(S.get("team"), str) and S["team"] not in P:
+            bad.append(f"pp: no entry for {S.get('team')!r}")
+    # alerts/tracker.py live_odds(): games[].date (YYYY-MM-DD, matched to the feed's date), .pre, .playoff
+    games = S.get("games")
+    if not isinstance(games, list) or (strict and not games):
+        bad.append("games: not a non-empty list")
+        games = []
+    for i, g in enumerate(games):
+        where = f"games[{i}]"
+        if not isinstance(g, dict):
+            bad.append(f"{where}: not an object")
+            continue
+        d = g.get("date")
+        if not (isinstance(d, str) and DATE.match(d)):
+            bad.append(f"{where}.date: {d!r} is not a YYYY-MM-DD string")
+        else:
+            try:
+                date.fromisoformat(d)
+            except ValueError:
+                bad.append(f"{where}.date: {d!r} is not a real date")
+        if not isinstance(g.get("playoff"), bool):
+            bad.append(f"{where}.playoff: {g.get('playoff')!r} is not true/false")
+        if not (isinstance(g.get("team"), str) and g["team"]):
+            bad.append(f"{where}.team: not a non-empty string")
+        elif strict and g.get("playoff") is False and isinstance(P, dict) and g["team"] not in P:
+            bad.append(f"{where}.team: {g['team']!r} has no pp entry (the name live_odds.js looks up)")
+        pre = g.get("pre")
+        if not isinstance(pre, dict):
+            bad.append(f"{where}.pre: not an object")
+        else:
+            for k in ("us", "them", "usShots", "themShots"):
+                if not (is_num(pre.get(k)) and pre[k] > 0):
+                    bad.append(f"{where}.pre.{k}: {pre.get(k)!r} is not a positive number")
+    # alerts/tracker.py season_line(): players[str(n)].gp/g/a/sog/pm (ints), est_toi[str(n)].goals/toi
+    pl = S.get("players")
+    if not isinstance(pl, dict) or (strict and not pl):
+        bad.append("players: not a non-empty object")
+    else:
+        for n, p in pl.items():
+            if not JERSEY.match(n):
+                bad.append(f"players: key {n!r} is not a jersey number string")
+                break
+            if not isinstance(p, dict) or not all(is_int(p.get(k)) for k in ("gp", "g", "a", "sog", "pm")):
+                bad.append(f"players[{n!r}]: gp/g/a/sog/pm not all whole numbers")
+                break
+    est = S.get("est_toi")
+    if not isinstance(est, dict):
+        bad.append("est_toi: not an object")
+    else:
+        for n, e in est.items():
+            if not JERSEY.match(n):
+                bad.append(f"est_toi: key {n!r} is not a jersey number string")
+                break
+            if not (isinstance(e, dict) and is_int(e.get("goals")) and is_num(e.get("toi"))):
+                bad.append(f"est_toi[{n!r}]: goals (whole number) / toi (number) missing")
+                break
+    return bad
+
+
+def trim_season(S):
+    """Just the fields the alert path reads (fixtures/alerts/season.json)."""
+    return {"season": S.get("season"), "team": S["team"], "goalies": S["goalies"], "pp": S["pp"],
+            "players": S["players"], "est_toi": S["est_toi"],
+            "games": [{k: g.get(k) for k in ("date", "team", "opponent", "playoff", "pre")} for g in S["games"]]}
+
+
+def published_layout(tmp, season_path):
+    """The gh-pages checkout the alerts workflow runs in: alerts/live_odds.js, odds.js, data/season.json."""
+    os.makedirs(os.path.join(tmp, "alerts"))
+    os.makedirs(os.path.join(tmp, "data"))
+    shutil.copy(ODDS_JS, os.path.join(tmp, "odds.js"))
+    with open(LIVE_ODDS_JS) as f:
+        js = f.read().replace(*REWRITE)
+    with open(os.path.join(tmp, "alerts", "live_odds.js"), "w") as f:
+        f.write(js)
+    shutil.copy(season_path, os.path.join(tmp, "data", "season.json"))
+
+
+def snapshots(feed, n=8):
+    """The feed as it looked part way through: plays cut at n even points, header at the last play,
+    then the whole saved feed as it is."""
+    plays = feed.get("Plays") or []
+    step = max(1, len(plays) // n)
+    for k in range(0, len(plays), step):
+        f = copy.deepcopy(feed)
+        f["Plays"] = plays[:k]
+        last = plays[k - 1] if k else {"Period": 1, "ClockSeconds": 0}
+        f["Game"]["Period"] = int(last.get("Period") or 1)
+        f["Game"]["ClockSeconds"] = int(last.get("ClockSeconds") or 0)
+        f["Game"]["HasStarted"] = bool(k)
+        f["Game"]["IsComplete"] = False
+        yield f"{k}/{len(plays)}", f
+    yield f"full/{len(plays)}", feed
+
+
+def tracker_args(season, game_date):
+    """The pre-game odds and playoff flag, picked from season.json the way tracker.live_odds() does."""
+    g = next((x for x in season.get("games", []) if x.get("date") == game_date), None)
+    pre = (g or {}).get("pre") or DEFAULT_PRE
+    return pre, bool(g and g.get("playoff"))
+
+
+def run_live_odds(script, cwd, env_season, pre, playoff, feed):
+    env = dict(os.environ, RDL_SEASON=env_season)
+    r = subprocess.run([NODE, script, json.dumps(pre)] + (["playoff"] if playoff else []), cwd=cwd, env=env,
+                       input=json.dumps(feed), capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        raise AssertionError(f"live_odds.js failed: {r.stderr.strip()[-400:]}")
+    return norm(r.stdout)
+
+
+def norm(text):
+    """live_odds output with floats rounded to 9 places, so a different node version's last-digit
+    printing can't fail the golden comparison (real changes move the 2nd-3rd decimal)."""
+    try:
+        o = json.loads(text)
+    except ValueError:
+        return text
+    def r(x):
+        if isinstance(x, float):
+            return round(x, 9)
+        if isinstance(x, list):
+            return [r(v) for v in x]
+        if isinstance(x, dict):
+            return {k: r(v) for k, v in x.items()}
+        return x
+    return json.dumps(r(o), separators=(",", ":"))
+
+
+def golden_lines(script, cwd, env_season, season):
+    """Every case in the golden file, as (label, stdout)."""
+    out = []
+    for name, day in (WILLIAMS, POTSDAM):
+        feed = load(os.path.join(FIX, name))
+        pre, playoff = tracker_args(season, day)
+        for label, f in snapshots(feed):
+            out.append((f"{name} {label}", run_live_odds(script, cwd, env_season, pre, playoff, f)))
+    # the playoff path on the real Sidearm feed (it was a playoff game; the tracker passes the flag
+    # when the season data says so)
+    feed = load(os.path.join(FIX, POTSDAM[0]))
+    for label, f in snapshots(feed, 4):
+        out.append((f"{POTSDAM[0]} playoff {label}", run_live_odds(script, cwd, env_season, DEFAULT_PRE, True, f)))
+    return out
+
+
+def import_tracker():
+    sys.dont_write_bytecode = True
+    if TRACKER_DIR not in sys.path:
+        sys.path.insert(0, TRACKER_DIR)
+    import tracker
+    return tracker
+
+
+def render(lines, season_lines):
+    return "".join(f"{a}\t{b}\n" for a, b in lines) + "".join(f"season_line {n}\t{s}\n" for n, s in season_lines)
+
+
+def season_lines(tracker):
+    S = load(SEASON_FIXTURE)
+    return [(n, tracker.season_line(n)) for n in sorted(S["players"], key=int) + ["99"]]
+
+
+def build_golden():
+    """The golden text from today's code, laid out as the workflow runs it."""
+    tmp = tempfile.mkdtemp()
+    try:
+        published_layout(tmp, SEASON_FIXTURE)
+        lines = golden_lines(os.path.join("alerts", "live_odds.js"), tmp, "data/season.json", load(SEASON_FIXTURE))
+        tracker = import_tracker()
+        saved = os.environ.get("RDL_SEASON")
+        os.environ["RDL_SEASON"] = SEASON_FIXTURE
+        try:
+            sl = season_lines(tracker)
+        finally:
+            if saved is None:
+                os.environ.pop("RDL_SEASON", None)
+            else:
+                os.environ["RDL_SEASON"] = saved
+        return render(lines, sl)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@unittest.skipUnless(os.path.exists(SITE_SEASON), "no built site here (site/data/season.json)")
+class SiteSeason(unittest.TestCase):
+    """The built season data still has what the alerts read."""
+
+    def test_current_site_season_keeps_the_contract(self):
+        bad = contract_problems(load(SITE_SEASON), strict=False)
+        self.assertFalse(bad, "site/data/season.json broke what the alerts read:\n  " + "\n  ".join(bad[:10]))
+
+    @unittest.skipUnless(NODE, "node not found")
+    def test_tracker_gets_odds_from_the_current_site(self):
+        # the whole alert path on today's data: tracker.live_odds -> season.json -> live_odds.js
+        tracker = import_tracker()
+        tmp = tempfile.mkdtemp()
+        here, env = os.getcwd(), dict(os.environ)
+        try:
+            published_layout(tmp, SITE_SEASON)
+            os.chdir(tmp)
+            os.environ.update(RDL_LIVE_ODDS="alerts/live_odds.js", RDL_SEASON="data/season.json")
+            S = load(SITE_SEASON)
+            day = next((g.get("date") for g in S.get("games") or [] if g.get("playoff") is not True), None)
+            if day is None or not S.get("players"):
+                self.skipTest("no regular-season games or player totals in the built season yet")
+            feed = load(os.path.join(FIX, WILLIAMS[0]))
+            o = tracker.live_odds(feed, day)
+            self.assertIsInstance(o, dict)
+            self.assertEqual(sorted(o), ["final", "left", "p", "period", "shots"])
+            self.assertAlmostEqual(sum(o["p"]), 1.0, places=6)
+            first = sorted(S["players"], key=int)[0]
+            self.assertTrue(tracker.season_line(first).startswith("Season ("))
+        finally:
+            os.chdir(here)
+            os.environ.clear()
+            os.environ.update(env)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class FrozenSeason(unittest.TestCase):
+    def test_fixture_keeps_the_contract_and_stays_small(self):
+        bad = contract_problems(load(SEASON_FIXTURE))
+        self.assertFalse(bad, "\n".join(bad[:10]))
+        self.assertLess(os.path.getsize(SEASON_FIXTURE), 150_000)
+
+    def test_live_site_check_allows_a_preseason_file(self):
+        # Aug 1 to the first converted game: no goalies, pp or player totals yet, an opponent without pp
+        T = copy.deepcopy(load(SEASON_FIXTURE))
+        T["goalies"], T["pp"], T["players"], T["est_toi"] = {}, {}, {}, {}
+        self.assertEqual(contract_problems(T, strict=False), [])
+        self.assertNotEqual(contract_problems(T), [])
+        T["games"][0]["playoff"] = 0          # formats are still checked
+        self.assertNotEqual(contract_problems(T, strict=False), [])
+
+    def test_contract_check_catches_breaks(self):
+        S = load(SEASON_FIXTURE)
+        for path, value in ((("games", 0, "date"), "12/1/2026"), (("games", 0, "playoff"), 0),
+                            (("games", 0, "pre"), [2.6, 2.4]), (("team",), ""), (("pp", "Cortland"), 1.1),
+                            (("players", "10", "pm"), "+2"), (("est_toi", "10", "toi"), None)):
+            T = copy.deepcopy(S)
+            box = T
+            for k in path[:-1]:
+                box = box[k]
+            box[path[-1]] = value
+            self.assertNotEqual(contract_problems(T), [], f"{path} = {value!r} went unnoticed")
+        T = copy.deepcopy(S)
+        T["players"] = {"#" + k: v for k, v in T["players"].items()}
+        self.assertNotEqual(contract_problems(T), [])
+        T = copy.deepcopy(S)
+        T["schedule"] = T.pop("games")
+        self.assertNotEqual(contract_problems(T), [])
+
+
+@unittest.skipUnless(NODE, "node not found")
+class GoldenOdds(unittest.TestCase):
+    """live_odds.js on saved Cortland feeds, byte for byte."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(GOLDEN, encoding="utf-8") as f:
+            cls.golden = f.read()
+
+    def test_published_layout_matches_golden(self):
+        got = build_golden()
+        if got != self.golden:
+            want, have = self.golden.splitlines(), got.splitlines()
+            diff = [f"  want {a}\n  got  {b}" for a, b in zip(want, have) if a != b][:5]
+            self.fail(f"live odds changed ({len(want)} lines expected, {len(have)} got); first differences:\n"
+                      + "\n".join(diff) + "\nIf this is meant, refreeze: python3 test_alert_contract.py --freeze")
+
+    def test_repo_layout_matches_published(self):
+        # tools/live_odds.js run from the repo (the Mac tracker) gives the same as the published copy
+        lines = golden_lines(LIVE_ODDS_JS, HERE, SEASON_FIXTURE, load(SEASON_FIXTURE))
+        self.assertEqual(render(lines, []), "".join(l for l in self.golden.splitlines(True)
+                                                    if not l.startswith("season_line ")))
+
+    def test_tracker_live_odds_reads_the_same(self):
+        tracker = import_tracker()
+        tmp = tempfile.mkdtemp()
+        here, env = os.getcwd(), dict(os.environ)
+        try:
+            published_layout(tmp, SEASON_FIXTURE)
+            os.chdir(tmp)
+            os.environ.update(RDL_LIVE_ODDS="alerts/live_odds.js", RDL_SEASON="data/season.json")
+            want = dict(l.split("\t", 1) for l in self.golden.splitlines())
+            for name, day in (WILLIAMS, POTSDAM):
+                feed = load(os.path.join(FIX, name))
+                self.assertEqual(norm(json.dumps(tracker.live_odds(feed, day))), want[f"{name} full/{len(feed['Plays'])}"])
+            # the game in the season data got its own pre-game odds and the goalie/power-play adjustments
+            self.assertNotEqual(want[f"{WILLIAMS[0]} 0/{len(load(os.path.join(FIX, WILLIAMS[0]))['Plays'])}"],
+                                run_live_odds("alerts/live_odds.js", tmp, "data/season.json", DEFAULT_PRE, False,
+                                              next(snapshots(load(os.path.join(FIX, WILLIAMS[0]))))[1]))
+        finally:
+            os.chdir(here)
+            os.environ.clear()
+            os.environ.update(env)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_output_shape(self):
+        for line in self.golden.splitlines():
+            label, out = line.split("\t", 1)
+            if label.startswith("season_line "):
+                continue
+            o = json.loads(out)
+            self.assertEqual(sorted(o), ["final", "left", "p", "period", "shots"], label)
+            self.assertEqual(len(o["p"]), 3, label)
+            self.assertAlmostEqual(sum(o["p"]), 1.0, places=6, msg=label)
+            self.assertEqual(len(o["shots"]), 2, label)
+            self.assertTrue(is_int(o["period"]) and is_int(o["left"]), label)
+        self.assertIn("season_line 99\tNone", self.golden)
+        self.assertRegex(self.golden, r"season_line \d+\tSeason \(\d+ gp\): \d+G \d+A, \d+ SOG, \+/- [+-]\d+")
+
+
+@unittest.skipUnless(NODE, "node not found")
+class OddsModule(unittest.TestCase):
+    def test_odds_js_loads_as_commonjs(self):
+        js = ("const O = require(process.argv[1]);"
+              "const need = ['side', 'walk', 'prob', 'withPP', 'goalieAdjust', 'headerClock'];"
+              "const miss = need.filter((k) => typeof O[k] !== 'function');"
+              "if (miss.length) { console.error('missing: ' + miss); process.exit(1); }"
+              "if (typeof window !== 'undefined' || typeof document !== 'undefined') process.exit(2);"
+              "process.stdout.write('ok');")
+        r = subprocess.run([NODE, "-e", js, ODDS_JS], capture_output=True, text=True, timeout=20)
+        self.assertEqual((r.returncode, r.stdout), (0, "ok"), r.stderr)
+
+    def test_side_finds_cortland(self):
+        js = ("const O = require(process.argv[1]); const fs = require('fs');"
+              "process.stdout.write(process.argv.slice(2).map((p) => O.side(JSON.parse(fs.readFileSync(p)), 'cortland')).join(' '));")
+        r = subprocess.run([NODE, "-e", js, ODDS_JS, os.path.join(FIX, WILLIAMS[0]), os.path.join(FIX, POTSDAM[0])],
+                           capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.stdout, "VisitingTeam HomeTeam", r.stderr)
+
+
+class Legacy(unittest.TestCase):
+    """Things installed phones and the published alerts already rely on."""
+
+    def read(self, *p):
+        with open(os.path.join(HERE, *p), encoding="utf-8") as f:
+            return f.read()
+
+    def test_manifest_scope(self):
+        m = json.loads(self.read("web", "manifest.json"))
+        self.assertEqual((m.get("id"), m.get("start_url"), m.get("scope")), ("./", "./", "./"))
+
+    def test_service_worker(self):
+        sw = self.read("web", "sw.js")
+        self.assertRegex(sw, r'const CACHE = "rdl-v2";')
+        self.assertRegex(sw, r'k\.startsWith\("rdl-"\) && k !== CACHE')
+        click = sw[sw.index('addEventListener("notificationclick"'):]
+        self.assertRegex(click, r'\(e\.notification\.data && e\.notification\.data\.url\) \|\| "\./#today"')
+
+    def test_version_meta(self):
+        self.assertIn("<head>", self.read("web", "app.html"))        # where export_site.py puts it
+        self.assertIn('<meta name="rdl-version" content="{v}">', self.read("export_site.py"))
+        if os.path.exists(SITE_PAGE):
+            with open(SITE_PAGE, encoding="utf-8") as f:
+                self.assertRegex(f.read(), r'<meta name="rdl-version" content="[0-9a-f]{12}">')
+
+    def test_require_rewrite_still_applies(self):
+        self.assertIn(REWRITE[0], self.read("tools", "live_odds.js"))
+        self.assertIn(".replace('%s', '%s')" % REWRITE, self.read("export_site.py"))
+        self.assertIn("process.env.RDL_SEASON", self.read("tools", "live_odds.js"))
+
+    def test_workflows(self):
+        for w in ("alerts.yml", "season.yml"):
+            self.assertTrue(os.path.exists(os.path.join(WORKFLOWS, w)), w)
+        wf = self.read(".github", "workflows", "alerts.yml")
+        self.assertRegex(wf, r"RDL_LIVE_ODDS: alerts/live_odds\.js")
+        self.assertRegex(wf, r"RDL_SEASON: data/season\.json")
+
+
+if __name__ == "__main__":
+    if "--freeze-season" in sys.argv:
+        os.makedirs(FIX, exist_ok=True)
+        with open(SEASON_FIXTURE, "w", encoding="utf-8") as f:
+            json.dump(trim_season(load(SITE_SEASON)), f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        print(f"wrote {os.path.relpath(SEASON_FIXTURE, HERE)} ({os.path.getsize(SEASON_FIXTURE)} bytes)")
+        sys.exit(0)
+    if "--freeze" in sys.argv:
+        text = build_golden()
+        with open(GOLDEN, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"wrote {os.path.relpath(GOLDEN, HERE)} ({len(text.splitlines())} lines)")
+        sys.exit(0)
+    unittest.main()

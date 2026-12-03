@@ -1,22 +1,65 @@
 #!/usr/bin/env python3
 """Check the built site's data before it's published: the shape the app expects, numbers that make
-sense, files that exist, and sizes a phone can load. Runs in every publish (test.py --quick), so a
-broken build is stopped here instead of breaking the app.   python3 check_site.py [site]
+sense, files that exist (every local src/href in index.html too), and sizes a phone can load (every
+script in export_site.SCRIPTS has a budget, and every budget a script). Runs in every publish (test.py
+--quick), so a broken build is stopped here instead of breaking the app.   python3 check_site.py [site]
 
 Prints each problem; exits 1 if there are any."""
 import json
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # biggest a file may get before it's worth a look (bytes, uncompressed; phones get them gzipped)
 BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams.json": 60_000,
-          "app.js": 60_000, "game.js": 80_000, "today.js": 40_000, "standings.js": 40_000,
-          "scoremode.js": 30_000, "cortland.js": 30_000, "teams.js": 30_000, "more.js": 30_000,
-          "index.html": 80_000, "odds.js": 60_000,
-          "scorer.js": 30_000, "alerts.js": 30_000}
+          "index.html": 80_000}
+# every script the page loads (export_site.SCRIPTS) needs one, and only those: a new script without a
+# budget, or a budget left behind for a retired one, is a problem
+SCRIPT_BUDGET = {"look.js": 10_000, "odds.js": 60_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
+                 "game.js": 80_000, "scoremode.js": 30_000, "cortland.js": 30_000, "teams.js": 30_000,
+                 "more.js": 30_000, "standings.js": 40_000, "alerts.js": 30_000}
+
+
+def site_scripts():
+    """export_site.SCRIPTS, the scripts the page loads (importing export_site doesn't build anything)."""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    sys.dont_write_bytecode = True
+    import export_site
+    return list(export_site.SCRIPTS)
+
+
+def budget_problems(scripts):
+    P = [f"{s}: in export_site.SCRIPTS but has no size budget here (add it to SCRIPT_BUDGET)"
+         for s in scripts if s not in SCRIPT_BUDGET]
+    P += [f"{s}: has a size budget but isn't in export_site.SCRIPTS any more (drop it from SCRIPT_BUDGET)"
+          for s in SCRIPT_BUDGET if s not in scripts]
+    return P
+
+
+# src/href values that aren't files in the site
+_REMOTE = ("#", "http:", "https:", "//", "data:", "mailto:", "tel:", "javascript:", "blob:")
+
+
+def missing_refs(site):
+    """Every local file index.html's tags point to (src=, href=) is in the site."""
+    p = os.path.join(site, "index.html")
+    if not os.path.exists(p):
+        return ["index.html: missing"]
+    with open(p) as f:
+        page = f.read()
+    P = []
+    for tag in re.findall(r"<(?:script|link|img|source|a|iframe|audio|video)\b[^>]*>", page, re.I):
+        for ref in re.findall(r'\b(?:src|href)\s*=\s*["\']([^"\']*)["\']', tag, re.I):
+            if not ref or ref.startswith(_REMOTE):
+                continue
+            rel = ref.split("#")[0].split("?")[0].lstrip("/")
+            if rel and not os.path.exists(os.path.join(site, rel)):
+                P.append(f"index.html points to {ref}, which isn't in the site")
+    return P
 
 
 def _no_nan(x):
@@ -39,7 +82,9 @@ def num(x, lo=-math.inf, hi=math.inf):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and lo <= x <= hi
 
 
-def check(site):
+def check(site, refs=False):
+    """Problems with the built site in site/. refs: also every local src/href in index.html (the command
+    line does this; it's off by default because some callers check a partial copy, without icons/)."""
     P = []
     S = load(site, "data/season.json", P)
     if S:
@@ -117,7 +162,15 @@ def check(site):
     v = load(site, "version.json", P)
     if v is not None and not v.get("v"):
         P.append("version.json: no version")
-    for rel, cap in BUDGET.items():
+    try:
+        scripts = site_scripts()
+    except Exception as e:          # noqa: BLE001  can't read the list: say so rather than skip the budgets
+        P.append(f"couldn't read export_site.SCRIPTS ({type(e).__name__}: {e})")
+        scripts = list(SCRIPT_BUDGET)
+    P += budget_problems(scripts)
+    if refs:
+        P += missing_refs(site)
+    for rel, cap in list(BUDGET.items()) + [(s, SCRIPT_BUDGET[s]) for s in scripts if s in SCRIPT_BUDGET]:
         p = os.path.join(site, rel)
         if os.path.exists(p) and os.path.getsize(p) > cap:
             P.append(f"{rel} is {os.path.getsize(p) // 1000} KB (budget {cap // 1000} KB): slow on a phone")
@@ -129,7 +182,7 @@ if __name__ == "__main__":
     if not os.path.exists(os.path.join(site, "data", "season.json")):
         print("no built site here; skipping")
         sys.exit(0)
-    problems = check(site)
+    problems = check(site, refs=True)
     for p in problems:
         print("  " + p)
     print("site data ok" if not problems else f"{len(problems)} problem(s) in the site data")

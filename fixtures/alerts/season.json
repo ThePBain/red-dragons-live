@@ -1,0 +1,1461 @@
+{
+ "season": "2026-27",
+ "team": "Cortland",
+ "goalies": {
+  "Adrian": {
+   "JUDGE": 1.048
+  },
+  "Albertus Magnus": {
+   ". CHRISTMAS JOHNSON": 0.986
+  },
+  "Alvernia": {
+   "BARDEGGIA": 0.971,
+   "SKORUPA": 1.011
+  },
+  "Amherst": {
+   "NOLAN": 1.057
+  },
+  "Arcadia": {
+   "MEGER": 0.961,
+   "MILLER": 1.033,
+   "ZOPPO": 0.952
+  },
+  "Augsburg": {
+   "LAFFERTY": 0.989,
+   "SIMONSON": 1.044
+  },
+  "Aurora": {
+   "BLOOMING": 0.985,
+   "DUNNENBERGER": 0.957
+  },
+  "Beloit": {
+   "EGELAND": 0.956,
+   "VENNING": 1.023
+  },
+  "Bethel": {
+   "BRENNAN": 0.985,
+   "HOLMAN": 1.034
+  },
+  "Bowdoin": {
+   "FOLDEN": 1.02
+  },
+  "Buffalo State": {
+   "KNOTT": 0.957,
+   "TODD": 0.968
+  },
+  "Canton": {
+   "LENIHAN": 1.024,
+   "RAYNER": 1.103,
+   "TOWNSLEY": 1.102
+  },
+  "Chatham": {
+   "MATRAKOUKAS": 1.02,
+   "MILLER": 0.924,
+   "SWEENEY": 1.063
+  },
+  "Colby": {
+   "APPLEGATE": 1.066,
+   "MARTINIELLO": 0.989
+  },
+  "Concordia Moorhead": {
+   "SEELEY": 0.974
+  },
+  "Concordia Wisconsin": {
+   "BOURGEAULT": 1.018
+  },
+  "Connecticut Col": {
+   "OLSON": 0.937,
+   "WHYTE": 0.961
+  },
+  "Cortland": {
+   "DEUTZ": 1.019
+  },
+  "Curry": {
+   "GILBERT": 1.138
+  },
+  "Dubuque": {
+   "COTTREAU": 0.984,
+   "SKANRON": 1.077
+  },
+  "Elmira": {
+   "RUBIN": 1.038
+  },
+  "Endicott": {
+   "DAHL": 0.972
+  },
+  "Framingham St": {
+   "CHAMOUN": 0.977,
+   "PAYNE": 1.029,
+   "ROWLEY": 0.985
+  },
+  "Gustavus Adolphus": {
+   "RIMSTAD": 1.034
+  },
+  "Hamilton": {
+   "BROWN": 1.018,
+   "MARTIN": 1.042
+  },
+  "Hamline": {
+   "HERNICK": 0.966,
+   "MARSTON": 0.988,
+   "POWELL": 1.034
+  },
+  "Hiram": {
+   "ROCKOVITS": 0.893
+  },
+  "Hood": {
+   "HILL": 1.027
+  },
+  "Jwu": {
+   "CARDOSO": 0.984,
+   "HALL": 1.093
+  },
+  "Keene St": {
+   "CHUNG": 1.015,
+   "TAMBOURINE": 0.952
+  },
+  "King's": {
+   "MCPHERSON": 0.953,
+   "SMITH": 1.016,
+   "WILLIAMS": 0.951
+  },
+  "Lake Forest": {
+   "DENNISS": 1.016,
+   "PETERFESO": 1.069
+  },
+  "Lawrence": {
+   "DOBRZYNSKI": 1.017,
+   "SCIBORSKI": 1.086,
+   "SOLBERG": 1.057
+  },
+  "Lebanon Valley": {
+   "ALEXANDER": 0.946,
+   "FISHER": 0.976
+  },
+  "Lindenwood": {
+   "FILIPPOVA": 0.99,
+   "RIDDERSTOLPE": 1.041
+  },
+  "Manhattanville": {
+   "CIMORELLI": 0.958
+  },
+  "Mass Liberal Arts": {
+   ". JENNA STEEPER": 0.876,
+   ". KATHERINE MOOSE": 0.977,
+   "O’BRIEN": 0.899
+  },
+  "Middlebury": {
+   "ASSOUME ONIANE": 1.013,
+   "SOBCZAK": 1.038
+  },
+  "Morrisville": {
+   "SELEVICA": 1.03
+  },
+  "Msoe": {
+   "MELIZZA": 0.936
+  },
+  "Nazareth": {
+   "VARECKA": 1.069
+  },
+  "Neumann": {
+   "ADAMS": 0.98,
+   "FRYER": 0.986,
+   "WOODARD": 0.959
+  },
+  "New England": {
+   "DEJON": 1.078,
+   "MATOLA": 0.988
+  },
+  "New England College": {
+   ". SYDNEY ROY": 1.033,
+   "MCGINTY": 0.986
+  },
+  "Nichols": {
+   "ALMON": 0.932,
+   "DALEY": 0.951,
+   "GRANT": 1.02,
+   "PLOOF": 0.947
+  },
+  "Norwich": {
+   ". DANA RIGAN": 1.082,
+   "RIGAN": 1.087,
+   "SUTHERLAND": 1.015
+  },
+  "Penn St": {
+   "CAMPBELL": 0.971,
+   "STICKNEY": 0.989
+  },
+  "Plattsburgh": {
+   "LEWIS": 0.978,
+   "STETSON": 1.014
+  },
+  "Plymouth St": {
+   "LEHNER": 1.023,
+   "MOORE": 1.062,
+   "WILSON": 1.091
+  },
+  "Post": {
+   "AMUNDSON": 1.05,
+   "YOUNG": 0.924
+  },
+  "Potsdam": {
+   "SAMMUT": 1.062
+  },
+  "Rivier": {
+   ". EMILY KRAUSS": 1.032,
+   "BRUNO": 0.908,
+   "KRAUSS": 0.984,
+   "SCHANK": 1.057
+  },
+  "Roger Williams": {
+   "BRAZEAU": 0.954,
+   "MCKENNA": 1.039,
+   "MURPHY": 1.02
+  },
+  "Saint Benedict": {
+   "BADALI": 0.978,
+   "HILLS": 1.021,
+   "WUITSCHICK": 1.083
+  },
+  "Saint Joseph": {
+   "SCHERZER": 0.966
+  },
+  "Saint Mary's": {
+   "ABELN": 0.951,
+   "ELLINGSON": 0.905,
+   "FILLION": 0.968
+  },
+  "Salem St": {
+   ". AMY THUL": 0.97,
+   "THUL": 1.022
+  },
+  "Salve Regina": {
+   "ALBERTINI": 1.02,
+   "MITTENDORF": 0.977,
+   "POPE": 0.964
+  },
+  "Southern Maine": {
+   ". EVE-MARIE LECLERC": 1.042,
+   ". MAGGIE JONES": 0.968,
+   "JONES": 1.024
+  },
+  "St. Catherine": {
+   "GRASSIA": 1.066,
+   "OETTINGER": 1.071,
+   "STOCKBRIDGE": 0.978
+  },
+  "St. John Fisher": {
+   "BACAK": 0.951,
+   "POOLE": 0.988
+  },
+  "St. Norbert": {
+   "MARKELL": 1.025,
+   "PLACHETKA": 0.979
+  },
+  "St. Olaf": {
+   "JAKSHA": 1.101,
+   "SHANKMAN": 0.945
+  },
+  "St. Scholastica": {
+   "CUROW": 1.087
+  },
+  "Stevenson": {
+   "CARSON": 1.02,
+   "CISAR": 1.026,
+   "DAWSON": 1.047
+  },
+  "Suffolk": {
+   "BOEHM": 0.941
+  },
+  "Trine": {
+   "KINDSETH": 1.036,
+   "LENNON": 1.038
+  },
+  "Trinity": {
+   "ESCHWEILER": 0.97
+  },
+  "Umass Boston": {
+   "BARNES": 1.02,
+   "HADAMOVSKY": 0.979
+  },
+  "Utica": {
+   "SHEAHAN": 1.02
+  },
+  "Wesleyan": {
+   "GUGLIELMI": 1.058
+  },
+  "Westconn": {
+   "CAMPBELL": 1.011,
+   "KIMBERLY": 0.969,
+   "KORINEK": 0.916,
+   "WISINSKI": 0.938
+  },
+  "Wilkes": {
+   "MILNE": 1.053
+  },
+  "William Smith": {
+   "IWICKI": 0.981
+  },
+  "Wisconsin-Eau Claire": {
+   "BACKMANN": 1.027,
+   "MOUDRY": 0.973,
+   "SWANSON": 1.026
+  },
+  "Wisconsin-Stevens Point": {
+   "BECK": 1.048,
+   "GRIEGE": 0.982
+  },
+  "Wisconsin-Superior": {
+   "GRICIUS": 0.96,
+   "LANGLEY": 0.971,
+   "PEEK": 0.932
+  },
+  "Worcester St": {
+   "MARGRAF": 0.98
+  }
+ },
+ "pp": {
+  "Adrian": [
+   1.492,
+   0.92
+  ],
+  "Albertus Magnus": [
+   0.775,
+   1.151
+  ],
+  "Alvernia": [
+   0.697,
+   0.747
+  ],
+  "Amherst": [
+   0.713,
+   0.658
+  ],
+  "Arcadia": [
+   1.556,
+   0.726
+  ],
+  "Augsburg": [
+   0.878,
+   0.981
+  ],
+  "Aurora": [
+   0.857,
+   1.549
+  ],
+  "Beloit": [
+   0.697,
+   0.965
+  ],
+  "Bethel": [
+   0.858,
+   0.615
+  ],
+  "Boston": [
+   0.893,
+   0.781
+  ],
+  "Bowdoin": [
+   1.079,
+   1.18
+  ],
+  "Buffalo State": [
+   1.586,
+   1.13
+  ],
+  "Canton": [
+   0.514,
+   0.713
+  ],
+  "Chatham": [
+   1.422,
+   1.456
+  ],
+  "Colby": [
+   0.714,
+   0.641
+  ],
+  "Concordia Moorhead": [
+   1.203,
+   0.682
+  ],
+  "Concordia Wisconsin": [
+   0.991,
+   1.266
+  ],
+  "Connecticut Col": [
+   0.658,
+   1.621
+  ],
+  "Cortland": [
+   1.053,
+   0.883
+  ],
+  "Curry": [
+   0.994,
+   0.747
+  ],
+  "Delaware": [
+   1.082,
+   0.781
+  ],
+  "Dubuque": [
+   1.123,
+   0.481
+  ],
+  "Elmira": [
+   0.901,
+   0.615
+  ],
+  "Endicott": [
+   0.771,
+   1.499
+  ],
+  "Framingham St": [
+   0.833,
+   0.781
+  ],
+  "Gustavus Adolphus": [
+   1.266,
+   1.319
+  ],
+  "Hamilton": [
+   0.735,
+   0.862
+  ],
+  "Hamline": [
+   1.172,
+   0.901
+  ],
+  "Hilbert": [
+   0.755,
+   0.604
+  ],
+  "Hiram": [
+   0.848,
+   1.619
+  ],
+  "Hood": [
+   0.747,
+   1.423
+  ],
+  "Jwu": [
+   0.994,
+   0.73
+  ],
+  "Keene St": [
+   0.849,
+   1.135
+  ],
+  "King's": [
+   0.991,
+   1.439
+  ],
+  "Lake Forest": [
+   0.804,
+   1.123
+  ],
+  "Lawrence": [
+   0.604,
+   1.089
+  ],
+  "Lebanon Valley": [
+   1.17,
+   1.556
+  ],
+  "Lindenwood": [
+   0.806,
+   0.951
+  ],
+  "Manhattanville": [
+   1.263,
+   1.439
+  ],
+  "Marian": [
+   1.104,
+   0.755
+  ],
+  "Mass Liberal Arts": [
+   0.714,
+   0.658
+  ],
+  "Mercyhurst": [
+   0.893,
+   0.833
+  ],
+  "Middlebury": [
+   1.046,
+   0.735
+  ],
+  "Minnesota St": [
+   1.046,
+   0.926
+  ],
+  "Morrisville": [
+   0.687,
+   0.803
+  ],
+  "Msoe": [
+   0.949,
+   1.162
+  ],
+  "Nazareth": [
+   1.588,
+   1.005
+  ],
+  "Neumann": [
+   0.532,
+   1.124
+  ],
+  "New England": [
+   0.849,
+   0.858
+  ],
+  "New England College": [
+   1.003,
+   0.56
+  ],
+  "Nichols": [
+   0.712,
+   1.162
+  ],
+  "Norwich": [
+   1.292,
+   0.625
+  ],
+  "Oswego": [
+   1.053,
+   1.265
+  ],
+  "Penn St": [
+   1.299,
+   1.226
+  ],
+  "Plattsburgh": [
+   1.34,
+   0.787
+  ],
+  "Plymouth St": [
+   0.901,
+   0.939
+  ],
+  "Post": [
+   0.951,
+   0.781
+  ],
+  "Potsdam": [
+   0.785,
+   0.592
+  ],
+  "Rensselaer": [
+   1.082,
+   1.012
+  ],
+  "Rit": [
+   0.735,
+   0.923
+  ],
+  "Rivier": [
+   0.871,
+   0.804
+  ],
+  "Robert Morris": [
+   0.659,
+   0.982
+  ],
+  "Roger Williams": [
+   0.858,
+   1.13
+  ],
+  "Saint Benedict": [
+   0.96,
+   1.077
+  ],
+  "Saint Joseph": [
+   0.805,
+   1.233
+  ],
+  "Saint Mary's": [
+   0.804,
+   0.826
+  ],
+  "Salem St": [
+   0.781,
+   0.781
+  ],
+  "Salve Regina": [
+   1.011,
+   1.435
+  ],
+  "Southern Maine": [
+   0.654,
+   0.595
+  ],
+  "St. Catherine": [
+   0.848,
+   0.92
+  ],
+  "St. John Fisher": [
+   0.849,
+   1.241
+  ],
+  "St. Norbert": [
+   1.447,
+   1.249
+  ],
+  "St. Olaf": [
+   0.804,
+   1.263
+  ],
+  "St. Scholastica": [
+   1.074,
+   1.175
+  ],
+  "Stevenson": [
+   1.138,
+   1.151
+  ],
+  "Suffolk": [
+   1.388,
+   1.711
+  ],
+  "Syracuse": [
+   1.145,
+   0.735
+  ],
+  "Trine": [
+   0.933,
+   0.921
+  ],
+  "Trinity": [
+   1.615,
+   0.866
+  ],
+  "Umass Boston": [
+   0.833,
+   0.682
+  ],
+  "Utica": [
+   1.053,
+   0.788
+  ],
+  "Vermont St Castleton": [
+   0.991,
+   0.921
+  ],
+  "Wesleyan": [
+   1.021,
+   0.676
+  ],
+  "Westconn": [
+   0.765,
+   1.556
+  ],
+  "Western New Eng": [
+   2.288,
+   0.839
+  ],
+  "Wilkes": [
+   1.211,
+   0.64
+  ],
+  "William Smith": [
+   1.244,
+   1.407
+  ],
+  "Williams": [
+   1.262,
+   0.806
+  ],
+  "Wisconsin-Eau Claire": [
+   1.031,
+   0.775
+  ],
+  "Wisconsin-River Falls": [
+   1.435,
+   1.186
+  ],
+  "Wisconsin-Stevens Point": [
+   0.821,
+   0.921
+  ],
+  "Wisconsin-Superior": [
+   0.788,
+   1.021
+  ],
+  "Worcester St": [
+   1.218,
+   1.259
+  ]
+ },
+ "players": {
+  "10": {
+   "a": 1,
+   "att": 24,
+   "blk": 3,
+   "fol": 0,
+   "fow": 0,
+   "g": 0,
+   "gp": 9,
+   "pim": 4,
+   "pm": 2,
+   "ppg": 0,
+   "sog": 14
+  },
+  "11": {
+   "a": 1,
+   "att": 15,
+   "blk": 2,
+   "fol": 7,
+   "fow": 1,
+   "g": 3,
+   "gp": 8,
+   "pim": 6,
+   "pm": 3,
+   "ppg": 1,
+   "sog": 13
+  },
+  "12": {
+   "a": 2,
+   "att": 15,
+   "blk": 0,
+   "fol": 5,
+   "fow": 4,
+   "g": 1,
+   "gp": 9,
+   "pim": 0,
+   "pm": 5,
+   "ppg": 0,
+   "sog": 9
+  },
+  "13": {
+   "a": 1,
+   "att": 44,
+   "blk": 3,
+   "fol": 55,
+   "fow": 91,
+   "g": 3,
+   "gp": 9,
+   "pim": 4,
+   "pm": 6,
+   "ppg": 0,
+   "sog": 30
+  },
+  "16": {
+   "a": 5,
+   "att": 34,
+   "blk": 5,
+   "fol": 47,
+   "fow": 46,
+   "g": 4,
+   "gp": 9,
+   "pim": 0,
+   "pm": 3,
+   "ppg": 2,
+   "sog": 27
+  },
+  "17": {
+   "a": 2,
+   "att": 28,
+   "blk": 2,
+   "fol": 1,
+   "fow": 0,
+   "g": 1,
+   "gp": 9,
+   "pim": 6,
+   "pm": 7,
+   "ppg": 0,
+   "sog": 20
+  },
+  "18": {
+   "a": 1,
+   "att": 10,
+   "blk": 2,
+   "fol": 30,
+   "fow": 29,
+   "g": 0,
+   "gp": 9,
+   "pim": 0,
+   "pm": 1,
+   "ppg": 0,
+   "sog": 7
+  },
+  "19": {
+   "a": 0,
+   "att": 1,
+   "blk": 1,
+   "fol": 0,
+   "fow": 0,
+   "g": 0,
+   "gp": 4,
+   "pim": 0,
+   "pm": 1,
+   "ppg": 0,
+   "sog": 0
+  },
+  "2": {
+   "a": 3,
+   "att": 46,
+   "blk": 9,
+   "fol": 0,
+   "fow": 0,
+   "g": 1,
+   "gp": 9,
+   "pim": 6,
+   "pm": 8,
+   "ppg": 0,
+   "sog": 26
+  },
+  "20": {
+   "a": 2,
+   "att": 25,
+   "blk": 3,
+   "fol": 8,
+   "fow": 5,
+   "g": 0,
+   "gp": 9,
+   "pim": 8,
+   "pm": 4,
+   "ppg": 0,
+   "sog": 16
+  },
+  "21": {
+   "a": 0,
+   "att": 2,
+   "blk": 0,
+   "fol": 0,
+   "fow": 0,
+   "g": 0,
+   "gp": 4,
+   "pim": 2,
+   "pm": -1,
+   "ppg": 0,
+   "sog": 2
+  },
+  "22": {
+   "a": 6,
+   "att": 27,
+   "blk": 4,
+   "fol": 2,
+   "fow": 2,
+   "g": 1,
+   "gp": 9,
+   "pim": 0,
+   "pm": 5,
+   "ppg": 0,
+   "sog": 14
+  },
+  "25": {
+   "a": 1,
+   "att": 19,
+   "blk": 2,
+   "fol": 47,
+   "fow": 69,
+   "g": 1,
+   "gp": 9,
+   "pim": 2,
+   "pm": 6,
+   "ppg": 0,
+   "sog": 15
+  },
+  "26": {
+   "a": 1,
+   "att": 6,
+   "blk": 1,
+   "fol": 0,
+   "fow": 0,
+   "g": 0,
+   "gp": 9,
+   "pim": 0,
+   "pm": -1,
+   "ppg": 0,
+   "sog": 3
+  },
+  "27": {
+   "a": 3,
+   "att": 64,
+   "blk": 13,
+   "fol": 0,
+   "fow": 0,
+   "g": 4,
+   "gp": 9,
+   "pim": 4,
+   "pm": 5,
+   "ppg": 0,
+   "sog": 35
+  },
+  "28": {
+   "a": 4,
+   "att": 74,
+   "blk": 4,
+   "fol": 0,
+   "fow": 0,
+   "g": 5,
+   "gp": 9,
+   "pim": 0,
+   "pm": 8,
+   "ppg": 1,
+   "sog": 44
+  },
+  "4": {
+   "a": 4,
+   "att": 19,
+   "blk": 12,
+   "fol": 0,
+   "fow": 0,
+   "g": 1,
+   "gp": 9,
+   "pim": 0,
+   "pm": 4,
+   "ppg": 0,
+   "sog": 12
+  },
+  "5": {
+   "a": 0,
+   "att": 10,
+   "blk": 0,
+   "fol": 1,
+   "fow": 1,
+   "g": 1,
+   "gp": 8,
+   "pim": 0,
+   "pm": -1,
+   "ppg": 0,
+   "sog": 7
+  },
+  "7": {
+   "a": 1,
+   "att": 25,
+   "blk": 2,
+   "fol": 0,
+   "fow": 0,
+   "g": 1,
+   "gp": 9,
+   "pim": 2,
+   "pm": 3,
+   "ppg": 0,
+   "sog": 10
+  },
+  "8": {
+   "a": 2,
+   "att": 31,
+   "blk": 3,
+   "fol": 2,
+   "fow": 5,
+   "g": 3,
+   "gp": 9,
+   "pim": 4,
+   "pm": 4,
+   "ppg": 0,
+   "sog": 23
+  }
+ },
+ "est_toi": {
+  "10": {
+   "goals": 44,
+   "on": 4,
+   "se": 2.6,
+   "toi": 5.5
+  },
+  "11": {
+   "goals": 44,
+   "on": 9,
+   "se": 3.6,
+   "toi": 12.3
+  },
+  "12": {
+   "goals": 44,
+   "on": 7,
+   "se": 3.3,
+   "toi": 9.5
+  },
+  "13": {
+   "goals": 44,
+   "on": 12,
+   "se": 4.0,
+   "toi": 16.4
+  },
+  "16": {
+   "goals": 44,
+   "on": 18,
+   "se": 4.4,
+   "toi": 24.5
+  },
+  "17": {
+   "goals": 44,
+   "on": 13,
+   "se": 4.1,
+   "toi": 17.7
+  },
+  "18": {
+   "goals": 44,
+   "on": 3,
+   "se": 2.3,
+   "toi": 4.1
+  },
+  "19": {
+   "goals": 44,
+   "on": 1,
+   "se": 1.3,
+   "toi": 1.4
+  },
+  "2": {
+   "goals": 44,
+   "on": 15,
+   "se": 4.3,
+   "toi": 20.5
+  },
+  "20": {
+   "goals": 44,
+   "on": 15,
+   "se": 4.3,
+   "toi": 20.5
+  },
+  "21": {
+   "goals": 44,
+   "on": 1,
+   "se": 1.3,
+   "toi": 1.4
+  },
+  "22": {
+   "goals": 44,
+   "on": 20,
+   "se": 4.5,
+   "toi": 27.3
+  },
+  "25": {
+   "goals": 44,
+   "on": 10,
+   "se": 3.8,
+   "toi": 13.6
+  },
+  "26": {
+   "goals": 44,
+   "on": 5,
+   "se": 2.9,
+   "toi": 6.8
+  },
+  "27": {
+   "goals": 44,
+   "on": 17,
+   "se": 4.4,
+   "toi": 23.2
+  },
+  "28": {
+   "goals": 44,
+   "on": 21,
+   "se": 4.5,
+   "toi": 28.6
+  },
+  "4": {
+   "goals": 44,
+   "on": 16,
+   "se": 4.4,
+   "toi": 21.8
+  },
+  "5": {
+   "goals": 44,
+   "on": 3,
+   "se": 2.3,
+   "toi": 4.1
+  },
+  "7": {
+   "goals": 44,
+   "on": 11,
+   "se": 3.9,
+   "toi": 15.0
+  },
+  "8": {
+   "goals": 44,
+   "on": 12,
+   "se": 4.0,
+   "toi": 16.4
+  }
+ },
+ "games": [
+  {
+   "date": "2026-10-30",
+   "team": "Alvernia",
+   "opponent": "Alvernia",
+   "playoff": false,
+   "pre": {
+    "them": 1.223,
+    "themShots": 16.4,
+    "us": 4.762,
+    "usShots": 54.37
+   }
+  },
+  {
+   "date": "2026-10-31",
+   "team": "Alvernia",
+   "opponent": "Alvernia",
+   "playoff": false,
+   "pre": {
+    "them": 1.223,
+    "themShots": 16.4,
+    "us": 4.762,
+    "usShots": 54.37
+   }
+  },
+  {
+   "date": "2026-11-07",
+   "team": "Nazareth",
+   "opponent": "Nazareth",
+   "playoff": false,
+   "pre": {
+    "them": 2.89,
+    "themShots": 31.24,
+    "us": 1.929,
+    "usShots": 24.07
+   }
+  },
+  {
+   "date": "2026-11-13",
+   "team": "Potsdam",
+   "opponent": "Potsdam",
+   "playoff": false,
+   "pre": {
+    "them": 1.423,
+    "themShots": 18.25,
+    "us": 3.058,
+    "usShots": 40.83
+   }
+  },
+  {
+   "date": "2026-11-14",
+   "team": "Plattsburgh",
+   "opponent": "Plattsburgh",
+   "playoff": false,
+   "pre": {
+    "them": 2.773,
+    "themShots": 31.56,
+    "us": 1.827,
+    "usShots": 21.2
+   }
+  },
+  {
+   "date": "2026-11-20",
+   "team": "William Smith",
+   "opponent": "William Smith",
+   "playoff": false,
+   "pre": {
+    "them": 1.478,
+    "themShots": 21.89,
+    "us": 3.559,
+    "usShots": 35.49
+   }
+  },
+  {
+   "date": "2026-11-21",
+   "team": "Buffalo State",
+   "opponent": "Buffalo St.",
+   "playoff": false,
+   "pre": {
+    "them": 1.376,
+    "themShots": 15.3,
+    "us": 4.222,
+    "usShots": 38.59
+   }
+  },
+  {
+   "date": "2026-11-24",
+   "team": "Elmira",
+   "opponent": "Elmira",
+   "playoff": false,
+   "pre": {
+    "them": 2.362,
+    "themShots": 29.69,
+    "us": 2.225,
+    "usShots": 28.75
+   }
+  },
+  {
+   "date": "2026-12-01",
+   "team": "Williams",
+   "opponent": "Williams",
+   "playoff": false,
+   "pre": {
+    "them": 2.66,
+    "themShots": 31.43,
+    "us": 1.839,
+    "usShots": 29.31
+   }
+  },
+  {
+   "date": "2026-12-04",
+   "team": "Utica",
+   "opponent": "Utica",
+   "playoff": false,
+   "pre": {
+    "them": 1.513,
+    "themShots": 20.93,
+    "us": 2.879,
+    "usShots": 35.12
+   }
+  },
+  {
+   "date": "2027-01-08",
+   "team": "Manhattanville",
+   "opponent": "Manhattanville",
+   "playoff": false,
+   "pre": {
+    "them": 1.155,
+    "themShots": 15.82,
+    "us": 4.288,
+    "usShots": 46.42
+   }
+  },
+  {
+   "date": "2027-01-09",
+   "team": "Manhattanville",
+   "opponent": "Manhattanville",
+   "playoff": false,
+   "pre": {
+    "them": 1.155,
+    "themShots": 15.82,
+    "us": 4.288,
+    "usShots": 46.42
+   }
+  },
+  {
+   "date": "2027-01-15",
+   "team": "Albertus Magnus",
+   "opponent": "Albertus Magnus",
+   "playoff": false,
+   "pre": {
+    "them": 1.311,
+    "themShots": 18.93,
+    "us": 3.655,
+    "usShots": 37.79
+   }
+  },
+  {
+   "date": "2027-01-16",
+   "team": "Albertus Magnus",
+   "opponent": "Albertus Magnus",
+   "playoff": false,
+   "pre": {
+    "them": 1.311,
+    "themShots": 18.93,
+    "us": 3.655,
+    "usShots": 37.79
+   }
+  },
+  {
+   "date": "2027-01-22",
+   "team": "Oswego",
+   "opponent": "Oswego",
+   "playoff": false,
+   "pre": {
+    "them": 1.993,
+    "themShots": 25.6,
+    "us": 2.331,
+    "usShots": 26.2
+   }
+  },
+  {
+   "date": "2027-01-23",
+   "team": "Canton",
+   "opponent": "Canton",
+   "playoff": false,
+   "pre": {
+    "them": 1.448,
+    "themShots": 21.88,
+    "us": 2.474,
+    "usShots": 38.06
+   }
+  },
+  {
+   "date": "2027-01-29",
+   "team": "Morrisville",
+   "opponent": "Morrisville",
+   "playoff": false,
+   "pre": {
+    "them": 0.923,
+    "themShots": 15.0,
+    "us": 5.089,
+    "usShots": 61.14
+   }
+  },
+  {
+   "date": "2027-01-30",
+   "team": "Morrisville",
+   "opponent": "Morrisville",
+   "playoff": false,
+   "pre": {
+    "them": 0.962,
+    "themShots": 15.35,
+    "us": 4.884,
+    "usShots": 59.75
+   }
+  },
+  {
+   "date": "2027-02-05",
+   "team": "Buffalo State",
+   "opponent": "Buffalo St.",
+   "playoff": false,
+   "pre": {
+    "them": 1.434,
+    "themShots": 15.65,
+    "us": 4.052,
+    "usShots": 37.71
+   }
+  },
+  {
+   "date": "2027-02-06",
+   "team": "William Smith",
+   "opponent": "William Smith",
+   "playoff": false,
+   "pre": {
+    "them": 1.54,
+    "themShots": 22.39,
+    "us": 3.416,
+    "usShots": 34.69
+   }
+  },
+  {
+   "date": "2027-02-12",
+   "team": "Canton",
+   "opponent": "Canton",
+   "playoff": false,
+   "pre": {
+    "them": 1.509,
+    "themShots": 22.39,
+    "us": 2.375,
+    "usShots": 37.19
+   }
+  },
+  {
+   "date": "2027-02-13",
+   "team": "Oswego",
+   "opponent": "Oswego",
+   "playoff": false,
+   "pre": {
+    "them": 2.077,
+    "themShots": 26.19,
+    "us": 2.237,
+    "usShots": 25.6
+   }
+  },
+  {
+   "date": "2027-02-16",
+   "team": "Hamilton",
+   "opponent": "Hamilton",
+   "playoff": false,
+   "pre": {
+    "them": 2.767,
+    "themShots": 32.6,
+    "us": 1.877,
+    "usShots": 25.6
+   }
+  },
+  {
+   "date": "2027-02-19",
+   "team": "Plattsburgh",
+   "opponent": "Plattsburgh",
+   "playoff": false,
+   "pre": {
+    "them": 2.661,
+    "themShots": 30.84,
+    "us": 1.903,
+    "usShots": 21.69
+   }
+  },
+  {
+   "date": "2027-02-20",
+   "team": "Potsdam",
+   "opponent": "Potsdam",
+   "playoff": false,
+   "pre": {
+    "them": 1.366,
+    "themShots": 17.84,
+    "us": 3.187,
+    "usShots": 41.78
+   }
+  },
+  {
+   "date": "2027-02-24",
+   "team": "Sunyac First Round",
+   "opponent": "SUNYAC First Round",
+   "playoff": true,
+   "pre": {
+    "them": 1.466,
+    "themShots": 19.55,
+    "us": 3.352,
+    "usShots": 39.86
+   }
+  },
+  {
+   "date": "2027-02-27",
+   "team": "Sunyac Semifinals",
+   "opponent": "SUNYAC Semifinals",
+   "playoff": true,
+   "pre": {
+    "them": 1.466,
+    "themShots": 19.55,
+    "us": 3.352,
+    "usShots": 39.86
+   }
+  },
+  {
+   "date": "2027-03-06",
+   "team": "Sunyac Finals",
+   "opponent": "SUNYAC Finals",
+   "playoff": true,
+   "pre": {
+    "them": 1.466,
+    "themShots": 19.55,
+    "us": 3.352,
+    "usShots": 39.86
+   }
+  },
+  {
+   "date": "2027-03-13",
+   "team": "Ncaa Div Iii First Round",
+   "opponent": "NCAA Div. III First Round",
+   "playoff": true,
+   "pre": {
+    "them": 1.466,
+    "themShots": 19.55,
+    "us": 3.352,
+    "usShots": 39.86
+   }
+  },
+  {
+   "date": "2027-03-20",
+   "team": "Ncaa Div Iii Quarterfinals",
+   "opponent": "NCAA Div. III Quarterfinals",
+   "playoff": true,
+   "pre": {
+    "them": 1.466,
+    "themShots": 19.55,
+    "us": 3.352,
+    "usShots": 39.86
+   }
+  },
+  {
+   "date": "2027-03-26",
+   "team": "Ncaa Div Iii Semifinals",
+   "opponent": "NCAA Div. III Semifinals",
+   "playoff": true,
+   "pre": {
+    "them": 1.437,
+    "themShots": 19.32,
+    "us": 3.422,
+    "usShots": 40.32
+   }
+  },
+  {
+   "date": "2027-03-28",
+   "team": "Ncaa Div Iii Finals",
+   "opponent": "NCAA Div. III Finals",
+   "playoff": true,
+   "pre": {
+    "them": 1.437,
+    "themShots": 19.32,
+    "us": 3.422,
+    "usShots": 40.32
+   }
+  }
+ ]
+}

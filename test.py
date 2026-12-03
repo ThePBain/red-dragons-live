@@ -2,16 +2,23 @@
 """Every test, one command:   python3 test.py   (--quick: the ones every publish runs; --strict: a skipped
 test or a missing suite fails, as it does before every publish)
 
+  lint              python3 lint.py            unused imports, Python 3.9 compatibility, every script parses
+  leak lint         python3 lint_leaks.py      team-specific words in the app's code may only go down (leaks_baseline.json)
   odds model        node test_odds.js          live odds on real games
   scorer mode       node test_scorer.js        typed-in entries give the same odds as the feed
   tagger math       node test_stats.js         shifts, ice time, possession, faceoffs
   feed readers      python3 test_feeds.py      all four readers agree on every saved game
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
-  goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
-  lint              python3 lint.py            unused imports, Python 3.9 compatibility, every script parses
-  site data         python3 check_site.py      the built data has the shape and sense the app expects
+  standings         python3 test_standings.py  standings rules against the official tables
+  NCAA projection   python3 test_ncaa.py       the NCAA projection against real results
+  site data         python3 check_site.py      the built data has the shape and sense the app expects; sizes, links
   tools             python3 test_tools.py      prediction log, publish comparison, health message
+  design colors     test_design_colors.py      team-color contrast rules, under the Mac's Python 3.9
+  design tokens     python3 test_design_tokens.py  generated design files match their sources; contrast
+  screens           python3 test_screens.py    every page renders in headless Chrome (RDL_TEST_SITE=<dir> for another site)
   publishing        python3 test_publish.py    publish, retry, rollback, hold, sync, backup, against a fake GitHub
+  alert contract    python3 test_alert_contract.py  the contract between the goal alerts and the app
+  goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
 """
 import os
 import re
@@ -31,6 +38,7 @@ PY = sys.executable
 
 SUITES = [   # (name, command, cwd, quick?)
     ("lint", [PY, "lint.py"], HERE, True),
+    ("leak lint", [PY, "lint_leaks.py"], HERE, True),
     ("odds model", [NODE, "test_odds.js"], HERE, True),
     ("scorer mode", [NODE, "test_scorer.js"], HERE, True),
     ("tagger math", [NODE, "test_stats.js"], HERE, True),
@@ -44,12 +52,13 @@ SUITES = [   # (name, command, cwd, quick?)
     ("design tokens", [PY, "test_design_tokens.py"], HERE, True),
     ("screens", [PY, "test_screens.py"], HERE, True),
     ("publishing", [PY, "-W", "ignore", "test_publish.py"], HERE, True),
+    ("alert contract", [PY, "test_alert_contract.py"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
 ]
 
 
 UNITTEST = {"test_publish.py", "test_feeds.py", "test_standings.py", "test_ncaa.py", "test_tools.py", "test_screens.py", "test_tracker.py",
-            "test_design_colors.py", "test_design_tokens.py"}
+            "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py"}
 
 
 def skipped(out):
