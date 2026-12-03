@@ -17,12 +17,17 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 ## Keys and secrets (names only)
 
 - `NTFY_TOPIC`: the alert channel. GitHub secret in `red-dragons-live`; locally only in `alerts/config.json` (never committed).
-- `SUPABASE_SECRET_KEY`: the scorer database's admin key, used only by the nightly Supabase backup. GitHub secret
-  only; it's never on the Mac or in the repo.
+- `SUPABASE_SECRET_KEY`: the database's admin key, used by the nightly Supabase backup and by "Game alerts"
+  (to read the phones that turned on alerts in the app). GitHub secret only; it's never on the Mac or in the repo.
+- `VAPID_PRIVATE_KEY`: the push key that signs goal alerts sent from the app (Web Push). GitHub secret only.
+  Its public half is `vapid_public_key` in `supabase.json`; until both exist the app shows no bell and
+  "Game alerts" skips Web Push. Making a new pair turns off every phone's alerts (they'd have to tap
+  "Turn on" again), so keep it.
 - Database rules live in `supabase/` as numbered SQL files, each run once, in order, in Supabase's SQL
   Editor (only you can; nothing here holds the database password). `supabase/002_hide_accounts_and_limit.sql` hides
   scorers' account ids from readers, limits entries to 30 a minute per account, and takes events off live
-  updates until shared scoring is built.
+  updates until shared scoring is built. `supabase/003_push_subscriptions.sql` holds the phones that turned
+  on goal alerts in the app: the app can add one, only the alert job can read or delete them, at most 5,000.
 - Weekly copy outside GitHub: the Mac's update run bundles every branch (plus player tags, which GitHub never
   gets) into iCloud Drive, "Red Dragons Live backups", keeping 8 weeks. Restore: `git clone <file>.bundle`.
 - Public on purpose: `supabase.json` (the database URL and its publishable key, which can only do what the
@@ -37,7 +42,10 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 **No goal alerts during a game**
 1. GitHub → `red-dragons-live` → Actions → "Game alerts": is a run in progress?
 2. If not, start one: "Run workflow" (mode `cloud`). Restarting mid-game is safe: the record of alerts already sent is saved even when a run is cancelled, so the new run won't repeat them.
-3. Test the channel: "Run workflow" with mode `test` sends a test alert.
+3. Test the channel: "Run workflow" with mode `test` sends a test alert (to ntfy, and to every phone with
+   alerts on in the app; the log says how many it reached).
+4. Alerts in the app only: the run's log has a "web push:" line per alert (sent / turned off / failed).
+   No such line: the push key or the Web Push library is missing ("Web Push library" step).
 
 **The site hasn't updated**
 1. The health check messages you if the site is 30+ hours old.

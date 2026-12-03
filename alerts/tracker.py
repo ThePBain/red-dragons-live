@@ -135,19 +135,117 @@ def send_ntfy(cfg, alert):
         r.read()
 
 
+# ---------------------------------------------------------------- web push (goal alerts from the app)
+# Phones that tapped "Turn on goal alerts" in the app (web/alerts.js) saved a push address in the
+# database (supabase/003). Each alert goes to every address too, after ntfy. Only on GitHub with both
+# secrets set (VAPID_PRIVATE_KEY, the push key; SUPABASE_SECRET_KEY, to read the addresses) and
+# pywebpush installed; otherwise skipped. Never holds up or breaks the ntfy alert.
+PUSH_TEAM = "Cortland"
+PUSH_REFRESH = 600        # re-read the addresses this often (s)
+PUSH_WORKERS = 16
+PUSH_TTL = 3600           # a phone that's off for more than an hour doesn't get old goals
+PUSH_CONTACT = "https://thepbain.github.io"   # who push services contact about us (a bare https://host)
+
+
+def _supabase(method, path, key, url=None, timeout=15):
+    base = (url or os.environ.get("SUPABASE_URL") or "").rstrip("/")
+    req = urllib.request.Request(f"{base}/rest/v1/{path}", method=method,
+                                 headers={"apikey": key, "Accept": "application/json", "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        body = r.read()
+    return json.loads(body) if body else None
+
+
+class WebPush:
+    def __init__(self, env=None, send=None, db=None, clock=time.monotonic):
+        env = os.environ if env is None else env
+        self.pem = (env.get("VAPID_PRIVATE_KEY") or "").strip()
+        self.key = (env.get("SUPABASE_SECRET_KEY") or "").strip()
+        self.on = bool(self.pem and self.key and env.get("SUPABASE_URL"))
+        self.send = send            # tests: send(sub, payload) -> HTTP status
+        self.db = db or _supabase
+        self.clock = clock
+        self.subs, self.read_at, self.vapid = [], None, None
+
+    def _sender(self):
+        if self.send:
+            return self.send
+        from pywebpush import WebPushException, webpush   # installed by the alert workflow
+        from py_vapid import Vapid
+        self.vapid = self.vapid or Vapid.from_pem(self.pem.encode())
+
+        def send(sub, payload):
+            try:
+                r = webpush({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
+                            data=payload, vapid_private_key=self.vapid, ttl=PUSH_TTL, timeout=10,
+                            vapid_claims={"sub": PUSH_CONTACT}, headers={"Urgency": "high"})
+                return getattr(r, "status_code", 201)
+            except WebPushException as e:
+                return getattr(e.response, "status_code", 0) if e.response is not None else 0
+        return send
+
+    def addresses(self):
+        now = self.clock()
+        if self.read_at is None or now - self.read_at > PUSH_REFRESH:
+            q = "push_subscriptions?select=endpoint,p256dh,auth&team=eq." + urllib.parse.quote(PUSH_TEAM)
+            self.subs = self.db("GET", q, self.key) or []
+            self.read_at = now
+        return self.subs
+
+    def deliver(self, alert):
+        """Send one alert to every saved phone. Returns (sent, gone, failed); never raises."""
+        if not self.on:
+            return None
+        try:
+            send = self._sender()
+            subs = list(self.addresses())
+        except Exception as e:  # noqa: BLE001
+            log(f"web push skipped: {e}")
+            return None
+        if not subs:
+            return (0, 0, 0)
+        payload = json.dumps({"title": alert["title"], "body": alert.get("message", ""),
+                              "url": alert.get("click") or SITE_URL})
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=PUSH_WORKERS) as pool:
+            codes = list(pool.map(lambda s: self._one(send, s, payload), subs))
+        gone = [s for s, c in zip(subs, codes) if c in (404, 410)]    # the phone turned alerts off
+        for s in gone:
+            try:
+                self.db("DELETE", "push_subscriptions?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), self.key)
+            except Exception as e:  # noqa: BLE001
+                log(f"web push: couldn't forget an old address: {e}")
+        if gone:
+            dead = {s["endpoint"] for s in gone}
+            self.subs = [s for s in self.subs if s["endpoint"] not in dead]
+        sent = sum(1 for c in codes if 200 <= c < 300)
+        failed = len(codes) - sent - len(gone)
+        log(f"web push: {sent} sent" + (f", {len(gone)} turned off" if gone else "") + (f", {failed} failed" if failed else ""))
+        return (sent, len(gone), failed)
+
+    @staticmethod
+    def _one(send, sub, payload):
+        try:
+            return send(sub, payload)
+        except Exception:  # noqa: BLE001 - one bad phone never stops the rest
+            return 0
+
+
 class Notifier:
     """Sends alerts, holding any that fail so a Wi-Fi blip doesn't lose a goal."""
 
-    def __init__(self, cfg, dry_run=False):
+    def __init__(self, cfg, dry_run=False, push=None):
         self.cfg = cfg
         self.dry_run = dry_run
         self.outbox = []
+        self.push = push if push is not None else WebPush()
 
     def deliver(self, alert):
         log(f"ALERT {alert['title']} | {alert['message']}")
         if not self.dry_run:
             self.outbox.append(alert)
             self.flush()
+            self.push.deliver(alert)       # once, best effort, after ntfy
 
     def flush(self):
         while self.outbox:
@@ -1149,6 +1247,10 @@ def cmd_test(cfg, args):
                     "message": "Goals, period ends and finals for Cortland women's hockey will show up here.",
                     "priority": 3, "tags": ["white_check_mark"]})
     print("Sent a test notification to the ntfy topic in the settings")
+    r = WebPush().deliver({"title": f"{cfg['team_name']} alerts are on",
+                           "message": "Goals, period ends and finals will show up here.", "click": SITE_URL})
+    if r is not None:
+        print(f"Web push: {r[0]} phones reached, {r[1]} turned off, {r[2]} failed")
 
 
 def snapshots(feed):

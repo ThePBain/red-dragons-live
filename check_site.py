@@ -16,7 +16,7 @@ BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams
           "app.js": 60_000, "game.js": 80_000, "today.js": 40_000, "standings.js": 40_000,
           "scoremode.js": 30_000, "cortland.js": 30_000, "teams.js": 30_000, "more.js": 30_000,
           "index.html": 80_000, "odds.js": 60_000,
-          "scorer.js": 30_000}
+          "scorer.js": 30_000, "alerts.js": 30_000}
 
 
 def _no_nan(x):

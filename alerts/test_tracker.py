@@ -353,6 +353,80 @@ class Cloud(unittest.TestCase):
         self.assertFalse(state["games"]["g1"]["done"])
 
 
+class WebPushAlerts(unittest.TestCase):
+    ENV = {"VAPID_PRIVATE_KEY": "pem", "SUPABASE_SECRET_KEY": "k", "SUPABASE_URL": "https://db.example"}
+    SUBS = [{"endpoint": f"https://fcm.googleapis.com/x/{i}", "p256dh": "p", "auth": "a"} for i in range(3)]
+
+    def make(self, codes, env=None, subs=None):
+        calls, sent = [], []
+        subs = self.SUBS if subs is None else subs
+
+        def db(method, path, key, **kw):
+            calls.append((method, path, key))
+            return [dict(x) for x in subs] if method == "GET" else None
+
+        def send(sub, payload):
+            sent.append((sub["endpoint"], json.loads(payload)))
+            c = codes[sub["endpoint"]] if isinstance(codes, dict) else codes
+            if isinstance(c, Exception):
+                raise c
+            return c
+        t = [0.0]
+        wp = tracker.WebPush(env=self.ENV if env is None else env, send=send, db=db, clock=lambda: t[0])
+        return wp, calls, sent, t
+
+    def test_off_without_both_secrets(self):
+        for env in ({}, {"VAPID_PRIVATE_KEY": "pem"}, {"SUPABASE_SECRET_KEY": "k", "SUPABASE_URL": "u"}):
+            wp, calls, sent, _ = self.make(201, env=env)
+            self.assertIsNone(wp.deliver({"title": "Goal", "message": "x"}))
+            self.assertEqual((calls, sent), ([], []))
+
+    def test_every_phone_gets_the_alert(self):
+        wp, calls, sent, _ = self.make(201)
+        self.assertEqual(wp.deliver({"title": "Cortland goal", "message": "1-0", "click": "https://site/#today"}), (3, 0, 0))
+        self.assertEqual(len(sent), 3)
+        self.assertEqual(sent[0][1], {"title": "Cortland goal", "body": "1-0", "url": "https://site/#today"})
+        self.assertEqual([c[0] for c in calls], ["GET"])
+        self.assertIn("team=eq.Cortland", calls[0][1])
+
+    def test_turned_off_phones_are_forgotten_and_failures_skipped(self):
+        e = self.SUBS
+        wp, calls, sent, _ = self.make({e[0]["endpoint"]: 410, e[1]["endpoint"]: RuntimeError("boom"), e[2]["endpoint"]: 201})
+        self.assertEqual(wp.deliver({"title": "Goal", "message": ""}), (1, 1, 1))
+        deletes = [c for c in calls if c[0] == "DELETE"]
+        self.assertEqual(len(deletes), 1)
+        self.assertIn("fcm.googleapis.com%2Fx%2F0", deletes[0][1])
+        sent.clear()
+        wp.deliver({"title": "Goal 2", "message": ""})          # the forgotten phone isn't tried again
+        self.assertEqual(sorted(x[0] for x in sent), [e[1]["endpoint"], e[2]["endpoint"]])
+
+    def test_addresses_are_reread_every_ten_minutes(self):
+        wp, calls, _, t = self.make(201)
+        wp.deliver({"title": "a", "message": ""})
+        t[0] = 300
+        wp.deliver({"title": "b", "message": ""})
+        self.assertEqual(sum(c[0] == "GET" for c in calls), 1)
+        t[0] = 700
+        wp.deliver({"title": "c", "message": ""})
+        self.assertEqual(sum(c[0] == "GET" for c in calls), 2)
+
+    def test_a_database_problem_never_reaches_the_alert(self):
+        def db(*a, **k):
+            raise OSError("down")
+        wp = tracker.WebPush(env=self.ENV, send=lambda s, p: 201, db=db)
+        self.assertIsNone(wp.deliver({"title": "Goal", "message": ""}))
+        sent = []
+        n = tracker.Notifier({"ntfy_topic": "t"}, push=wp)
+        orig = tracker.send_ntfy
+        tracker.send_ntfy = lambda cfg, a: sent.append(a["title"])
+        try:
+            n.deliver({"title": "Goal", "message": ""})
+        finally:
+            tracker.send_ntfy = orig
+        self.assertEqual(sent, ["Goal"])
+        self.assertEqual(n.outbox, [])
+
+
 class Parsing(unittest.TestCase):
     def test_schedule_page(self):
         with open(os.path.join(SAMPLES, "cortland-schedule-2026-27.html"), encoding="utf-8") as f:

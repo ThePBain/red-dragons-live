@@ -49,13 +49,16 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith("/scortest.html"):
             with open(os.path.join(SITE, "index.html")) as f:
                 body = f.read().replace("</body>", '<script src="test_scorer_screen.js"></script></body>').encode()
-        elif self.path.startswith("/test_scorer_screen.js"):
-            with open(os.path.join(HERE, "test_scorer_screen.js"), "rb") as f:
+        elif self.path.startswith("/pushtest.html"):      # goal-alerts test: a stand-in push key, before the app loads
+            with open(os.path.join(SITE, "index.html")) as f:
+                body = f.read().replace('<script src="odds.js', '<script src="test_push_screen.js"></script><script src="odds.js', 1).encode()
+        elif self.path.startswith(("/test_scorer_screen.js", "/test_push_screen.js")):
+            with open(os.path.join(HERE, self.path.split("?")[0].lstrip("/")), "rb") as f:
                 body = f.read()
         else:
             return super().do_GET()
         self.send_response(200)
-        self.send_header("Content-Type", "text/html" if self.path.startswith("/scortest") else "text/javascript")
+        self.send_header("Content-Type", "text/html" if self.path.startswith(("/scortest", "/pushtest")) else "text/javascript")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -127,6 +130,24 @@ class Screens(unittest.TestCase):
         self.assertIn("Cortland goal (17)", got)                   # the first goal saved with what was typed
         self.assertNotIn("ERROR", got)
         self.assertRegex(got, r'new editor is for the other team: "(?!Cortland)')
+
+    def test_goal_alerts_page(self):
+        # as published today (no push key): no bell, and the page says alerts aren't on yet; with a key
+        # (stand-in): the bell shows and the page offers the button (or, if Chrome blocks notifications, says how)
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            live = bool(json.load(f).get("push"))
+        dom = self.render("#alerts")
+        self.assertIn("Goal alerts", dom)
+        if not live:
+            self.assertRegex(dom, r'id="bellbtn"[^>]*hidden')
+            self.assertIn("switched on yet", dom)
+        dom = self.render("pushtest.html#alerts")
+        self.assertNotRegex(dom, r'id="bellbtn"[^>]*hidden')
+        self.assertRegex(dom, r"Turn on goal alerts|Notifications are blocked|can't receive alerts")
+        self.assertNotIn("switched on yet", dom)
+        for n in NEVER:
+            self.assertNotRegex(dom, n)
 
     def test_all_teams_listed(self):
         dom = self.render("#teams")

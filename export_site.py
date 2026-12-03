@@ -149,7 +149,7 @@ def tagged_for(date):
 
 # the app's scripts, in the order the page loads them (web/app.html; the service worker saves the same list)
 SCRIPTS = ["odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
-           "standings.js", "more.js"]
+           "standings.js", "more.js", "alerts.js"]
 
 
 def stamp(out_dir):
@@ -612,6 +612,9 @@ def build(out_dir):
     except Exception as e:      # team pages too
         print(f"  team pages skipped: {e}", file=sys.stderr)
     _crawl.reuse_crawls(False)
+    push = load(os.path.join(HERE, "supabase.json"), {})
+    if push.get("vapid_public_key"):      # goal alerts from the app (web/alerts.js); public values only
+        season["push"] = {"url": push["url"], "key": push["publishable_key"], "vapid_public_key": push["vapid_public_key"]}
     write_health(out_dir, season)
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
     old = load(os.path.join(out_dir, "data", "season.json"), {})

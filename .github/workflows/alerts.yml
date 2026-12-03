@@ -27,6 +27,10 @@ jobs:
     timeout-minutes: 355
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      # goal alerts from the app (Web Push); both unset until the push key exists, which skips it
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_URL: https://smhjhbckbfynuugoykkt.supabase.co
       TRACKER_CLOUD: "1"
       TRACKER_CONFIG: alerts/config.json
       TRACKER_STATE: alerts-state.json
@@ -42,6 +46,10 @@ jobs:
           path: alerts-state.json
           key: alerts-state-${{ github.run_id }}
           restore-keys: alerts-state-
+      - name: Web Push library (only once the push key is set; ntfy alerts never depend on it)
+        if: env.VAPID_PRIVATE_KEY != ''
+        continue-on-error: true
+        run: python3 -m pip install --quiet --disable-pip-version-check pywebpush==2.5.0
       - name: Follow today's game
         run: |
           case "${{ github.event.inputs.mode || 'cloud' }}" in

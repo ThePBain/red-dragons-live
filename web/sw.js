@@ -10,7 +10,7 @@ const CACHE = "rdl-v2";
 // saved at install, so the app opens with no signal even if you've only visited once (the versioned
 // copies the app asks for replace these as you use it; offline, the saved one is used)
 const FIRST = ["./", "odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
-  "standings.js", "more.js", "manifest.json", "data/season.json", "data/teams.json",
+  "standings.js", "more.js", "alerts.js", "manifest.json", "data/season.json", "data/teams.json",
   "data/players.json", "icons/icon-192.png", ...["barlow-400", "barlow-500", "barlow-600", "barlow-condensed-500",
   "barlow-condensed-600", "barlow-condensed-700"].map((f) => `fonts/${f}.woff2`)];
 self.addEventListener("install", (e) => {
@@ -75,4 +75,25 @@ self.addEventListener("fetch", (e) => {
   };
   if (url.origin === location.origin) handle(isData(url) ? networkFirst : savedFirst);
   // everything else (live stats feeds, NCAA pages) goes straight to the network
+});
+
+// Goal alerts (web/alerts.js, sent by alerts/tracker.py): the alert's title and text, and the page
+// it opens. A notification always shows (browsers require it for every push).
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (err) { m = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(m.title || "Red Dragons Live", {
+    body: m.body || "", tag: m.tag || undefined, renotify: !!m.tag, icon: "icons/icon-192.png",
+    badge: "icons/icon-192.png", data: { url: m.url || "./#today" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./#today", self.registration.scope).href;
+  e.waitUntil((async () => {
+    for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
+      if (c.url.startsWith(self.registration.scope) && "focus" in c) { c.navigate && c.navigate(url).catch(() => {}); return c.focus(); }
+    }
+    return self.clients.openWindow(url);
+  })());
 });

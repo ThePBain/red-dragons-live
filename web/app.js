@@ -73,6 +73,7 @@ async function boot() {
   offlineNote();
   teamsLoading.then((t) => { TEAMS = t; teamsLoading = null; render(); });   // links and search appear
   window.addEventListener("hashchange", render);
+  if (pushReady()) $("#bellbtn").hidden = false;          // goal alerts from the app (alerts.js)
   $("#findbtn").onclick = () => {
     try { sessionStorage.setItem("rdl-focus-search", "1"); } catch (e) {}
     if (location.hash === "#teams") { const q = $("#tq"); q && q.focus(); } else location.hash = "#teams";
@@ -119,6 +120,7 @@ function route() {
   if (/^g-\d{4}-\d{2}-\d{2}$/.test(h)) return { page: "game", date: h.slice(2), tab: "cortland" };
   if (h.startsWith("live/")) return { page: "live", id: h.slice(5), tab: "today" };
   if (h === "score") return { page: "score", tab: "today" };
+  if (h === "alerts") return { page: "alerts", tab: "today" };
   if (h.startsWith("t/")) { const [slug, num] = h.slice(2).split("/"); return { page: "team", slug, num, tab: "teams" }; }
   const [top, sub] = h.split("/");
   if (TABS.some((t) => t[0] === top)) return { page: top, tab: top, sub: pickSub(top, sub) };
@@ -193,6 +195,7 @@ function pageTitle(r) {
   }
   if (r.page === "live") return `Live game · ${SITE}`;
   if (r.page === "score") return `Score a game · ${SITE}`;
+  if (r.page === "alerts") return `Goal alerts · ${SITE}`;
   const sub = SUBS[r.page] && (SUBS[r.page].find((s) => s[0] === r.sub) || [])[1];
   return `${PAGES[r.page] ? PAGES[r.page][0] : "Today"}${sub ? " · " + sub : ""} · ${SITE}`;
 }
@@ -246,6 +249,7 @@ function render() {
   if (r.page === "team") return renderTeamPage(r.slug, r.num);
   if (r.page === "live") return renderOtherGame(r.id);
   if (r.page === "score") return renderScorer();
+  if (r.page === "alerts") return renderAlertsPage();
   if (r.sub) { try { localStorage.setItem("rdl-sub-" + r.page, r.sub); } catch (e) {} }
   add(pageHead(r.page, r.sub));
   if (r.page === "today") {
