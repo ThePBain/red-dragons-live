@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Publish changes automatically: run every minute (LaunchAgent com.pbain.rink-publish).
+"""Publish changes automatically: run every minute (LaunchAgent com.pbain.rink-publish). Also keeps
+an eye on GitHub's scheduled jobs and starts the goal alerts on a game day if GitHub hasn't
+(cloudwatch.py).
 
 If anything the site is built from changed (app code, your tags, stat sheets, ratings, the
 alert tracker) and nothing has changed for SETTLE seconds, rebuild and push the site.
@@ -35,7 +37,24 @@ def signature():
     return h.hexdigest(), newest
 
 
+def notify(title, message):
+    sys.path.insert(0, HERE)
+    import update
+    update.notify(title, message)
+
+
 def main():
+    # GitHub's scheduled jobs: start the goal alerts on a game day if GitHub hasn't (cloudwatch.py)
+    try:
+        sys.path.insert(0, HERE)
+        import cloudwatch
+        cloudwatch.check(notify=notify)
+    except Exception as e:                       # never in the way of publishing
+        try:
+            import cloudwatch
+            cloudwatch.log(f"cloud watch failed: {e}")
+        except Exception:
+            pass
     lock = os.path.join(HERE, ".update.lock")
     if os.path.exists(lock):
         sys.path.insert(0, HERE)

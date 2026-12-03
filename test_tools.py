@@ -350,6 +350,115 @@ class RatingsMath(unittest.TestCase):
         self.assertGreater(ratings.expect(m, "New", "B", 0), ratings.expect(m, "__avg__", "B", 0))
 
 
+class CloudWatch(unittest.TestCase):
+    """The Mac covering for GitHub's schedule (cloudwatch.py): a fake gh answers, nothing reaches GitHub."""
+
+    def setUp(self):
+        import cloudwatch
+        self.cw = cloudwatch
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.saved = (cloudwatch.LOG, cloudwatch._gh)
+        cloudwatch.LOG = os.path.join(self.tmp, "update.log")
+        cloudwatch._gh = lambda: "/fake/gh"
+        self.addCleanup(lambda: setattr(cloudwatch, "LOG", self.saved[0]) or setattr(cloudwatch, "_gh", self.saved[1]))
+        self.season = os.path.join(self.tmp, "season.json")
+        json.dump({"games": [{"date": "2026-12-04", "team": "Utica", "start": "2026-12-04T16:00:00-05:00"},
+                             {"date": "2026-11-21", "team": "Plattsburgh", "start": "2026-11-21T15:00:00-05:00",
+                              "final": {"us": 2, "them": 4}}]}, open(self.season, "w"))
+        self.calls, self.alert_runs, self.sched = [], [], {}
+
+    def gh(self, cmd, **kw):
+        self.calls.append(cmd[1:])
+        out = "[]"
+        if cmd[1:3] == ["run", "list"]:
+            wf = cmd[cmd.index("-w") + 1]
+            out = json.dumps(self.alert_runs if wf == "alerts.yml" and self.alert_runs else self.sched.get(wf, []))
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+
+    def at(self, iso, notify=None):
+        from datetime import datetime
+        return self.cw.check(now=datetime.fromisoformat(iso), run=self.gh, notify=notify, season_path=self.season,
+                             state_path=os.path.join(self.tmp, "state.json"))
+
+    def started(self):
+        return [c for c in self.calls if c[:2] == ["workflow", "run"]]
+
+    def test_starts_the_alerts_once_when_github_has_not(self):
+        fresh = [{"status": "completed", "createdAt": "2026-12-04T20:00:00Z", "event": "schedule"}]
+        self.sched = {"alerts.yml": fresh, "season.yml": fresh}
+        self.assertEqual(self.at("2026-12-04T12:00:00-05:00")["alerts"], "no game")     # morning: too early
+        self.assertEqual(self.at("2026-12-04T14:31:00-05:00")["alerts"], "started")     # 89 min before puck drop
+        self.assertEqual(self.started(), [["workflow", "run", "alerts.yml", "-R", self.cw.REPO, "--ref", "main"]])
+        self.assertEqual(self.at("2026-12-04T14:40:00-05:00")["alerts"], "started recently")
+        self.alert_runs = [{"status": "in_progress", "createdAt": "2026-12-04T19:31:00Z", "event": "workflow_dispatch"}]
+        self.assertEqual(self.at("2026-12-04T15:00:00-05:00")["alerts"], "running")
+        self.assertEqual(self.at("2026-12-04T15:02:00-05:00")["alerts"], "checked recently")   # asks every 5 min
+        self.assertEqual(len(self.started()), 1)
+        self.assertIn("the Mac started one", open(self.cw.LOG).read())
+        self.assertEqual(self.at("2026-12-04T21:01:00-05:00")["alerts"], "no game")     # window over
+        self.assertEqual(self.at("2026-11-21T15:30:00-05:00")["alerts"], "no game")     # a finished game
+
+    def test_gh_trouble_never_breaks_the_watcher(self):
+        def broken(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 1, "", "HTTP 401: Bad credentials")
+        from datetime import datetime
+        r = self.cw.check(now=datetime.fromisoformat("2026-12-04T15:30:00-05:00"), run=broken, season_path=self.season,
+                          state_path=os.path.join(self.tmp, "state.json"))
+        self.assertEqual(r["alerts"], "unknown")
+        self.assertIn("Bad credentials", open(self.cw.LOG).read())
+        self.cw._gh = lambda: None
+        r = self.cw.check(now=datetime.fromisoformat("2026-12-04T15:50:00-05:00"), season_path=self.season,
+                          state_path=os.path.join(self.tmp, "state.json"))
+        self.assertEqual(r["alerts"], "unknown")
+
+    def test_a_stopped_schedule_is_reported_once(self):
+        told = []
+        hand = {"status": "completed", "createdAt": "2026-12-03T15:56:00Z", "event": "workflow_dispatch"}
+        self.sched = {"season.yml": [hand, {"status": "completed", "createdAt": "2026-12-02T17:36:00Z", "event": "schedule"}],
+                      "alerts.yml": [{"status": "completed", "createdAt": "2026-12-02T18:39:00Z", "event": "schedule"}]}
+        r = self.at("2026-12-03T11:00:00-05:00", notify=lambda *a: told.append(a))
+        self.assertEqual([wf for wf, _ in r["silence"]], ["season.yml", "alerts.yml"])   # runs by hand don't count
+        self.assertEqual(len(told), 1)
+        self.assertIn("goal-alert job hasn't started in 21 hours", told[0][1])
+        self.assertIsNone(self.at("2026-12-03T11:30:00-05:00", notify=lambda *a: told.append(a))["silence"])  # hourly
+        self.at("2026-12-03T12:01:00-05:00", notify=lambda *a: told.append(a))
+        self.assertEqual(len(told), 1)                                                  # not again while still quiet
+        self.sched["alerts.yml"] = [{"status": "completed", "createdAt": "2026-12-03T17:15:00Z", "event": "schedule"}]
+        self.sched["season.yml"] = [{"status": "completed", "createdAt": "2026-12-03T18:45:00Z", "event": "schedule"}]
+        self.assertEqual(self.at("2026-12-03T14:02:00-05:00", notify=lambda *a: told.append(a))["silence"], [])
+        self.sched["alerts.yml"][0]["createdAt"] = "2026-12-03T19:00:00Z"            # stops again later: told again
+        self.at("2026-12-03T23:30:00-05:00", notify=lambda *a: told.append(a))
+        self.assertEqual(len(told), 2)
+
+    def test_the_daily_health_check_counts_the_same_way(self):
+        import importlib.util
+        from datetime import datetime
+        spec = importlib.util.spec_from_file_location("health_check", os.path.join(HERE, "cloud", "health.py"))
+        health = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(health)
+        now = datetime.fromisoformat("2026-12-03T16:00:00+00:00")
+        runs = [{"event": "workflow_dispatch", "created_at": "2026-12-03T15:56:00Z"},
+                {"event": "schedule", "created_at": "2026-12-02T18:39:00Z"}]
+        self.assertAlmostEqual(health.quiet_hours(runs, now), 21.35, places=1)
+        self.assertAlmostEqual(health.quiet_hours(runs[:1], now), 0.07, places=1)   # only runs by hand: at least that long
+        self.assertIsNone(health.quiet_hours([], now))
+
+
+class CloudGate(unittest.TestCase):
+    def test_the_gate_finds_the_alert_tests_the_way_the_cloud_runs_it(self):
+        # in the cloud the tracker folder is site/alerts: tracker.py only, no tests (Dec 3, 2026: the strict
+        # gate called the suite missing and refused every cloud publish)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        shutil.copy(os.path.join(HERE, "alerts", "tracker.py"), tmp)
+        env = dict(os.environ, RDL_TRACKER_DIR=tmp, RDL_CLOUD="1")
+        out = subprocess.run([sys.executable, "-c", "import test; print(test.ALERT_TESTS)"], cwd=HERE, env=env,
+                             capture_output=True, text=True).stdout.strip()
+        self.assertTrue(os.path.exists(os.path.join(out, "test_tracker.py")), out)
+        self.assertTrue(os.path.exists(os.path.join(out, "tracker.py")), out)
+
+
 class HomeScreen(unittest.TestCase):
     def test_every_icon_and_launch_screen_exists_at_its_size(self):
         # what the home-screen install reads: the manifest's icons and app.html's launch screens
