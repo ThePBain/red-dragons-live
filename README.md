@@ -18,9 +18,9 @@ live-stats feeds and box scores that schools already publish.
   and box scores from school athletics sites and NCAA.com, then keep a copy in `data/cache/`.
 - Only for the video tools: macOS (Apple Vision text recognition) and `ffmpeg`.
 
-Nothing needs configuring to run the tests or the app. The live system uses two secrets, kept in
-GitHub's secret settings (names only: `NTFY_TOPIC` for alerts, `SUPABASE_SECRET_KEY` for the scorer
-data backup); see RUNBOOK.md.
+Nothing needs configuring to run the tests or the app. The live system keeps its secrets in
+GitHub's secret settings (names only: `NTFY_TOPIC` for alerts, `NTFY_OPS_TOPIC` for system messages,
+`SUPABASE_SECRET_KEY` for the scorer data backup, `VAPID_PRIVATE_KEY` for app alerts later); see RUNBOOK.md.
 
 ## Running it
 

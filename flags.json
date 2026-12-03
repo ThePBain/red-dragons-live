@@ -1,0 +1,5 @@
+{
+  "note": "Feature switches for this build (the published site at thepbain.github.io). Public by design: they say what's on, nothing secret.",
+  "target": "legacy",
+  "web_push": false
+}

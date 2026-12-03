@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 5
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      NTFY_OPS_TOPIC: ${{ secrets.NTFY_OPS_TOPIC }}    # the private ops channel; empty until set (falls back)
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TZ: America/New_York      # build times in version.json are Eastern
     steps:

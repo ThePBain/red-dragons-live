@@ -114,6 +114,7 @@ const TABS = [
 ];
 let lastTab = "today";
 try { lastTab = localStorage.getItem("rdl-tab") || "today"; } catch (e) {}
+if (!TABS.some((t) => t[0] === lastTab)) lastTab = "today";   // a saved tab that's since been renamed or removed
 
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));

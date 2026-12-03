@@ -494,6 +494,128 @@ class CloudGate(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(out, "tracker.py")), out)
 
 
+class OpsChannel(unittest.TestCase):
+    """System messages go to a private ops topic; the family topic gets only game alerts. Neither
+    topic is ever published (fake topics here; the real ones are never read by the tests)."""
+
+    def tracker(self, cfg):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        shutil.copy(os.path.join(HERE, "alerts", "tracker.py"), tmp)
+        with open(os.path.join(tmp, "config.json"), "w") as f:
+            json.dump(cfg, f)
+        import paths
+        old = paths.TRACKER
+        paths.TRACKER = tmp
+        self.addCleanup(setattr, paths, "TRACKER", old)
+        return tmp
+
+    def env(self, **kw):
+        from unittest import mock
+        p = mock.patch.dict(os.environ, kw)
+        p.start()
+        self.addCleanup(p.stop)
+        if "NTFY_OPS_TOPIC" not in kw:
+            os.environ.pop("NTFY_OPS_TOPIC", None)
+
+    def test_ops_topic_first_then_the_family_topic(self):
+        import update
+        self.env()
+        self.tracker({"ntfy_topic": "family-fake-1", "team_match": "x"})
+        self.assertEqual(update.ops_topic(), "family-fake-1")               # until an ops topic exists
+        self.tracker({"ntfy_topic": "family-fake-1", "ntfy_ops_topic": "ops-fake-2", "team_match": "x"})
+        self.assertEqual(update.ops_topic(), "ops-fake-2")
+        self.env(NTFY_OPS_TOPIC="ops-env-3")
+        self.assertEqual(update.ops_topic(), "ops-env-3")
+
+    def test_both_topics_are_blocked_from_commits(self):
+        import update
+        self.env(NTFY_OPS_TOPIC="ops-env-topic-3")
+        self.tracker({"ntfy_topic": "family-fake-topic-1", "ntfy_ops_topic": "ops-fake-topic-2", "team_match": "x"})
+        import re
+        pats = [re.compile(rx) for _, rx in update.secret_patterns()]
+        for t in ("family-fake-topic-1", "ops-fake-topic-2", "ops-env-topic-3"):
+            self.assertTrue(any(p.search(f"x = '{t}'") for p in pats), "a topic isn't blocked")
+
+    def test_neither_topic_reaches_the_published_alert_settings(self):
+        import export_site
+        import paths
+        self.tracker({"ntfy_topic": "family-fake-1", "ntfy_ops_topic": "ops-fake-2", "team_match": "cortland"})
+        old = paths.CLOUD
+        paths.CLOUD = False
+        self.addCleanup(setattr, paths, "CLOUD", old)
+        out = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, out)
+        export_site.sync_alerts(out)
+        with open(os.path.join(out, "alerts", "config.json")) as f:
+            text = f.read()
+        self.assertNotIn("fake", text)
+        self.assertEqual(json.loads(text).get("team_match"), "cortland")
+
+    def test_system_messages_go_to_the_ops_topic(self):
+        import update
+        from unittest import mock
+        self.env()
+        self.tracker({"ntfy_topic": "family-fake-1", "ntfy_ops_topic": "ops-fake-2", "team_match": "x"})
+        with mock.patch("urllib.request.urlopen") as op:
+            update.notify("t", "m")
+        self.assertEqual(op.call_args[0][0].full_url, "https://ntfy.sh/ops-fake-2")
+
+    def test_health_check_uses_the_ops_topic(self):
+        code = "import sys; sys.path.insert(0, 'cloud'); import health; print(health.TOPIC)"
+        for env, want in (({"NTFY_TOPIC": "fam"}, "fam"), ({"NTFY_TOPIC": "fam", "NTFY_OPS_TOPIC": "ops"}, "ops"),
+                          ({"NTFY_TOPIC": "fam", "NTFY_OPS_TOPIC": ""}, "fam")):
+            e = {k: v for k, v in os.environ.items() if not k.startswith("NTFY")}
+            out = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=dict(e, **env), capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), want, out.stderr)
+
+
+class WebPushSwitch(unittest.TestCase):
+    SB = {"url": "https://db.example", "publishable_key": "sb_publishable_x", "vapid_public_key": "BKey"}
+
+    def test_off_unless_flags_turn_it_on(self):
+        import export_site
+        self.assertIsNone(export_site.push_settings({}, self.SB))
+        self.assertIsNone(export_site.push_settings({"web_push": False}, self.SB))
+        self.assertIsNone(export_site.push_settings({"web_push": True}, {"url": "u", "publishable_key": "k"}))
+        self.assertEqual(export_site.push_settings({"web_push": True}, self.SB),
+                         {"url": "https://db.example", "key": "sb_publishable_x", "vapid_public_key": "BKey"})
+
+    def test_off_on_this_address(self):
+        # thepbain.github.io: push addresses made here would be lost at the move (the plan, decision 3)
+        with open(os.path.join(HERE, "flags.json")) as f:
+            flags = json.load(f)
+        self.assertEqual(flags.get("target"), "legacy")
+        self.assertFalse(flags.get("web_push"))
+
+    def test_the_built_site_has_no_push_settings(self):
+        path = os.path.join(SITE, "data", "season.json")
+        if not os.path.exists(path):
+            self.skipTest("site not built")
+        with open(os.path.join(HERE, "flags.json")) as f:
+            on = json.load(f).get("web_push")
+        with open(path) as f:
+            self.assertEqual("push" in json.load(f), bool(on))
+
+    def test_the_old_alert_job_has_no_push_keys(self):
+        with open(os.path.join(HERE, ".github", "workflows", "alerts.yml")) as f:
+            wf = f.read()
+        for s in ("VAPID_PRIVATE_KEY", "SUPABASE_SECRET_KEY"):
+            self.assertNotIn(f"secrets.{s}", wf)
+
+
+class ServiceWorkerCaches(unittest.TestCase):
+    def test_only_its_own_caches_are_cleared(self):
+        # other sites on thepbain.github.io share the same cache storage
+        import re
+        with open(os.path.join(HERE, "web", "sw.js")) as f:
+            sw = f.read()
+        name = re.search(r'const CACHE = "([^"]+)"', sw).group(1)
+        prefix = re.search(r'k\.startsWith\("([^"]+)"\) && k !== CACHE', sw).group(1)
+        self.assertTrue(name.startswith(prefix))
+        self.assertNotRegex(sw, r"if \(k !== CACHE\) await caches\.delete")
+
+
 class HomeScreen(unittest.TestCase):
     def test_every_icon_and_launch_screen_exists_at_its_size(self):
         # what the home-screen install reads: the manifest's icons and app.html's launch screens

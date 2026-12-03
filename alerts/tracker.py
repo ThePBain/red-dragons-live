@@ -143,6 +143,8 @@ def send_ntfy(cfg, alert):
 PUSH_TEAM = "Cortland"
 PUSH_REFRESH = 600        # re-read the addresses this often (s)
 PUSH_WORKERS = 16
+PUSH_PAGE = 1000          # the database answers at most 1,000 rows per read, so read in pages
+PUSH_MAX_PAGES = 100      # a hard stop (100,000 phones; the table holds at most 5,000) so a bad answer can't loop forever
 PUSH_TTL = 3600           # a phone that's off for more than an hour doesn't get old goals
 PUSH_CONTACT = "https://thepbain.github.io"   # who push services contact about us (a bare https://host)
 
@@ -188,7 +190,17 @@ class WebPush:
         now = self.clock()
         if self.read_at is None or now - self.read_at > PUSH_REFRESH:
             q = "push_subscriptions?select=endpoint,p256dh,auth&team=eq." + urllib.parse.quote(PUSH_TEAM)
-            self.subs = self.db("GET", q, self.key) or []
+            subs, offset = {}, 0
+            # a stable order, read until an empty page (works whatever the database's row cap is);
+            # keyed by address, so a phone subscribing mid-read can't get the alert twice
+            for _ in range(PUSH_MAX_PAGES):
+                page = self.db("GET", f"{q}&order=endpoint&limit={PUSH_PAGE}&offset={offset}", self.key) or []
+                if not page:
+                    break
+                for s in page:
+                    subs[s["endpoint"]] = s
+                offset += len(page)
+            self.subs = list(subs.values())
             self.read_at = now
         return self.subs
 

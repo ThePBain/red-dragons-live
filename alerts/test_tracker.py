@@ -372,7 +372,9 @@ class WebPushAlerts(unittest.TestCase):
 
         def db(method, path, key, **kw):
             calls.append((method, path, key))
-            return [dict(x) for x in subs] if method == "GET" else None
+            if method != "GET":
+                return None
+            return [dict(x) for x in subs] if "offset=0" in path else []      # one page, then an empty one
 
         def send(sub, payload):
             sent.append((sub["endpoint"], json.loads(payload)))
@@ -395,7 +397,7 @@ class WebPushAlerts(unittest.TestCase):
         self.assertEqual(wp.deliver({"title": "Cortland goal", "message": "1-0", "click": "https://site/#today"}), (3, 0, 0))
         self.assertEqual(len(sent), 3)
         self.assertEqual(sent[0][1], {"title": "Cortland goal", "body": "1-0", "url": "https://site/#today"})
-        self.assertEqual([c[0] for c in calls], ["GET"])
+        self.assertEqual([c[0] for c in calls], ["GET", "GET"])          # the page, then the empty end
         self.assertIn("team=eq.Cortland", calls[0][1])
 
     def test_turned_off_phones_are_forgotten_and_failures_skipped(self):
@@ -414,10 +416,49 @@ class WebPushAlerts(unittest.TestCase):
         wp.deliver({"title": "a", "message": ""})
         t[0] = 300
         wp.deliver({"title": "b", "message": ""})
-        self.assertEqual(sum(c[0] == "GET" for c in calls), 1)
+        self.assertEqual(sum(c[0] == "GET" and "offset=0" in c[1] for c in calls), 1)
         t[0] = 700
         wp.deliver({"title": "c", "message": ""})
-        self.assertEqual(sum(c[0] == "GET" for c in calls), 2)
+        self.assertEqual(sum(c[0] == "GET" and "offset=0" in c[1] for c in calls), 2)
+
+    def test_every_page_of_phones_is_read(self):
+        # the database answers at most 1,000 rows per read; 2,345 phones must all get the alert
+        import re
+        everyone = [{"endpoint": f"https://fcm.googleapis.com/x/{i:05d}", "p256dh": "p", "auth": "a"} for i in range(2345)]
+        reads = []
+
+        def db(method, path, key, **kw):
+            if method != "GET":
+                return None
+            reads.append(path)
+            lim, off = int(re.search(r"limit=(\d+)", path).group(1)), int(re.search(r"offset=(\d+)", path).group(1))
+            self.assertIn("order=endpoint", path)
+            return [dict(x) for x in everyone[off:off + min(lim, 1000)]]
+        got = []
+        wp = tracker.WebPush(env=self.ENV, send=lambda s, p: got.append(s["endpoint"]) or 201, db=db)
+        self.assertEqual(wp.deliver({"title": "Goal", "message": ""}), (2345, 0, 0))
+        self.assertEqual(len(reads), 4)                     # 3 pages, then an empty one
+        self.assertEqual(sorted(got), [x["endpoint"] for x in everyone])
+
+    def test_a_small_row_cap_and_a_mid_read_subscriber(self):
+        # if the database caps reads below 1,000 rows, every phone is still read; a phone that subscribes
+        # while the pages are being read (shifting the rows) gets the alert once, not twice
+        import re
+        rows = [{"endpoint": f"https://fcm.googleapis.com/x/{i:04d}", "p256dh": "p", "auth": "a"} for i in range(1, 600)]
+
+        def db(method, path, key, **kw):
+            if method != "GET":
+                return None
+            lim, off = int(re.search(r"limit=(\d+)", path).group(1)), int(re.search(r"offset=(\d+)", path).group(1))
+            page = [dict(x) for x in rows[off:off + min(lim, 250)]]          # a 250-row cap
+            if off == 250:                                                   # someone subscribes mid-read
+                rows.insert(0, {"endpoint": "https://fcm.googleapis.com/x/0000", "p256dh": "p", "auth": "a"})
+            return page
+        got = []
+        wp = tracker.WebPush(env=self.ENV, send=lambda s, p: got.append(s["endpoint"]) or 201, db=db)
+        wp.deliver({"title": "Goal", "message": ""})
+        self.assertEqual(len(got), len(set(got)))
+        self.assertEqual(set(got), {f"https://fcm.googleapis.com/x/{i:04d}" for i in range(1, 600)})
 
     def test_only_the_public_version_goes_out(self):
         wp, calls, sent, _ = self.make(201)

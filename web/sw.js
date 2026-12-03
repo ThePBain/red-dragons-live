@@ -18,7 +18,8 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(FIRST.map((u) => c.add(u)))));
 });
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);   // earlier layouts
+  // earlier layouts of this app only: other sites on the same address share this storage
+  for (const k of await caches.keys()) if (k.startsWith("rdl-") && k !== CACHE) await caches.delete(k);
   await self.clients.claim();
 })()));
 

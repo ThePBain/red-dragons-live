@@ -184,6 +184,15 @@ def stamp(out_dir):
     return v
 
 
+def push_settings(flags, supabase):
+    """What the app needs for goal alerts from the app (web/alerts.js), or None to leave them off.
+    Public values only. Off unless flags.json turns them on: push addresses are tied to the web
+    address, so ones made on thepbain.github.io would be lost at the move to the new address."""
+    if not flags.get("web_push") or not supabase.get("vapid_public_key"):
+        return None
+    return {"url": supabase["url"], "key": supabase["publishable_key"], "vapid_public_key": supabase["vapid_public_key"]}
+
+
 _hudl_games = None
 
 
@@ -200,6 +209,7 @@ def sync_alerts(out_dir):
     # never an empty file, which would leave the published alerts without a team to follow
     cfg = load(os.path.join(src, "config.json"), None) or load(os.path.join(src, "config.example.json"), {})
     cfg.pop("ntfy_topic", None)
+    cfg.pop("ntfy_ops_topic", None)      # the private ops channel (update.ops_topic) stays private too
     if not cfg.get("team_match"):
         raise RuntimeError("alerts settings missing (alerts/config.json and config.example.json); not copying an empty one")
     with open(os.path.join(dst, "config.json"), "w") as f:
@@ -612,9 +622,9 @@ def build(out_dir):
     except Exception as e:      # team pages too
         print(f"  team pages skipped: {e}", file=sys.stderr)
     _crawl.reuse_crawls(False)
-    push = load(os.path.join(HERE, "supabase.json"), {})
-    if push.get("vapid_public_key"):      # goal alerts from the app (web/alerts.js); public values only
-        season["push"] = {"url": push["url"], "key": push["publishable_key"], "vapid_public_key": push["vapid_public_key"]}
+    push = push_settings(load(os.path.join(HERE, "flags.json"), {}), load(os.path.join(HERE, "supabase.json"), {}))
+    if push:
+        season["push"] = push
     write_health(out_dir, season)
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
     old = load(os.path.join(out_dir, "data", "season.json"), {})

@@ -52,13 +52,16 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         elif self.path.startswith("/pushtest.html"):      # goal-alerts test: a stand-in push key, before the app loads
             with open(os.path.join(SITE, "index.html")) as f:
                 body = f.read().replace('<script src="odds.js', '<script src="test_push_screen.js"></script><script src="odds.js', 1).encode()
-        elif self.path.startswith(("/test_scorer_screen.js", "/test_push_screen.js")):
+        elif self.path.startswith("/oldtab.html"):        # a saved tab that no longer exists
+            with open(os.path.join(SITE, "index.html")) as f:
+                body = f.read().replace('<script src="odds.js', '<script src="test_oldtab_screen.js"></script><script src="odds.js', 1).encode()
+        elif self.path.startswith(("/test_scorer_screen.js", "/test_push_screen.js", "/test_oldtab_screen.js")):
             with open(os.path.join(HERE, self.path.split("?")[0].lstrip("/")), "rb") as f:
                 body = f.read()
         else:
             return super().do_GET()
         self.send_response(200)
-        self.send_header("Content-Type", "text/html" if self.path.startswith(("/scortest", "/pushtest")) else "text/javascript")
+        self.send_header("Content-Type", "text/html" if self.path.startswith(("/scortest", "/pushtest", "/oldtab")) else "text/javascript")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -146,6 +149,12 @@ class Screens(unittest.TestCase):
         self.assertNotRegex(dom, r'id="bellbtn"[^>]*hidden')
         self.assertRegex(dom, r"Turn on goal alerts|Notifications are blocked|can't receive alerts")
         self.assertNotIn("switched on yet", dom)
+        for n in NEVER:
+            self.assertNotRegex(dom, n)
+
+    def test_a_saved_tab_that_no_longer_exists(self):
+        dom = self.render("oldtab.html")
+        self.assertRegex(dom, r'id="live"')                 # Today, not a blank or broken page
         for n in NEVER:
             self.assertNotRegex(dom, n)
 

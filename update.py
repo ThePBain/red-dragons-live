@@ -405,11 +405,17 @@ def secret_patterns():
             ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
             ("a JWT (service-role key?)", r"eyJ[A-Za-z0-9_\-]{20,}\.eyJ[A-Za-z0-9_\-]{20,}\.")]
     try:
-        topic = json.load(open(os.path.join(paths.TRACKER, "config.json"))).get("ntfy_topic", "")
-        if topic and len(topic) >= 6 and topic != "your-private-topic-here":
-            pats.append(("the alert topic", re.escape(topic)))
+        with open(os.path.join(paths.TRACKER, "config.json")) as f:
+            cfg = json.load(f)
     except (OSError, ValueError):
-        pass
+        cfg = {}
+    for key, name in (("ntfy_topic", "the alert topic"), ("ntfy_ops_topic", "the ops topic")):
+        topic = (cfg.get(key) or "").strip()      # the same value ops_topic() sends to
+        if topic and len(topic) >= 6 and topic != "your-private-topic-here":
+            pats.append((name, re.escape(topic)))
+    ops = os.environ.get("NTFY_OPS_TOPIC", "").strip()
+    if len(ops) >= 6:
+        pats.append(("the ops topic", re.escape(ops)))
     return pats
 
 
@@ -600,12 +606,27 @@ def _backup_result(repo, ok):
                   f"your code or data. See ~/rink-tracker/update.log.")
 
 
-def notify(title, message):
-    """A push to the alert channel, from the Mac (topic from the tracker's local config, never committed)."""
+def ops_topic():
+    """The private ops channel for system messages (publishing, backups, GitHub's schedule): the
+    NTFY_OPS_TOPIC environment variable, else ntfy_ops_topic in the tracker's local config. Until one is
+    set, the family alert channel, as before. Never committed, never printed."""
+    import paths
+    topic = os.environ.get("NTFY_OPS_TOPIC", "").strip()
+    if topic:
+        return topic
     try:
-        import paths
+        with open(os.path.join(paths.TRACKER, "config.json")) as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    return (cfg.get("ntfy_ops_topic") or cfg.get("ntfy_topic") or "").strip()
+
+
+def notify(title, message):
+    """A push to the private ops channel (ops_topic), from the Mac."""
+    try:
         import urllib.request
-        topic = json.load(open(os.path.join(paths.TRACKER, "config.json"))).get("ntfy_topic")
+        topic = ops_topic()
         if topic:
             urllib.request.urlopen(urllib.request.Request(f"https://ntfy.sh/{topic}", data=message.encode(),
                                    headers={"Title": title, "Priority": "4", "Tags": "warning"}), timeout=20).read()
