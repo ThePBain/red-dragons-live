@@ -205,18 +205,25 @@ def season_games(season, sites=None, verbose=False):
     copies = []
     UNREAD.clear()
     MINIS.clear()
+    # our own copy of every schedule we've read (data/schedules/<season>.json): a page that stops
+    # reading (site moved, down, a bot check) falls back to its last good copy instead of vanishing
+    keep = not given
+    saved = _load_schedules(season) if keep else {}
+    fresh, from_saved = dict(saved), {}
     for team in TEAMS:
-        if team not in sites:
-            UNREAD.append(team)
-            continue
-        try:
-            games = team_games(team, sites[team], season)
-        except Exception as e:
-            print(f"  {team}: schedule failed ({e})", file=sys.stderr)
-            UNREAD.append(team)
-            continue
+        games = []
+        if team in sites:
+            try:
+                games = team_games(team, sites[team], season)
+            except Exception as e:
+                print(f"  {team}: schedule failed ({e})", file=sys.stderr)
+        if games and keep and saved.get(team, {}).get("games") != games:
+            fresh[team] = {"updated": date.today().isoformat(), "games": games}
         if not games:
             UNREAD.append(team)
+            if team in saved:
+                games = saved[team]["games"]
+                from_saved[team] = saved[team]["updated"]
         if verbose:
             print(f"  {team:24s} {sum('result' in g for g in games):2d} played, {sum('result' not in g for g in games):2d} to go")
         for g in games:
@@ -328,14 +335,41 @@ def season_games(season, sites=None, verbose=False):
             m["post"] = False
     played = sorted((g for g in merged if "gh" in g), key=lambda g: g["date"])
     remaining = sorted((g for g in merged if "gh" not in g), key=lambda g: g["date"])
+    if keep and fresh != saved:
+        _save_schedules(season, fresh)
     if season == ratings.SEASON:
         LAST_RUN.update(played=played, remaining=remaining)
+        SAVED_SCHEDULES.clear()
+        SAVED_SCHEDULES.update(from_saved)
     if _REUSE is not None and not given:
         _REUSE[season] = copy.deepcopy((played, remaining))
     return played, remaining
 
 
 _REUSE = None           # {season: (played, remaining)} while a site build is running (reuse_crawls)
+SAVED_SCHEDULES = {}    # team -> date of its saved schedule copy, for pages that didn't read this run (health check)
+
+
+def _schedule_store(season):
+    return os.path.join(HERE, "data", "schedules", f"{season}.json")
+
+
+def _load_schedules(season):
+    """{team: {"updated": date the saved games last changed, "games": team_games() rows}}"""
+    try:
+        return json.load(open(_schedule_store(season))).get("teams", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_schedules(season, teams):
+    """One line per team, so a day's changes show up as a few changed lines in git."""
+    path = _schedule_store(season)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    body = ",\n".join(f"{json.dumps(t)}: {json.dumps(teams[t], separators=(',', ':'))}" for t in sorted(teams))
+    with open(path + ".tmp", "w") as f:
+        f.write('{"v": 1, "teams": {\n' + body + "\n}}\n")
+    os.replace(path + ".tmp", path)
 
 
 def reuse_crawls(on=True):

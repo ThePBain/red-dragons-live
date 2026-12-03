@@ -55,9 +55,10 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 - Anna Maria (Dec 2026): its site moved and shows a maintenance page, and no opponent lists them, so
   they have no results. Listed in `ncaa.KNOWN_NO_GAMES`; take it out once their page is back.
 - Mass Liberal Arts (Dec 2, 2026): moved to PrestoSports (`athletics.mcla.edu/sports/wice/...`), which
-  answers automated reads with an empty bot check (not worked around). The old schedule URL is a 404,
-  so the app keeps using the last saved copy of their schedule; results still come from opponents and
-  NCAA.com. A postponed MCLA game would stay on the schedule until this is sorted out.
+  answers automated reads with an empty bot check (not worked around). That empty answer had already
+  replaced the cached copy of their schedule, so their games come only from opponents and NCAA.com.
+  Since then: every schedule that reads is saved in `data/schedules/<season>.json` and used when a page
+  stops reading (the health check names those teams), and an empty answer never replaces a cached page.
 - Names NCAA.com uses for programs that aren't NCAA-eligible go in `ncaa.KNOWN_OUTSIDE` (e.g. "WestConn").
 
 **Health messages**

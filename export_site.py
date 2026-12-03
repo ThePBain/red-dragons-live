@@ -327,9 +327,12 @@ def write_health(out_dir, season):
                 n[x["home"]] += 1; n[x["away"]] += 1
             none = sorted(t for t in _n.TEAMS if not n[t] and t not in _n.KNOWN_NO_GAMES)
             month = datetime.now().month
+            kept = _n.SAVED_SCHEDULES
+            from_copy = ("; using our saved copy of the schedule for " +
+                         ", ".join(f"{t} (last changed {d})" for t, d in sorted(kept.items()))[:300]) if kept else ""
             check("Every team's games", not none or month in (8, 9, 10),
-                  f"every team has results ({len(_n.UNREAD)} schools' own pages can't be read; their games come from opponents and NCAA.com)"
-                  if not none else "no results at all for: " + ", ".join(none))
+                  (f"every team has results ({len(_n.UNREAD)} schools' own pages can't be read; their games come from opponents and NCAA.com"
+                   + from_copy + ")") if not none else "no results at all for: " + ", ".join(none))
             cut = (datetime.now().date() - __import__("datetime").timedelta(days=2)).isoformat()
             late = [x for x in run["remaining"] if x["date"] < cut]
             check("Missing scores", len(late) <= 5, f"{len(late)} games more than 2 days old with no score" +

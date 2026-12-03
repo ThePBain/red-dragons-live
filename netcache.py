@@ -23,6 +23,8 @@ def cached(name, fetch, max_age=None):
         return _read(path)
     try:
         value = fetch()
+        if age is not None and isinstance(value, str) and not value.strip() and os.path.getsize(path):
+            raise ValueError("empty answer")       # a bot check or outage page; never replace a good copy with it
     except Exception as e:
         if age is None:
             raise

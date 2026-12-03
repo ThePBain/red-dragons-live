@@ -260,10 +260,10 @@ class SeasonBoundaries(unittest.TestCase):
         row = {"date": "2099-01-15", "opp": "Oswego", "venue": "home", "exhibition": False, "conf": True, "post": False}
         sites = os.path.join(self.tmp, "sites.json")
         json.dump({"Cortland": "x", "Oswego": "x"}, open(sites, "w"))
-        saved = ncaa.team_games, ncaa.ncaa_results, ncaa.SITES
+        saved = ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE
         ncaa.team_games = lambda team, site, season: calls.append(team) or ([row] if team == "Cortland" else [])
         ncaa.ncaa_results = lambda first, last, verbose=False: []
-        ncaa.SITES = sites
+        ncaa.SITES, ncaa.HERE = sites, self.tmp
         try:
             ncaa.reuse_crawls()
             first = ncaa.season_games("2099-00")
@@ -273,9 +273,42 @@ class SeasonBoundaries(unittest.TestCase):
             ncaa.season_games("2099-00")
         finally:
             ncaa.reuse_crawls(False)
-            ncaa.team_games, ncaa.ncaa_results, ncaa.SITES = saved
+            ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE = saved
         self.assertEqual(len(again[1]), 1)
         self.assertEqual(len(calls), 4)                       # two schools, read twice (not three times)
+
+    def test_unreadable_schedule_uses_our_saved_copy(self):
+        import ratings
+        row = {"date": "2099-01-15", "team": "Cortland", "opp": "Oswego", "venue": "home", "exhibition": False,
+               "conf": True, "post": False, "mini": False}
+        sites = os.path.join(self.tmp, "sites.json")
+        json.dump({"Cortland": "x", "Oswego": "x"}, open(sites, "w"))
+        pages = {"Cortland": [row]}
+        def read(team, site, season):
+            if pages.get(team) == "blocked":
+                raise OSError("bot check")
+            return pages.get(team, [])
+        saved = ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE, ratings.SEASON
+        ncaa.team_games, ncaa.ncaa_results = read, (lambda first, last, verbose=False: [])
+        ncaa.SITES, ncaa.HERE, ratings.SEASON = sites, self.tmp, "2099-00"
+        try:
+            first = ncaa.season_games("2099-00")[1]
+            store = os.path.join(self.tmp, "data", "schedules", "2099-00.json")
+            stamp = os.path.getmtime(store)
+            self.assertEqual(ncaa.season_games("2099-00")[1], first)        # nothing new: file untouched
+            self.assertEqual(os.path.getmtime(store), stamp)
+            for broken in ([], "blocked"):                                   # empty page, or an error
+                pages["Cortland"] = broken
+                self.assertEqual(ncaa.season_games("2099-00")[1], first)
+                self.assertIn("Cortland", ncaa.SAVED_SCHEDULES)
+            pages["Cortland"] = [dict(row, date="2099-01-16")]                 # readable again: the new copy wins
+            self.assertEqual(ncaa.season_games("2099-00")[1][0]["date"], "2099-01-16")
+            self.assertEqual(ncaa.SAVED_SCHEDULES, {})
+            self.assertEqual(json.load(open(store))["teams"]["Cortland"]["games"][0]["date"], "2099-01-16")
+            self.assertEqual(ncaa.season_games("2099-00", sites={"Cortland": "x"})[1][0]["date"], "2099-01-16")
+        finally:
+            ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE, ratings.SEASON = saved
+        self.assertEqual(len(first), 1)
 
 
 class TeamPages(unittest.TestCase):
