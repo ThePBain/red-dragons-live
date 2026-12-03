@@ -16,6 +16,7 @@ let demoGame = null;
 
 let S = null;                 // season.json
 let TEAMS = null;             // teams.json: every D3 team (index for search and links)
+let teamsLoading = null;      // its fetch, while it's on the way
 let live = null;              // {game, feed, walk, fetchedAt, clockAt, clockWall, error}
 let player = null;           // the player you last picked (else the team's points leader)
 try { player = localStorage.getItem("rdl-player"); } catch (e) {}
@@ -30,6 +31,8 @@ const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 6
 const PER = (p) => (p <= 3 ? ["", "1st", "2nd", "3rd"][p] : p === 4 ? "OT" : `${p - 3}OT`);
 const todayET = () => (LOCAL && QS.get("today")) || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const dateTxt = (d, opts = { weekday: "short", month: "short", day: "numeric" }) => new Date(d + "T12:00:00").toLocaleDateString("en-US", opts);
+// how long ago the live feed was last read successfully (failed reads don't count; they show their own message)
+const agoTxt = (s) => (s < 60 ? `${s}s ago` : `${Math.floor(s / 60)} min ago`);
 const timeTxt = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 const feedDate = (f) => { const [m, d, y] = (f.Game.Date || "").split("/").map(Number); return y ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; };
 const vs = (g) => (g.venue === "away" ? "at" : g.venue === "neutral" ? "vs" : "vs");
@@ -51,9 +54,12 @@ const headerDir = (feed, margin, playoff) => O.headerDir(feed, margin, playoff);
 // ---------- boot ----------
 async function boot() {
   try {
-    const r = await fetch(`data/season.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || Date.now()}`, { cache: "no-cache" });
+    const V = (document.querySelector('meta[name="rdl-version"]') || {}).content;
+    // teams.json (search and team links) loads alongside; the first screen doesn't wait for it
+    teamsLoading = fetch(`data/teams.json?v=${V || Date.now()}`).then((r) => r.json()).catch(() => null);
+    // the same URL as the <link rel="preload"> in the page head, so it's already on its way
+    const r = await fetch(`data/season.json?v=${V || Date.now()}`, V ? {} : { cache: "no-cache" });
     S = await r.json();
-    try { TEAMS = await (await fetch(`data/teams.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || Date.now()}`)).json(); } catch (e) { TEAMS = null; }
   } catch (e) {
     $("#loading").textContent = "Couldn't load the season data. Check your connection, then pull down to refresh.";
     return;
@@ -62,6 +68,7 @@ async function boot() {
   if (!S.players[player]) player = topScorer();
   render();
   offlineNote();
+  teamsLoading.then((t) => { TEAMS = t; teamsLoading = null; render(); });   // links and search appear
   window.addEventListener("hashchange", render);
   $("#findbtn").onclick = () => {
     try { sessionStorage.setItem("rdl-focus-search", "1"); } catch (e) {}
@@ -170,6 +177,47 @@ function navBar(active) {
   });
 }
 
+// the browser tab / app switcher title, and what a screen reader announces, for each page
+function pageTitle(r) {
+  const SITE = "Red Dragons Live";
+  if (r.page === "team") {
+    const t = TEAMS && TEAMS.teams.find((x) => x.slug === r.slug);
+    return `${t ? disp(t.team) : r.slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} · ${SITE}`;
+  }
+  if (r.page === "game") {
+    const g = S.games.find((x) => x.date === r.date);
+    return `${g ? `Cortland ${vs(g)} ${g.opponent}, ${dateTxt(g.date, { month: "short", day: "numeric" })}` : "Game"} · ${SITE}`;
+  }
+  if (r.page === "live") return `Live game · ${SITE}`;
+  if (r.page === "score") return `Score a game · ${SITE}`;
+  const sub = SUBS[r.page] && (SUBS[r.page].find((s) => s[0] === r.sub) || [])[1];
+  return `${PAGES[r.page] ? PAGES[r.page][0] : "Today"}${sub ? " · " + sub : ""} · ${SITE}`;
+}
+
+// sideways-scrolling rows (tables, the bracket, player chips) fade at the right edge while there's more there
+function scrollHints() {
+  for (const el of document.querySelectorAll("#app .tbl, #app .bracket-wrap, #app .chips")) {
+    const upd = () => el.classList.toggle("more-r", el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    if (!el.dataset.hint) { el.dataset.hint = "1"; el.addEventListener("scroll", upd, { passive: true }); }
+    upd();
+  }
+}
+let hintQueued = false;
+new MutationObserver(() => {                 // sections render at different times (live, team pages): check after each
+  if (hintQueued) return;
+  hintQueued = true;
+  requestAnimationFrame(() => { hintQueued = false; scrollHints(); });
+}).observe(document.getElementById("app") || document.body, { childList: true, subtree: true });
+window.addEventListener("resize", () => scrollHints());
+
+// after moving to another page, put keyboard and screen-reader focus on its heading (not left on the old link)
+function focusPage(tries = 0) {
+  const h = document.querySelector("#app .pagehead h2, #app section h2, #app h2");
+  if (!h) { if (tries < 5) setTimeout(() => focusPage(tries + 1), 150); return; }        // pages that load first
+  h.setAttribute("tabindex", "-1");
+  h.focus({ preventScroll: true });
+}
+
 let lastPage = null;
 // each page keeps its scroll position: back from a team or game page lands where you were
 const scrolls = {};
@@ -182,8 +230,9 @@ function render() {
   navBar(r.tab);
   app.querySelectorAll("section, .back, #loading, .pg").forEach((el) => el.remove());
   const key = location.hash || "#";
+  document.title = pageTitle(r);
   if (key !== lastPage) {                              // remember where you were on the page you left
-    if (lastPage != null) scrolls[lastPage] = window.scrollY;
+    if (lastPage != null) { scrolls[lastPage] = window.scrollY; requestAnimationFrame(() => focusPage()); }
     pendingScroll = scrolls[key] || 0;
     requestAnimationFrame(restoreScroll);
   }
@@ -257,7 +306,7 @@ function renderSnapshot() {
   el.innerHTML = `<div class="tiles">
       ${row ? `<a class="tile" href="#standings/sunyac"><b>${ord(place)}</b><small>SUNYAC now · ${row.points} pts · ${Math.round(row.top2 * 100)}% top 2</small></a>` : ""}
       ${nc ? `<a class="tile" href="#standings/ncaa"><b>${Math.round(nc.field * 100)}%</b><small>to make the NCAA field</small></a>` : ""}
-      <a class="tile" href="#cortland/players"><b>${p.g ?? 0}G ${p.a ?? 0}A</b><small>${esc(nameCase(pname))} · ${p.sog ?? 0} shots</small></a>
+      <a class="tile" href="#cortland/players"><b>${(p.g ?? 0) + (p.a ?? 0)} pts</b><small>${esc(nameCase(pname))}: ${p.g ?? 0} goals, ${p.a ?? 0} assists</small></a>
     </div>`;
 }
 
@@ -286,9 +335,7 @@ async function startAround() {
   const today = todayET();
   const games = M.soon.filter((x) => x.date === today && (x.own || x.swing >= AROUND_MIN));
   if (!games.length) return;
-  if (!board) {
-    try { board = await (await fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); } catch (e) {}
-  }
+  if (!board) board = await getBoard();
   around = { games, feeds: {} };
   pollAround();
 }
@@ -381,9 +428,9 @@ function renderAround() {
   }
   if (!rows.length) { el.hidden = true; return; }          // nothing tonight we can put odds on: no empty panel
   rows.sort((a, b) => (b.x.own - a.x.own) || Math.abs(b.dF) - Math.abs(a.dF));
-  const d = (v) => { const n = Math.round(v * 100); return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n}</small>` : `<small class="meta">±0</small>`; };
+  const d = (v) => { const n = Math.round(v * 100); return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n}</small>` : ""; };   // no change: say nothing
   el.hidden = false;
-  el.innerHTML = `<div class="between"><h2>Tonight around D3</h2><span class="meta">${rows.length} game${rows.length === 1 ? "" : "s"} that matter</span></div>
+  el.innerHTML = `<div class="between"><h2>Tonight around D3</h2><span class="meta">${rows.length} game${rows.length === 1 ? " that matters" : "s that matter"}</span></div>
     <div class="tiles">
       <div class="tile"><b>${p(field)}</b><small>Cortland's NCAA chance as tonight stands · was ${p(M.base.field)}</small></div>
       <div class="tile"><b>${p(top2)}</b><small>SUNYAC top-2 chance · was ${p(M.base.top2)}</small></div>
@@ -408,7 +455,7 @@ function renderAround() {
 let teamQuery = "";
 function renderTeamList() {
   const el = $("#teamlist");
-  if (!TEAMS) { el.innerHTML = `<p class="empty">Team pages aren't available right now.</p>`; return; }
+  if (!TEAMS) { el.innerHTML = `<p class="empty">${teamsLoading ? "Loading every team…" : "Team pages aren't available right now."}</p>`; return; }
   el.innerHTML = `<input id="tq" class="search" type="search" placeholder="Search a team, conference or player" autocomplete="off" value="${esc(teamQuery)}" aria-label="Search teams and players">
     <div id="tres"></div>`;
   const input = $("#tq");
@@ -464,9 +511,7 @@ async function renderOtherGame(id) {
   clearTimeout(otherTimer);
   const app = $("#app");
   app.insertAdjacentHTML("beforeend", `<a class="back" href="#today">← Today</a><section class="panel" id="og"><p class="empty">Loading the game…</p></section>`);
-  if (!board) {
-    try { board = await (await fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); } catch (e) {}
-  }
+  if (!board) board = await getBoard();
   const g = board && board.games.find((x) => String(x.id) === id);
   const el = $("#og");
   if (!g || !g.folder) { el.innerHTML = `<p class="empty">That game isn't on today's list any more.</p>`; return; }
@@ -942,7 +987,7 @@ function renderLive() {
     w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || "", !!live.mine, !!(live.mine && est >= live.clk.cap - 0.5)].join("|");
   if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: clock, odds, power play
     const c = el.querySelector(".clk"); if (c) c.textContent = clockTxt;
-    const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = live.mine ? "From your scoring on this phone" : `Official live stats, updated ${lastSeen}s ago`;
+    const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = live.mine ? "From your scoring on this phone" : `Official live stats, checked ${agoTxt(lastSeen)}`;
     for (const [id, html] of [["#liveOdds", oddsHtml], ["#livePP", ppHtml]]) {
       const n = el.querySelector(id);
       if (n && n._html !== html) { n.innerHTML = html; n._html = html; }
@@ -974,7 +1019,7 @@ function renderLive() {
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
       : live.mine ? `<p class="meta" id="liveMeta">From your scoring on this phone<span>${final ? "" : est > 3 ? ". Clock estimated between your entries." : ""}</span></p>
         <a class="more" href="#score">${final ? "Your entries" : "Keep scoring"}</a>`
-      : `<p class="meta" id="liveMeta">Official live stats, updated ${lastSeen}s ago<span>${final ? "" : live.clk && !live.clk.running ? ". Clock stopped." : est > 3 ? ". Clock running, estimated between updates." : ""}</span></p>
+      : `<p class="meta" id="liveMeta">Official live stats, checked ${agoTxt(lastSeen)}<span>${final ? "" : live.clk && !live.clk.running ? ". Clock stopped." : est > 3 ? ". Clock running, estimated between updates." : ""}</span></p>
         ${final ? "" : `<a class="more" href="#score">Live stats stopped? Score it yourself</a>`}`}`;
   { const n = el.querySelector("#liveChart"); if (keep_liveChart && n) n.replaceWith(keep_liveChart); }
   drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
@@ -1020,9 +1065,9 @@ function renderPregame(el, g, isToday) {
   const opp = g.opponent, rr = g.oppRating;
   const waiting = isToday && live && live.waiting;
   el.innerHTML = `<div class="hero">
-    <div class="between"><h2>${isToday ? "Today" : "Next game"}, ${esc(dateTxt(g.date))}${g.tba ? "" : " at " + esc(timeTxt(g.start))}</h2>
+    <div class="between"><h2>${isToday ? "Today" : "Next game"}, ${esc(dateTxt(g.date))}</h2>
       ${isToday ? `<span class="pill">${waiting ? "Waiting for live stats" : "Game day"}</span>` : ""}</div>
-    ${scoreboard(g, 0, 0, g.tba ? "TBA" : timeTxt(g.start))}
+    ${scoreboard(g, null, null, g.tba ? null : timeTxt(g.start))}
     ${probsBlock(pw, pt, pl, opp, g.playoff)}
     </div>
     <div class="stats3">
@@ -1068,11 +1113,16 @@ function renderFinalCard(el, g) {
     <a class="more" href="?demo=${g.date}">Replay it in the live tracker</a></div>`;
 }
 
+// us == null: before the game, the middle shows when the puck drops (clock = "4:00 PM", or null if not set)
 function scoreboard(g, us, them, clock) {
   const rr = g.oppRating;
+  const [hm, ap] = String(clock || "").split(" ");
+  const mid = us == null
+    ? `<div class="score pre">${clock ? `${esc(hm)}<small>${esc(ap || "")}</small>` : "TBA"}</div><div class="clk">${clock ? "Puck drop" : "Time not set"}</div>`
+    : `<div class="score">${us}<span class="dash">–</span>${them}</div><div class="clk">${esc(clock)}</div>`;
   return `<div class="sb">
     <div class="side"><span class="tn c-cor">Cortland</span><span class="ts">${g.venue === "home" ? "Home" : g.venue === "away" ? "Away" : "Neutral"} · ${record()}</span></div>
-    <div class="mid"><div class="score">${us}<span class="dash">–</span>${them}</div><div class="clk">${esc(clock)}</div></div>
+    <div class="mid">${mid}</div>
     <div class="side r"><span class="tn c-opp">${g.rank ? "#" + g.rank + " " : ""}${tlink(g.team || g.opponent, g.opponent)}</span><span class="ts">${rr ? esc(rr.record) : ""}</span></div>
   </div>`;
 }
@@ -1111,6 +1161,11 @@ function eventLog(w, g, newestFirst, names) {
 // ---------- chart ----------
 function drawChart(cv, series, events, endX, otLen = 300) {
   if (!cv) return;
+  if (series && series.length) {             // what the chart shows, for screen readers
+    const ps = series.map((s) => s[1]), who = cv.dataset.us || "Cortland";
+    cv.setAttribute("aria-label", `${who} win chance through the game: ${pct(ps[0])} at the start, ${pct(ps[ps.length - 1])} now ` +
+      `(high ${pct(Math.max(...ps))}, low ${pct(Math.min(...ps))})`);
+  }
   const r = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
   if (!W) return;
   cv.width = Math.round(W * r); cv.height = Math.round(H * r);
@@ -1255,7 +1310,7 @@ function renderPlayer() {
   const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
   el.innerHTML = `
     <div class="between"><h2>Player</h2></div>
-    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" data-num="${esc(n)}" class="${n === player ? "on" : ""}">#${esc(n)} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
+    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" aria-selected="${n === player}" data-num="${esc(n)}" class="${n === player ? "on" : ""}">#${esc(n)} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
     <h3>#${esc(player)} ${esc(name)}</h3>
     ${liveLine}
     <div class="stats3">
@@ -1263,22 +1318,29 @@ function renderPlayer() {
       <div class="stat"><b>${p.sog ?? 0}</b><small>shots on goal · ${p.att ?? 0} att</small></div>
       <div class="stat"><b>${signed(p.pm ?? 0)}</b><small>+/- · ${p.pim ?? 0} PIM · ${p.blk ?? 0} blk</small></div>
       ${toi != null ? `<div class="stat"><b>${mmss(toi)}</b><small>ice time / game (${tagged.length} tagged)</small></div>`
-        : est ? `<div class="stat"><b>~${est.toi.toFixed(0)} min</b><small>est. ice time / game (±${est.se.toFixed(0)})</small></div>`
-        : `<div class="stat"><b>–</b><small>ice time / game</small></div>`}
-      <div class="stat"><b>${poss == null ? "–" : poss.toFixed(1) + "s"}</b><small>with the puck / game</small></div>
-      <div class="stat"><b>${p.fow + p.fol ? Math.round((100 * p.fow) / (p.fow + p.fol)) + "%" : "–"}</b><small>faceoffs ${p.fow ?? 0}-${p.fol ?? 0}</small></div>
+        : est ? `<div class="stat"><b>~${est.toi.toFixed(0)} min</b><small>est. ice time / game (±${est.se.toFixed(0)})</small></div>` : ""}
+      ${poss == null ? "" : `<div class="stat"><b>${poss.toFixed(1)}s</b><small>with the puck / game</small></div>`}
+      ${p.fow + p.fol ? `<div class="stat"><b>${Math.round((100 * p.fow) / (p.fow + p.fol))}%</b><small>faceoffs ${p.fow}-${p.fol}</small></div>` : ""}
     </div>
     ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in Cortland's games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
-    <div class="tbl"><table>
-      <thead><tr><th scope="col">Game</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">+/-</th><th scope="col">TOI</th><th scope="col">Puck</th></tr></thead>
+    ${(() => {
+      // ice time and puck columns only once a game of hers is tagged (otherwise every row is "–")
+      const tagOf = (g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary;
+      const tags = byGame.some(({ g }) => tagOf(g));
+      return `<div class="tbl"><table>
+      <thead><tr><th scope="col">Game</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">+/-</th>${tags ? `<th scope="col">TOI</th><th scope="col">Puck</th>` : ""}</tr></thead>
       <tbody>${byGame.map(({ g, line }) => {
-        const t = g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary;
+        const t = tagOf(g);
         return `<tr><td><a href="#g-${g.date}">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))} ${vs(g)} ${esc(g.opponent)}</a></td>
           <td>${line ? line.g : "–"}</td><td>${line ? line.a : "–"}</td><td>${line ? line.sog : "–"}</td><td>${line ? signed(line.pm) : "–"}</td>
-          <td>${t ? mmss(t.toi) : "–"}</td><td>${t && t.possession ? t.possession.time.toFixed(1) + "s" : "–"}</td></tr>`;
+          ${tags ? `<td>${t ? mmss(t.toi) : "–"}</td><td>${t && t.possession ? t.possession.time.toFixed(1) + "s" : "–"}</td>` : ""}</tr>`;
       }).join("")}</tbody></table></div>`;
+    })()}`;
   const sel = el.querySelector(".chips .on");
-  if (sel) sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.offsetLeft - 8;
+  if (sel) {                                 // the picked player's chip, centred in its row (not cut off at the edge)
+    const row = sel.parentNode, a = sel.getBoundingClientRect(), b = row.getBoundingClientRect();
+    row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }
   el.querySelectorAll("[data-num]").forEach((b) => (b.onclick = () => {
     player = b.dataset.num; try { localStorage.setItem("rdl-player", player); } catch (e) {}
     renderPlayer(); const on = el.querySelector(".chips .on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
@@ -1320,9 +1382,15 @@ const words = (s) => (s || "").toLowerCase().replace(/\(.*?\)|university|college
 const sameTeam = (a, b) => { const A = words(a), B = words(b); return A.some((w) => B.includes(w)); };
 const feedHas = (f, name) => sameTeam(f.Game.HomeTeam.Name, name) || sameTeam(f.Game.VisitingTeam.Name, name);
 
+// one fetch of scoreboard.json however many panels ask for it at once
+let boardLoading = null;
+function getBoard() {
+  return boardLoading || (boardLoading = fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)
+    .then((r) => r.json()).catch(() => { boardLoading = null; return null; }));
+}
 async function loadScoreboard() {
-  try { board = await (await fetch(`data/scoreboard.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); }
-  catch (e) { return; }
+  board = await getBoard();
+  if (!board) return;
   if (!board || board.date !== todayET() || !board.games.length) return;
   pollBoard();
 }
@@ -1473,7 +1541,7 @@ function renderNcaa() {
   const B = N.bracket, row = Object.fromEntries(N.table.map((r) => [r.team, r]));
   const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   const seedOf = Object.fromEntries(B.seeds.map((s) => [s.team, s.seed]));
-  const bid = (t) => (Object.values(B.aq).includes(t) ? "AQ" : "at-large");
+  const bid = (t) => (Object.values(B.aq).includes(t) ? "auto bid" : "at-large");
   const slot = (team, prob, sub) => `<div class="slot ${team === "Cortland" ? "us" : ""} ${prob >= 0.5 ? "fav" : ""}">
       <span><span class="seed">${seedOf[team] || ""}</span><b>${tlink(team)}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="p">${p(prob)}</span></div>`;
   // draw in bracket order: seed 1's quarter, the unseeded quarter (they meet in one semifinal), then 2 and 3
@@ -1509,12 +1577,12 @@ function renderNcaa() {
       <div class="bcol"><h4>Champion</h4>${champBox}</div>
     </div></div>
     <p class="note">The most likely field, seeded by projected NPI. First round: that game's win odds. Quarterfinals and Frozen Four: each team's chance to win that round in this bracket, with the chance it gets there in small print. The champion column comes from the full simulation (${N.sims.toLocaleString()} seasons), so it includes teams that may not make this exact bracket. First teams out: ${B.first_out.map((t) => esc(disp(t))).join(", ")}.</p>
-    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col">NPI</th><th scope="col">In</th><th scope="col">AQ</th><th scope="col">At-lg</th><th scope="col">Bye</th><th scope="col">Title</th></tr></thead><tbody>
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col"><abbr title="NCAA Power Index">NPI</abbr></th><th scope="col">Makes it</th><th scope="col">Auto bid</th><th scope="col">At-large</th><th scope="col">Bye</th><th scope="col">Title</th></tr></thead><tbody>
       ${list.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${tlink(r.team)}<small class="meta"> ${esc(r.conf)}</small></td><td>${r.npi_now.toFixed(1)}</td>
         <td>${p(r.field)}</td><td>${p(r.aq)}</td><td>${p(r.at_large)}</td><td>${p(r.bye)}</td><td>${p(r.champion)}</td></tr>`).join("")}
       ${us && !list.includes(us) ? `<tr class="us"><td>Cortland<small class="meta"> SUNYAC</small></td><td>${us.npi_now.toFixed(1)}</td><td>${p(us.field)}</td><td>${p(us.aq)}</td><td>${p(us.at_large)}</td><td>${p(us.bye)}</td><td>${p(us.champion)}</td></tr>` : ""}
     </tbody></table></div>
-    <p class="note">NPI is the NCAA Power Index today, computed with the committee's published formula from every D3 game so far. In: chance to make the 13-team field; AQ: as a conference champion; At-lg: as one of the 6 at-large picks; Bye: a top-3 seed.</p>
+    <p class="note">NPI is the NCAA Power Index today, computed with the committee's published formula from every D3 game so far. Makes it: chance to make the 13-team field; Auto bid: as a conference champion (the automatic qualifier); At-large: as one of the 6 at-large picks; Bye: a top-3 seed.</p>
     <details><summary>Rules used, checks, and what's approximated</summary><div class="note" style="margin-top:8px">
       <p style="margin:0 0 6px"><b>Field:</b> ${esc(N.rules.field)}</p>
       <p style="margin:0 0 6px"><b>NPI:</b> ${esc(N.rules.npi)}</p>
@@ -1558,7 +1626,7 @@ function teamStatsHTML(t, name) {
       <div class="stat"><b>${pctOr(t.faceoffs.pct)}</b><small>faceoffs won</small></div>
       <div class="stat"><b>${pctOr(t.pp.pct)}</b><small>power play (${t.pp.goals} of ${t.pp.opp})</small></div>
       <div class="stat"><b>${pctOr(t.pk.pct)}</b><small>penalty kill (${t.pk.opp - t.pk.against} of ${t.pk.opp})</small></div>
-      <div class="stat"><b>${["1", "2", "3"].map((k) => sp[k] ?? "–").join(" · ")}</b><small>shots on goal by period</small></div>
+      <div class="stat"><b>${["1", "2", "3"].map((k) => sp[k] ?? "–").join(" · ")}</b><small>shots on goal a game in the 1st · 2nd · 3rd</small></div>
     </div>
     <div class="tbl"><table><thead><tr><th scope="col">When…</th><th scope="col">Record</th></tr></thead><tbody>
       <tr><td>${esc(name)} scores first</td><td>${t.scoring_first.for}</td></tr>
