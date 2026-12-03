@@ -1,5 +1,5 @@
 {
- "built": "2026-12-02T20:59",
+ "built": "2026-12-02T21:05",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -37,6 +37,11 @@
    "name": "Score disagreements",
    "ok": true,
    "detail": "none"
+  },
+  {
+   "name": "Cloud minutes",
+   "ok": true,
+   "detail": "season job: 0 minutes this month over 0 runs (about None min each; free in a public repo; a warning means runs are getting slow)"
   },
   {
    "name": "NCAA projection",
