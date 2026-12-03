@@ -53,6 +53,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);
   /* top: a gap below the status bar, not flush against it (iOS fades the strip just under it) */
   padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) max(40px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+/* the app on the home screen: iOS fades a band below the status bar, so start the page below it (the website is unaffected) */
+@media (display-mode:standalone){body{padding-top:calc(env(safe-area-inset-top,0px) + 34px)}}
 header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 .eyebrow{font:600 .82rem var(--body);color:var(--cor)}
 h1{font:700 1.7rem/1 var(--display);margin:2px 0 0;letter-spacing:.015em;text-transform:uppercase}
