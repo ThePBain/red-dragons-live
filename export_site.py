@@ -236,6 +236,42 @@ def goalie_factors(feeds, prior_shots=300, strength=0.5):
     return out
 
 
+def tested_summary():
+    """The honest tests (tools/evaluate.py, evaluate_live.js, evaluate_ncaa.py), pooled over every
+    season tested, for More -> Model record: each game predicted only from games before it."""
+    import glob
+    pre = [load(p) for p in sorted(glob.glob(os.path.join(HERE, "data", "evaluation-*.json")))]
+    pre = [e for e in pre if e and e.get("calibration")]
+    if not pre:
+        return None
+    cur, none = "current model (frozen settings)", "no ratings (league average + home ice)"
+    games = sum(e["models"][cur]["games"] for e in pre)
+    avg = lambda m: sum(e["models"][m]["log_loss"] * e["models"][m]["games"] for e in pre) / games
+    bins = {}
+    for e in pre:
+        for c in e["calibration"]:
+            b = bins.setdefault(c["range"], [0, 0.0, 0.0])
+            b[0] += c["games"]; b[1] += c["predicted"] * c["games"]; b[2] += c["actual"] * c["games"]
+    out = {"seasons": [e["season"] for e in pre], "games": games,
+           "log_loss": round(avg(cur), 4), "no_ratings": round(avg(none), 4),
+           "calibration": [{"range": k, "n": n, "predicted": round(p / n, 3), "actual": round(a / n, 3)}
+                           for k, (n, p, a) in sorted(bins.items(), key=lambda kv: int(kv[0].split("-")[0])) if n]}
+    live = [load(p) for p in sorted(glob.glob(os.path.join(HERE, "data", "live-evaluation-*.json")))]
+    live = [e for e in live if e and e.get("puck_drop") and e["puck_drop"].get("league_average") is not None]
+    if live:
+        n = sum(e["puck_drop"]["games"] for e in live)
+        out["puck_drop"] = {"games": n,
+                            "log_loss": round(sum(e["puck_drop"]["log_loss"] * e["puck_drop"]["games"] for e in live) / n, 4),
+                            "league_average": round(sum(e["puck_drop"]["league_average"] * e["puck_drop"]["games"] for e in live) / n, 4)}
+    nc = [load(p) for p in sorted(glob.glob(os.path.join(HERE, "data", "ncaa-evaluation-*.json")))]
+    nc = [e for e in nc if e and e.get("dates")]
+    if nc:
+        out["ncaa"] = [{"season": e["season"], "dates": [{"cut": d["cut"], "in_field": d["likeliest_13_in_real_field"],
+                                                          "brier": d["brier"]["model"], "npi_order": d["brier"]["NPI order today"]}
+                                                         for d in e["dates"]]} for e in nc]
+    return out
+
+
 def pp_factors(feeds, prior=25):
     """{team: [power play, penalty kill]} multipliers on the power-play goal rate: each team's
     conversion (and the conversion against it) relative to the league, pulled toward average by
@@ -532,6 +568,7 @@ def build(out_dir):
     cal = load(os.path.join(HERE, "data", "calibration.json"))
     if cal:
         season["calibration"] = {k: cal[k] for k in ("games", "snapshots", "outOfSample", "calibration", "updated")}
+    season["tested"] = tested_summary()
     # team stats and scouting cards from every converted box score
     import scouting
     pbp = scouting.load_feeds()

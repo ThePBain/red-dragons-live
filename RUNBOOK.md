@@ -109,7 +109,10 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   backup adds, all against a fake GitHub in a temp folder (never the real repo).
 - Every publish logs the odds that moved 10+ points (`update.log`, "change:" lines); big moves with no new games usually mean a bug.
 - `python3 tools/evaluate.py 2025-26`: the honest accuracy test of the pregame odds.
-- `node tools/evaluate_live.js 2025-26`: the same for the live odds.
+- `node tools/evaluate_live.js 2025-26`: the same for the live odds (run `python3 tools/live_pre.py 2025-26` first),
+  with each piece's effect, 95% ranges, and the published puck-drop odds.
+- `python3 tools/evaluate_ncaa.py 2025-26`: the NCAA field odds from four dates, against the real field.
+  These write data/evaluation-*, live-evaluation-* and ncaa-evaluation-*.json, which feed More → Model record.
 - `MODEL.md`: how the odds work, every setting's test, and the ideas already tried and rejected.
 - February: `python3 tools/npi_check.py official.txt` once the NCAA publishes its NPI table.
 

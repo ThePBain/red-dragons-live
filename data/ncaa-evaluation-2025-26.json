@@ -1,0 +1,172 @@
+{
+ "season": "2025-26",
+ "sims": 1000,
+ "dates": [
+  {
+   "cut": "2025-12-01",
+   "teams": 79,
+   "games_left": 615,
+   "brier": {
+    "model": 0.0615,
+    "field share": 0.1375,
+    "NPI order today": 0.091
+   },
+   "log_loss": {
+    "model": 0.2256,
+    "field share": 0.4471,
+    "NPI order today": 0.3279
+   },
+   "likeliest_13_in_real_field": 10,
+   "real_field_odds": {
+    "Adrian": 0.723,
+    "Amherst": 0.841,
+    "Augsburg": 0.633,
+    "Elmira": 0.415,
+    "Endicott": 0.512,
+    "Hamline": 0.553,
+    "Nazareth": 0.836,
+    "Norwich": 0.925,
+    "Plattsburgh": 0.942,
+    "Saint Benedict": 0.011,
+    "Wilkes": 0.722,
+    "Williams": 0.078,
+    "Wisconsin-River Falls": 0.923
+   },
+   "missed": [
+    "Elmira",
+    "Saint Benedict",
+    "Williams"
+   ],
+   "wrongly_in": [
+    "Gustavus Adolphus",
+    "Middlebury",
+    "Wisconsin-Eau Claire"
+   ]
+  },
+  {
+   "cut": "2026-01-05",
+   "teams": 79,
+   "games_left": 486,
+   "brier": {
+    "model": 0.0687,
+    "field share": 0.1375,
+    "NPI order today": 0.1315
+   },
+   "log_loss": {
+    "model": 0.2325,
+    "field share": 0.4471,
+    "NPI order today": 0.4391
+   },
+   "likeliest_13_in_real_field": 9,
+   "real_field_odds": {
+    "Adrian": 0.65,
+    "Amherst": 0.934,
+    "Augsburg": 0.798,
+    "Elmira": 0.335,
+    "Endicott": 0.428,
+    "Hamline": 0.292,
+    "Nazareth": 0.933,
+    "Norwich": 0.984,
+    "Plattsburgh": 0.741,
+    "Saint Benedict": 0.008,
+    "Wilkes": 0.686,
+    "Williams": 0.194,
+    "Wisconsin-River Falls": 0.973
+   },
+   "missed": [
+    "Elmira",
+    "Hamline",
+    "Saint Benedict",
+    "Williams"
+   ],
+   "wrongly_in": [
+    "Colby",
+    "Gustavus Adolphus",
+    "Middlebury",
+    "Wisconsin-Eau Claire"
+   ]
+  },
+  {
+   "cut": "2026-02-01",
+   "teams": 79,
+   "games_left": 201,
+   "brier": {
+    "model": 0.054,
+    "field share": 0.1375,
+    "NPI order today": 0.091
+   },
+   "log_loss": {
+    "model": 0.1766,
+    "field share": 0.4471,
+    "NPI order today": 0.3279
+   },
+   "likeliest_13_in_real_field": 10,
+   "real_field_odds": {
+    "Adrian": 0.634,
+    "Amherst": 0.986,
+    "Augsburg": 0.883,
+    "Elmira": 0.374,
+    "Endicott": 0.493,
+    "Hamline": 0.749,
+    "Nazareth": 0.893,
+    "Norwich": 0.999,
+    "Plattsburgh": 0.684,
+    "Saint Benedict": 0.03,
+    "Wilkes": 0.91,
+    "Williams": 0.253,
+    "Wisconsin-River Falls": 0.999
+   },
+   "missed": [
+    "Elmira",
+    "Saint Benedict",
+    "Williams"
+   ],
+   "wrongly_in": [
+    "Colby",
+    "Middlebury",
+    "Wisconsin-Eau Claire"
+   ]
+  },
+  {
+   "cut": "2026-02-22",
+   "teams": 79,
+   "games_left": 4,
+   "brier": {
+    "model": 0.0485,
+    "field share": 0.1375,
+    "NPI order today": 0.091
+   },
+   "log_loss": {
+    "model": 0.1622,
+    "field share": 0.4471,
+    "NPI order today": 0.3279
+   },
+   "likeliest_13_in_real_field": 10,
+   "real_field_odds": {
+    "Adrian": 0.628,
+    "Amherst": 0.867,
+    "Augsburg": 1.0,
+    "Elmira": 0.354,
+    "Endicott": 0.616,
+    "Hamline": 0.977,
+    "Nazareth": 1.0,
+    "Norwich": 1.0,
+    "Plattsburgh": 0.648,
+    "Saint Benedict": 0.026,
+    "Wilkes": 1.0,
+    "Williams": 0.213,
+    "Wisconsin-River Falls": 1.0
+   },
+   "missed": [
+    "Elmira",
+    "Saint Benedict",
+    "Williams"
+   ],
+   "wrongly_in": [
+    "Colby",
+    "Middlebury",
+    "Wisconsin-Eau Claire"
+   ]
+  }
+ ]
+}

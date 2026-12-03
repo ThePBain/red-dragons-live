@@ -332,6 +332,24 @@ class Docs(unittest.TestCase):
         self.assertEqual(sorted(s for s in used if s not in runbook), [])
 
 
+class RatingsMath(unittest.TestCase):
+    def test_win_tie_loss_add_up_even_in_a_mismatch(self):
+        import ratings
+        for lh, la in ((2.5, 2.2), (13.0, 0.6), (0.4, 9.5), (20.0, 1.0)):
+            self.assertAlmostEqual(sum(ratings.outcome_probs(lh, la)), 1.0, places=6)
+        w, t, l = ratings.outcome_probs(1.5, 1.5)
+        self.assertAlmostEqual(w, l, places=9)
+
+    def test_a_team_that_hasnt_played_keeps_last_seasons_rating(self):
+        import ratings
+        prior = ({"A": 0.3, "B": -0.2, "New": 0.5}, {"A": 0.1, "B": -0.1, "New": 0.4})
+        games = [dict(home="A", away="B", gh=3, ga=1)] * 3
+        m = ratings.fit(games, ("gh", "ga"), 0.5, mean=prior)
+        self.assertGreater(m[2]["New"], 0.3)        # not average (0)
+        self.assertGreater(m[3]["New"], 0.2)
+        self.assertGreater(ratings.expect(m, "New", "B", 0), ratings.expect(m, "__avg__", "B", 0))
+
+
 class HomeScreen(unittest.TestCase):
     def test_every_icon_and_launch_screen_exists_at_its_size(self):
         # what the home-screen install reads: the manifest's icons and app.html's launch screens

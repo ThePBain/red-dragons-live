@@ -16,7 +16,7 @@ const VARIANTS = {
 for (const season of ["2025-26", "2026-27"]) {
   const f = path.join(HERE, "data", `live-eval-${season}.json`);
   if (!fs.existsSync(f)) continue;
-  const games = JSON.parse(fs.readFileSync(f));
+  const raw = JSON.parse(fs.readFileSync(f)); const games = raw.games || raw;
   const snaps = [];
   for (const g of games) {
     let feed; try { feed = JSON.parse(fs.readFileSync(path.join(HERE, g.feed))); } catch (e) { continue; }
