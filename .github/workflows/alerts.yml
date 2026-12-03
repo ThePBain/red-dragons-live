@@ -5,6 +5,7 @@
 # The ntfy topic is the repository secret NTFY_TOPIC. The code runs from the published site
 # (branch gh-pages: alerts/, odds.js, data/season.json), which the build copies from alerts/ here.
 name: Game alerts
+# (Dec 3, 2026: edited so GitHub registers the schedule again after its Dec 2 Actions incident)
 on:
   schedule:
     - cron: "*/15 * * * *"

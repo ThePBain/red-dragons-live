@@ -3,6 +3,7 @@
 # New sheets/ratings are committed back to main so the Mac picks them up. The Mac still does
 # replays (clock sync) and tagging.
 name: Season update
+# (Dec 3, 2026: edited so GitHub registers the schedule again after its Dec 2 Actions incident)
 on:
   schedule:
     - cron: "38 11 * * *"   # 6:38 AM Eastern (standard time)
