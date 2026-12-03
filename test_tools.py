@@ -350,6 +350,41 @@ class RatingsMath(unittest.TestCase):
         self.assertGreater(ratings.expect(m, "New", "B", 0), ratings.expect(m, "__avg__", "B", 0))
 
 
+class AppScripts(unittest.TestCase):
+    """The app is several plain scripts sharing one set of names: the page, the build and the offline
+    copy must list the same files, and no name may be declared twice (the second file wouldn't load)."""
+
+    def test_page_build_and_offline_copy_list_the_same_scripts(self):
+        import re
+        import export_site
+        with open(os.path.join(HERE, "web", "app.html")) as f:
+            page = re.findall(r'<script src="([a-z]+\.js)"', f.read())
+        self.assertEqual(page, export_site.SCRIPTS)
+        with open(os.path.join(HERE, "web", "sw.js")) as f:
+            first = re.search(r"const FIRST = \[(.*?)\]", f.read(), re.S).group(1)
+        for s in export_site.SCRIPTS:
+            self.assertIn(f'"{s}"', first, s)
+            self.assertTrue(os.path.exists(os.path.join(HERE, "web", s)), s)
+
+    def test_no_name_declared_in_two_scripts(self):
+        import re
+        import export_site
+        seen = {}
+        for s in export_site.SCRIPTS:
+            if s in ("odds.js", "scorer.js"):     # these keep their names inside a module wrapper
+                continue
+            with open(os.path.join(HERE, "web", s)) as f:
+                text = f.read()
+            for m in re.finditer(r"^(?:async )?(?:function\s+([A-Za-z_$][\w$]*)|(?:const|let|var|class)\s+(.+?)(?:=|;|$))", text, re.M):
+                names = [m.group(1)] if m.group(1) else re.findall(r"(?:^|,\s*)([A-Za-z_$][\w$]*)\s*(?==|$)",
+                                                                   m.group(2).split("//")[0] + "=")
+                for n in names:
+                    self.assertNotIn(n, seen, f"{n} declared in {seen.get(n)} and {s}")
+                    seen[n] = s
+        self.assertIn("boot", seen)
+        self.assertGreater(len(seen), 150)
+
+
 class HomeScreen(unittest.TestCase):
     def test_every_icon_and_launch_screen_exists_at_its_size(self):
         # what the home-screen install reads: the manifest's icons and app.html's launch screens

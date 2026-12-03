@@ -69,6 +69,9 @@ Everything is one public repo, ThePBain/red-dragons-live: code and data on `main
 - **Live**: on game day the page reads Sidearm's public live-stats feed directly (it allows
   cross-site requests), so it follows the game by itself anywhere, Mac on or off: score,
   clock, power plays, pulled goalies, shots, win/tie/loss odds, next-goal swings, chart, log.
+- **The app** (`web/app.html`; `web/app.js` holds the shared helpers, pages and tabs; each tab's
+  screens have their own file: `web/today.js`, `web/game.js`, `web/scoremode.js`, `web/cortland.js`,
+  `web/teams.js`, `web/standings.js`, `web/more.js`). Plain scripts, no build step.
 - **Odds model** (`web/odds.js`, tests `node test_odds.js`): Poisson goals from team ratings;
   in-game updates from shots on goal (Bayesian), power plays / 5-on-3, late pulled goalies,
   3-on-3 OT then tie (playoffs: OT until a goal). Finished games are replayed from their
@@ -181,6 +184,6 @@ watching the game. Piece 6 then cuts down the tapping.
 ratings crawl, NCAA projection ("what matters"), team pages, scouting, pregame odds and the live
 feed matching. To follow another team: edit `focus.json`, set the alert tracker's `config.json`
 (schedule URL, home feed folder, focus player), and rebuild. Still written for Cortland:
-- the app's wording (`web/app.js`: "Cortland wins", page titles, tiles), about 60 places;
+- the app's wording (the `web/` scripts: "Cortland wins", page titles, tiles), about 60 places;
 - the conference race (`standings.py`: SUNYAC members and rules);
 - game replays (`hudl.py`: Cortland's Hudl site, `hudl_site` in focus.json is ready for it).

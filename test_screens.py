@@ -33,6 +33,8 @@ PAGES = {
     "#teams": [r'class="trow"'],
     "#t/williams": [r"WILLIAMS|Williams", r"Players|Coming up|Results"],
     "#more/how": [r"How the odds work", r"scoring rate"],
+    "#cortland/team": [r"Cortland team stats"],
+    "#more/ratings": [r"Team ratings"],
     "#score": [r'id="scorer"', r"Shot on goal", r"Your entries"],
 }
 NEVER = [r"Couldn't load", r"TypeError", r"undefined</", r">NaN<", r"NaN%"]
@@ -75,6 +77,22 @@ class Screens(unittest.TestCase):
                 if re.search(n, dom):
                     problems.append(f"{page}: shows {n!r}")
         self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_a_finished_game_and_its_replay(self):
+        # the newest final: its own page (box score, chart, players), and the same game replayed as if live
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            done = [g for g in json.load(f)["games"] if g.get("final")]
+        if not done:
+            self.skipTest("no finished games yet")
+        g = done[-1]
+        dom = self.render(f"#g-{g['date']}")
+        for m in (r"Cortland players", r'id="gameChart"[^>]*aria-label="[^"]*\d+% at the start'):
+            self.assertRegex(dom, m)
+        dom = self.render(f"?demo={g['date']}&speed=600#today")
+        self.assertRegex(dom, r'(?s)id="live"[^>]*>.*?(Live|Final)')
+        for n in NEVER:
+            self.assertNotRegex(dom, n)
 
     def test_all_teams_listed(self):
         dom = self.render("#teams")

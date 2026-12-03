@@ -147,6 +147,11 @@ def tagged_for(date):
     return None, {}, None
 
 
+# the app's scripts, in the order the page loads them (web/app.html; the service worker saves the same list)
+SCRIPTS = ["odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
+           "standings.js", "more.js"]
+
+
 def stamp(out_dir):
     """Version the site so open phones notice an update: version.json holds a hash of everything
     published, and index.html loads the scripts with ?v=<hash> so browsers can't serve stale code."""
@@ -165,7 +170,7 @@ def stamp(out_dir):
     page_path = os.path.join(out_dir, "index.html")
     with open(page_path) as fh:
         page = fh.read()
-    page = re.sub(r'src="(odds|stats|app|scorer)\.js(\?v=[0-9a-f]+)?"', rf'src="\1.js?v={v}"', page)
+    page = re.sub(r'src="([a-z]+)\.js(\?v=[0-9a-f]+)?"', rf'src="\1.js?v={v}"', page)
     # the season data starts loading with the page, at the exact URL app.js asks for
     page = re.sub(r'href="data/season\.json(\?v=[0-9a-f]+)?"', rf'href="data/season.json?v={v}"', page)
     page = page.replace("<head>", f'<head>\n<meta name="rdl-version" content="{v}">', 1) if "rdl-version" not in page else \
@@ -615,8 +620,7 @@ def build(out_dir):
         season["updated"] = old["updated"]
     with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
         json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
-    for src, dst in (("odds.js", "odds.js"), ("scorer.js", "scorer.js"), ("app.js", "app.js"), ("app.html", "index.html"), ("sw.js", "sw.js"),
-                     ("manifest.json", "manifest.json")):
+    for src, dst in [(f, f) for f in SCRIPTS] + [("app.html", "index.html"), ("sw.js", "sw.js"), ("manifest.json", "manifest.json")]:
         shutil.copy(os.path.join(HERE, "web", src), os.path.join(out_dir, dst))
     shutil.copytree(os.path.join(HERE, "web", "icons"), os.path.join(out_dir, "icons"), dirs_exist_ok=True)
     shutil.copytree(os.path.join(HERE, "web", "fonts"), os.path.join(out_dir, "fonts"), dirs_exist_ok=True)
