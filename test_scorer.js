@@ -86,6 +86,25 @@ assert.ok(w.state.pp && w.state.pp.team === "us", "a major keeps going after a g
 const f44 = SC.toFeed([ev("penalty", "away", 1, 100), ev("penalty", "home", 1, 100), ev("goal", "home", 1, 130)], g);
 assert.ok(!/POWER-PLAY/.test(f44.Plays[f44.Plays.length - 1].Narrative));
 
+// what you type as the player never changes what the odds model reads (it reads "(5 min)", "major", "POWER-PLAY")
+for (const player of ["#5 Minami", "Major", "#4 Min", "POWER-PLAY"]) {
+  const f3 = SC.toFeed([ev("penalty", "away", 1, 100, { penalty_seconds: 120, player }), ev("goal", "home", 1, 130, { player })], g);
+  const w3 = O.walk(f3, "cortland", pre);
+  assert.strictEqual(w3.state.pp, null, `player "${player}": still a 2-minute minor that the goal ended`);
+  assert.strictEqual(w3.events.find((e) => e.kind === "goal").name, player, "the player still shows in the play list");
+}
+
+// a stray tap after the final doesn't reopen the game, and isn't counted
+const fin = SC.toFeed([ev("goal", "home", 3, 500), ev("period_end", null, 3, 1200), ev("shot", "away", 4, 30)], g);
+assert.ok(fin.Game.IsComplete);
+assert.strictEqual(fin.Scorer.after, 1);
+assert.ok(O.walk(fin, "cortland", pre).state.final);
+assert.strictEqual(O.walk(fin, "cortland", pre).state.shots.them, 0);
+
+// a doubleheader's second game keeps its own entries
+assert.notStrictEqual(SC.keyOf({ ...g, n: 1 }), SC.keyOf({ ...g, n: 2 }));
+assert.strictEqual(SC.keyOf({ ...g, n: 1 }), SC.keyOf(g));
+
 // removed entries don't count; entries typed in late slot into game order
 let f2 = SC.toFeed([ev("goal", "home", 2, 500), ev("goal", "away", 1, 300, { removed: true }), ev("goal", "away", 1, 900)], g);
 assert.deepStrictEqual([f2.Game.HomeTeam.Score, f2.Game.VisitingTeam.Score], [1, 1]);

@@ -636,7 +636,8 @@ async function startDemo(date) {
 const usSide = (g) => (g.venue === "away" ? "away" : "home");
 const scoreGame = (g) => {
   const us = S.team || "Cortland", them = g.team || g.opponent;
-  return { date: g.date, playoff: !!g.playoff, home: g.venue === "away" ? them : us, away: g.venue === "away" ? us : them };
+  const n = S.games.filter((x) => x.date === g.date && (x.team || x.opponent) === them).indexOf(g) + 1;   // a doubleheader's 2nd game: n = 2
+  return { date: g.date, n, playoff: !!g.playoff, home: g.venue === "away" ? them : us, away: g.venue === "away" ? us : them };
 };
 const FRESH = 6 * 3600 * 1000;        // older entries (a practice run, an earlier game) aren't shown as live
 const srcKey = (g) => "rdl-score-src-" + SC.keyOf(scoreGame(g));
@@ -653,7 +654,8 @@ function scorerLive(g) {
   if (feed.Game.IsComplete) w.state.final = true;
   const ck = feed.Scorer.clock, before = live && live.game === g && live.walk ? live.walk.state : null;
   live = { game: g, feed, walk: w, fetchedAt: Date.now(), changedAt: Date.now(), nPlays: feed.Plays.length, mine: true,
-    clk: { p: ck.p, e: ck.e, t: ck.t || Date.now(), rate: SC.RATE, cap: 1200, running: ck.running && !w.state.final, whistle: false, dir: "up" } };
+    // the clock runs on from your last entry for at most 5 game minutes (about 9 real ones), then waits for you
+    clk: { p: ck.p, e: ck.e, t: ck.t || Date.now(), rate: SC.RATE, cap: 300, running: ck.running && !w.state.final, whistle: false, dir: "up" } };
   announceGoals(before, w.state, g);
 }
 // read goals and the final aloud for screen readers (the live region is announced politely)
@@ -692,7 +694,7 @@ function drawScorer() {
   const newest = newestEntry(entries), old = entries.length > 0 && Date.now() - newest >= FRESH;
   const out = SC.goalieOut(all, g.playoff), armed = scClearAt > Date.now();
   const clockTxt = over ? "Final" : entries.length ? `${PER(now.period)} · ~${mmss(SC.perLen(now.period, g.playoff) - now.clock_seconds)}` : "Not started";
-  const btn = (kind, t, label) => `<button type="button" class="scb${kind === "goal" ? " goal" : ""}" data-add="${kind}" data-team="${t}">${label}</button>`;
+  const btn = (kind, t, label) => `<button type="button" class="scb${kind === "goal" ? " goal" : ""}" data-add="${kind}" data-team="${t}"${over ? " disabled" : ""}>${label}</button>`;
   const col = (t) => `<div class="sccol"><h3 class="${t === us ? "c-cor" : "c-opp"}">${esc(name[t])}</h3>
     ${btn("goal", t, "Goal")}${btn("shot", t, "Shot on goal")}${btn("penalty", t, "Penalty")}
     ${btn(out[t] ? "goalie_back" : "goalie_pulled", t, out[t] ? "Goalie back in" : "Pull goalie")}</div>`;
@@ -709,7 +711,8 @@ function drawScorer() {
     ${scoreboard(g, score[us], score[them], clockTxt)}
     <div id="scEdit"></div>
     <div class="scgrid">${col(us)}${col(them)}</div>
-    <div class="row"><button type="button" data-add="period_end">End of ${PER(now.period)}</button>
+    ${over ? `<p class="meta"><b>Final.</b> To reopen the game, undo or edit the last entry.${feed.Scorer.after ? ` ${feed.Scorer.after} ${feed.Scorer.after === 1 ? "entry" : "entries"} after the final ${feed.Scorer.after === 1 ? "isn't" : "aren't"} counted.` : ""}</p>` : ""}
+    <div class="row"><button type="button" data-add="period_end"${over ? " disabled" : ""}>End of ${PER(now.period)}</button>
       <button type="button" data-undo${entries.length ? "" : " disabled"}>Undo last</button></div>
     ${g.folder && entries.length ? `<p class="meta">The Today page shows ${off ? "the official live stats" : "your scoring"}.
       <button type="button" class="showall" data-src="${off ? "mine" : "official"}">${off ? "Show my scoring" : "Show the official live stats"}</button></p>` : ""}
@@ -805,6 +808,7 @@ async function tickLive() {
     try {
       const r = await fetch(FEED(g.folder), { cache: "no-store" });
       const feed = await r.json();
+      if (scoringOn(g)) return tickLive();    // you started scoring while this was on its way: yours wins
       const ok = feedDate(feed) === g.date && O.side(feed, TEAM);
       // an older cached copy (fewer plays than we've already seen) would roll the score and odds
       // back: ignore it, unless it persists 90 s (then it's a real correction by the scorer)
@@ -922,7 +926,7 @@ function renderLive() {
     ${!final ? whyMoved(w, st, pw, opp) : ""}`;
   const ppHtml = st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-cor" : "c-opp"}">${st.pp.team === "us" ? "Cortland" : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : "";
   const sig = [g.date, st.us, st.them, st.period, final, st.pp && st.pp.team, st.pp && st.pp.two, st.en.us, st.en.them,
-    w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || "", !!live.mine].join("|");
+    w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || "", !!live.mine, !!(live.mine && est >= live.clk.cap - 0.5)].join("|");
   if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: clock, odds, power play
     const c = el.querySelector(".clk"); if (c) c.textContent = clockTxt;
     const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = live.mine ? "From your scoring on this phone" : `Official live stats, updated ${lastSeen}s ago`;
@@ -941,6 +945,7 @@ function renderLive() {
     ${scoreboard(g, st.us, st.them, clockTxt)}
     <div id="liveOdds" style="display:contents">${oddsHtml}</div>
     ${!final && live.error ? `<p class="warn">${esc(live.error)}</p>` : ""}
+    ${!final && live.mine && est >= live.clk.cap - 0.5 ? `<p class="warn">No entries for a while, so the clock has stopped at its estimate. <a href="#score">Add what's happened</a> to move it on.</p>` : ""}
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
     <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     </div>
@@ -1228,7 +1233,8 @@ function renderPlayer() {
   let liveLine = "";
   if (live && live.walk && live.feed.Game.HasStarted) {
     const side = O.side(live.feed, TEAM);
-    const row = live.feed.Stats[side].PlayerGroups.Skaters.Values.find((r) => r.Uni === player);
+    const sk = ((((live.feed.Stats || {})[side] || {}).PlayerGroups || {}).Skaters || {}).Values || [];   // (your scoring has no box score)
+    const row = sk.find((r) => r.Uni === player);
     const done = live.walk.state.final;
     if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${esc(row.PlusMinus || 0)}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
   }

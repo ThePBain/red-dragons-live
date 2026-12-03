@@ -343,6 +343,45 @@ class SeasonBoundaries(unittest.TestCase):
             ncaa.MANUAL_PATH = None
         self.assertIn("no source has that game", ncaa.MANUAL["problems"][0])
 
+    def _manual(self, doc, games, extra=None):
+        path = os.path.join(self.tmp, "manual.json")
+        with open(path, "w") as f:
+            f.write(doc if isinstance(doc, str) else json.dumps(doc))
+        ncaa.MANUAL_PATH = path
+        try:
+            return ncaa.apply_manual(games, "2098-99", extra)
+        finally:
+            ncaa.MANUAL_PATH = None
+
+    def test_a_correction_touches_one_game_of_a_series(self):
+        series = [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 8, "ga": 2, "ot": False, "so": False},
+                  {"date": "2099-01-11", "home": "Cortland", "away": "Oswego", "gh": 4, "ga": 1, "ot": False, "so": False}]
+        got = self._manual({"games": [{"date": "2099-01-11", "home": "Cortland", "away": "Oswego", "gh": 5, "ga": 1}]}, series)
+        self.assertEqual([(g["date"], g["gh"]) for g in got], [("2099-01-10", 8), ("2099-01-11", 5)])
+        got = self._manual({"games": [{"date": "2099-01-11", "home": "Cortland", "away": "Oswego", "remove": True}]}, series)
+        self.assertEqual([g["date"] for g in got], ["2099-01-10"])
+        # a date a day off still finds the nearest game, and only that one
+        got = self._manual({"games": [{"date": "2099-01-12", "home": "Cortland", "away": "Oswego", "gh": 0, "ga": 3}]}, series)
+        self.assertEqual([(g["date"], g["gh"]) for g in got], [("2099-01-10", 8), ("2099-01-12", 0)])
+
+    def test_a_corrected_score_is_the_whole_result(self):
+        src = [{"date": "2099-01-10", "home": "Oswego", "away": "Cortland", "gh": 2, "ga": 2, "ot": True, "so": True,
+                "so_winner": "Oswego", "sh": 30, "sa": 20}]
+        got = self._manual({"games": [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 3, "ga": 2}]}, src)
+        g = got[0]
+        self.assertEqual((g["home"], g["gh"], g["ga"], g["ot"], g["so"], "so_winner" in g), ("Cortland", 3, 2, False, False, False))
+        self.assertEqual((g["sh"], g["sa"]), (20, 30))           # the shots follow the teams when home/away flip
+
+    def test_a_typo_in_your_corrections_never_stops_a_run(self):
+        games = [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False}]
+        for doc in ({"games": [{"date": "2099-13-45", "home": "Cortland", "away": "Oswego", "gh": 1, "ga": 0}]},
+                    {"games": [{"date": "2099-02-30", "home": "Cortland", "away": "Oswego"}]},
+                    {"games": [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": "3", "ga": 1}]},
+                    {"games": [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "remove": "yes"}]},
+                    {"games": ["Cortland 3 Oswego 1"]}, {"games": {"date": "2099-01-10"}}, [1, 2], "{not json"):
+            self.assertEqual(self._manual(doc, games), games, doc)
+            self.assertEqual(len(ncaa.MANUAL["problems"]), 1, doc)
+
 
 class TeamPages(unittest.TestCase):
     def test_player_merging(self):

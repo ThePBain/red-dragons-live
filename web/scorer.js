@@ -52,23 +52,27 @@
     return { period: ck.p, clock_seconds: Math.round(Math.min(perLen(ck.p, game.playoff), ck.e + run)) };
   }
 
-  // Is the game over? The same rules the odds model and the goal alerts use: after the 3rd a decided
-  // game is over; a regular-season overtime that ends tied stands as a tie.
-  function isOver(list, score, playoff) {
-    const last = list[list.length - 1];
-    if (!last) return false;
-    if (last.kind === "goal" && last.period >= 4) return true;
-    return last.kind === "period_end" && last.period >= 3 && (score.home !== score.away || (last.period >= 4 && !playoff));
+  // Does this entry end the game? The same rules the odds model and the goal alerts use: after the 3rd a
+  // decided game is over; an overtime goal ends it; a regular-season overtime that ends tied stands as a tie.
+  function ends(e, score, playoff) {
+    if (e.kind === "goal" && e.period >= 4) return true;
+    return e.kind === "period_end" && e.period >= 3 && (score.home !== score.away || (e.period >= 4 && !playoff));
   }
 
-  // The entries as a Sidearm-style feed. game: {date: "YYYY-MM-DD", home, away (team names), playoff}
+  // The entries as a Sidearm-style feed. game: {date: "YYYY-MM-DD", home, away (team names), playoff}.
+  // Entries after the end of the game (a stray tap after the final) don't count.
+  // The player stays out of the play text: the odds model reads that text ("(5 min)", "major",
+  // "POWER-PLAY"), and a name or number typed in must never change what it reads.
   function toFeed(events, game) {
-    const playoff = !!game.playoff, list = ordered(events, playoff), C = codes(game.home, game.away);
+    const playoff = !!game.playoff, all = ordered(events, playoff), C = codes(game.home, game.away);
     const score = { home: 0, away: 0 };
     let pens = [];                       // power plays running: {team (the one with the extra skater), end, minor, dbl}
-    const plays = [];
-    for (const e of list) {
-      const x = abs(e, playoff), side = SIDE[e.team], code = C[e.team], who = e.player ? " " + e.player : "";
+    const plays = [], list = [];
+    let over = false;
+    for (const e of all) {
+      if (over) break;
+      list.push(e);
+      const x = abs(e, playoff), side = SIDE[e.team], code = C[e.team];
       const base = { Period: e.period, ClockSeconds: e.clock_seconds, Team: side };
       const pl = { Team: side, FirstName: "", LastName: e.player || "" };
       pens = pens.filter((p) => p.end > x);
@@ -81,12 +85,12 @@
           const i = pens.findIndex((p) => p.team === e.team && p.minor);
           if (i >= 0) { if (pens[i].dbl && pens[i].end - x > 120) pens[i] = { ...pens[i], end: x + 120, dbl: false }; else pens.splice(i, 1); }
         }
-        plays.push({ ...base, Type: "Goal", Player: pl, Narrative: `GOAL by ${code}${who}${ppGoal ? ", POWER-PLAY" : ""}.` });
+        plays.push({ ...base, Type: "Goal", Player: pl, Narrative: `GOAL by ${code}${ppGoal ? ", POWER-PLAY" : ""}.` });
       } else if (e.kind === "shot") {
-        plays.push({ ...base, Type: "Shot", Player: pl, Narrative: `Shot by ${code}${who}, save by goalie.` });
+        plays.push({ ...base, Type: "Shot", Player: pl, Narrative: `Shot by ${code}, save by goalie.` });
       } else if (e.kind === "penalty") {
         const len = PEN.includes(e.penalty_seconds) ? e.penalty_seconds : 120;
-        plays.push({ ...base, Type: "Penalty", Player: pl, Narrative: `Penalty on ${code}${who} (${len / 60} min).` });
+        plays.push({ ...base, Type: "Penalty", Player: pl, Narrative: `Penalty on ${code} (${len / 60} min${len === 300 ? ", major" : ""}).` });
         if (len !== 600) {               // a 10-minute misconduct gives no power play
           const t = other(e.team);
           pens.push({ team: t, end: x + len, minor: len !== 300, dbl: len === 240 });
@@ -99,19 +103,20 @@
       } else if (e.kind === "period_end") {
         plays.push({ ...base, Team: null, Type: "Info", Narrative: `End of period ${e.period}.` });
         // the next period starts at once, as in the schools' feeds (unless that was the end of the game)
-        if (!isOver([e], score, playoff)) plays.push({ Period: e.period + 1, ClockSeconds: 0, Team: null, Type: "Info", Narrative: "Period START." });
+        if (!ends(e, score, playoff)) plays.push({ Period: e.period + 1, ClockSeconds: 0, Team: null, Type: "Info", Narrative: "Period START." });
       }
+      over = ends(e, score, playoff);
     }
     const ck = clockAt(list, playoff), [y, m, d] = String(game.date || "").split("-");
     return {
       Game: {
-        Date: y ? `${+m}/${+d}/${y}` : "", HasStarted: list.length > 0, IsComplete: isOver(list, score, playoff),
+        Date: y ? `${+m}/${+d}/${y}` : "", HasStarted: list.length > 0, IsComplete: over,
         Period: ck.p, ClockSeconds: ck.e,
         HomeTeam: { Name: game.home, Id: C.home, Score: score.home },
         VisitingTeam: { Name: game.away, Id: C.away, Score: score.away },
       },
       Plays: plays,
-      Scorer: { clock: ck, entries: list.length },
+      Scorer: { clock: ck, entries: list.length, after: all.length - list.length },
     };
   }
 
@@ -137,7 +142,7 @@
   }
 
   // ---------- this phone's copy ----------
-  const keyOf = (game) => `${game.date}|${game.home}|${game.away}`;
+  const keyOf = (game) => `${game.date}|${game.home}|${game.away}${game.n > 1 ? "|" + game.n : ""}`;   // n: a doubleheader's 2nd game
   const store = () => { try { return root.localStorage; } catch (e) { return null; } };
   function load(game) {
     const s = store();

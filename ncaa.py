@@ -355,24 +355,46 @@ MANUAL_PATH = None      # tests point this elsewhere; None = data/manual.json
 def manual_entries(season):
     """Your own corrections, data/manual.json: {"games": [{"date", "home", "away", "gh", "ga", ...}]}.
     An entry with a score sets that game's score (adding the game if no source has it); without a
-    score it's a scheduled game; "remove": true takes a game out. Same game = same two teams within a
-    day. Names are matched like schedule pages' ("MCLA" works). Only this season's entries apply."""
+    score it's a scheduled game; "remove": true takes a game out. Same game = the two teams' game on
+    that date, else their nearest within a day (one game only: a weekend series keeps the other). A
+    corrected score is the whole result: "ot"/"so" are false unless the entry says so. Names are
+    matched like schedule pages' ("MCLA" works). Only this season's entries apply; an entry that
+    can't be understood is skipped and listed in the health check, never stops a run."""
     path = MANUAL_PATH or os.path.join(HERE, "data", "manual.json")
+    MANUAL["problems"] = []
     try:
-        raw = json.load(open(path)).get("games", [])
+        with open(path) as f:
+            doc = json.load(f)
     except OSError:
         return []
     except ValueError as e:
         MANUAL["problems"] = [f"data/manual.json isn't valid JSON ({e})"]
         return []
+    raw = doc.get("games") if isinstance(doc, dict) else None
+    if not isinstance(raw, list):
+        MANUAL["problems"] = ['data/manual.json should look like {"games": [ ... ]}']
+        return []
     first = int(season[:4])
     out, problems = [], []
+    score = lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 50
     for e in raw:
-        home, away = name(e.get("home", "")), name(e.get("away", ""))
+        if not isinstance(e, dict):
+            problems.append(f"not a game entry: {json.dumps(e)[:60]}")
+            continue
+        home, away = name(str(e.get("home", ""))), name(str(e.get("away", "")))
         bad = [x for x, n in ((e.get("home"), home), (e.get("away"), away)) if n not in CONF]
-        if bad or not re.match(r"^\d{4}-\d\d-\d\d$", str(e.get("date", ""))) or ("gh" in e) != ("ga" in e):
-            problems.append(f"{e.get('date')} {e.get('away')} at {e.get('home')}: " +
-                            (f"unknown team {', '.join(map(str, bad))}" if bad else "needs a date (YYYY-MM-DD) and both scores or neither"))
+        try:
+            ok_date = bool(re.match(r"^\d{4}-\d\d-\d\d$", str(e.get("date", "")))) and bool(date.fromisoformat(e["date"]))
+        except ValueError:
+            ok_date = False
+        why = (f"unknown team {', '.join(map(str, bad))}" if bad else
+               "needs a real date (YYYY-MM-DD)" if not ok_date else
+               "needs both scores or neither" if ("gh" in e) != ("ga" in e) else
+               "scores must be whole numbers, like 3" if "gh" in e and not (score(e["gh"]) and score(e["ga"])) else
+               "ot, so, remove, neutral and post must be true or false"
+               if any(k in e and not isinstance(e[k], bool) for k in ("ot", "so", "remove", "neutral", "post")) else None)
+        if why:
+            problems.append(f"{e.get('date')} {e.get('away')} at {e.get('home')}: {why}")
             continue
         if f"{first}-08-01" <= e["date"] < f"{first + 1}-08-01":
             out.append(dict(e, home=home, away=away))
@@ -393,6 +415,8 @@ def apply_manual(games, season, extra=None):
         near = {(d + timedelta(k)).isoformat() for k in (-1, 0, 1)}
         pair = frozenset((e["home"], e["away"]))
         hits = [i for i, g in enumerate(games) if g["date"] in near and frozenset((g["home"], g["away"])) == pair]
+        # the same game = the one on that date, else the nearest (never both games of a weekend series)
+        hits = sorted(hits, key=lambda i: (abs((date.fromisoformat(games[i]["date"]) - d).days), games[i]["home"] != e["home"]))[:1]
         if e.get("remove"):
             if not hits:
                 MANUAL["problems"].append(f"{e['date']} {e['away']} at {e['home']}: remove, but no source has that game")
@@ -401,15 +425,17 @@ def apply_manual(games, season, extra=None):
         elif hits:
             if "gh" not in e:
                 continue                                     # a scheduled game the sources already have
-            for i in hits:
-                g = dict(games[i], date=e["date"], home=e["home"], away=e["away"])
-                for k in ("gh", "ga", "ot", "so", "so_winner", "neutral", "post", "conf"):
-                    if k in e:
-                        g[k] = e[k]
-                g.setdefault("ot", False)
-                g.setdefault("so", False)
-                games[i] = g
-            games = [g for i, g in enumerate(games) if i == hits[0] or i not in hits]
+            i = hits[0]
+            g = dict(games[i], date=e["date"], home=e["home"], away=e["away"])
+            if games[i]["home"] != e["home"] and "sh" in g:         # the source had home and away the other way round
+                g["sh"], g["sa"] = g.get("sa"), g.get("sh")
+            # a corrected score is the whole result: overtime and shootout as the entry says (default no)
+            g.pop("so_winner", None)
+            g.update(ot=e.get("ot", False), so=e.get("so", False))
+            for k in ("gh", "ga", "so_winner", "neutral", "post", "conf"):
+                if k in e:
+                    g[k] = e[k]
+            games[i] = g
         else:
             g = {"date": e["date"], "home": e["home"], "away": e["away"], "neutral": e.get("neutral", False),
                  "post": e.get("post", False), "conf": e.get("conf")}
@@ -434,14 +460,24 @@ def _schedule_store(season):
 
 def _load_schedules(season):
     """{team: {"updated": date the saved games last changed, "games": team_games() rows}}"""
+    path = _schedule_store(season)
     try:
-        return json.load(open(_schedule_store(season))).get("teams", {})
-    except (OSError, ValueError):
+        return json.load(open(path)).get("teams", {})
+    except OSError:
         return {}
+    except (ValueError, AttributeError) as e:
+        print(f"  {path} won't read ({e}): not using or replacing it this run", file=sys.stderr)
+        _SCHEDULES_UNREADABLE.add(season)
+        return {}
+
+
+_SCHEDULES_UNREADABLE = set()
 
 
 def _save_schedules(season, teams):
     """One line per team, so a day's changes show up as a few changed lines in git."""
+    if season in _SCHEDULES_UNREADABLE:
+        return
     path = _schedule_store(season)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     body = ",\n".join(f"{json.dumps(t)}: {json.dumps(teams[t], separators=(',', ':'))}" for t in sorted(teams))

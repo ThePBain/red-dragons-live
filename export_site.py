@@ -329,6 +329,13 @@ def write_health(out_dir, season):
             kept = _n.SAVED_SCHEDULES
             from_copy = ("; using our saved copy of the schedule for " +
                          ", ".join(f"{t} (last changed {d})" for t, d in sorted(kept.items()))[:300]) if kept else ""
+            # a saved copy stands in for a school whose page can't be read; one that hasn't changed in two
+            # weeks of the season may be missing moved or cancelled games
+            two_weeks = (datetime.now().date() - __import__("datetime").timedelta(days=14)).isoformat()
+            stale = sorted(t for t, d in kept.items() if d < two_weeks)
+            check("Saved schedules", not stale or month in (4, 5, 6, 7, 8, 9),
+                  "none older than two weeks in use" if not stale else
+                  "in use but unchanged for over two weeks (their page can't be read; check it, or add data/manual.json entries): " + ", ".join(stale)[:250])
             check("Every team's games", not none or month in (8, 9, 10),
                   (f"every team has results ({len(_n.UNREAD)} schools' own pages can't be read; their games come from opponents and NCAA.com"
                    + from_copy + ")") if not none else "no results at all for: " + ", ".join(none))
@@ -531,6 +538,7 @@ def build(out_dir):
                      ("manifest.json", "manifest.json")):
         shutil.copy(os.path.join(HERE, "web", src), os.path.join(out_dir, dst))
     shutil.copytree(os.path.join(HERE, "web", "icons"), os.path.join(out_dir, "icons"), dirs_exist_ok=True)
+    shutil.copytree(os.path.join(HERE, "web", "fonts"), os.path.join(out_dir, "fonts"), dirs_exist_ok=True)
     for retired in ("stats.js", "sim.json"):          # files the site no longer uses
         if os.path.exists(os.path.join(out_dir, retired)):
             os.remove(os.path.join(out_dir, retired))
