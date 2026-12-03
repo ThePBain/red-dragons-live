@@ -4,7 +4,7 @@
 Sends a push alert to the same ntfy channel as the goal alerts, ONLY when something is wrong:
   - the site hasn't been rebuilt in 30 hours (the cloud job and the Mac have both stopped),
   - a build found less than it should (a school changed its page, a source stopped answering),
-  - the game-alert job or the season job has been failing,
+  - the game-alert job or the season job has been failing, or GitHub has stopped starting them,
   - GitHub Pages is serving an older site than the one published (a stuck deploy).
 If the alert channel itself can't be reached, the job fails instead (GitHub emails about failed runs).
 On a Cortland game day it also sends one morning message: ready for tonight, or what isn't.
@@ -56,6 +56,34 @@ def alert_runs(workflow="alerts.yml"):
     now = datetime.now(timezone.utc)
     return [r.get("conclusion") for r in runs
             if (now - datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))).total_seconds() < 86400]
+
+
+# how long each scheduled job may go without GitHub starting it (the Mac checks the same, cloudwatch.py)
+QUIET_HOURS = {"season.yml": ("season update", 13), "alerts.yml": ("goal-alert", 3)}
+
+
+def schedule_quiet(workflow, now=None):
+    """Hours since GitHub's schedule last started `workflow`, or None if unknown. Runs started by hand
+    don't count; with none among the recent runs, at least as long as the oldest one listed."""
+    if not (REPO and TOKEN):
+        return None
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/actions/workflows/{workflow}/runs?per_page=30",
+                                 headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json"})
+    try:
+        runs = json.load(urllib.request.urlopen(req, timeout=20)).get("workflow_runs", [])
+    except Exception as e:
+        print(f"couldn't read the {workflow} runs: {e}")
+        return None
+    return quiet_hours(runs, now)
+
+
+def quiet_hours(runs, now=None):
+    now = now or datetime.now(timezone.utc)
+    when = lambda r: datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
+    sched = [when(r) for r in runs if r.get("event") == "schedule" and r.get("created_at")]
+    times = [when(r) for r in runs if r.get("created_at")]
+    t = max(sched) if sched else (min(times) if times else None)
+    return None if t is None else (now - t).total_seconds() / 3600
 
 
 def channel_ok():
@@ -112,6 +140,11 @@ def main():
         failed = sum(1 for r in alert_runs(wf) if r == "failure")
         if failed >= 2:
             problems.append(f"The {what} job failed {failed} times in the last day (Actions tab has the logs).")
+    for wf, (what, limit) in QUIET_HOURS.items():
+        quiet = schedule_quiet(wf)
+        if quiet is not None and quiet > limit:
+            problems.append(f"GitHub hasn't started the {what} job on its schedule in {quiet:.0f} hours (its schedule "
+                            f"may have stopped; pushing a change to .github/workflows/{wf} usually restarts it).")
     if v and not os.environ.get("DRY_RUN"):
         p = live_version_problem(v, published_time())
         if p:
