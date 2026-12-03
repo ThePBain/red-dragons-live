@@ -273,5 +273,25 @@ class TeamHelpers(unittest.TestCase):
         self.assertEqual(teams.slug("Wisconsin-Eau Claire"), "wisconsin-eau-claire")
 
 
+class SupabaseBackup(unittest.TestCase):
+    def test_the_backup_keeps_what_is_public_and_reads_back(self):
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import supabase_backup as sb
+        rows = [{"id": 1, "sport": "whockey", "game_key": "2026-12-04|Utica|Cortland", "kind": "goal", "team": "away",
+                 "period": 1, "clock_seconds": 338, "penalty_seconds": None, "player": "#12 Bridgewater, Zoë", "removed": False,
+                 "created_at": "2026-12-04T21:14:00Z", "created_by": "00000000-aaaa-bbbb-cccc-000000000000"}]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "score_events.json")
+            sb.write(path, sb.SAVED["score_events"], rows)
+            text = open(path).read()
+            self.assertNotIn("created_by", text)              # who entered it never reaches the public repo
+            self.assertNotIn("00000000-aaaa", text)
+            back = sb.read(path)
+            self.assertEqual(back, [{k: v for k, v in rows[0].items() if k != "created_by"}])
+            sb.write(path, sb.SAVED["score_events"], [])        # an empty table is a valid backup too
+            self.assertEqual(sb.read(path), [])
+        self.assertNotIn("scorers", sb.SAVED)                   # names and requests are never copied
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
