@@ -448,10 +448,20 @@ function drawChart(cv, series, events, endX, otLen = 300) {
     g.fillRect(X(e.x), padT - 6, Math.max(2, X(Math.min(end, lastX)) - X(e.x)), 4);
     g.globalAlpha = 1;
   }
-  g.beginPath(); series.forEach(([x, p], i) => (i ? g.lineTo(X(x), Y(p)) : g.moveTo(X(x), Y(p))));
-  g.strokeStyle = col("--cor"); g.lineWidth = 2.25; g.lineJoin = "round"; g.stroke();
   const last = series[series.length - 1];
-  g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = col("--cor-soft"); g.fill();
+  const trace = () => { g.beginPath(); series.forEach(([x, p], i) => (i ? g.lineTo(X(x), Y(p)) : g.moveTo(X(x), Y(p)))); };
+  if (col("--tide") === "on") {
+    // the new look (look.css): the chance as two bodies of water, the followed team's below the
+    // line and the opponent's above, with a light line where they meet and the even line on top
+    trace(); g.lineTo(X(last[0]), Y(1)); g.lineTo(X(series[0][0]), Y(1)); g.closePath(); g.fillStyle = col("--tide-them"); g.fill();
+    trace(); g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = col("--tide-us"); g.fill();
+    trace(); g.strokeStyle = col("--tide-line"); g.lineWidth = 2.5; g.lineJoin = "round"; g.stroke();
+    g.strokeStyle = col("--tide-line"); g.globalAlpha = 0.6; g.lineWidth = 1; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(X(series[0][0]), Y(0.5)); g.lineTo(X(last[0]), Y(0.5)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  } else {
+    trace(); g.strokeStyle = col("--cor"); g.lineWidth = 2.25; g.lineJoin = "round"; g.stroke();
+    g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = col("--cor-soft"); g.fill();
+  }
   for (const e of events) {
     if (e.kind !== "goal") continue;
     g.fillStyle = col(e.team === "us" ? "--cor" : "--opp"); g.strokeStyle = col("--panel"); g.lineWidth = 2;

@@ -158,6 +158,16 @@ class Screens(unittest.TestCase):
         for n in NEVER:
             self.assertNotRegex(dom, n)
 
+    def test_the_new_look_in_preview(self):
+        # ?look=new turns the new look on (look.js marks the page before it draws); the pages still render
+        for page in ("?look=new#today", "?look=new#standings/matters", "?look=new#cortland/players"):
+            dom = self.render(page)
+            self.assertRegex(dom, r'<html[^>]*data-look="tide"', page)
+            self.assertRegex(dom, r'id="(live|player)"|What matters for Cortland', page)
+            for n in NEVER:
+                self.assertNotRegex(dom, n, page)
+        self.assertNotRegex(self.render("#today"), r'data-look=', "the current look stays the default")
+
     def test_all_teams_listed(self):
         dom = self.render("#teams")
         self.assertGreaterEqual(dom.count('class="trow"'), 70)

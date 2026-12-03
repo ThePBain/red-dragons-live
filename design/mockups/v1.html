@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidesway redesign mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday sport: lively, but the numbers lead and the theme frames them
+   IDEA a harbour tide chart and tide table, read the way a sailor reads water levels
+   PICTURE the tide line: a game's win chance drawn as two bodies of team-coloured water meeting at a foam line
+   COLOUR deep-water band #0B3B40, white ground, sea-glass accent #0B6F72/#4FCDC6; team colours are the real accents
+   TYPE Big Shoulders Display (arena scoreboard lettering) for numbers and titles + Barlow for text
+   LAYOUT a phone app column: deep-water band on top holding the picture, content below, tab bar at the bottom */
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFFFF,#071B1E);--card:light-dark(#F1F6F5,#0C2629);--ink:light-dark(#0B2226,#E4F1EF);--ink2:light-dark(#4B6367,#93B2AE);
+--line:light-dark(#D6E3E1,#1F3B3F);--sea:light-dark(#0B3B40,#0F363B);--sea2:#164F55;--onsea:#E8F4F2;--onsea2:#A3C7C3;
+--glass:light-dark(#0B6F72,#4FCDC6);--glasssea:#4FCDC6;--foam:light-dark(#CFE4E1,#2B4B4F);--deep:light-dark(#2D6469,#3E7C81);--slate:light-dark(#8CA2A6,#5D777B);
+--cor:light-dark(#C8102E,#E8384A);--corink:light-dark(#C8102E,#F54A53);--elm:light-dark(#5B2C83,#8C68C4);--neutral:light-dark(#6B7F84,#7F979B);
+--disp:"Big Shoulders Display","Barlow Condensed","Arial Narrow",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--card);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{display:grid;justify-content:center;gap:40px;padding:0}
+.app{width:min(100vw,430px);min-height:100svh;background:var(--bg);position:relative;padding-bottom:84px;border-inline:1px solid var(--line)}
+.about{display:none}
+@media(min-width:900px){.wrap{grid-template-columns:280px 430px;padding:32px 24px;align-items:start}.about{display:block;position:sticky;top:32px}.app{min-height:860px;border:1px solid var(--line);border-radius:28px;overflow:hidden}.tabs{border-radius:0 0 28px 28px}}
+.about h1{font:800 40px/1.05 var(--disp);margin:0 0 12px;letter-spacing:-.01em}
+.about p{margin:0 0 12px;color:var(--ink2);font-size:15px}
+.about b{color:var(--ink)}
+.band{background:var(--sea);color:var(--onsea);padding:18px 18px 20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.mark{display:flex;align-items:center;gap:8px;font:800 24px/1 var(--disp);letter-spacing:.01em}
+.mark svg{width:26px;height:26px}
+.top small{color:var(--onsea2);font-size:14px}
+h1.t{font:800 38px/1.02 var(--disp);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--onsea2);margin:4px 0 0;font-size:15px}
+.sec{padding:20px 18px 4px}
+h2{font:700 24px/1.1 var(--disp);margin:0 0 10px;letter-spacing:.005em}
+.meta{color:var(--ink2);font-size:14px;margin:0}
+.num{font-variant-numeric:tabular-nums}
+.screen{display:none}.screen.on{display:block}
+.tabs{position:fixed;bottom:0;width:min(100vw,430px);display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(min-width:900px){.tabs{position:absolute}}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px 11px;min-height:56px;color:var(--ink2);text-decoration:none;font-size:13px;font-weight:600}
+.tabs a svg{width:22px;height:22px}
+.tabs a[aria-current=page]{color:var(--glass)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--glass);outline-offset:2px;border-radius:8px}
+/* your-team card and tide bars */
+.yours{margin:0;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.yours .when{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.yours h2{font-size:28px;margin:0}
+.ends{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px;gap:8px}
+.ends b{font:800 34px/1 var(--disp)}
+.ends span{font-size:14px;color:var(--ink2)}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.bar i{display:block;height:100%}
+.tie{color:var(--ink2);font-size:13px;text-align:center;margin-top:5px}
+.worth{margin:14px 0 0;font-size:15px}
+.worth b{font-weight:600}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{padding:11px 0;border-bottom:1px solid var(--line)}
+.rows .names{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
+.rows .names span:last-child{text-align:right}
+.rows .bar{height:8px;border-radius:4px}
+.rows .even{color:var(--glass);font-weight:600}
+.more{margin:14px 0 6px;min-height:44px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+/* live game */
+.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:6px 0 12px}
+.score .tm{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px}
+.score .tm:last-child{justify-content:flex-end}
+.chip{width:12px;height:12px;border-radius:3px;flex:none}
+.score .pts{font:800 64px/.9 var(--disp);display:flex;gap:18px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--glasssea);color:#06262A;border-radius:99px;padding:2px 10px;font-weight:600;font-size:13px}
+.pill i{width:7px;height:7px;border-radius:50%;background:#06262A}
+.fig{position:relative;height:230px;margin:0 -18px -20px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.reveal{animation:reveal 1.6s cubic-bezier(.2,0,0,1) both}
+@keyframes reveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s ease-out 1.6s infinite}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(3.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.reveal,.ring{animation:none}}
+.now{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 18px;align-items:end;padding:22px 18px 4px}
+.now .big{font:800 72px/.85 var(--disp);color:var(--corink)}
+.now .lab{font-size:14px;color:var(--ink2)}
+.now .alt b{font:700 28px/1 var(--disp);display:block}
+.turn{margin:16px 18px 0;padding:14px 16px;border-radius:16px;background:var(--card);border-left:4px solid var(--glass)}
+.turn h3{margin:0 0 2px;font:700 20px/1.15 var(--disp)}
+.turn p{margin:0;font-size:15px}
+.swell{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:8px}
+.swell .bar{height:22px;border-radius:6px}
+.swell b{font:800 26px/1 var(--disp)}
+.goals{list-style:none;margin:0;padding:0}
+.goals li{display:grid;grid-template-columns:62px 14px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.goals .t{color:var(--ink2);font-size:14px;white-space:nowrap}
+.goals .to{font-weight:600;white-space:nowrap}
+/* team */
+.teamband{background:#C8102E;color:#fff}
+.teamband .sub{color:#FFE3E6}
+.follow{border:1.5px solid #fff;color:#fff;background:transparent;border-radius:99px;padding:6px 14px;font:600 14px Barlow,sans-serif;min-height:36px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.facts div{background:rgba(0,0,0,.18);border-radius:12px;padding:10px}
+.facts b{display:block;font:800 30px/1 var(--disp)}
+.facts span{font-size:13px;color:#FFE3E6}
+.multi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mini{background:var(--card);border-radius:12px;padding:8px 8px 6px;border:1px solid var(--line)}
+.mini .h{display:flex;justify-content:space-between;gap:4px;font-size:13px;line-height:1.2}
+.mini .h b{font-weight:600}
+.mini .w{color:var(--glass);font-weight:600}.mini .l{color:var(--ink2);font-weight:600}
+.mini svg{display:block;width:100%;height:46px;margin-top:6px;border-radius:6px}
+.mini .d{font-size:13px;color:var(--ink2)}
+.lead{list-style:none;margin:0;padding:0}
+.lead li{display:grid;grid-template-columns:36px 1fr auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.lead .n{font:800 22px/1 var(--disp);color:var(--corink)}
+/* race */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--ink2);font-size:13px;text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:9px 4px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right;white-space:nowrap}
+tr.me td{background:color-mix(in oklab,var(--cor) 9%,transparent)}
+tr.me td:first-child{font-weight:600;box-shadow:inset 3px 0 var(--cor)}
+.depth{display:flex;align-items:center;gap:8px}
+.depth i{display:block;height:10px;border-radius:3px;background:var(--glass)}
+.depth span{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.stakes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;height:200px;margin-top:6px}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}
+.col .v{font:800 34px/1 var(--disp);margin-bottom:6px}
+.col .w{border-radius:10px 10px 4px 4px;background:linear-gradient(var(--glass),var(--sea));position:relative;overflow:hidden}
+.col .w::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:var(--foam);opacity:.6}
+.col .k{font-size:14px;color:var(--ink2);margin-top:6px}
+.base{font-size:14px;color:var(--ink2);margin:10px 0 0}
+.note{font-size:13px;color:var(--ink2);padding:18px 18px 8px;margin:0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="logo" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#E8F4F2"/><path d="M4 34c8-9 16-9 24-2s16 7 24-2c4-4 6-5 8-5v1a28 28 0 0 1-56 8z" fill="#4FCDC6"/><path d="M4 34c8-9 16-9 24-2s16 7 24-2c4-4 6-5 8-5" fill="none" stroke="#0B3B40" stroke-width="3.5"/></symbol>
+</defs></svg>
+<div class="wrap">
+<aside class="about">
+<h1>Tidesway, first look</h1>
+<p>A mockup of four screens with <b>real data</b> from Cortland's season. The live game is the Nov 24 comeback at Elmira, frozen with 8:24 left in the 3rd.</p>
+<p>Team colors beyond Cortland and Elmira aren't loaded yet, so other teams show in water tones.</p>
+<p>Use the tabs at the bottom, or your phone. Light and dark follow your device.</p>
+</aside>
+<main class="app">
+
+<section class="screen" id="s-today" aria-label="Today">
+ <div class="band">
+  <div class="top"><span class="mark"><svg><use href="#logo"/></svg>tidesway</span><small>Following 1 team</small></div>
+  <h1 class="t">Friday, December 4</h1>
+  <p class="sub"><span id="ngames"></span> D3 women's games today</p>
+ </div>
+ <div class="sec" style="padding-top:16px">
+  <article class="yours">
+   <div class="when"><h2>Cortland at Utica</h2><span class="meta num">4:00 PM</span></div>
+   <div class="ends"><span><b class="num" style="color:var(--corink)">69%</b> Cortland</span><span>Utica <b class="num">20%</b></span></div>
+   <div class="bar" role="img" aria-label="Cortland 69 percent, tie 11 percent, Utica 20 percent"><i style="width:69%;background:var(--cor)"></i><i style="width:11%;background:var(--foam)"></i><i style="width:20%;background:var(--neutral)"></i></div>
+   <div class="tie">Tie 11%</div>
+   <p class="worth">A win lifts Cortland's NCAA chance from <b>32%</b> to <b>35%</b>. A loss drops it to <b>25%</b>.</p>
+  </article>
+ </div>
+ <div class="sec">
+  <h2>Closest tides first</h2>
+  <p class="meta" style="margin-bottom:6px">Each bar is one game's chances before it starts: away team on the left, home on the right.</p>
+  <ul class="rows" id="rows"></ul>
+  <button class="more" id="morebtn" type="button"></button>
+ </div>
+</section>
+
+<section class="screen" id="s-game" aria-label="Live game">
+ <div class="band" style="padding-bottom:20px">
+  <div class="top"><span class="pill"><i></i>Live</span><small class="num">3rd period, 8:24 left</small></div>
+  <div class="score">
+   <div class="tm"><span class="chip" style="background:var(--cor)"></span>Cortland</div>
+   <div class="pts num"><span>2</span><span style="color:var(--onsea2)">1</span></div>
+   <div class="tm">Elmira<span class="chip" style="background:var(--elm)"></span></div>
+  </div>
+  <div class="fig" id="tidefig" role="img" aria-label="Cortland's chance to win through the game: about 41 percent at the start, down to 11 percent after the second period, up to 82 percent now"><svg id="tide"></svg></div>
+ </div>
+ <div class="now">
+  <div><div class="big num">82%</div><div class="lab">Cortland wins</div></div>
+  <div class="alt"><b class="num">12%</b><span class="lab">Tie</span></div>
+  <div class="alt"><b class="num" style="color:var(--elm)">6%</b><span class="lab">Elmira wins</span></div>
+ </div>
+ <div class="turn"><h3>The tide turned at 10:13 of the 3rd</h3><p>Isabel Riordan's goal took Cortland from 31% to 80%.</p></div>
+ <div class="sec">
+  <h2>Swell</h2>
+  <p class="meta">Shots on goal in the last 10 minutes. Cortland is pressing.</p>
+  <div class="swell"><b class="num" style="color:var(--corink)">7</b><div class="bar"><i style="width:63.6%;background:var(--cor)"></i><i style="width:36.4%;background:var(--elm)"></i></div><b class="num">4</b></div>
+  <p class="meta num" style="margin-top:8px">Whole game: Cortland 20, Elmira 24</p>
+ </div>
+ <div class="sec">
+  <h2>Goals</h2>
+  <ul class="goals" id="goals"></ul>
+ </div>
+</section>
+
+<section class="screen" id="s-team" aria-label="Cortland">
+ <div class="band teamband">
+  <div class="top"><span class="mark"><svg><use href="#logo"/></svg>tidesway</span><button class="follow" type="button" aria-pressed="true">Following</button></div>
+  <h1 class="t">Cortland</h1>
+  <p class="sub">Red Dragons, SUNYAC</p>
+  <div class="facts">
+   <div><b class="num">6-3-0</b><span>Overall</span></div>
+   <div><b class="num">3-1-0</b><span>SUNYAC, 2nd</span></div>
+   <div><b class="num">32%</b><span>NCAA chance</span></div>
+  </div>
+ </div>
+ <div class="sec">
+  <h2>The season in tides</h2>
+  <p class="meta" style="margin-bottom:10px">Every game's win chance from puck drop to the final. Red water is Cortland's.</p>
+  <div class="multi" id="multi"></div>
+ </div>
+ <div class="sec">
+  <h2>Leading scorers</h2>
+  <ul class="lead" id="lead"></ul>
+ </div>
+</section>
+
+<section class="screen" id="s-race" aria-label="Race">
+ <div class="band">
+  <div class="top"><span class="mark"><svg><use href="#logo"/></svg>tidesway</span><small>Updated after every game</small></div>
+  <h1 class="t">Cortland is the third team out of the NCAA field</h1>
+  <p class="sub">In the field in 32% of 6,000 simulated seasons</p>
+ </div>
+ <div class="sec">
+  <h2>What Friday at Utica is worth</h2>
+  <div class="stakes" id="stakes"></div>
+  <p class="base">Cortland's NCAA chance after each result. Today it's 32%.</p>
+ </div>
+ <div class="sec">
+  <h2>SUNYAC</h2>
+  <div style="overflow-x:auto"><table>
+   <thead><tr><th>Team</th><th class="r">W-L-T</th><th class="r">Pts</th><th>Top 2</th><th class="r">Title</th></tr></thead>
+   <tbody id="table"></tbody>
+  </table></div>
+  <p class="meta" style="margin-top:8px">Top 2 is the chance to finish first or second. Title is the chance to win the SUNYAC playoffs.</p>
+ </div>
+ <p class="note">Mockup with real data from Dec 3, 2026. Nothing here is live.</p>
+</section>
+
+<nav class="tabs" aria-label="Screens">
+ <a href="#today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 14c3-3 6-3 9 0s6 3 9 0"/><path d="M3 19c3-3 6-3 9 0s6 3 9 0"/><circle cx="12" cy="6" r="3"/></svg>Today</a>
+ <a href="#game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 15c2-1 3-6 6-6s4 7 7 7 3-5 5-6"/><circle cx="21" cy="10" r="1.5" fill="currentColor"/></svg>Live game</a>
+ <a href="#team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>Cortland</a>
+ <a href="#race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V12M10 20V6M15 20v-9M20 20v-4"/></svg>Race</a>
+</nav>
+</main>
+</div>
+<script>
+const D={"games":[{"opp":"Alvernia","date":"2026-10-30","venue":"home","us":8,"them":2,"ot":false,"series":[[0,0.92],[50,0.916],[91,0.913],[158,0.911],[229,0.965],[286,0.963],[366,0.959],[413,0.958],[484,0.956],[536,0.956],[620,0.877],[681,0.955],[726,0.956],[772,0.987],[876,0.986],[952,0.986],[994,0.987],[1037,0.987],[1106,0.984],[1162,0.986],[1235,0.986],[1275,0.997],[1328,0.997],[1402,0.997],[1480,0.997],[1535,0.997],[1580,0.997],[1630,0.985],[1680,0.997],[1722,0.997],[1767,0.997],[1846,0.997],[1909,0.997],[2000,0.997],[2040,0.998],[2121,1],[2198,1],[2250,1],[2295,1],[2335,1],[2400,1],[2455,1],[2502,1],[2561,1],[2657,1],[2758,1],[2802,1],[2856,1],[2920,1],[2986,1],[3061,1],[3114,1],[3183,1],[3267,1],[3313,1],[3398,1],[3465,1],[3524,1],[3584,1],[3600,1],[3600,1]]},{"opp":"Alvernia","date":"2026-10-31","venue":"home","us":4,"them":1,"ot":false,"series":[[0,0.92],[55,0.916],[158,0.911],[204,0.914],[244,0.914],[299,0.911],[340,0.913],[398,0.909],[439,0.908],[488,0.965],[559,0.963],[633,0.961],[687,0.96],[774,0.958],[830,0.953],[918,0.957],[1028,0.953],[1096,0.951],[1159,0.987],[1200,0.986],[1254,0.986],[1302,0.989],[1348,0.989],[1400,0.987],[1465,0.987],[1528,0.987],[1592,0.998],[1703,0.998],[1797,0.998],[1853,0.998],[1895,0.998],[1965,0.998],[2057,0.998],[2104,0.998],[2150,0.998],[2209,0.998],[2294,0.999],[2349,0.999],[2390,0.989],[2462,0.991],[2552,0.992],[2620,0.992],[2714,0.993],[2756,0.993],[2817,0.993],[2864,0.994],[2941,0.995],[2983,0.995],[3048,0.995],[3100,0.996],[3145,0.997],[3207,0.997],[3379,0.999],[3444,1],[3513,1],[3594,1],[3600,1],[3600,1]]},{"opp":"Nazareth","date":"2026-11-07","venue":"home","us":2,"them":3,"ot":false,"series":[[0,0.271],[43,0.135],[97,0.132],[158,0.128],[199,0.13],[262,0.135],[417,0.134],[476,0.129],[524,0.127],[663,0.126],[761,0.127],[843,0.126],[908,0.125],[996,0.275],[1051,0.276],[1103,0.277],[1180,0.258],[1235,0.268],[1276,0.274],[1343,0.272],[1403,0.292],[1445,0.286],[1487,0.283],[1527,0.284],[1617,0.285],[1719,0.286],[1785,0.286],[1849,0.287],[1915,0.285],[1956,0.29],[2026,0.29],[2094,0.292],[2136,0.29],[2182,0.292],[2279,0.097],[2345,0.094],[2398,0.092],[2440,0.083],[2510,0.079],[2589,0.075],[2629,0.072],[2683,0.069],[2751,0.088],[2828,0.061],[2944,0.049],[2985,0.05],[3038,0.046],[3084,0.042],[3137,0.039],[3210,0.032],[3252,0.029],[3298,0.025],[3372,0.019],[3477,0.01],[3547,0.011],[3599,0],[3600,0],[3600,0]]},{"opp":"Potsdam","date":"2026-11-13","venue":"away","us":2,"them":0,"ot":false,"series":[[0,0.734],[149,0.726],[257,0.722],[310,0.722],[400,0.724],[457,0.719],[528,0.726],[569,0.722],[630,0.729],[750,0.718],[849,0.709],[944,0.959],[997,0.957],[1055,0.957],[1103,0.954],[1150,0.955],[1200,0.955],[1337,0.956],[1389,0.957],[1429,0.958],[1484,0.958],[1562,0.957],[1679,0.959],[1728,0.959],[1795,0.961],[1865,0.963],[1944,0.964],[1989,0.969],[2044,0.968],[2181,0.969],[2234,0.971],[2319,0.972],[2380,0.973],[2467,0.977],[2565,0.978],[2646,0.98],[2750,0.982],[2796,0.984],[2839,0.985],[2881,0.986],[2948,0.988],[3035,0.99],[3100,0.991],[3189,0.994],[3231,0.995],[3272,0.996],[3324,0.997],[3417,0.998],[3459,0.997],[3542,1],[3587,1],[3600,1],[3600,1],[3600,1]]},{"opp":"Plattsburgh","date":"2026-11-14","venue":"away","us":3,"them":4,"ot":false,"series":[[0,0.268],[50,0.269],[186,0.272],[248,0.278],[307,0.279],[362,0.28],[413,0.277],[476,0.263],[551,0.265],[610,0.266],[664,0.267],[733,0.273],[773,0.27],[815,0.274],[864,0.488],[927,0.496],[1008,0.503],[1060,0.51],[1138,0.516],[1200,0.517],[1299,0.525],[1367,0.526],[1426,0.531],[1478,0.535],[1533,0.536],[1578,0.536],[1716,0.546],[1763,0.551],[1804,0.277],[1873,0.28],[1916,0.28],[1962,0.278],[2010,0.278],[2053,0.278],[2098,0.275],[2159,0.244],[2243,0.263],[2290,0.078],[2349,0.077],[2400,0.073],[2495,0.065],[2577,0.061],[2624,0.059],[2717,0.055],[2824,0.052],[2906,0.248],[2976,0.242],[3021,0.238],[3119,0.226],[3203,0.215],[3244,0.208],[3329,0.018],[3460,0.009],[3522,0.005],[3600,0],[3600,0],[3600,0]]},{"opp":"William Smith","date":"2026-11-20","venue":"home","us":5,"them":1,"ot":false,"series":[[0,0.79],[53,0.786],[102,0.78],[166,0.772],[209,0.771],[258,0.772],[310,0.768],[416,0.757],[460,0.758],[501,0.759],[553,0.76],[604,0.756],[664,0.882],[704,0.885],[744,0.889],[787,0.89],[887,0.888],[967,0.884],[1014,0.883],[1054,0.882],[1143,0.874],[1200,0.877],[1252,0.887],[1296,0.884],[1336,0.884],[1376,0.885],[1425,0.884],[1478,0.966],[1540,0.992],[1588,0.994],[1641,0.993],[1683,0.999],[1734,0.999],[1777,0.999],[1823,0.999],[1876,0.999],[1960,0.999],[2000,0.999],[2065,0.999],[2105,1],[2146,1],[2205,1],[2288,1],[2361,1],[2405,1],[2458,1],[2504,1],[2547,1],[2600,1],[2646,1],[2690,1],[2777,1],[2873,1],[2961,1],[3006,1],[3065,1],[3160,1],[3200,1],[3267,1],[3367,1],[3451,1],[3497,0.999],[3568,1],[3600,1],[3600,1]]},{"opp":"Buffalo State","date":"2026-11-21","venue":"home","us":3,"them":2,"ot":false,"series":[[0,0.869],[94,0.864],[152,0.857],[206,0.857],[255,0.853],[320,0.864],[375,0.855],[442,0.852],[594,0.839],[635,0.838],[682,0.832],[737,0.827],[787,0.822],[835,0.808],[909,0.817],[951,0.813],[1005,0.794],[1056,0.798],[1138,0.794],[1181,0.797],[1238,0.809],[1301,0.789],[1352,0.787],[1396,0.78],[1438,0.776],[1531,0.769],[1573,0.768],[1616,0.787],[1677,0.914],[1720,0.912],[1794,0.976],[1861,0.979],[1914,0.977],[1996,0.973],[2066,0.977],[2127,0.977],[2168,0.977],[2219,0.981],[2273,0.978],[2327,0.978],[2397,0.979],[2447,0.978],[2505,0.982],[2546,0.983],[2597,0.984],[2679,0.985],[2725,0.986],[2773,0.986],[2827,0.99],[2871,0.99],[2917,0.989],[2959,0.99],[3000,0.993],[3066,0.992],[3133,0.993],[3190,0.994],[3300,0.997],[3365,0.998],[3427,0.921],[3475,0.946],[3575,0.983],[3600,1],[3600,1]]},{"opp":"Elmira","date":"2026-11-24","venue":"away","us":2,"them":1,"ot":false,"series":[[0,0.409],[108,0.413],[171,0.417],[212,0.412],[308,0.401],[378,0.406],[498,0.404],[547,0.4],[655,0.406],[760,0.406],[815,0.409],[889,0.408],[1024,0.398],[1070,0.387],[1144,0.386],[1200,0.385],[1295,0.383],[1337,0.379],[1445,0.377],[1499,0.377],[1540,0.35],[1597,0.361],[1682,0.367],[1729,0.156],[1841,0.149],[1916,0.146],[1964,0.16],[2019,0.147],[2108,0.139],[2167,0.133],[2228,0.129],[2280,0.125],[2340,0.119],[2395,0.116],[2471,0.102],[2522,0.099],[2592,0.341],[2639,0.34],[2695,0.333],[2782,0.323],[2834,0.318],[3013,0.8],[3070,0.814],[3145,0.829],[3185,0.838],[3244,0.855],[3301,0.873],[3361,0.893],[3462,0.933],[3563,0.952],[3600,1],[3600,1]]},{"opp":"Williams","date":"2026-12-01","venue":"away","us":1,"them":2,"ot":false,"series":[[0,0.285],[85,0.286],[161,0.287],[273,0.289],[318,0.293],[377,0.294],[424,0.294],[509,0.291],[570,0.288],[647,0.289],[707,0.286],[748,0.265],[804,0.273],[866,0.277],[923,0.272],[966,0.276],[1015,0.28],[1087,0.287],[1148,0.293],[1200,0.294],[1255,0.294],[1331,0.294],[1413,0.289],[1504,0.289],[1548,0.292],[1595,0.292],[1694,0.287],[1749,0.287],[1791,0.565],[1851,0.571],[1913,0.598],[1955,0.593],[2001,0.592],[2063,0.595],[2135,0.605],[2205,0.614],[2260,0.621],[2332,0.632],[2376,0.64],[2441,0.667],[2496,0.676],[2548,0.681],[2639,0.286],[2693,0.282],[2754,0.28],[2800,0.276],[2862,0.271],[2912,0.268],[2963,0.264],[3061,0.254],[3126,0.246],[3186,0.237],[3270,0.22],[3320,0.211],[3404,0.015],[3496,0.008],[3553,0.009],[3600,0],[3600,0]]}],"tomorrow":[{"home":"Amherst","away":"Hamilton","hw":0.455,"aw":0.375,"tie":0.17,"conf":true},{"home":"Bowdoin","away":"Colby","hw":0.45,"aw":0.428,"tie":0.122,"conf":true},{"home":"Chatham","away":"Potsdam","hw":0.102,"aw":0.838,"tie":0.06,"conf":false},{"home":"Concordia (Minn.)","away":"Augsburg","hw":0.131,"aw":0.791,"tie":0.078,"conf":true},{"home":"Concordia (Wis.)","away":"Lawrence","hw":0.945,"aw":0.024,"tie":0.031,"conf":true},{"home":"Curry","away":"Rivier","hw":0.718,"aw":0.183,"tie":0.099,"conf":false},{"home":"Gustavus Adolphus","away":"St. Olaf","hw":0.695,"aw":0.19,"tie":0.115,"conf":true},{"home":"Hilbert","away":"MCLA","hw":0.771,"aw":0.136,"tie":0.093,"conf":false},{"home":"Johnson & Wales","away":"Manhattanville","hw":0.574,"aw":0.278,"tie":0.148,"conf":false},{"home":"Lake Forest","away":"Dubuque","hw":0.458,"aw":0.41,"tie":0.131,"conf":true},{"home":"Lebanon Valley","away":"Alvernia","hw":0.566,"aw":0.339,"tie":0.095,"conf":true},{"home":"Marian","away":"MSOE","hw":0.444,"aw":0.412,"tie":0.143,"conf":true},{"home":"Middlebury","away":"Wesleyan","hw":0.812,"aw":0.101,"tie":0.087,"conf":true},{"home":"Neumann","away":"King's","hw":0.126,"aw":0.789,"tie":0.085,"conf":true},{"home":"Norwich","away":"Vermont State Castleton","hw":0.889,"aw":0.046,"tie":0.064,"conf":true},{"home":"Plymouth State","away":"New England College","hw":0.852,"aw":0.086,"tie":0.062,"conf":true},{"home":"Saint Mary's (Minn.)","away":"Hamline","hw":0.177,"aw":0.734,"tie":0.088,"conf":true},{"home":"St. Catherine","away":"Bethel","hw":0.382,"aw":0.489,"tie":0.129,"conf":true},{"home":"St. John Fisher","away":"Canton","hw":0.258,"aw":0.598,"tie":0.145,"conf":false},{"home":"St. Norbert","away":"Adrian","hw":0.486,"aw":0.365,"tie":0.148,"conf":true},{"home":"St. Scholastica","away":"Saint Benedict","hw":0.343,"aw":0.505,"tie":0.152,"conf":true},{"home":"Stevenson","away":"Arcadia","hw":0.15,"aw":0.765,"tie":0.085,"conf":true},{"home":"Trine","away":"Aurora","hw":0.633,"aw":0.259,"tie":0.107,"conf":true},{"home":"Trinity","away":"Connecticut College","hw":0.561,"aw":0.307,"tie":0.132,"conf":true},{"home":"UMass Boston","away":"Southern Maine","hw":0.542,"aw":0.285,"tie":0.172,"conf":true},{"home":"Utica","away":"Cortland","hw":0.197,"aw":0.69,"tie":0.113,"conf":false},{"home":"Western New England","away":"Worcester State","hw":0.865,"aw":0.072,"tie":0.063,"conf":false},{"home":"UW-Superior","away":"Beloit","hw":0.724,"aw":0.174,"tie":0.102,"conf":true}],"table":[{"team":"Plattsburgh","now":[4,0,0],"pts":8,"top2":0.99,"first":0.903,"champ":0.617},{"team":"Cortland","now":[3,1,0],"pts":6,"top2":0.586,"first":0.063,"champ":0.215},{"team":"Oswego","now":[3,1,0],"pts":6,"top2":0.407,"first":0.033,"champ":0.129},{"team":"Canton","now":[1,2,1],"pts":3,"top2":0.015,"first":0.0,"champ":0.029},{"team":"Potsdam","now":[2,2,0],"pts":4,"top2":0.002,"first":0.0,"champ":0.006},{"team":"William Smith","now":[1,2,1],"pts":3,"top2":0.0,"first":0.0,"champ":0.004},{"team":"Buffalo State","now":[1,3,0],"pts":2,"top2":0.0,"first":0.0,"champ":0.0},{"team":"Morrisville","now":[0,4,0],"pts":1,"top2":0.0,"first":0.0,"champ":0.0}],"ncaa":{"field":0.3248,"if":[{"chance":0.201,"field":0.245,"result":"Utica","top2":0.596},{"chance":0.113,"field":0.292,"result":"tie","top2":0.605},{"chance":0.686,"field":0.354,"result":"Cortland","top2":0.608}],"first_out":["Elmira","Bowdoin","Cortland","Colby"]},"live":{"score":[2,1],"period":3,"left":504,"shots":{"us":20,"them":24},"recent":{"us":7,"them":4},"p":[0.8182101976493857,0.12096719707601533,0.06082260527459896]},"liveSeries":[[0,0.409],[0,0.409],[0,0.409],[0,0.409],[0,0.409],[108,0.413],[108,0.413],[171,0.417],[171,0.417],[197,0.417],[212,0.412],[214,0.412],[214,0.412],[214,0.412],[214,0.386],[308,0.401],[334,0.406],[378,0.406],[393,0.406],[498,0.404],[518,0.4],[518,0.4],[547,0.4],[547,0.428],[547,0.428],[567,0.428],[579,0.425],[655,0.406],[663,0.404],[667,0.403],[667,0.403],[675,0.403],[760,0.406],[815,0.409],[889,0.408],[904,0.404],[905,0.404],[911,0.4],[911,0.4],[1024,0.398],[1026,0.398],[1051,0.394],[1060,0.391],[1060,0.391],[1070,0.387],[1144,0.386],[1159,0.386],[1200,0.385],[1200,0.385],[1200,0.385],[1200,0.385],[1200,0.385],[1295,0.383],[1337,0.379],[1445,0.377],[1456,0.377],[1471,0.374],[1499,0.377],[1508,0.377],[1508,0.377],[1508,0.346],[1540,0.35],[1550,0.35],[1597,0.361],[1628,0.368],[1682,0.367],[1702,0.155],[1702,0.155],[1717,0.154],[1729,0.156],[1729,0.156],[1756,0.155],[1841,0.149],[1856,0.147],[1857,0.147],[1864,0.147],[1916,0.146],[1919,0.148],[1919,0.148],[1919,0.172],[1919,0.172],[1936,0.168],[1946,0.165],[1964,0.16],[1991,0.152],[2019,0.147],[2020,0.147],[2033,0.146],[2038,0.144],[2039,0.144],[2108,0.139],[2118,0.138],[2127,0.137],[2167,0.133],[2167,0.133],[2195,0.133],[2196,0.133],[2228,0.129],[2228,0.129],[2280,0.125],[2296,0.123],[2306,0.122],[2340,0.119],[2346,0.118],[2395,0.116],[2400,0.116],[2400,0.116],[2400,0.109],[2400,0.109],[2423,0.106],[2471,0.102],[2522,0.099],[2523,0.099],[2534,0.1],[2543,0.101],[2550,0.1],[2592,0.341],[2592,0.341],[2639,0.34],[2660,0.338],[2695,0.333],[2696,0.333],[2704,0.331],[2723,0.329],[2782,0.323],[2807,0.321],[2834,0.318],[2840,0.317],[2853,0.315],[2862,0.313],[2862,0.313],[3013,0.8],[3013,0.8],[3029,0.804],[3037,0.806],[3070,0.814],[3076,0.815],[3096,0.818]],"leaders":[{"num":"16","name":"J. Drayson","g":4,"a":5},{"num":"28","name":"L. Green","g":5,"a":4},{"num":"22","name":"D. Kopek","g":1,"a":6},{"num":"27","name":"C. Bertrand","g":4,"a":3}],"record":"6-3-0","conf":"3-1-0"};
+</script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pc = (x) => Math.round(x * 100);
+const last = (n) => n.split(" ").slice(-1)[0];
+
+// Today: the tide table, closest games first (Cortland has its own card above)
+const games = D.tomorrow.filter((g) => g.away !== "Cortland").sort((a, b) => Math.abs(a.aw - a.hw) - Math.abs(b.aw - b.hw));
+$("#ngames").textContent = D.tomorrow.length;
+let showAll = false;
+const drawRows = () => {
+  const list = showAll ? games : games.slice(0, 8);
+  $("#rows").innerHTML = list.map((g) => {
+    const even = Math.abs(g.aw - g.hw) < 0.05;
+    return `<li><div class="names"><span>${esc(g.away)} <b class="num">${pc(g.aw)}%</b></span>${even ? '<span class="even">Even</span>' : ""}<span><b class="num">${pc(g.hw)}%</b> ${esc(g.home)}</span></div>
+      <div class="bar" role="img" aria-label="${esc(g.away)} ${pc(g.aw)} percent, tie ${pc(g.tie)} percent, ${esc(g.home)} ${pc(g.hw)} percent">
+      <i style="width:${g.aw * 100}%;background:var(--deep)"></i><i style="width:${g.tie * 100}%;background:var(--foam)"></i><i style="width:${g.hw * 100}%;background:var(--slate)"></i></div></li>`;
+  }).join("");
+  $("#morebtn").textContent = showAll ? "Show fewer" : `Show all ${games.length} games`;
+};
+$("#morebtn").addEventListener("click", () => { showAll = !showAll; drawRows(); });
+drawRows();
+
+// Live game: the tide line
+const NOW = 3100, LEN = 3600;
+const series = D.liveSeries.concat([[NOW, D.live.p[0]]]);
+const GOALS = [
+  { x: 1702, team: "them", name: "Abby Eselunas", num: 27, per: "2nd", t: "8:22" },
+  { x: 2592, team: "us", name: "Kira Cook", num: 11, per: "3rd", t: "3:12" },
+  { x: 3013, team: "us", name: "Isabel Riordan", num: 17, per: "3rd", t: "10:13" },
+];
+const at = (x) => { let p = series[0][1]; for (const [sx, sp] of series) { if (sx <= x) p = sp; else break; } return p; };
+const tideSvg = $("#tide"), fig = $("#tidefig");
+const drawTide = () => {
+  const W = tideSvg.clientWidth, H = tideSvg.clientHeight;
+  if (!W || !H) return;
+  const top = 6, bot = 26, ch = H - top - bot;
+  const X = (x) => (x / LEN) * W, Y = (p) => top + (1 - p) * ch;
+  const line = series.map(([x, p], i) => `${i ? "L" : "M"}${X(x).toFixed(1)},${Y(p).toFixed(1)}`).join("");
+  const nx = X(NOW);
+  let s = `<defs><linearGradient id="us" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)"/><stop offset="1" stop-color="color-mix(in oklab,var(--cor) 70%,#000)"/></linearGradient>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#4FCDC6" stroke-opacity=".18" stroke-width="2"/></pattern></defs>`;
+  s += `<g class="reveal">`;
+  s += `<path d="${line}L${nx},${top}L0,${top}Z" fill="var(--elm)" fill-opacity=".75"/>`;
+  s += `<path d="${line}L${nx},${top + ch}L0,${top + ch}Z" fill="url(#us)"/>`;
+  s += `<path d="${line}" fill="none" stroke="#F4FBFA" stroke-width="2.5" stroke-linejoin="round"/>`;
+  for (const g of GOALS) {
+    const p = at(g.x), x = X(g.x), y = Y(p), below = p > 0.5;
+    const label = last(g.name), ty = below ? y + 20 : y - 12;
+    const anchor = x > W - 60 ? "end" : x < 50 ? "start" : "middle";
+    s += `<circle cx="${x}" cy="${y}" r="5" fill="#F4FBFA" stroke="${g.team === "us" ? "var(--cor)" : "var(--elm)"}" stroke-width="2.5"/>`;
+    s += `<text x="${x}" y="${ty}" text-anchor="${anchor}" fill="#F4FBFA" font-size="13" font-weight="600" style="paint-order:stroke;stroke:rgba(6,30,33,.55);stroke-width:3px">${esc(label)}</text>`;
+  }
+  s += `</g>`;
+  s += `<rect x="${nx}" y="${top}" width="${W - nx}" height="${ch}" fill="url(#hatch)"/>`;
+  s += `<line x1="0" x2="${W}" y1="${Y(0.5)}" y2="${Y(0.5)}" stroke="#F4FBFA" stroke-opacity=".45" stroke-dasharray="3 4"/>`;
+  s += `<text x="${nx + (W - nx) / 2}" y="${Y(0.5) - 8}" text-anchor="middle" fill="#A3C7C3" font-size="13">${W - nx > 70 ? "8:24 left" : ""}</text>`;
+  s += `<text x="${W - 4}" y="${Y(0.5) + 16}" text-anchor="end" fill="#A3C7C3" font-size="12">Even</text>`;
+  for (let i = 1; i < 3; i++) s += `<line x1="${X(i * 1200)}" x2="${X(i * 1200)}" y1="${top}" y2="${top + ch}" stroke="#F4FBFA" stroke-opacity=".22"/>`;
+  ["1st", "2nd", "3rd"].forEach((t, i) => { s += `<text x="${X(i * 1200 + 600)}" y="${H - 8}" text-anchor="middle" fill="#A3C7C3" font-size="13">${t}</text>`; });
+  s += `<circle class="ring" cx="${nx}" cy="${Y(D.live.p[0])}" r="6" fill="none" stroke="#4FCDC6" stroke-width="2"/>`;
+  s += `<circle cx="${nx}" cy="${Y(D.live.p[0])}" r="6" fill="#4FCDC6" stroke="#06262A" stroke-width="2"/>`;
+  tideSvg.innerHTML = s;
+};
+const tideRO = new ResizeObserver(drawTide);
+tideRO.observe(tideSvg);
+$("#goals").innerHTML = GOALS.slice().reverse().map((g) => `<li><span class="t num">${g.per} ${g.t}</span><span class="chip" style="background:${g.team === "us" ? "var(--cor)" : "var(--elm)"}"></span>
+  <span>${esc(g.name)} <span class="meta" style="display:inline">#${g.num}</span></span><span class="to num">${pc(at(g.x - 1))}% → ${pc(at(g.x))}%</span></li>`).join("");
+
+// Team: every game's tide as a small multiple
+const fmtDate = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+$("#multi").innerHTML = D.games.map((g) => {
+  const len = Math.max(LEN, g.series[g.series.length - 1][0]);
+  const X = (x) => (x / len) * 100, Y = (p) => 2 + (1 - p) * 36;
+  const line = g.series.map(([x, p], i) => `${i ? "L" : "M"}${X(x).toFixed(2)},${Y(p).toFixed(2)}`).join("");
+  const won = g.us > g.them;
+  return `<div class="mini"><div class="h"><b>${g.venue === "away" ? "at " : ""}${esc(g.opp)}</b></div>
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="${won ? "Won" : "Lost"} ${g.us}-${g.them}">
+    <rect width="100" height="40" fill="var(--neutral)" fill-opacity=".35"/>
+    <path d="${line}L100,40L0,40Z" fill="var(--cor)"/>
+    <path d="${line}" fill="none" stroke="var(--bg)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+    <line x1="0" x2="100" y1="20" y2="20" stroke="var(--ink)" stroke-opacity=".35" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/></svg>
+    <div class="h" style="margin-top:4px"><span class="d">${fmtDate(g.date)}</span><span class="${won ? "w" : "l"} num">${won ? "W" : "L"} ${g.us}-${g.them}</span></div></div>`;
+}).join("");
+$("#lead").innerHTML = D.leaders.map((p) => `<li><span class="n num">${esc(p.num)}</span><span>${esc(p.name)}</span><span class="num meta">${p.g} G, ${p.a} A, <b style="color:var(--ink)">${p.g + p.a} pts</b></span></li>`).join("");
+
+// Race: what Friday is worth, then the SUNYAC table
+const order = [["Utica", "Lose"], ["tie", "Tie"], ["Cortland", "Win"]];
+const maxF = Math.max(...D.ncaa.if.map((r) => r.field));
+$("#stakes").innerHTML = order.map(([k, lab]) => {
+  const r = D.ncaa.if.find((x) => x.result === k);
+  return `<div class="col"><div class="v num">${pc(r.field)}%</div><div class="w" style="height:${(r.field / maxF) * 120}px"></div><div class="k">${lab}</div></div>`;
+}).join("");
+$("#table").innerHTML = D.table.slice().sort((a, b) => b.pts - a.pts || b.top2 - a.top2).map((t) => `<tr class="${t.team === "Cortland" ? "me" : ""}"><td>${esc(t.team)}</td><td class="r num">${t.now.join("-")}</td><td class="r num">${t.pts}</td>
+  <td><div class="depth"><i style="width:${Math.max(2, t.top2 * 64)}px"></i><span>${pc(t.top2)}%</span></div></td><td class="r num">${pc(t.champ)}%</td></tr>`).join("");
+
+// screens, routed on the hash
+const SCREENS = ["today", "game", "team", "race"];
+const route = () => {
+  const h = location.hash.slice(1), name = SCREENS.includes(h) ? h : "today";
+  for (const n of SCREENS) $("#s-" + n).classList.toggle("on", n === name);
+  document.querySelectorAll(".tabs a").forEach((a) => {
+    if (a.getAttribute("href") === "#" + name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  if (name === "game") drawTide();
+  window.scrollTo(0, 0);
+};
+addEventListener("hashchange", route);
+route();
+}
+</script>
+</body>
+</html>

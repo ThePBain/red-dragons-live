@@ -350,6 +350,29 @@ class RatingsMath(unittest.TestCase):
         self.assertGreater(ratings.expect(m, "New", "B", 0), ratings.expect(m, "__avg__", "B", 0))
 
 
+class NewLook(unittest.TestCase):
+    """The new look is in preview: every rule in web/look.css must apply only once it's switched on
+    (html[data-look="tide"]), so the published look can't change by accident."""
+
+    def test_every_rule_waits_for_the_switch(self):
+        import re
+        with open(os.path.join(HERE, "web", "look.css")) as f:
+            css = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        css = re.sub(r"@font-face\s*\{[^}]*\}", "", css)
+        css = re.sub(r"@media[^{]*\{", "", css)                       # unwrap: the rules inside still count
+        selectors = [s.strip() for s in re.findall(r"([^{}]+)\{[^{}]*\}", css)]
+        self.assertGreater(len(selectors), 20)
+        for group in selectors:
+            for sel in group.split(","):
+                self.assertTrue(sel.strip().startswith(':root[data-look="tide"]'), sel.strip())
+
+    def test_the_page_loads_it_and_the_switch_comes_first(self):
+        with open(os.path.join(HERE, "web", "app.html")) as f:
+            page = f.read()
+        self.assertIn('<link rel="stylesheet" href="look.css">', page)
+        self.assertLess(page.index('src="look.js"'), page.index("<style>"))   # marked before anything draws
+
+
 class AppScripts(unittest.TestCase):
     """The app is several plain scripts sharing one set of names: the page, the build and the offline
     copy must list the same files, and no name may be declared twice (the second file wouldn't load)."""

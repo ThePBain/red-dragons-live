@@ -9,7 +9,7 @@ const CACHE = "rdl-v2";
 
 // saved at install, so the app opens with no signal even if you've only visited once (the versioned
 // copies the app asks for replace these as you use it; offline, the saved one is used)
-const FIRST = ["./", "odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
+const FIRST = ["./", "look.js", "look.css", "odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
   "standings.js", "more.js", "alerts.js", "manifest.json", "data/season.json", "data/teams.json",
   "data/players.json", "icons/icon-192.png", ...["barlow-400", "barlow-500", "barlow-600", "barlow-condensed-500",
   "barlow-condensed-600", "barlow-condensed-700"].map((f) => `fonts/${f}.woff2`)];
