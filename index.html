@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="rdl-version" content="9cb8f9e3ce75">
+<meta name="rdl-version" content="48107625489f">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://sidearmstats.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://sidearmstats.com https://smhjhbckbfynuugoykkt.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#EAF0F5" media="(prefers-color-scheme: light)">
@@ -26,7 +26,7 @@
 <link rel="apple-touch-startup-image" href="icons/launch-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)">
 <link rel="apple-touch-startup-image" href="icons/launch-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
 <title>Red Dragons Live</title>
-<link rel="preload" href="data/season.json?v=9cb8f9e3ce75" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="data/season.json?v=48107625489f" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -203,6 +203,8 @@ nav.tabs a.on{color:var(--cor)}
 nav.tabs a:active{background:var(--sunk)}
 .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;min-height:0}
 .iconbtn svg{width:20px;height:20px}
+a.iconbtn{border:1px solid var(--line);background:var(--sunk);color:var(--fg);margin-right:6px}
+ol.steps{margin:4px 0 0;padding-left:1.3em;line-height:1.5}
 .hdr-r{display:flex;align-items:flex-end;gap:12px}
 /* team names that open a team page */
 a.tl{color:inherit;text-decoration:underline dotted;text-decoration-color:var(--tie);text-underline-offset:3px}
@@ -338,6 +340,8 @@ button:disabled{opacity:.45;cursor:default}
 .scedit label{display:flex;flex-direction:column;gap:4px;font-size:.84rem;font-weight:600;color:var(--muted)}
 .scedit input{font:500 1rem var(--body);padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);min-height:44px}
 .scedit input:focus{outline:2px solid var(--opp);outline-offset:1px}
+.scnudge{display:flex;gap:6px;align-items:stretch}.scnudge input{flex:1;min-width:0}.scnudge button{min-height:44px;padding:0 10px;white-space:nowrap}
+.scok{min-height:1.3em;margin:6px 0 0;font-size:.86rem;font-weight:600;color:var(--good)}
 button.sce{min-height:32px;padding:4px 10px;font-size:.78rem}
 .scold{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 /* feel like an app on a phone: no zoom, no text selection or long-press menus, no grey tap flash,
@@ -380,13 +384,21 @@ button.showall{min-height:40px}
 <main class="wrap" id="app">
   <header class="top">
     <div><div class="eyebrow">Cortland women's hockey</div><h1>Red Dragons Live</h1></div>
-    <div class="hdr-r"><button class="iconbtn" id="findbtn" aria-label="Search teams and players"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <div class="hdr-r"><a class="iconbtn" id="bellbtn" href="#alerts" aria-label="Goal alerts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></a><button class="iconbtn" id="findbtn" aria-label="Search teams and players"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <div class="rec" id="rec"></div></div>
   </header>
   <p class="empty" id="loading" style="text-align:center;padding:40px 0">Loading the season…</p>
 </main>
-<script src="odds.js?v=9cb8f9e3ce75"></script>
-<script src="scorer.js?v=9cb8f9e3ce75"></script>
-<script src="app.js?v=9cb8f9e3ce75"></script>
+<script src="odds.js?v=48107625489f"></script>
+<script src="scorer.js?v=48107625489f"></script>
+<script src="app.js?v=48107625489f"></script>
+<script src="today.js?v=48107625489f"></script>
+<script src="game.js?v=48107625489f"></script>
+<script src="scoremode.js?v=48107625489f"></script>
+<script src="cortland.js?v=48107625489f"></script>
+<script src="teams.js?v=48107625489f"></script>
+<script src="standings.js?v=48107625489f"></script>
+<script src="more.js?v=48107625489f"></script>
+<script src="alerts.js?v=48107625489f"></script>
 </body>
 </html>

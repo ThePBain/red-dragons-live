@@ -135,19 +135,132 @@ def send_ntfy(cfg, alert):
         r.read()
 
 
+# ---------------------------------------------------------------- web push (goal alerts from the app)
+# Phones that tapped "Turn on goal alerts" in the app (web/alerts.js) saved a push address in the
+# database (supabase/003). Each alert goes to every address too, after ntfy. Only on GitHub with both
+# secrets set (VAPID_PRIVATE_KEY, the push key; SUPABASE_SECRET_KEY, to read the addresses) and
+# pywebpush installed; otherwise skipped. Never holds up or breaks the ntfy alert.
+PUSH_TEAM = "Cortland"
+PUSH_REFRESH = 600        # re-read the addresses this often (s)
+PUSH_WORKERS = 16
+PUSH_PAGE = 1000          # the database answers at most 1,000 rows per read, so read in pages
+PUSH_MAX_PAGES = 100      # a hard stop (100,000 phones; the table holds at most 5,000) so a bad answer can't loop forever
+PUSH_TTL = 3600           # a phone that's off for more than an hour doesn't get old goals
+PUSH_CONTACT = "https://thepbain.github.io"   # who push services contact about us (a bare https://host)
+
+
+def _supabase(method, path, key, url=None, timeout=15):
+    base = (url or os.environ.get("SUPABASE_URL") or "").rstrip("/")
+    req = urllib.request.Request(f"{base}/rest/v1/{path}", method=method,
+                                 headers={"apikey": key, "Accept": "application/json", "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        body = r.read()
+    return json.loads(body) if body else None
+
+
+class WebPush:
+    def __init__(self, env=None, send=None, db=None, clock=time.monotonic):
+        env = os.environ if env is None else env
+        self.pem = (env.get("VAPID_PRIVATE_KEY") or "").strip()
+        self.key = (env.get("SUPABASE_SECRET_KEY") or "").strip()
+        self.on = bool(self.pem and self.key and env.get("SUPABASE_URL"))
+        self.send = send            # tests: send(sub, payload) -> HTTP status
+        self.db = db or _supabase
+        self.clock = clock
+        self.subs, self.read_at, self.vapid = [], None, None
+
+    def _sender(self):
+        if self.send:
+            return self.send
+        from pywebpush import WebPushException, webpush   # installed by the alert workflow
+        from py_vapid import Vapid
+        self.vapid = self.vapid or Vapid.from_pem(self.pem.encode())
+
+        def send(sub, payload):
+            try:
+                r = webpush({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
+                            data=payload, vapid_private_key=self.vapid, ttl=PUSH_TTL, timeout=10,
+                            vapid_claims={"sub": PUSH_CONTACT}, headers={"Urgency": "high"})
+                return getattr(r, "status_code", 201)
+            except WebPushException as e:
+                return getattr(e.response, "status_code", 0) if e.response is not None else 0
+        return send
+
+    def addresses(self):
+        now = self.clock()
+        if self.read_at is None or now - self.read_at > PUSH_REFRESH:
+            q = "push_subscriptions?select=endpoint,p256dh,auth&team=eq." + urllib.parse.quote(PUSH_TEAM)
+            subs, offset = {}, 0
+            # a stable order, read until an empty page (works whatever the database's row cap is);
+            # keyed by address, so a phone subscribing mid-read can't get the alert twice
+            for _ in range(PUSH_MAX_PAGES):
+                page = self.db("GET", f"{q}&order=endpoint&limit={PUSH_PAGE}&offset={offset}", self.key) or []
+                if not page:
+                    break
+                for s in page:
+                    subs[s["endpoint"]] = s
+                offset += len(page)
+            self.subs = list(subs.values())
+            self.read_at = now
+        return self.subs
+
+    def deliver(self, alert):
+        """Send one alert to every saved phone. Returns (sent, gone, failed); never raises."""
+        if not self.on:
+            return None
+        pub = alert.get("push", alert)          # enrich(): the version without the followed player
+        if not pub:
+            return None
+        try:
+            send = self._sender()
+            subs = list(self.addresses())
+        except Exception as e:  # noqa: BLE001
+            log(f"web push skipped: {e}")
+            return None
+        if not subs:
+            return (0, 0, 0)
+        payload = json.dumps({"title": pub["title"], "body": pub.get("message", ""),
+                              "url": alert.get("click") or SITE_URL})
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=PUSH_WORKERS) as pool:
+            codes = list(pool.map(lambda s: self._one(send, s, payload), subs))
+        gone = [s for s, c in zip(subs, codes) if c in (404, 410)]    # the phone turned alerts off
+        for s in gone:
+            try:
+                self.db("DELETE", "push_subscriptions?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), self.key)
+            except Exception as e:  # noqa: BLE001
+                log(f"web push: couldn't forget an old address: {e}")
+        if gone:
+            dead = {s["endpoint"] for s in gone}
+            self.subs = [s for s in self.subs if s["endpoint"] not in dead]
+        sent = sum(1 for c in codes if 200 <= c < 300)
+        failed = len(codes) - sent - len(gone)
+        log(f"web push: {sent} sent" + (f", {len(gone)} turned off" if gone else "") + (f", {failed} failed" if failed else ""))
+        return (sent, len(gone), failed)
+
+    @staticmethod
+    def _one(send, sub, payload):
+        try:
+            return send(sub, payload)
+        except Exception:  # noqa: BLE001 - one bad phone never stops the rest
+            return 0
+
+
 class Notifier:
     """Sends alerts, holding any that fail so a Wi-Fi blip doesn't lose a goal."""
 
-    def __init__(self, cfg, dry_run=False):
+    def __init__(self, cfg, dry_run=False, push=None):
         self.cfg = cfg
         self.dry_run = dry_run
         self.outbox = []
+        self.push = push if push is not None else WebPush()
 
     def deliver(self, alert):
         log(f"ALERT {alert['title']} | {alert['message']}")
         if not self.dry_run:
             self.outbox.append(alert)
             self.flush()
+            self.push.deliver(alert)       # once, best effort, after ntfy
 
     def flush(self):
         while self.outbox:
@@ -769,7 +882,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                             "title": f"No live stats yet: {cfg['team_name']} {game['venue']} vs {game['opponent']}",
                             "message": "Couldn't find a live feed for this game. Still looking; "
                                        "the home team may not be running live stats.",
-                            "priority": 2, "tags": ["mag"]})
+                            "priority": 2, "tags": ["mag"], "push": False})      # a warning for you: ntfy only
                         save_json(state_path, state)
                     time.sleep(PREGAME_POLL)
                     continue
@@ -941,7 +1054,7 @@ def focus_plays(feed, cfg, gs):
             label = period_label(int(p.get("Period") or 1), 3)
             out.append({"title": f"#{me} {pl.get('FirstName', '')} {pl.get('LastName', '')}: penalty".replace("  ", " "),
                         "message": f"{what} · {label}, {clock_text(int(p.get('Period') or 1), int(p.get('ClockSeconds') or 0), {}, 3)}",
-                        "priority": 3, "tags": ["rotating_light"]})
+                        "priority": 3, "tags": ["rotating_light"], "push": False})   # yours only (ntfy)
             seen.append(p.get("Id"))
     return out
 
@@ -994,7 +1107,8 @@ def enrich(alerts, feed, game, cfg):
     out = []
     for a in alerts:
         a = dict(a)
-        extra = []
+        extra, public = [], []      # public: what everyone with alerts on in the app gets (no followed player)
+        title0 = a["title"]
         final = a["title"].startswith("FINAL")
         if odds and not final and not a["title"].startswith("No live stats"):
             w, t, l = odds["p"]
@@ -1003,6 +1117,7 @@ def enrich(alerts, feed, game, cfg):
                 left = int(odds["left"])
                 when = f" ({period_label(int(odds['period']), 3)}, {left // 60}:{left % 60:02d} left)"
             extra.append(f"Win odds: Cortland {w:.0%}" + (f" · tie {t:.0%}" if t >= 0.005 else "") + f" · {opp} {l:.0%}" + when)
+            public.append(extra[-1])
         if final or a["title"].startswith("End of"):
             pl = player_line(feed, cfg["team_match"], me)
             if pl:
@@ -1017,8 +1132,13 @@ def enrich(alerts, feed, game, cfg):
                 a["title"] = (f"{who} scores! " if flag == "scores" else f"{who} assist! ") + a["title"]
                 a["priority"] = 5
                 a["tags"] = ["star"] + list(a.get("tags") or [])
+        base = (a.get("message") or "").rstrip()
+        if a.get("push") is False or title0.startswith("No live stats"):
+            a["push"] = False                 # about your player, or a warning for you: ntfy only
+        else:
+            a["push"] = {"title": title0, "message": "\n".join([base] + public) if public else base}
         if extra:
-            a["message"] = (a.get("message") or "").rstrip() + "\n" + "\n".join(extra)
+            a["message"] = base + "\n" + "\n".join(extra)
         stats = a.get("click")
         a["click"] = SITE_URL
         if stats:
@@ -1149,6 +1269,10 @@ def cmd_test(cfg, args):
                     "message": "Goals, period ends and finals for Cortland women's hockey will show up here.",
                     "priority": 3, "tags": ["white_check_mark"]})
     print("Sent a test notification to the ntfy topic in the settings")
+    r = WebPush().deliver({"title": f"{cfg['team_name']} alerts are on",
+                           "message": "Goals, period ends and finals will show up here.", "click": SITE_URL})
+    if r is not None:
+        print(f"Web push: {r[0]} phones reached, {r[1]} turned off, {r[2]} failed")
 
 
 def snapshots(feed):

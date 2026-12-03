@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Daily health check for Red Dragons Live (runs on GitHub's servers, see health.yml).
 
-Sends a push alert to the same ntfy channel as the goal alerts, ONLY when something is wrong:
+Sends a push alert to the private ops ntfy channel (NTFY_OPS_TOPIC; the goal-alert channel until that
+secret exists), ONLY when something is wrong:
   - the site hasn't been rebuilt in 30 hours (the cloud job and the Mac have both stopped),
   - a build found less than it should (a school changed its page, a source stopped answering),
   - the game-alert job or the season job has been failing, or GitHub has stopped starting them,
@@ -16,7 +17,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOPIC = os.environ.get("NTFY_TOPIC", "")
+TOPIC = os.environ.get("NTFY_OPS_TOPIC", "").strip() or os.environ.get("NTFY_TOPIC", "")   # ops channel first
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 
