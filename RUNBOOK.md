@@ -19,6 +19,12 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 - `NTFY_TOPIC`: the alert channel. GitHub secret in `red-dragons-live`; locally only in `alerts/config.json` (never committed).
 - `SUPABASE_SECRET_KEY`: the scorer database's admin key, used only by the nightly Supabase backup. GitHub secret
   only; it's never on the Mac or in the repo.
+- Database rules live in `supabase/` as numbered SQL files, each run once, in order, in Supabase's SQL
+  Editor (only you can; nothing here holds the database password). `supabase/002_hide_accounts_and_limit.sql` hides
+  scorers' account ids from readers, limits entries to 30 a minute per account, and takes events off live
+  updates until shared scoring is built.
+- Weekly copy outside GitHub: the Mac's update run bundles every branch (plus player tags, which GitHub never
+  gets) into iCloud Drive, "Red Dragons Live backups", keeping 8 weeks. Restore: `git clone <file>.bundle`.
 - Public on purpose: `supabase.json` (the database URL and its publishable key, which can only do what the
   database's rules allow) and `focus.json` (which team the app follows).
 - The repo is public, so the Mac's backup adds only files already in the repo and new generated data

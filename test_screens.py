@@ -26,8 +26,10 @@ PAGES = {
     "#cortland/players": [r'id="player"', r"#\d+ "],
     "#cortland/schedule": [r"<h2>Schedule</h2>", r'class="game'],
     "#standings/matters": [r"What matters for Cortland"],
-    "#standings/sunyac": [r"SUNYAC race", r"Playoff bracket"],
-    "#standings/ncaa": [r"NCAA tournament", r"Projected bracket"],
+    # brackets: every game box drawn (SUNYAC 2 + 2 + 1 + champion; NCAA 5 + 4 + 2 + 1 + champion), joined by lines
+    "#standings/sunyac": [r"SUNYAC race", r"Playoff bracket", r'(?:class="bk-card[^"]*".*?){6}', r'<path d="M'],
+    "#standings/ncaa": [r"NCAA tournament", r"Projected bracket", r'(?:class="bk-card[^"]*".*?){13}', r'<path d="M'],
+    "#more/record": [r"Tested on past seasons", r'class="relchart"'],
     "#teams": [r'class="trow"'],
     "#t/williams": [r"WILLIAMS|Williams", r"Players|Coming up|Results"],
     "#more/how": [r"How the odds work", r"scoring rate"],

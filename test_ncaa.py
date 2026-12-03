@@ -444,5 +444,28 @@ class TeamPages(unittest.TestCase):
         self.assertEqual(len({teams.slug(t) for t in ncaa.TEAMS}), len(ncaa.TEAMS))
 
 
+class MacTiebreak(unittest.TestCase):
+    """MAC's published order: head-to-head, then record against the teams from the top down, then goal
+    differential among the tied teams. (The old default, head-to-head then wins, would fall to the name.)"""
+    def g(self, h, a, gh, ga):
+        return {"home": h, "away": a, "gh": gh, "ga": ga, "ot": False, "so": False, "conf": True, "date": "2026-12-01"}
+
+    def test_record_against_the_top_team_breaks_a_tie(self):
+        g = self.g
+        games = [g("Wilkes", "King's", 3, 0), g("Wilkes", "King's", 3, 0), g("Wilkes", "King's", 3, 0),
+                 g("Neumann", "Hood", 2, 1), g("Hood", "Neumann", 2, 1),        # split, level goals
+                 g("Neumann", "Wilkes", 2, 1), g("Wilkes", "Hood", 3, 0),       # Neumann beat the top team
+                 g("Hood", "King's", 4, 0)]
+        order, pts = ncaa.conference_table("MAC", games)
+        self.assertEqual(pts["Neumann"], pts["Hood"])
+        self.assertLess(order.index("Neumann"), order.index("Hood"))
+
+    def test_goal_differential_among_the_tied_teams(self):
+        g = self.g
+        games = [g("Neumann", "Hood", 5, 1), g("Hood", "Neumann", 1, 0)]        # split, Neumann +3
+        order, pts = ncaa.conference_table("MAC", games)
+        self.assertEqual(order[:2], ["Neumann", "Hood"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -14,21 +14,8 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 PBP = os.path.join(HERE, "data", "pbp")
 
+import feedread  # noqa: E402
 import ratings  # noqa: E402
-
-
-def _side(feed, team):
-    for s in ("HomeTeam", "VisitingTeam"):
-        if ratings.canon(feed["Game"][s]["Name"]) == team:
-            return s
-    return None
-
-
-def _int(v):
-    try:
-        return int(str(v).replace("+", ""))
-    except (TypeError, ValueError):
-        return 0
 
 
 def team_stats(team, feeds, skaters=False):
@@ -40,13 +27,13 @@ def team_stats(team, feeds, skaters=False):
     first_goal = {"for": [0, 0, 0], "against": [0, 0, 0]}   # W L T when scoring first / conceding first
     after2 = {"lead": [0, 0, 0], "trail": [0, 0, 0], "tied": [0, 0, 0]}
     for feed in feeds:
-        us = _side(feed, team)
+        us = feedread.side_of(feed, team)
         if not us:
             continue
         them = "VisitingTeam" if us == "HomeTeam" else "HomeTeam"
         g = feed["Game"]
         ab_us, ab_them = g[us].get("Id"), g[them].get("Id")
-        gf, ga = _int(g[us]["Score"]), _int(g[them]["Score"])
+        gf, ga = feedread.to_int(g[us]["Score"]), feedread.to_int(g[them]["Score"])
         res = 0 if gf > ga else 1 if gf < ga else 2
         # shots on goal from the play-by-play (player tables can be missing on some schools' pages)
         sog = {us: 0, them: 0}
@@ -93,13 +80,13 @@ def team_stats(team, feeds, skaters=False):
             s = scorers.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "g": 0, "a": 0, "sog": 0, "_g": []})
             s["gp"] += 1
             s["_g"].append(len(games))          # which games (lets teams.merge_players tell two players apart)
-            s["g"] += _int(r.get("Goals"))
-            s["a"] += _int(r.get("Assists"))
-            s["sog"] += _int(r.get("Shots"))
-            fo[0] += _int(r.get("FaceoffWon"))
-            fo[1] += _int(r.get("FaceoffLost"))
+            s["g"] += feedread.to_int(r.get("Goals"))
+            s["a"] += feedread.to_int(r.get("Assists"))
+            s["sog"] += feedread.to_int(r.get("Shots"))
+            fo[0] += feedread.to_int(r.get("FaceoffWon"))
+            fo[1] += feedread.to_int(r.get("FaceoffLost"))
         for r in feed["Stats"][us]["PlayerGroups"]["Goalies"]["Values"]:
-            sv, gax = _int(r.get("Saves")), _int(r.get("GoalsAllowed"))
+            sv, gax = feedread.to_int(r.get("Saves")), feedread.to_int(r.get("GoalsAllowed"))
             if sv + gax == 0:
                 continue
             k = goalies.setdefault((r["Name"], r["Uni"]), {"name": r["Name"], "num": r["Uni"], "gp": 0, "saves": 0, "ga": 0, "_g": []})
@@ -135,15 +122,6 @@ def team_stats(team, feeds, skaters=False):
     }
 
 
-def _feed_date(feed):
-    """A converted game's date as YYYY-MM-DD ("" if it has none)."""
-    d = (feed.get("Meta") or {}).get("date")
-    if d:
-        return d
-    m = re.match(r"(\d+)/(\d+)/(\d{4})", str((feed.get("Game") or {}).get("Date") or ""))
-    return f"{m[3]}-{int(m[1]):02d}-{int(m[2]):02d}" if m else ""
-
-
 def load_feeds(extra_paths=(), season=None):
     """Every converted game, once: both schools can post a box score of the same game, and each
     gets converted, so a game is kept once per (date, teams, score). This season's games only: the
@@ -157,7 +135,7 @@ def load_feeds(extra_paths=(), season=None):
                 feed = json.load(f)
         except (OSError, ValueError):
             continue
-        d = _feed_date(feed) if isinstance(feed, dict) else ""
+        d = feedread.date_of(feed) if isinstance(feed, dict) else ""
         if d and not start <= d < end:
             continue
         try:

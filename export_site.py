@@ -24,6 +24,7 @@ import paths  # noqa: E402
 sys.path.insert(0, paths.TRACKER)
 
 import feeds         # noqa: E402
+import feedread      # noqa: E402
 import netcache      # noqa: E402
 import ratings       # noqa: E402
 import hudl          # noqa: E402
@@ -41,8 +42,7 @@ def load(p, default=None):
 
 
 def us_side(feed):
-    g = feed["Game"]
-    return "HomeTeam" if TEAM in (g["HomeTeam"].get("Name", "") + g["HomeTeam"].get("Url", "")).lower() else "VisitingTeam"
+    return feedread.side_of(feed, TEAM, loose=True) or "VisitingTeam"
 
 
 def schedule():
@@ -279,8 +279,7 @@ def pp_factors(feeds, prior=25):
     rec, lg_o, lg_g = {}, 0, 0
     for f in feeds:
         g = f["Game"]
-        ab = {g["HomeTeam"].get("Id"): ratings.canon(g["HomeTeam"]["Name"]), g["VisitingTeam"].get("Id"): ratings.canon(g["VisitingTeam"]["Name"])}
-        side_team = {"HomeTeam": ratings.canon(g["HomeTeam"]["Name"]), "VisitingTeam": ratings.canon(g["VisitingTeam"]["Name"])}
+        ab, side_team = feedread.ids(f), feedread.teams(f)
         opp = {t: 0 for t in side_team.values()}
         goals = {t: 0 for t in side_team.values()}
         for p in f.get("Plays", []):

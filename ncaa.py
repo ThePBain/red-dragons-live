@@ -739,17 +739,17 @@ CONF_RULES = {
     "SUNYAC": {"points": (2, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
                "verified": "points and format (standings.py; checked against the official 2025-26 table)"},
     "UCHC": {"points": (3, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
-             "verified": "format (2026 UCHC releases: top 6, seeds 1-2 bye and host semis, final at higher seed)"},
+             "verified": "format (2026 UCHC releases: top 6, seeds 1-2 bye and host semis, final at higher seed); tiebreakers (UCHC women's tiebreakers, 2020-21, the latest published). Points aren't stated anywhere: these add up to the 2025-26 table"},
     "CNE": {"points": (3, 2, 1, None), "shootout": True, "format": "five_byes3",
-            "verified": "format (2026 bracket: 5 at 4, then 1 hosts that winner and 2 hosts 3, final at the top seed)"},
+            "verified": "format (2026 bracket: 5 at 4, then 1 hosts that winner and 2 hosts 3, final at the top seed); points (CNE standings legend, 2025-26: 3 regulation win, 2 overtime or shootout win, 1 overtime or shootout loss). Tiebreaker not published"},
     "MIAC": {"points": (3, 2, 1, None), "shootout": True, "format": "five_byes3",
              "verified": "points and format (MIAC policy book, revised June 2026, bylaws 6.1.2 and 7.2)"},
     "MAC": {"points": (3, 2, 1, None), "shootout": True, "format": "four",
-            "verified": "format (MAC 2026 field release: top 4, 1v4 and 2v3, final at the highest remaining seed)"},
+            "verified": "format (MAC 2026 field release: top 4, 1v4 and 2v3, final at the highest remaining seed); points (MAC standings legend, 2026-27: 3 / 2 / 1, a shootout as overtime); tiebreakers (MAC tie-breaking procedures, all sports)"},
     "NESCAC": {"points": (3, 2, 1, 1.5), "shootout": False, "format": "eight_one_site",
-               "verified": "format (NESCAC 2026 releases: top 8, quarterfinals at higher seeds, semis and final hosted by the highest remaining seed)"},
+               "verified": "format (NESCAC 2026 releases: top 8, quarterfinals at higher seeds, semis and final hosted by the highest remaining seed); a tie after the shootout is 1.5 points each (school reports, 2025 and 2026). The win and overtime points have no published women's legend"},
     "NCHA": {"points": (3, 2, 1, None), "shootout": True, "format": "eight_series",
-             "verified": "format (NCHA 2026 releases: top 8, two-game quarterfinal series at the higher seed, then single games)"},
+             "verified": "format (NCHA 2026 releases: top 8, two-game quarterfinal series at the higher seed, then single games); points (NCHA standings legend, 2026-27: 3 win, 2 overtime or shootout win, 1 overtime or shootout loss); tiebreakers (NCHA tiebreaker criteria)"},
 }
 
 
@@ -846,9 +846,13 @@ TIEBREAKS = {
     "MIAC": ["h2h", "reg", "regot", "wins"],             # MIAC policy book (June 2026) 7.2.1.1
     "NESCAC": ["h2h_reg", "h2h_regot", "h2h_wins", "wins"],   # NESCAC championship manual (2025)
     "NCHA": ["h2h", "reg", "regot", "wins"],             # NCHA tiebreaker criteria page
-    "UCHC": ["h2h", "wins", "reg"],                      # UCHC women's tiebreakers (2020, latest found)
+    "UCHC": ["h2h", "wins", "reg"],                      # UCHC women's tiebreakers (2020-21, latest found)
+    # MAC's tie-breaking procedures (all sports): head-to-head among the tied teams, then record against
+    # the conference's teams from the top down, then goal differential among the tied teams (its 4th
+    # step, goal differential against teams from the top down, is left out)
+    "MAC": ["h2h", "vs_order", "gd_tied"],
 }
-DEFAULT_TIEBREAK = ["h2h", "wins"]                     # SUNYAC, MAC, CNE: not published anywhere reachable
+DEFAULT_TIEBREAK = ["h2h", "wins"]                     # SUNYAC, CNE: not published anywhere reachable
 
 
 def conference_table(conf, games, rule=None):
@@ -857,7 +861,7 @@ def conference_table(conf, games, rule=None):
     members = CONFERENCES[conf]
     tally = {t: [0, 0, 0, 0, 0] for t in members}       # reg W, OT/SO W, OT/SO L, T, L
     so_w = {t: 0 for t in members}                        # shootout wins (inside OT/SO W)
-    h2h, hw = {}, {}                                      # head-to-head points; head-to-head wins by kind
+    h2h, hw, gd = {}, {}, {}                              # head-to-head points, wins by kind, goal differential
     def add_win(w, l, kind):
         k = hw.setdefault((w, l), {"reg": 0, "ot": 0, "so": 0})
         k[kind] += 1
@@ -895,6 +899,9 @@ def conference_table(conf, games, rule=None):
             pts_h, pts_a = (pw, pl) if w == h else (pl, pw)
         h2h[(h, a)] = h2h.get((h, a), 0) + pts_h
         h2h[(a, h)] = h2h.get((a, h), 0) + pts_a
+        d = 0 if g.get("so") else g["gh"] - g["ga"]          # goal differential (a shootout counts as level)
+        gd[(h, a)] = gd.get((h, a), 0) + d
+        gd[(a, h)] = gd.get((a, h), 0) - d
     pts = {t: conf_points(rule, *tally[t][:4]) for t in members}
     order_keys = TIEBREAKS.get(conf, DEFAULT_TIEBREAK)
 
@@ -913,6 +920,11 @@ def conference_table(conf, games, rule=None):
                 out.append(-(tally[t][0] + tally[t][1] - so_w[t]))
             elif k == "wins":
                 out.append(-(tally[t][0] + tally[t][1]))
+            elif k == "vs_order":                          # points against each other team, from the top down
+                ranked = sorted((r for r in members if r not in tied), key=lambda r: -pts[r])
+                out.extend(-h2h.get((t, r), 0) for r in ranked)
+            elif k == "gd_tied":
+                out.append(-sum(gd.get((t, o), 0) for o in others))
         return tuple(out) + (t,)
     groups = {}
     for t in members:
@@ -1197,6 +1209,14 @@ RULES = {
          "https://www.theixsports.com/the-ice-garden/ncaa-hockey/ncaa-d3/ncaa-d3-womens-hockey-npi-ncaa-power-index-is-here/"],
         ["MIAC women's hockey policy book (revised June 2026)",
          "https://miac_ftp.sidearmsports.com/custompages/policy_book/WHOCKEY.pdf"],
+        ["CNE women's standings (points legend)", "https://cnesports.org/standings.aspx?standings=303"],
+        ["MAC women's standings (points legend)", "https://gomacsports.com/standings.aspx?path=whockey"],
+        ["MAC tie-breaking procedures", "https://static.gomacsports.com/custompages/FactBooks/9.%20Tiebreakers.pdf"],
+        ["NCHA women's standings (points legend)", "https://nchahockey.org/standings.aspx?path=whockey"],
+        ["NCHA tiebreaker criteria", "https://nchahockey.org/sports/2023/10/14/tiebreaker_criteria.aspx?path=general"],
+        ["UCHC women's tiebreakers (2020-21)", "https://theuchc.com/sports/2021/3/19/Playoffs2021.aspx"],
+        ["NESCAC shootouts: 1.5 points each (Wesleyan, Jan 2026)",
+         "https://athletics.wesleyan.edu/news/2026/1/18/womens-ice-hockey-amelia-molin-shakes-shootout-as-cardinals-tie-hamilton.aspx"],
     ],
 }
 
