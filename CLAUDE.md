@@ -15,7 +15,7 @@ frozen Dec 2, 2026 (due Dec 6). Don't change it unless I ask for a bug fix there
 - `python3 test.py` must pass. `python3 update.py --dry-run` builds and checks without publishing;
   `--rollback [N]` and `--release` are for emergencies (RUNBOOK.md).
 - update.py runs under /usr/bin/python3 (3.9) on the Mac: no syntax newer than 3.9.
-- The goal alerts live in ~/cortland-tracker (cloud copy: site/alerts).
+- The goal alerts live in alerts/ (config.json there is untracked: it holds the alert channel; cloud copy: site/alerts).
 
 ## Rules
 - Never put the ntfy topic or any key in a tracked file (config.json stays untracked).

@@ -20,7 +20,7 @@ HOME = os.path.expanduser("~")
 SOURCES = [
     "web/*", "export_site.py", "feeds.py", "ratings.py", "cloud/*", "tools/live_odds.js",
     "games/*/shifts-*.json", "games/*/clockmap.json", "sheets/*.json", "data/ratings.json",
-    HOME + "/cortland-tracker/tracker.py", HOME + "/cortland-tracker/config.json", HOME + "/cortland-tracker/feeds/*.json",
+    HOME + "/rink-tracker/alerts/tracker.py", HOME + "/rink-tracker/alerts/config.json", HOME + "/rink-tracker/alerts/feeds/*.json",
 ]
 
 

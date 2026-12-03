@@ -53,7 +53,7 @@ Five tabs along the bottom:
 - **Teams:** every D3 women's team; tap one for its results, schedule, ratings and odds.
 - **More:** how the odds have done so far this season, team ratings, and how the odds work.
 
-Goal alerts reach phones through ntfy (`~/cortland-tracker`), with the live odds in each alert.
+Goal alerts reach phones through ntfy (`alerts/`), with the live odds in each alert.
 
 ## How it fits together
 
@@ -95,7 +95,7 @@ Static site on GitHub Pages (`site/`, its own git repo -> ThePBain/red-dragons-l
   `update.py --quick` (rebuild + push). The site stamps `version.json` and script URLs; open pages
   check every 2 minutes and on return to the tab, and reload themselves. Edit to phone: ~1 minute.
 - **Goal alerts** run on GitHub Actions in the same repo (`cloud/alerts.yml`, synced into
-  `site/.github/workflows/` by export; tracker source is `~/cortland-tracker/tracker.py`). Alerts
+  `site/.github/workflows/` by export; tracker source is `alerts/tracker.py`). Alerts
   carry the live win odds, the followed player's line, and open this site. The update runs at
   6:38 AM and 11:45 PM so a same-night game is on the site before morning.
 
@@ -162,8 +162,8 @@ watching the game. Piece 6 then cuts down the tapping.
 ### Notes
 
 - Stat sheets: the Sidearm live feed only holds a school's latest game. The goal-alert
-  tracker (`~/cortland-tracker`) now saves every game's full feed to
-  `~/cortland-tracker/feeds/<date>-<opponent>.json` while it watches, and keeps re-saving it
+  tracker (`alerts/`) now saves every game's full feed to
+  `alerts/feeds/<date>-<opponent>.json` while it watches, and keeps re-saving it
   for an hour after the final (scorers fix assists late). `feeds.py` finds a broadcast's
   sheet there by date; a hand-saved `games/<broadcast id>.feed.json` wins if present. Away
   games (no Cortland replay) still show in the report with her official line.

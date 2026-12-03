@@ -15,7 +15,7 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 
 ## Keys and secrets (names only)
 
-- `NTFY_TOPIC`: the alert channel. GitHub secret in `red-dragons-live`; locally only in `~/cortland-tracker/config.json` (never committed).
+- `NTFY_TOPIC`: the alert channel. GitHub secret in `red-dragons-live`; locally only in `alerts/config.json` (never committed).
 - `SITE_DEPLOY_KEY`: lets the private repo's cloud job publish the site. Secret in `rink-tracker`, deploy key on `red-dragons-live`.
 - Nothing else is secret. `focus.json` (which team the app follows) is public on purpose.
 

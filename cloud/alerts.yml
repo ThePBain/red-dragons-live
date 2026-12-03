@@ -2,7 +2,7 @@
 # Every 15 minutes a short job checks the schedule; when a game's window opens (20 min before
 # the start) it stays on and polls the home team's live stats feed every 20 s through the final,
 # sending goal / period / final alerts to ntfy with the live win odds.
-# The ntfy topic is the repository secret NTFY_TOPIC. Source: ~/cortland-tracker (synced by update.py).
+# The ntfy topic is the repository secret NTFY_TOPIC. Source: alerts/ in the private rink-tracker repo (synced by update.py).
 name: Game alerts
 on:
   schedule:
