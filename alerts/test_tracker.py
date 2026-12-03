@@ -240,6 +240,12 @@ class Enrich(unittest.TestCase):
         self.assertEqual(out[0]["click"], tracker.SITE_URL)
         self.assertEqual(out[0]["actions"][0]["url"], "https://stats")
         self.assertIn("#7 F. ANEBORN: 3G 0A", out[1]["message"])
+        # the app's alerts (everyone) leave the followed player out; the rest is the same
+        self.assertNotIn("ANEBORN: 3G", out[1]["push"]["message"])
+        self.assertTrue(out[1]["push"]["message"].startswith("Shots"))
+        self.assertEqual(out[1]["push"]["title"], out[1]["title"])
+        if tracker.live_odds(feed, "2026-02-25") is not None:
+            self.assertIn("Win odds: Cortland", out[0]["push"]["message"])
         if tracker.live_odds(feed, "2026-02-25") is not None:     # node + ~/rink-tracker present
             self.assertIn("Win odds: Cortland", out[0]["message"])
 
@@ -275,6 +281,7 @@ class Focus(unittest.TestCase):
                                  {"date": "2026-02-25"}, cfg)
             self.assertTrue(out[0]["title"].startswith("Fanny Aneborn scores!"), out[0]["title"])
             self.assertEqual(out[0]["priority"], 5)
+            self.assertEqual(out[0]["push"]["title"], "Cortland goal! Cortland 3, Potsdam 1")    # everyone: no call-out
         finally:
             tracker.live_odds = saved
 
@@ -290,6 +297,8 @@ class Focus(unittest.TestCase):
         self.assertEqual(len(alerts), 1)
         self.assertIn("penalty", alerts[0]["title"])
         self.assertIn("High Sticking", alerts[0]["message"])
+        out = tracker.enrich(alerts, after, {"date": "2026-02-25"}, cfg)
+        self.assertIs(out[0]["push"], False)                         # her penalty: your ntfy only
         self.assertEqual(tracker.focus_plays(after, cfg, gs), [])      # not again
         self.assertEqual(tracker.focus_plays(after, cfg, {}), [])       # joining late: old penalties stay quiet
 
@@ -409,6 +418,16 @@ class WebPushAlerts(unittest.TestCase):
         t[0] = 700
         wp.deliver({"title": "c", "message": ""})
         self.assertEqual(sum(c[0] == "GET" for c in calls), 2)
+
+    def test_only_the_public_version_goes_out(self):
+        wp, calls, sent, _ = self.make(201)
+        wp.deliver({"title": "Fanny Aneborn scores! Cortland goal", "message": "x\n#7 line",
+                    "push": {"title": "Cortland goal", "message": "x"}})
+        self.assertEqual({p["title"] for _, p in sent}, {"Cortland goal"})
+        self.assertEqual({p["body"] for _, p in sent}, {"x"})
+        sent.clear()
+        self.assertIsNone(wp.deliver({"title": "#7 penalty", "message": "", "push": False}))
+        self.assertEqual(sent, [])
 
     def test_a_database_problem_never_reaches_the_alert(self):
         def db(*a, **k):

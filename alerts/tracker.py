@@ -196,6 +196,9 @@ class WebPush:
         """Send one alert to every saved phone. Returns (sent, gone, failed); never raises."""
         if not self.on:
             return None
+        pub = alert.get("push", alert)          # enrich(): the version without the followed player
+        if not pub:
+            return None
         try:
             send = self._sender()
             subs = list(self.addresses())
@@ -204,7 +207,7 @@ class WebPush:
             return None
         if not subs:
             return (0, 0, 0)
-        payload = json.dumps({"title": alert["title"], "body": alert.get("message", ""),
+        payload = json.dumps({"title": pub["title"], "body": pub.get("message", ""),
                               "url": alert.get("click") or SITE_URL})
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=PUSH_WORKERS) as pool:
@@ -867,7 +870,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                             "title": f"No live stats yet: {cfg['team_name']} {game['venue']} vs {game['opponent']}",
                             "message": "Couldn't find a live feed for this game. Still looking; "
                                        "the home team may not be running live stats.",
-                            "priority": 2, "tags": ["mag"]})
+                            "priority": 2, "tags": ["mag"], "push": False})      # a warning for you: ntfy only
                         save_json(state_path, state)
                     time.sleep(PREGAME_POLL)
                     continue
@@ -1039,7 +1042,7 @@ def focus_plays(feed, cfg, gs):
             label = period_label(int(p.get("Period") or 1), 3)
             out.append({"title": f"#{me} {pl.get('FirstName', '')} {pl.get('LastName', '')}: penalty".replace("  ", " "),
                         "message": f"{what} · {label}, {clock_text(int(p.get('Period') or 1), int(p.get('ClockSeconds') or 0), {}, 3)}",
-                        "priority": 3, "tags": ["rotating_light"]})
+                        "priority": 3, "tags": ["rotating_light"], "push": False})   # yours only (ntfy)
             seen.append(p.get("Id"))
     return out
 
@@ -1092,7 +1095,8 @@ def enrich(alerts, feed, game, cfg):
     out = []
     for a in alerts:
         a = dict(a)
-        extra = []
+        extra, public = [], []      # public: what everyone with alerts on in the app gets (no followed player)
+        title0 = a["title"]
         final = a["title"].startswith("FINAL")
         if odds and not final and not a["title"].startswith("No live stats"):
             w, t, l = odds["p"]
@@ -1101,6 +1105,7 @@ def enrich(alerts, feed, game, cfg):
                 left = int(odds["left"])
                 when = f" ({period_label(int(odds['period']), 3)}, {left // 60}:{left % 60:02d} left)"
             extra.append(f"Win odds: Cortland {w:.0%}" + (f" · tie {t:.0%}" if t >= 0.005 else "") + f" · {opp} {l:.0%}" + when)
+            public.append(extra[-1])
         if final or a["title"].startswith("End of"):
             pl = player_line(feed, cfg["team_match"], me)
             if pl:
@@ -1115,8 +1120,13 @@ def enrich(alerts, feed, game, cfg):
                 a["title"] = (f"{who} scores! " if flag == "scores" else f"{who} assist! ") + a["title"]
                 a["priority"] = 5
                 a["tags"] = ["star"] + list(a.get("tags") or [])
+        base = (a.get("message") or "").rstrip()
+        if a.get("push") is False or title0.startswith("No live stats"):
+            a["push"] = False                 # about your player, or a warning for you: ntfy only
+        else:
+            a["push"] = {"title": title0, "message": "\n".join([base] + public) if public else base}
         if extra:
-            a["message"] = (a.get("message") or "").rstrip() + "\n" + "\n".join(extra)
+            a["message"] = base + "\n" + "\n".join(extra)
         stats = a.get("click")
         a["click"] = SITE_URL
         if stats:
