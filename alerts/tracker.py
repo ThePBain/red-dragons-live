@@ -203,8 +203,17 @@ def parse_schedule(page):
     season = re.search(r"(\d{4})-\d{2} Women", page)
     first_year = int(season.group(1)) if season else datetime.now(TZ).year
 
-    starts = [m.start() for m in re.finditer(r'<li[^>]*class="sidearm-schedule-game ', page)]
-    rows = [page[a:b] for a, b in zip(starts, starts[1:] + [len(page)])]
+    # each game's own <li>...</li>: cut at the next row instead, the last row ran on to the end of the
+    # page, whose "Live Postponed Cancelled Final" labels marked the season's last game canceled
+    rows = []
+    for m in re.finditer(r'<li[^>]*class="sidearm-schedule-game ', page):
+        depth, end = 0, len(page)
+        for t in re.finditer(r"<(/?)li\b", page[m.start():], re.I):
+            depth += -1 if t.group(1) else 1
+            if depth == 0:
+                end = m.start() + t.end()
+                break
+        rows.append(page[m.start():end])
 
     games = []
     for seg in rows:
@@ -215,8 +224,8 @@ def parse_schedule(page):
             continue
         opponent = html.unescape(name_m.group(2)).strip()
         date_m = re.search(
-            r'opponent-date[^>]*>\s*<span>([^<]*)</span>\s*<span>([^<]*)</span>', seg)
-        time_text = date_m.group(2) if date_m else ""
+            r'opponent-date[^>]*>\s*<span>([^<]*)</span>(?:\s*<span>([^<]*)</span>)?', seg)   # Oswego: no time span
+        time_text = (date_m.group(2) or "") if date_m else ""
         md = re.match(r"\s*([A-Za-z]{3})\w*\.? (\d{1,2})", date_m.group(1)) if date_m else None
         if not md:
             continue

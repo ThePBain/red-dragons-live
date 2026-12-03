@@ -1,12 +1,12 @@
 {
- "built": "2026-12-02T22:57",
+ "built": "2026-12-02T23:13",
  "season": "2026-27",
  "today_game": null,
  "checks": [
   {
    "name": "Cortland schedule",
    "ok": true,
-   "detail": "31 games on the schedule page"
+   "detail": "32 games on the schedule page"
   },
   {
    "name": "Team ratings",
@@ -35,13 +35,28 @@
   },
   {
    "name": "Missing scores",
-   "ok": true,
-   "detail": "2 games more than 2 days old with no score: 2026-10-23 Aurora at Beloit; 2026-10-24 Beloit at Lake Forest"
+   "ok": false,
+   "detail": "1 game more than 2 days old with no score anywhere (add the score, or remove the game, in data/manual.json): 2026-10-24 Beloit at Lake Forest"
   },
   {
    "name": "Score disagreements",
    "ok": true,
-   "detail": "none"
+   "detail": "none unsettled"
+  },
+  {
+   "name": "Double counts",
+   "ok": true,
+   "detail": "no game counted twice"
+  },
+  {
+   "name": "Exhibitions left out",
+   "ok": true,
+   "detail": "1 game another source lists, left out because a school calls them exhibitions: 2026-10-23 Aurora at Beloit"
+  },
+  {
+   "name": "Box scores keeping up",
+   "ok": true,
+   "detail": "30 of 30 D3 results from last week have a box score"
   },
   {
    "name": "Your corrections",
@@ -49,9 +64,14 @@
    "detail": "none in use"
   },
   {
+   "name": "Teams in the ratings",
+   "ok": false,
+   "detail": "teams with no D3 games in the ratings (they shouldn't be there): Boston, Delaware, Lindenwood, Mercyhurst, Minnesota St, Penn St, Post, Rensselaer, Rit, Robert Morris, Syracuse"
+  },
+  {
    "name": "NCAA projection",
    "ok": true,
-   "detail": "279 games in the simulation"
+   "detail": "276 games in the simulation"
   },
   {
    "name": "D3 scoreboard",
