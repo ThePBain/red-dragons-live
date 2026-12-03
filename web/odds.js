@@ -292,7 +292,7 @@
         // the pulled goalie goes back once that team isn't behind (feeds log her return late)
         const o = t === "us" ? "them" : "us";
         if (st.en[t] && st[t] >= st[o]) st.en[t] = false;
-        events.push({ x, kind: "goal", team: t, text: nar, num: pl.UniformNumber, name: [pl.FirstName, pl.LastName].filter(Boolean).join(" ") });
+        events.push({ p: st.period, x, kind: "goal", team: t, text: nar, num: pl.UniformNumber, name: [pl.FirstName, pl.LastName].filter(Boolean).join(" ") });
         if (st.period >= 4 && st.us !== st.them) st.final = true;
       } else if (p.Type === "Shot") {
         const t = who || (p.Team === us ? "us" : "them");
@@ -311,16 +311,16 @@
           else { const i = st.ppStack.findIndex((q) => q.team === t); if (i >= 0) st.ppStack.splice(i, 1); }
         }
         setPP();
-        if (/Start/.test(nar)) events.push({ x, kind: "pp", team: st.pp ? st.pp.team : null, text: nar });
+        if (/Start/.test(nar)) events.push({ p: st.period, x, kind: "pp", team: st.pp ? st.pp.team : null, text: nar });
       } else if (p.Type === "Penalty") {
-        events.push({ x, kind: "penalty", team: who, text: nar, num: pl.UniformNumber });
+        events.push({ p: st.period, x, kind: "penalty", team: who, text: nar, num: pl.UniformNumber });
         const mins = +((/(\d+)\s*min/i.exec(nar) || [])[1] || 0);
         lastPen = { x, major: mins === 5 || /\bmajor\b/i.test(nar), dbl: mins === 4 || /double minor/i.test(nar) };
       } else if (/EMPTY NET at goalie for (\w+)/.test(nar)) {
         const t = whoA(/EMPTY NET at goalie for (\w+)/.exec(nar)[1]);
         // late and not ahead = extra attacker; anything else is a delayed-penalty pull (seconds long)
         const late = st.period >= 3 && st.left <= 420, ahead = t && st[t] > st[t === "us" ? "them" : "us"];
-        if (t && late && !ahead) { st.en[t] = true; events.push({ x, kind: "en", team: t, text: nar }); }
+        if (t && late && !ahead) { st.en[t] = true; events.push({ p: st.period, x, kind: "en", team: t, text: nar }); }
       } else if (p.Type === "Sub" && / at goalie for (\w+)/.test(nar) && !/no longer|EMPTY NET/.test(nar)) {
         const t = whoA(/ at goalie for (\w+)/.exec(nar)[1]);
         if (t) st.en[t] = false;

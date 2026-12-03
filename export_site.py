@@ -165,7 +165,7 @@ def stamp(out_dir):
     page_path = os.path.join(out_dir, "index.html")
     with open(page_path) as fh:
         page = fh.read()
-    page = re.sub(r'src="(odds|stats|app)\.js(\?v=[0-9a-f]+)?"', rf'src="\1.js?v={v}"', page)
+    page = re.sub(r'src="(odds|stats|app|scorer)\.js(\?v=[0-9a-f]+)?"', rf'src="\1.js?v={v}"', page)
     page = page.replace("<head>", f'<head>\n<meta name="rdl-version" content="{v}">', 1) if "rdl-version" not in page else \
         re.sub(r'(name="rdl-version" content=")[0-9a-f]+', rf"\g<1>{v}", page)
     with open(page_path, "w") as fh:

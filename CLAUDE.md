@@ -27,4 +27,4 @@ built site on `gh-pages` (~/rink-tracker/site, GitHub Pages). Anything committed
 - A model change must beat the current model on past seasons by more than noise (MODEL.md); don't retry
   ideas listed there as rejected without a new reason.
 - League rules (points, tiebreakers, tournament formats) come from sources, never assumptions.
-- Pinch zoom stays blocked in the app (my decision, Dec 2).
+- Pinch zoom is allowed (my decision, Dec 2, reversing the earlier block for accessibility); double-tap zoom stays off.

@@ -135,6 +135,7 @@ assert.strictEqual(SC.parseLeft("45", 1200), 1200 - 45);
 assert.strictEqual(SC.parseLeft("21:00", 1200), null);
 assert.strictEqual(SC.parseLeft("3:75", 1200), null);
 assert.strictEqual(SC.parseLeft("5:00", 300), 0);
+for (const bad of ["", "   ", "abc", "1:2:3", "12:3", "14:22x", null, undefined]) assert.strictEqual(SC.parseLeft(bad, 1200), null, `"${bad}" is refused, never 0:00`);
 
 // team codes that the odds model can read back, even for look-alike names
 assert.deepStrictEqual(SC.codes("Cortland", "Utica"), { home: "COR", away: "UTI" });

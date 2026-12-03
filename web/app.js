@@ -62,14 +62,14 @@ async function boot() {
   render();
   offlineNote();
   window.addEventListener("hashchange", render);
-  // iPhone Safari ignores "no zoom" in the page settings: stop pinch zoom here
-  for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   $("#findbtn").onclick = () => {
     try { sessionStorage.setItem("rdl-focus-search", "1"); } catch (e) {}
     if (location.hash === "#teams") { const q = $("#tq"); q && q.focus(); } else location.hash = "#teams";
   };
   if (DEMO) startDemo(DEMO); else tickLive();
+  // save the next opponent's page on the phone while there's signal (rinks often have little)
+  { const g = focusGame(), t = g && (g.team || g.opponent);
+    if (t && knownTeam(t)) fetch(`data/teams/${slugOf(t)}.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`).catch(() => {}); }
   setInterval(() => { if (document.visibilityState === "visible" && live && live.walk && !location.hash.startsWith("#g-")) renderLive(); }, 1000);
   setInterval(() => { if (document.visibilityState === "visible" && location.hash === "#score") scorerClock(); }, 1000);
 }
@@ -535,7 +535,7 @@ async function renderTeamPage(slug, num) {
   let T = teamCache[slug];
   if (!T) {
     try { T = teamCache[slug] = await (await fetch(`data/teams/${slug}.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`)).json(); }
-    catch (e) { $("#tp").innerHTML = `<p class="empty">Couldn't load that team.</p>`; return; }
+    catch (e) { $("#tp").innerHTML = loadFailed("this team"); return; }
   }
   if (route().slug !== slug) return;          // moved on while loading
   const p = (x) => (x == null ? "–" : x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
@@ -709,8 +709,8 @@ function drawScorer() {
     ${old ? `<div class="scold"><p class="warn">These ${entries.length} entries are from ${esc(new Date(newest).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}, so they aren't shown as live. Clear them to score this game fresh.</p>
       <button type="button" data-clear>${armed ? "Tap again to delete them" : "Clear old entries"}</button></div>` : ""}
     ${scoreboard(g, score[us], score[them], clockTxt)}
-    <div id="scEdit"></div>
     <div class="scgrid">${col(us)}${col(them)}</div>
+    <div id="scEdit"></div>
     ${over ? `<p class="meta"><b>Final.</b> To reopen the game, undo or edit the last entry.${feed.Scorer.after ? ` ${feed.Scorer.after} ${feed.Scorer.after === 1 ? "entry" : "entries"} after the final ${feed.Scorer.after === 1 ? "isn't" : "aren't"} counted.` : ""}</p>` : ""}
     <div class="row"><button type="button" data-add="period_end"${over ? " disabled" : ""}>End of ${PER(now.period)}</button>
       <button type="button" data-undo${entries.length ? "" : " disabled"}>Undo last</button></div>
@@ -718,7 +718,7 @@ function drawScorer() {
       <button type="button" class="showall" data-src="${off ? "mine" : "official"}">${off ? "Show my scoring" : "Show the official live stats"}</button></p>` : ""}
     <h3>Your entries</h3>
     <ul class="log scl">${entries.length ? entries.slice().reverse().map((e) => `<li><span class="t">${when(e)}</span><span class="${e.team === us ? "c-cor" : e.team === them ? "c-opp" : ""}">${esc(label(e))}</span><button type="button" class="sce" data-edit="${esc(e.id)}" aria-label="Edit ${esc(label(e))}">Edit</button></li>`).join("")
-      : `<li><span></span><span class="empty">Tap what happens: goals, shots on goal, penalties, pulled goalies. The Today page runs the odds from your entries.</span><span></span></li>`}</ul>
+      : `<li class="none"><span class="empty">Tap what happens: goals, shots on goal, penalties, pulled goalies. The Today page runs the odds from your entries.</span></li>`}</ul>
     <p class="note">Each tap is saved on this phone at once, at the time on the clock above, which runs on from your last entry at a typical pace. A goal or a penalty opens an editor, so you can set the scoreboard's exact time and the player. For now your entries stay on this phone.</p>
     ${entries.length && !old ? `<button type="button" class="showall" data-clear>${armed ? `Tap again to delete all ${entries.length} entries` : "Clear all entries"}</button>` : ""}`;
   const e = scEdit && all.find((x) => x.id === scEdit && !x.removed);
@@ -766,7 +766,11 @@ function bindScorer(el, g, sg) {
       const e = SC.add(sg, { kind: d.add, team: d.team || null, period: at.period, clock_seconds: at.clock_seconds, penalty_seconds: d.add === "penalty" ? 120 : null });
       if (d.add === "goal" || d.add === "penalty") scEdit = e.id;
       announce(`Added: ${b.textContent}${d.team ? ", " + (d.team === usSide(g) ? "Cortland" : g.opponent) : ""}.`);
-      return changed();
+      changed();
+      const ed = $("#scForm h3"), same = $(`#scorer button[data-add="${d.add}"]${d.team ? `[data-team="${d.team}"]` : ""}`);
+      if (ed) { ed.tabIndex = -1; ed.focus({ preventScroll: true }); $("#scEdit").scrollIntoView({ block: "nearest" }); }
+      else if (same) same.focus({ preventScroll: true });
+      return;
     }
     if ("undo" in d) {
       const last = SC.load(sg).filter((e) => !e.removed).sort((a, c) => (c.created_at || 0) - (a.created_at || 0))[0];
@@ -788,6 +792,14 @@ function bindScorer(el, g, sg) {
       setTimeout(() => { if (location.hash === "#score") drawScorer(); }, 4100);
     }
   };
+}
+
+// A page that couldn't load: why (no connection, or the site), and a way to try again
+function loadFailed(what) {
+  const off = navigator.onLine === false;
+  setTimeout(() => { const b = $("#retry"); if (b) b.onclick = render; }, 0);
+  return `<p class="empty">${off ? `No connection, and ${what} isn't saved on this phone yet.` : `Couldn't load ${what}.`}</p>
+    <button type="button" id="retry" class="showall">Try again</button>`;
 }
 
 // ---------- live ----------
@@ -943,6 +955,8 @@ function renderLive() {
     <div class="between"><h2>${final ? "Final" : "Live"}, ${esc(dateTxt(g.date))}</h2>
       <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : live.mine ? "Your scoring" : "Live"}</span></div>
     ${scoreboard(g, st.us, st.them, clockTxt)}
+    <div id="livePP" style="display:contents">${ppHtml}</div>
+    ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
     <div id="liveOdds" style="display:contents">${oddsHtml}</div>
     ${!final && live.error ? `<p class="warn">${esc(live.error)}</p>` : ""}
     ${!final && live.mine && est >= live.clk.cap - 0.5 ? `<p class="warn">No entries for a while, so the clock has stopped at its estimate. <a href="#score">Add what's happened</a> to move it on.</p>` : ""}
@@ -955,8 +969,6 @@ function renderLive() {
       <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
       <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays (COR–${esc(w.abbr.them || "OPP")})</small></div>
     </div>
-    <div id="livePP" style="display:contents">${ppHtml}</div>
-    ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
     <ul class="log">${eventLog(w, g, true)}</ul>
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
       : live.mine ? `<p class="meta" id="liveMeta">From your scoring on this phone<span>${final ? "" : est > 3 ? ". Clock estimated between your entries." : ""}</span></p>
@@ -1083,9 +1095,10 @@ function eventLog(w, g, newestFirst, names) {
   const at = (x) => { let v = w.series.length ? w.series[0][1] : 0.5; for (const [t, p] of w.series) if (t <= x + 0.01) v = p; return v; };
   const name = (t) => (names ? names[t] : t === "us" ? "Cortland" : g.opponent);
   const rows = w.events.filter((e) => e.kind !== "penalty").map((e) => {
-    const per = e.x >= 3600 ? 4 + Math.floor((e.x - 3600) / 1200) : Math.floor(e.x / 1200) + 1;
-    const plen = per <= 3 ? 1200 : (g.playoff ? 1200 : 300);
-    const within = per <= 3 ? e.x - (per - 1) * 1200 : e.x - 3600 - (per - 4) * 1200;
+    const otLen = g.playoff ? 1200 : 300;
+    const per = e.p || (e.x >= 3600 ? 4 + Math.floor((e.x - 3600) / otLen) : Math.floor(e.x / 1200) + 1);
+    const plen = per <= 3 ? 1200 : otLen;
+    const within = per <= 3 ? e.x - (per - 1) * 1200 : e.x - 3600 - (per - 4) * otLen;
     let txt = e.kind === "goal" ? `${name(e.team)} goal${e.name ? " (" + e.name + (e.num ? " #" + e.num : "") + ")" : ""}`
       : e.kind === "pp" ? `${e.team ? name(e.team) + " power play" : "Power play"}` : e.kind === "en" ? `${name(e.team)} pulls the goalie` : e.text;
     return `<li><span class="t">${PER(per)} ${mmss(plen - within)}</span><span class="${e.team === "us" ? "c-cor" : e.team === "them" ? "c-opp" : ""}">${esc(txt)}</span><span class="p" title="Cortland win odds after this">${pct(at(e.x))}</span></li>`;
@@ -1625,7 +1638,7 @@ async function renderGamePage(date) {
   app.insertAdjacentHTML("beforeend", `<a class="back" href="#cortland/schedule">← Schedule</a><section class="panel" id="gamePanel"><p class="empty">Loading the game…</p></section><section class="panel" id="gameLines"></section>`);
   if (!g) { $("#gamePanel").innerHTML = `<p class="empty">No finished game on ${esc(date)}.</p>`; return; }
   let feed;
-  try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { if ($("#gamePanel")) $("#gamePanel").innerHTML = `<p class="empty">Couldn't load this game's stats.</p>`; return; }
+  try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { if ($("#gamePanel")) $("#gamePanel").innerHTML = loadFailed("this game's stats"); return; }
   if (!$("#gamePanel") || location.hash !== `#g-${date}`) return;     // moved on while it loaded
   const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
   const st = w.state, [pw] = pregame(g);
@@ -1672,7 +1685,15 @@ async function checkVersion() {
       if (tried === v) return;                       // already tried this version once this visit
       const q = new URLSearchParams(location.search); q.set("v", v);
       const go = () => location.replace(`${location.pathname}?${q}${location.hash}`);
-      if (document.visibilityState === "visible") go();
+      // during a game or while you're scoring, a reload would lose your place: offer it instead
+      const busy = location.hash === "#score" || (live && live.walk && live.feed && live.feed.Game.HasStarted && !live.walk.state.final);
+      if (busy) {
+        try { sessionStorage.removeItem("rdl-tried-v"); } catch (e) {}
+        if (!$("#updbar")) {
+          document.body.insertAdjacentHTML("beforeend", `<button type="button" id="updbar">New version ready. Tap to update</button>`);
+          $("#updbar").onclick = go;
+        }
+      } else if (document.visibilityState === "visible") go();
       else document.addEventListener("visibilitychange", go, { once: true });
     }
   } catch (e) { /* offline: try again later */ }
