@@ -332,5 +332,28 @@ class Docs(unittest.TestCase):
         self.assertEqual(sorted(s for s in used if s not in runbook), [])
 
 
+class HomeScreen(unittest.TestCase):
+    def test_every_icon_and_launch_screen_exists_at_its_size(self):
+        # what the home-screen install reads: the manifest's icons and app.html's launch screens
+        import re
+        import struct
+        web = os.path.join(HERE, "web")
+        with open(os.path.join(web, "manifest.json")) as f:
+            man = json.load(f)
+        self.assertEqual(man.get("id"), "./")
+        self.assertTrue(any(i.get("purpose") == "maskable" for i in man["icons"]))
+        want = {i["src"]: tuple(map(int, i["sizes"].split("x"))) for i in man["icons"]}
+        with open(os.path.join(web, "app.html")) as f:
+            html = f.read()
+        for src, dw, dh, r in re.findall(r'apple-touch-startup-image" href="([^"]+)" media="\(device-width: (\d+)px\) and '
+                                         r'\(device-height: (\d+)px\) and \(-webkit-device-pixel-ratio: (\d)\)', html):
+            want[src] = (int(dw) * int(r), int(dh) * int(r))
+        self.assertGreaterEqual(len(want), 15)
+        for src, size in want.items():
+            with open(os.path.join(web, src), "rb") as f:
+                head = f.read(24)
+            self.assertEqual(struct.unpack(">II", head[16:24]), size, src)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

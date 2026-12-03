@@ -166,6 +166,8 @@ def stamp(out_dir):
     with open(page_path) as fh:
         page = fh.read()
     page = re.sub(r'src="(odds|stats|app|scorer)\.js(\?v=[0-9a-f]+)?"', rf'src="\1.js?v={v}"', page)
+    # the season data starts loading with the page, at the exact URL app.js asks for
+    page = re.sub(r'href="data/season\.json(\?v=[0-9a-f]+)?"', rf'href="data/season.json?v={v}"', page)
     page = page.replace("<head>", f'<head>\n<meta name="rdl-version" content="{v}">', 1) if "rdl-version" not in page else \
         re.sub(r'(name="rdl-version" content=")[0-9a-f]+', rf"\g<1>{v}", page)
     with open(page_path, "w") as fh:
