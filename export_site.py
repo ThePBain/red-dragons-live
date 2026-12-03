@@ -189,8 +189,12 @@ def sync_alerts(out_dir):
     dst = os.path.join(out_dir, "alerts")
     os.makedirs(dst, exist_ok=True)
     shutil.copy(os.path.join(src, "tracker.py"), dst)
-    cfg = load(os.path.join(src, "config.json"), {})
+    # your settings, or (a fresh clone, the next worktree) the example's, which are the same minus the topic;
+    # never an empty file, which would leave the published alerts without a team to follow
+    cfg = load(os.path.join(src, "config.json"), None) or load(os.path.join(src, "config.example.json"), {})
     cfg.pop("ntfy_topic", None)
+    if not cfg.get("team_match"):
+        raise RuntimeError("alerts settings missing (alerts/config.json and config.example.json); not copying an empty one")
     with open(os.path.join(dst, "config.json"), "w") as f:
         json.dump(cfg, f, indent=2)
     with open(os.path.join(HERE, "tools", "live_odds.js")) as f:

@@ -65,6 +65,11 @@ class Schedule(unittest.TestCase):
         import netcache
         from collections import Counter
         from datetime import date
+        if not os.path.exists(os.path.join(netcache.DIR, "team-sites.json")):
+            self.skipTest("no saved schedules here yet (a build makes them); the test doesn't fetch them itself")
+        netcache.REFRESH, saved_age = False, netcache.MAX_AGE
+        netcache.MAX_AGE = 10 ** 9                      # use the saved copies, however old: no network in tests
+        self.addCleanup(setattr, netcache, "MAX_AGE", saved_age)
         try:
             sites = netcache.cached("team-sites.json", ratings.team_sites)
             rem = standings.remaining_games(sites)

@@ -47,12 +47,19 @@ def step_sync():
         log(f"sync failed: {e}")
 
 
+FAILED = []                     # steps that failed this run (the cloud job fails if any did)
+
+
 def step(name, fn):
     try:
-        fn()
+        r = fn()
+        if r is False:          # a step can also say it failed without raising (backup)
+            FAILED.append(name)
+            return False
         return True
     except Exception as e:      # one failing step shouldn't stop the rest
         log(f"{name} failed: {e}")
+        FAILED.append(name)
         with open(LOG, "a") as f:
             traceback.print_exc(file=f)
         return False
@@ -130,7 +137,8 @@ def older_than_site(git):
         return False
     try:
         theirs = json.loads(git("show", f"origin/{SITE_BRANCH}:data/season.json").stdout)["ratings"]
-        mine = json.load(open(os.path.join(SITE, "data", "season.json")))["ratings"]
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            mine = json.load(f)["ratings"]
         return (theirs["updated"], theirs["games"]) > (mine["updated"], mine["games"])
     except (ValueError, KeyError, TypeError, OSError):
         return False
@@ -162,7 +170,7 @@ def push():
         log(f"site is on hold, not publishing ({open(HOLD).read().strip()[:120]}); python3 update.py --release ends it")
         return
     import test
-    if not test.run(quick=True):          # never publish a broken model or app
+    if not test.run(quick=True, strict=True):     # never publish a broken model or app, or one we couldn't check
         raise RuntimeError("tests failed; not publishing (run python3 test.py to see why)")
     if not os.path.isdir(os.path.join(SITE, ".git")):
         log("site/ is not a git repo yet; skipping publish")
@@ -200,7 +208,7 @@ def push():
             log("new tags or code on GitHub since this build started; rebuilding with them")
             sync()
             export()
-            if not test.run(quick=True):
+            if not test.run(quick=True, strict=True):
                 raise RuntimeError("tests failed on the rebuild; not publishing")
             git("add", "-A")
             if git("status", "--porcelain").stdout.strip():
@@ -219,15 +227,15 @@ def is_data(f):
     return f.endswith(".json") and f.startswith(("data/", "sheets/", "feeds/"))
 
 
-def settle_data(git, repo, bad, label):
-    """Merge conflicted generated data files (stage 2 = GitHub's side, stage 3 = this Mac's).
-    A conflict in anything else is a CodeConflict."""
+def settle_data(git, repo, bad, label, github_stage=2):
+    """Merge conflicted generated data files. In a rebase stage 2 is GitHub's side and 3 this Mac's;
+    in a merge it's the other way round (github_stage=3). A conflict in anything else is a CodeConflict."""
     code = [f for f in bad if not is_data(f)]
     if code:
         raise CodeConflict(f"merge conflict in {', '.join(code)} ({label}): fix by hand, nothing published")
     stage = lambda n, f: json.loads(git(repo, "show", f":{n}:{f}").stdout or "{}")
     for f in bad:
-        cloud, mine = stage(2, f), stage(3, f)
+        cloud, mine = stage(github_stage, f), stage(5 - github_stage, f)
         if f == "data/predictions.json":       # logged pregame odds: newest entry per game
             merged = dict(cloud)
             for k, v in mine.items():
@@ -294,6 +302,42 @@ def settle_rebase(git, repo):
     return False
 
 
+def pull(git, repo):
+    """Bring in what's new on GitHub (the cloud job's data) under this copy's own commits. Returns
+    True if done. Usually a rebase; but when this copy has a merge waiting to go up (a branch merged
+    by hand), a rebase would replay every commit of that branch and stop on old conflicts, so it
+    merges instead. Data conflicts are settled either way; a code conflict raises CodeConflict."""
+    if git(repo, "fetch", "-q", "origin").returncode != 0:
+        return False
+    count = lambda *rng: int(git(repo, "rev-list", "--count", *rng).stdout.strip() or 0)
+    if count("HEAD..@{u}") == 0:
+        return True                                    # nothing new on GitHub
+    if count("--merges", "@{u}..HEAD") == 0:
+        r = git(repo, "pull", "-q", "--rebase", "--autostash")
+        if r.returncode != 0 or os.path.isdir(os.path.join(repo, ".git", "rebase-merge")):
+            if not settle_rebase(git, repo):
+                return False
+        if repo == HERE:
+            resolve_autostash(git)
+        return True
+    r = git(repo, "pull", "-q", "--no-rebase", "--no-edit", "--autostash")
+    if r.returncode != 0:
+        bad = git(repo, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        if not bad:
+            return False
+        try:
+            settle_data(git, repo, bad, "merge", github_stage=3)
+        except CodeConflict:
+            git(repo, "merge", "--abort")
+            raise
+        git(repo, "add", "--", *bad)
+        if git(repo, "-c", "core.editor=true", "commit", "-q", "--no-edit").returncode != 0:
+            return False
+    if repo == HERE:
+        resolve_autostash(git)
+    return True
+
+
 def sync():
     """Start from what's on GitHub: the cloud job's new sheets/ratings (private repo) and the
     published site (generated, so reset it). Offline: carry on with what's here."""
@@ -303,10 +347,8 @@ def sync():
         if bad:                                # left over from an earlier run
             settle_data(git, HERE, bad, "left over")
             git(HERE, "add", "--", *bad)
-        r = git(HERE, "pull", "-q", "--rebase", "--autostash")
-        if r.returncode != 0 and not settle_rebase(git, HERE):
-            log(f"couldn't pull the cloud's data (offline?): {r.stderr.strip()[:200]}")
-        resolve_autostash(git)
+        if not pull(git, HERE):
+            log("couldn't bring in the cloud's data (offline?); building from what's here")
     if os.path.isdir(os.path.join(SITE, ".git")) and git(SITE, "fetch", "-q").returncode == 0:
         git(SITE, "reset", "-q", "--hard", f"origin/{SITE_BRANCH}")
 
@@ -343,60 +385,131 @@ def describe(git):
     return "; ".join(parts)
 
 
-def backup():
-    """Commit and push the project (tags, sheets, code) to GitHub."""
+# The repo is public. New files the backup may add by itself: generated data. Anything else new (code,
+# notes) you commit yourself; player tags (games/<id>/shifts-*.json) stay off GitHub altogether.
+BACKUP_NEW = ("data/", "sheets/")
+
+
+def backup_new_ok(f):
+    import re
+    return f.startswith(BACKUP_NEW) or bool(re.fullmatch(r"games/[^/]+/clockmap\.json|games/[^/]+\.feed\.json", f))
+
+
+def secret_patterns():
+    """(name, regex) for things that must never be committed. The ntfy topic is read from the local
+    config (never printed); the rest are the shapes of keys this project could ever hold."""
+    import re
     import paths
+    pats = [("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}"),
+            ("a Supabase secret key", r"sb_secret_[A-Za-z0-9_\-]{10,}"),
+            ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+            ("a JWT (service-role key?)", r"eyJ[A-Za-z0-9_\-]{20,}\.eyJ[A-Za-z0-9_\-]{20,}\.")]
+    try:
+        topic = json.load(open(os.path.join(paths.TRACKER, "config.json"))).get("ntfy_topic", "")
+        if topic and len(topic) >= 6 and topic != "your-private-topic-here":
+            pats.append(("the alert topic", re.escape(topic)))
+    except (OSError, ValueError):
+        pass
+    return pats
+
+
+def secret_hits(git):
+    """Staged additions that look like a secret: [(file, what)] (the secret itself is never logged)."""
+    import re
+    diff = git("diff", "--cached", "-U0", "--no-color", "--no-ext-diff").stdout
+    hits, current = [], None
+    pats = [(n, re.compile(rx)) for n, rx in secret_patterns()]
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            current = line[6:]
+        elif line.startswith("+") and not line.startswith("+++"):
+            for name, rx in pats:
+                if rx.search(line) and (current, name) not in hits:
+                    hits.append((current, name))
+    return hits
+
+
+def backup():
+    """Commit and push the project (sheets, data, code changes) to GitHub. Returns True when GitHub has
+    everything. Only tracked files and new generated data are added (see BACKUP_NEW), after a scan for
+    secrets: the repo is public."""
+    import paths
+    all_ok = True
     for repo in (HERE, paths.TRACKER):
         if not os.path.isdir(os.path.join(repo, ".git")):
             continue
         git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
         g2 = lambda r_, *a: subprocess.run(["git", "-C", r_, *a], capture_output=True, text=True)
+        name = os.path.basename(repo)
         if git("diff", "--name-only", "--diff-filter=U").stdout.strip():
-            log(f"backup of {os.path.basename(repo)} skipped: unresolved merge conflict (nothing committed)")
-            _backup_result(repo, False)
+            log(f"backup of {name} skipped: unresolved merge conflict (nothing committed)")
+            all_ok &= _backup_result(repo, False)
             continue
-        git("add", "-A")
-        if git("status", "--porcelain").stdout.strip():
-            git("commit", "-m", describe(git))
+        git("add", "-u")                                     # changes to files already in the repo
+        new = git("ls-files", "--others", "--exclude-standard").stdout.split("\n")
+        new = [f for f in new if f]
+        if [f for f in new if backup_new_ok(f)]:
+            git("add", "--", *[f for f in new if backup_new_ok(f)])
+        left = [f for f in new if not backup_new_ok(f)]
+        if left:
+            log(f"  not backed up (new, and not generated data: commit them yourself if they belong on GitHub): "
+                + ", ".join(left[:8]) + (f" +{len(left) - 8} more" if len(left) > 8 else ""))
+        hits = secret_hits(git)
+        if hits:
+            git("reset", "-q")                               # unstage everything; nothing is committed
+            log(f"backup of {name} STOPPED: what looks like {', '.join(sorted({w for _, w in hits}))} in "
+                f"{', '.join(sorted({f for f, _ in hits}))[:200]}. Nothing committed; remove it and run again.")
+            all_ok &= streak("secret-" + name, False, "Red Dragons Live: backup stopped",
+                             f"The Mac found what looks like a secret in {', '.join(sorted({f for f, _ in hits}))[:150]} "
+                             f"and won't back up or publish until it's gone (the repo is public). See ~/rink-tracker/update.log.")
+            continue
+        if git("diff", "--cached", "--quiet").returncode != 0:
+            git("commit", "-q", "-m", describe(git))
         if git("rev-list", "--count", "@{u}..HEAD").stdout.strip() in ("", "0"):
-            _backup_result(repo, True)
+            all_ok &= _backup_result(repo, True)
             continue                                         # nothing waiting to go up
-        r = git("pull", "-q", "--rebase", "--autostash")      # the cloud job may have pushed data
-        if r.returncode != 0 or os.path.isdir(os.path.join(repo, ".git", "rebase-merge")):
-            # both machines commit generated data: merge it; never leave the repo mid-rebase
-            try:
-                done = settle_rebase(g2, repo)
-            except CodeConflict as e:
-                log(f"backup of {os.path.basename(repo)} postponed: {e}")
-                _backup_result(repo, False)
-                continue
-            if not done:
-                log(f"backup of {os.path.basename(repo)} postponed: couldn't merge with GitHub ({(r.stderr or '').strip()[:160]})")
-                _backup_result(repo, False)
-                continue
+        try:
+            pulled = pull(g2, repo)                          # the cloud job may have pushed data
+        except CodeConflict as e:
+            log(f"backup of {name} postponed: {e}")
+            all_ok &= _backup_result(repo, False)
+            continue
+        if not pulled:
+            log(f"backup of {name} postponed: couldn't bring in GitHub's changes (offline?)")
+            all_ok &= _backup_result(repo, False)
+            continue
         r = git("push", "-q", "origin", "HEAD")
-        log(f"backed up {os.path.basename(repo)}" if r.returncode == 0 else f"backup push failed for {repo}: {r.stderr.strip()[:200]}")
-        _backup_result(repo, r.returncode == 0)
+        log(f"backed up {name}" if r.returncode == 0 else f"backup push failed for {name}: {r.stderr.strip()[:200]}")
+        all_ok &= _backup_result(repo, r.returncode == 0)
+    return all_ok
 
 
 BACKUP_STATE = os.path.join(HERE, ".backup-state.json")
 
 
-def _backup_result(repo, ok):
-    """Count backup failures in a row; on the third, tell the phone (the cloud can't see the Mac)."""
+def streak(key, ok, title, message):
+    """Count failures in a row (per key, kept in .backup-state.json); on the third, tell the phone: the
+    cloud can't see the Mac, and a failure only in update.log is one nobody reads. Returns ok."""
     try:
         state = json.load(open(BACKUP_STATE))
     except (OSError, ValueError):
         state = {}
-    name = os.path.basename(repo)
-    n = 0 if ok else state.get(name, 0) + 1
-    state[name] = n
+    n = 0 if ok else state.get(key, 0) + 1
+    state[key] = n
     with open(BACKUP_STATE, "w") as f:
         json.dump(state, f)
     if n == 3:
-        notify("Red Dragons Live: Mac backup failing",
-               f"The Mac couldn't back up {name} to GitHub 3 times in a row, so the cloud job isn't getting "
-               f"your tags or code. See ~/rink-tracker/update.log.")
+        notify(title, message)
+    return ok
+
+
+def _backup_result(repo, ok):
+    name = os.path.basename(repo)
+    if ok:
+        streak("secret-" + name, True, "", "")       # a clean run ends a secret-found streak too
+    return streak(name, ok, "Red Dragons Live: Mac backup failing",
+                  f"The Mac couldn't back up {name} to GitHub 3 times in a row, so the cloud job isn't getting "
+                  f"your code or data. See ~/rink-tracker/update.log.")
 
 
 def notify(title, message):
@@ -425,10 +538,18 @@ def _hold(on, reason=""):
         os.remove(HOLD)
     _private_git("add", "-A", "HOLD")
     _private_git("commit", "-q", "-m", "Hold the site: " + reason if on else "Release the site hold", "--", "HOLD")
-    _private_git("pull", "-q", "--rebase", "--autostash")
+    g2 = lambda r_, *a: subprocess.run(["git", "-C", r_, *a], capture_output=True, text=True)
+    try:
+        pull(g2, HERE)
+    except CodeConflict as e:
+        log(f"  {e}")
     r = _private_git("push", "-q", "origin", "HEAD")
     if r.returncode != 0:
-        print(f"  couldn't share the hold with the cloud job ({r.stderr.strip()[:160]}); it may publish over it")
+        log(f"COULDN'T SHARE THE {'HOLD' if on else 'RELEASE'} WITH THE CLOUD JOB ({r.stderr.strip()[:160]}). "
+            + ("It will publish over the rollback at its next run: fix the push (or run this again) now."
+               if on else "The cloud still thinks the site is held and won't publish."))
+        return False
+    return True
 
 
 def rollback(n):
@@ -454,7 +575,8 @@ def rollback(n):
     if r.returncode != 0:
         print(f"push failed: {r.stderr.strip()[:200]}")
         return False
-    _hold(True, f"rolled back to {target}")
+    if not _hold(True, f"rolled back to {target}"):
+        return False                                  # rolled back, but not held: said loudly above; exit 1
     log(f"rolled the site back to {target} ({n} publishes back) and put it on hold; python3 update.py --release when fixed")
     return True
 
@@ -560,7 +682,8 @@ def _main():
     if a.dry_run:
         return dry_run()
     if a.release:
-        _hold(False)
+        if not _hold(False):
+            return False
         log("hold released")
     log("update started" + (" (quick)" if a.quick else ""))
     import netcache
@@ -588,10 +711,20 @@ def _main():
     ok = step("export", export)
     if ok and a.cloud:
         step("game-day marker", game_day_marker)
+    if not a.no_push and not a.cloud:
+        # main on GitHub first, then the site: the site never runs code that only this Mac has (and the
+        # cloud job, which builds from main, would put the old code back at its next run)
+        if not step("backup", backup):
+            log("not publishing: main isn't on GitHub yet (see the backup line above)")
+            ok = False
     if ok and not a.no_push:
         ok = step("publish", push)
-    if not a.no_push and not a.cloud:
-        step("backup", backup)       # every Mac publish: the cloud job builds from these repos
+        if not a.cloud:
+            streak("publish", ok, "Red Dragons Live: Mac can't publish",
+                   "The Mac's last 3 tries to publish the site failed. See ~/rink-tracker/update.log.")
+    if a.cloud and FAILED:
+        log(f"update done, but these steps failed: {', '.join(FAILED)} (the job is marked failed so it shows)")
+        return False
     log("update done" if ok else "update done, but not published; will retry")
     return ok
 

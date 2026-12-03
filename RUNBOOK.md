@@ -10,13 +10,21 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 | Same, from the Mac | LaunchAgent `com.pbain.rink-update` (`update.py`) | 6:38 AM and 11:45 PM |
 | Publish after an edit | LaunchAgent `com.pbain.rink-publish` (`watch.py` → `update.py --quick`) | within a minute of a change |
 | Goal alerts | same repo, workflow "Game alerts" (runs the copy published on `gh-pages`) | every 15 min and after each cloud publish; stays on through a game |
-| Health check | same public repo, workflow "Health check" (`alerts/health.py`) | 8:15 AM Eastern daily |
+| Health check | same public repo, workflow "Health check" (`cloud/health.py`, published as `alerts/health.py`) | 8:15 AM Eastern daily |
+| Scorer data backup | workflow "Supabase backup" (`tools/supabase_backup.py`) into `data/supabase/` | 4:07 AM Eastern daily |
 | The site | GitHub Pages from the `gh-pages` branch: https://thepbain.github.io/red-dragons-live/ | rebuilt by any of the above |
 
 ## Keys and secrets (names only)
 
 - `NTFY_TOPIC`: the alert channel. GitHub secret in `red-dragons-live`; locally only in `alerts/config.json` (never committed).
-- Nothing else is secret. `focus.json` (which team the app follows) is public on purpose.
+- `SUPABASE_SECRET_KEY`: the scorer database's admin key, used only by the nightly Supabase backup. GitHub secret
+  only; it's never on the Mac or in the repo.
+- Public on purpose: `supabase.json` (the database URL and its publishable key, which can only do what the
+  database's rules allow) and `focus.json` (which team the app follows).
+- The repo is public, so the Mac's backup adds only files already in the repo and new generated data
+  (`data/`, `sheets/`, clock maps), and scans what it's about to commit for the alert topic and key-shaped
+  text first. If it finds one it commits nothing, and after 3 tries sends a "backup stopped" alert.
+  Player tags (`games/<id>/shifts-*.json`) never go up.
 
 ## When something's wrong
 
@@ -31,7 +39,11 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 3. If it says "another update is running", wait a minute (only one update runs at a time).
 4. A Mac publish that didn't go out (offline, a failing test, or the cloud published newer ratings
    while the Mac was building) is tried again by the watcher the next minute. The Mac never puts
-   older ratings over the cloud's.
+   older ratings over the cloud's. After 3 failed tries in a row your phone gets a "can't publish" alert.
+5. The Mac backs up `main` to GitHub *before* it publishes: if the backup can't go up (a code conflict,
+   a secret found), it doesn't publish either, so the site never runs code GitHub doesn't have.
+6. After merging a branch by hand you don't need to push first any more: update.py brings in the
+   cloud's commits with a merge (not a rebase) whenever a merge is waiting to go up.
 
 **A publish broke something (the app looks wrong after an update)**
 1. `python3 ~/rink-tracker/update.py --rollback` lists the recent publishes; `--rollback 1` puts the
@@ -48,9 +60,14 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 
 **A team's numbers look off**
 - Check `site/data/health.json` (or the health message): "Every team's games", "Missing scores",
-  "Score disagreements" and "Team names" flag schedule pages that stopped reading, games with no
-  score, two sources disagreeing on a score (the home school's is used), and new name spellings.
-  New spellings go in `ratings.ALIASES`.
+  "Score disagreements", "Double counts" and "Team names" flag schedule pages that stopped reading,
+  games with no score, sources disagreeing on a score (the best-supported score is used), the same
+  game counted twice, and new name spellings. Any one of these warns; settle a game in
+  `data/manual.json` and it stops warning. New spellings go in `ratings.ALIASES`.
+- "Exhibitions left out" lists games another source has but a school calls an exhibition (left out
+  of everything). "Box scores keeping up" warns when last week's results mostly have no box score (the
+  crawl has stopped). "Teams in the ratings" lists programs outside the NCAA's D3 list that play D3
+  teams, and warns about any team with no D3 games (D1-only games are left out of the fit).
 - Anna Maria (Dec 2026): its site moved and shows a maintenance page, and no opponent lists them, so
   they have no results. Listed in `ncaa.KNOWN_NO_GAMES`; take it out once their page is back.
 - Mass Liberal Arts (Dec 2, 2026): moved to PrestoSports (`athletics.mcla.edu/sports/wice/...`), which
@@ -77,12 +94,19 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   season runs start taking 15+ minutes.
 - If the alert channel (ntfy) itself can't be reached, the daily health job fails instead of
   messaging, and GitHub emails you about the failed run.
+- "The season update job failed N times": a cloud step (stats, ratings, publish) failed; the job is now
+  marked failed when any step does, even if the site still went out. Actions tab has the log.
+- "GitHub Pages is serving an older site": the publish went up but Pages hasn't deployed it for 30+
+  minutes. Actions → "pages build and deployment" shows why; re-running it usually fixes it.
 
 **Phone shows an old version**
 - Close the app completely and reopen it. If it still looks old, pull down from the top to refresh.
 
 ## Routine checks
-- `python3 test.py`: everything (lint, math, feeds, site data, screens, alerts). `python3 test.py --quick` runs before every publish.
+- `python3 test.py`: everything (lint, math, feeds, site data, screens, alerts, publishing). Before every
+  publish `test.py --quick --strict` runs, where a skipped test or a missing suite also blocks the publish.
+- `python3 test_publish.py`: publishing, retries, rollback and hold, syncing after a merge, and what the
+  backup adds, all against a fake GitHub in a temp folder (never the real repo).
 - Every publish logs the odds that moved 10+ points (`update.log`, "change:" lines); big moves with no new games usually mean a bug.
 - `python3 tools/evaluate.py 2025-26`: the honest accuracy test of the pregame odds.
 - `node tools/evaluate_live.js 2025-26`: the same for the live odds.

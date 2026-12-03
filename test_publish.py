@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""The publishing steps of update.py, run against a fake GitHub: a bare repo in a temp folder with a
+main branch (code + data) and a gh-pages branch (the site), cloned the way the Mac has them, plus a
+second clone standing in for the cloud job. Nothing here touches the real repo or the network.
+    python3 test_publish.py
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import paths    # noqa: E402
+import test     # noqa: E402
+import update   # noqa: E402
+
+FAKE_TOPIC = "fake-topic-for-tests-7f3a"
+
+
+def sh(cwd, *a, check=True):
+    r = subprocess.run(["git", "-C", cwd, *a], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise AssertionError(f"git {' '.join(a)} in {cwd}: {r.stderr}")
+    return r.stdout.strip()
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+class FakeGitHub(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rdl-publish-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
+               "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v) for k, v in old.items()])
+
+        self.origin = os.path.join(self.tmp, "origin.git")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.origin], check=True)
+        seed = os.path.join(self.tmp, "seed")
+        subprocess.run(["git", "init", "-q", "-b", "main", seed], check=True)
+        write(os.path.join(seed, "code.py"), "x = 1\n")
+        write(os.path.join(seed, ".gitignore"), "site/\ngames/*/shifts-*.json\n.backup-state.json\nupdate.log\n")
+        write(os.path.join(seed, "data", "predictions.json"), json.dumps({"a": {"at": "1"}}))
+        sh(seed, "add", "-A")
+        sh(seed, "commit", "-q", "-m", "start")
+        sh(seed, "remote", "add", "origin", self.origin)
+        sh(seed, "push", "-q", "origin", "main")
+        sh(seed, "checkout", "-q", "--orphan", "gh-pages")
+        sh(seed, "rm", "-rq", "--cached", ".")
+        for f in ("code.py", ".gitignore"):
+            os.remove(os.path.join(seed, f))
+        shutil.rmtree(os.path.join(seed, "data"))
+        self.season(seed, "2026-12-01", 100, "first")
+        sh(seed, "add", "-A")
+        sh(seed, "commit", "-q", "-m", "Site: first")
+        sh(seed, "push", "-q", "origin", "gh-pages")
+
+        # the Mac: main checked out, the site (gh-pages) in site/
+        self.mac = os.path.join(self.tmp, "mac")
+        subprocess.run(["git", "clone", "-q", self.origin, self.mac], check=True)
+        self.site = os.path.join(self.mac, "site")
+        subprocess.run(["git", "clone", "-q", "--branch", "gh-pages", self.origin, self.site], check=True)
+        # the cloud job's copies
+        self.cloud = os.path.join(self.tmp, "cloud")
+        subprocess.run(["git", "clone", "-q", self.origin, self.cloud], check=True)
+        self.cloud_site = os.path.join(self.tmp, "cloud-site")
+        subprocess.run(["git", "clone", "-q", "--branch", "gh-pages", self.origin, self.cloud_site], check=True)
+        # alerts settings with a (fake) topic, for the secret scan
+        self.tracker = os.path.join(self.tmp, "tracker")
+        write(os.path.join(self.tracker, "config.json"), json.dumps({"ntfy_topic": FAKE_TOPIC}))
+
+        self.sent = []
+        patches = {(update, "HERE"): self.mac, (update, "SITE"): self.site, (update, "HOLD"): os.path.join(self.mac, "HOLD"),
+                   (update, "LOG"): os.path.join(self.tmp, "update.log"), (update, "BACKUP_STATE"): os.path.join(self.tmp, "state.json"),
+                   (update, "notify"): lambda title, msg: self.sent.append(title), (update, "notable_changes"): lambda: None,
+                   (paths, "TRACKER"): self.tracker, (paths, "CLOUD"): False,
+                   (test, "run"): lambda quick=False, strict=False: True}
+        for (mod, name), value in patches.items():
+            saved = getattr(mod, name)
+            setattr(mod, name, value)
+            self.addCleanup(setattr, mod, name, saved)
+        update.FAILED.clear()
+
+    # ---- helpers
+    def season(self, repo, updated, games, text):
+        write(os.path.join(repo, "data", "season.json"), json.dumps({"ratings": {"updated": updated, "games": games}}))
+        write(os.path.join(repo, "index.html"), text)
+
+    def live(self, branch, path):
+        return subprocess.run(["git", "--git-dir", self.origin, "show", f"{branch}:{path}"], capture_output=True, text=True).stdout
+
+    def build(self, text, updated="2026-12-02", games=110):
+        self.season(self.site, updated, games, text)
+
+    # ---- publishing
+    def test_publish_puts_the_build_on_github(self):
+        self.build("second")
+        update.push()
+        self.assertEqual(self.live("gh-pages", "index.html"), "second")
+
+    def test_nothing_to_publish(self):
+        update.push()
+        self.assertEqual(sh(self.origin, "rev-list", "--count", "gh-pages"), "1")
+
+    def test_someone_else_published_first(self):
+        # the cloud publishes while the Mac is building: the Mac's build goes on top, the cloud's commit stays in history
+        self.season(self.cloud_site, "2026-12-01", 100, "cloud build")
+        sh(self.cloud_site, "commit", "-qam", "Site: cloud")
+        sh(self.cloud_site, "push", "-q")
+        self.build("mac build")
+        update.push()
+        self.assertEqual(self.live("gh-pages", "index.html"), "mac build")
+        self.assertIn("Site: cloud", sh(self.origin, "log", "--format=%s", "gh-pages"))
+
+    def test_never_over_newer_ratings(self):
+        # the cloud published newer ratings during the Mac's build: the Mac's older build must not go over them
+        self.season(self.cloud_site, "2026-12-03", 120, "cloud, newer ratings")
+        sh(self.cloud_site, "commit", "-qam", "Site: cloud")
+        sh(self.cloud_site, "push", "-q")
+        self.build("mac, older ratings", updated="2026-12-02", games=110)
+        with self.assertRaises(RuntimeError):
+            update.push()
+        self.assertEqual(self.live("gh-pages", "index.html"), "cloud, newer ratings")
+
+    def test_hold_stops_publishing(self):
+        write(os.path.join(self.mac, "HOLD"), "testing\n")
+        self.build("should not go up")
+        update.push()
+        self.assertEqual(self.live("gh-pages", "index.html"), "first")
+
+    # ---- rollback and hold
+    def test_rollback_puts_the_old_site_back_and_holds_it(self):
+        for text in ("two", "three"):
+            self.build(text)
+            update.push()
+        self.assertTrue(update.rollback(2))
+        self.assertEqual(self.live("gh-pages", "index.html"), "first")
+        self.assertTrue(sh(self.origin, "log", "-1", "--format=%s", "gh-pages").startswith("Roll back"))
+        self.assertIn("rolled back", self.live("main", "HOLD"))           # the cloud sees the hold
+        self.build("after the rollback")
+        update.push()                                                     # held: not published
+        self.assertEqual(self.live("gh-pages", "index.html"), "first")
+        self.assertTrue(update._hold(False))
+        self.assertEqual(self.live("main", "HOLD"), "")
+        update.push()
+        self.assertEqual(self.live("gh-pages", "index.html"), "after the rollback")
+
+    def test_rollback_that_cant_share_its_hold_fails_loudly(self):
+        self.build("two")
+        update.push()
+        sh(self.mac, "remote", "set-url", "origin", os.path.join(self.tmp, "nowhere.git"))
+        self.assertFalse(update.rollback(1))
+        log = open(os.path.join(self.tmp, "update.log")).read()
+        self.assertIn("COULDN'T SHARE THE HOLD", log)
+
+    # ---- bringing in the cloud's commits
+    def cloud_data(self, entries):
+        p = os.path.join(self.cloud, "data", "predictions.json")
+        d = json.load(open(p))
+        d.update(entries)
+        write(p, json.dumps(d))
+        sh(self.cloud, "commit", "-qam", "Cloud update")
+        sh(self.cloud, "push", "-q")
+
+    def test_sync_after_a_merged_branch(self):
+        # a branch merged by hand and not pushed yet, while the cloud pushed data: merge, don't replay the branch
+        # (both sides changed code.py and the merge settled it by hand: a rebase replays each commit and
+        # stops on that old conflict again, which is what stopped two publishes on Dec 2)
+        sh(self.mac, "checkout", "-q", "-b", "next")
+        write(os.path.join(self.mac, "code.py"), "x = 'branch'\n")
+        sh(self.mac, "commit", "-qam", "branch work")
+        sh(self.mac, "checkout", "-q", "main")
+        write(os.path.join(self.mac, "code.py"), "x = 'main'\n")
+        sh(self.mac, "commit", "-qam", "main work")
+        sh(self.mac, "merge", "-q", "--no-edit", "next", check=False)          # conflicts in code.py
+        write(os.path.join(self.mac, "code.py"), "x = 2\n")                   # settled by hand
+        sh(self.mac, "commit", "-qam", "Merge branch 'next'")
+        self.cloud_data({"b": {"at": "2"}})
+        g = lambda r, *a: subprocess.run(["git", "-C", r, *a], capture_output=True, text=True)
+        self.assertTrue(update.pull(g, self.mac))
+        self.assertFalse(os.path.isdir(os.path.join(self.mac, ".git", "rebase-merge")))
+        self.assertEqual(open(os.path.join(self.mac, "code.py")).read(), "x = 2\n")
+        self.assertIn("b", json.load(open(os.path.join(self.mac, "data", "predictions.json"))))
+        sh(self.mac, "push", "-q", "origin", "main")
+
+    def test_data_conflicts_in_a_merge_keep_both_sides(self):
+        sh(self.mac, "checkout", "-q", "-b", "next")
+        write(os.path.join(self.mac, "code.py"), "x = 3\n")
+        sh(self.mac, "commit", "-qam", "branch work")
+        sh(self.mac, "checkout", "-q", "main")
+        write(os.path.join(self.mac, "data", "predictions.json"), json.dumps({"a": {"at": "1"}, "mac": {"at": "5"}}))
+        sh(self.mac, "commit", "-qam", "Mac data")
+        sh(self.mac, "merge", "-q", "--no-ff", "--no-edit", "next")
+        self.cloud_data({"cloud": {"at": "6"}})
+        g = lambda r, *a: subprocess.run(["git", "-C", r, *a], capture_output=True, text=True)
+        self.assertTrue(update.pull(g, self.mac))
+        d = json.load(open(os.path.join(self.mac, "data", "predictions.json")))
+        self.assertEqual(set(d), {"a", "mac", "cloud"})
+
+    def test_code_conflict_stops(self):
+        write(os.path.join(self.cloud, "code.py"), "x = 'cloud'\n")
+        sh(self.cloud, "commit", "-qam", "cloud code")
+        sh(self.cloud, "push", "-q")
+        write(os.path.join(self.mac, "code.py"), "x = 'mac'\n")
+        sh(self.mac, "commit", "-qam", "mac code")
+        g = lambda r, *a: subprocess.run(["git", "-C", r, *a], capture_output=True, text=True)
+        with self.assertRaises(update.CodeConflict):
+            update.pull(g, self.mac)
+        self.assertFalse(os.path.isdir(os.path.join(self.mac, ".git", "rebase-merge")))   # never left mid-rebase
+
+    # ---- backup: only generated data is added by itself; nothing that looks like a secret
+    def test_backup_adds_data_not_stray_files_or_tags(self):
+        write(os.path.join(self.mac, "data", "new.json"), "{}")
+        write(os.path.join(self.mac, "notes.txt"), "scratch")
+        write(os.path.join(self.mac, "games", "123", "shifts-10.json"), "{}")
+        write(os.path.join(self.mac, "code.py"), "x = 5\n")              # a tracked file: backed up
+        self.assertTrue(update.backup())
+        files = sh(self.mac, "ls-tree", "-r", "--name-only", "origin/main").split()
+        self.assertIn("data/new.json", files)
+        self.assertNotIn("notes.txt", files)
+        self.assertNotIn("games/123/shifts-10.json", files)
+        self.assertEqual(self.live("main", "code.py"), "x = 5\n")
+
+    def test_backup_refuses_a_secret(self):
+        write(os.path.join(self.mac, "data", "new.json"), json.dumps({"url": f"https://ntfy.sh/{FAKE_TOPIC}"}))
+        before = sh(self.origin, "rev-parse", "main")
+        self.assertFalse(update.backup())
+        self.assertEqual(sh(self.origin, "rev-parse", "main"), before)
+        self.assertEqual(sh(self.mac, "diff", "--cached", "--name-only"), "")      # nothing left staged
+        log = open(os.path.join(self.tmp, "update.log")).read()
+        self.assertIn("STOPPED", log)
+        self.assertNotIn(FAKE_TOPIC, log)                                          # never logs the secret
+        for _ in range(2):
+            update.backup()
+        self.assertEqual(self.sent, ["Red Dragons Live: backup stopped"])           # one alert, on the 3rd try
+
+    def quick_run(self):
+        import export_site
+        saved_argv, saved_build = sys.argv, export_site.build
+        sys.argv, export_site.build = ["update.py", "--quick", "--no-video"], lambda out: self.build("new build")
+        try:
+            return update._main()
+        finally:
+            sys.argv, export_site.build = saved_argv, saved_build
+
+    def test_mac_backs_up_main_before_publishing(self):
+        write(os.path.join(self.mac, "code.py"), "x = 9\n")
+        self.assertTrue(self.quick_run())
+        self.assertEqual(self.live("main", "code.py"), "x = 9\n")
+        self.assertEqual(self.live("gh-pages", "index.html"), "new build")
+
+    def test_no_publish_when_main_cant_be_backed_up(self):
+        # a secret blocks the backup, so the site isn't published either (it would run code GitHub doesn't have)
+        write(os.path.join(self.mac, "data", "new.json"), FAKE_TOPIC)
+        self.assertFalse(self.quick_run())
+        self.assertEqual(self.live("gh-pages", "index.html"), "first")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

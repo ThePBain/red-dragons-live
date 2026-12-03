@@ -1,5 +1,7 @@
 # the public site has its own repo (ThePBain/red-dragons-live)
 site/
+# player tags stay off GitHub (the repo is public; they'll go to Supabase)
+games/*/shifts-*.json
 # rebuildable or bulky
 games/*/eval/
 games/*/check/

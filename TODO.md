@@ -2,8 +2,8 @@
 
 Worked through one at a time, in this order. Check off as each lands.
 
-1. [x] **Back up the code**: `~/rink-tracker` and `~/cortland-tracker` in private GitHub repos
-   (the public repo stays the site only). Secrets stay out (ntfy topic).
+1. [x] **Back up the code**: now one PUBLIC repo, ThePBain/red-dragons-live (code on `main`, the site on
+   `gh-pages`, goal alerts in `alerts/`). Secrets stay out (ntfy topic, Supabase key); the backup scans for them.
 2. [x] **Cleanup**: remove the jersey-reading experiment (`players.py`, `tools/players*`, eval
    frames), old preview copies (`/Users/Shared/rink-preview`, scratch site), stale preview
    configs, empty folders; drop the unused `stats.js` from the site; hide the test-only
@@ -22,5 +22,6 @@ Worked through one at a time, in this order. Check off as each lands.
 9. [x] **Kate alerts**: when she scores, assists or takes a penalty; postgame recap with her line.
 10. [x] **Opponent scouting + team stats**: their top scorers, PP%, goalie, form; Cortland's
     PP/PK, shots by period, faceoffs, record by score state.
-11. [ ] **Tag from iPad/phone** (waiting on you: it needs somewhere the site can save to, which means a GitHub access token in the browser or a small hosted database; I didn't create either without asking): the tagger on the site, saving tags without the Mac.
+11. [ ] **Tag from iPad/phone**: the tagger on the site, saving tags to Supabase (chosen Dec 2) instead of the
+    Mac. Tags stay off the public repo.
 12. [x] **All-D3 live scoreboard**: the original bigger idea, from the crawler's 60+ schools.

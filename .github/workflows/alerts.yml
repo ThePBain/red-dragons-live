@@ -33,10 +33,10 @@ jobs:
       RDL_SEASON: data/season.json
       PYTHONUNBUFFERED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           ref: gh-pages            # the published site: alerts/, odds.js, data/season.json
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: alerts-state.json
           key: alerts-state-${{ github.run_id }}
@@ -49,7 +49,7 @@ jobs:
             check) python3 -c "import sys; sys.path.insert(0, 'alerts'); import tracker; f = tracker.fetch_feed('cortland', 'whockey', 'full'); print('odds on the latest Cortland feed:', tracker.live_odds(f, '2026-11-21'))" ;;
             *)    python3 alerts/tracker.py cloud --lookahead 75 ;;
           esac
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         if: always()
         with:
           path: alerts-state.json

@@ -4,7 +4,8 @@
 Sends a push alert to the same ntfy channel as the goal alerts, ONLY when something is wrong:
   - the site hasn't been rebuilt in 30 hours (the cloud job and the Mac have both stopped),
   - a build found less than it should (a school changed its page, a source stopped answering),
-  - the game-alert job has been failing.
+  - the game-alert job or the season job has been failing,
+  - GitHub Pages is serving an older site than the one published (a stuck deploy).
 If the alert channel itself can't be reached, the job fails instead (GitHub emails about failed runs).
 On a Cortland game day it also sends one morning message: ready for tonight, or what isn't.
 """
@@ -38,16 +39,19 @@ def send(title, message, priority=3, tags=("warning",)):
     urllib.request.urlopen(req, timeout=20).read()
 
 
-def alert_runs():
-    """Conclusions of the game-alert job's runs in the last day (needs actions: read)."""
+SITE_URL = "https://thepbain.github.io/red-dragons-live/"
+
+
+def alert_runs(workflow="alerts.yml"):
+    """Conclusions of a workflow's runs in the last day (needs actions: read)."""
     if not (REPO and TOKEN):
         return []
-    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/actions/workflows/alerts.yml/runs?per_page=40",
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/actions/workflows/{workflow}/runs?per_page=40",
                                  headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json"})
     try:
         runs = json.load(urllib.request.urlopen(req, timeout=20)).get("workflow_runs", [])
     except Exception as e:
-        print(f"couldn't read the alert job's runs: {e}")
+        print(f"couldn't read the {workflow} runs: {e}")
         return []
     now = datetime.now(timezone.utc)
     return [r.get("conclusion") for r in runs
@@ -67,6 +71,29 @@ def channel_ok():
         return False
 
 
+def live_version_problem(published, published_at):
+    """None if the live site is the published one. Pages normally deploys within a few minutes, so a
+    difference only counts once the published commit is over 30 minutes old."""
+    import time
+    try:
+        live = json.load(urllib.request.urlopen(f"{SITE_URL}version.json?check={int(time.time())}", timeout=20))
+    except Exception as e:
+        return f"The live site didn't answer ({e})."
+    if live.get("v") == published.get("v"):
+        return None
+    if published_at and time.time() - published_at < 1800:
+        return None
+    return (f"GitHub Pages is serving an older site (built {live.get('built')}) than the one published "
+            f"(built {published.get('built')}): the Pages deploy may be stuck.")
+
+
+def published_time():
+    """When the checked-out gh-pages commit was made (seconds), or None."""
+    import subprocess
+    r = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%ct"], capture_output=True, text=True)
+    return int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
+
+
 def main():
     problems = []
     if not channel_ok():
@@ -81,10 +108,14 @@ def main():
     for c in h.get("checks", []):
         if not c["ok"] and not c["name"].startswith("Today's game"):
             problems.append(f"{c['name']}: {c['detail']}")
-    runs = alert_runs()
-    failed = sum(1 for r in runs if r == "failure")
-    if failed >= 2:
-        problems.append(f"The game-alert job failed {failed} times in the last day.")
+    for wf, what in (("alerts.yml", "game-alert"), ("season.yml", "season update")):
+        failed = sum(1 for r in alert_runs(wf) if r == "failure")
+        if failed >= 2:
+            problems.append(f"The {what} job failed {failed} times in the last day (Actions tab has the logs).")
+    if v and not os.environ.get("DRY_RUN"):
+        p = live_version_problem(v, published_time())
+        if p:
+            problems.append(p)
     if problems:
         send("Red Dragons Live needs a look", "\n".join("• " + p for p in problems), priority=4)
     g = h.get("today_game")

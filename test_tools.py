@@ -293,5 +293,44 @@ class SupabaseBackup(unittest.TestCase):
         self.assertNotIn("scorers", sb.SAVED)                   # names and requests are never copied
 
 
+class Docs(unittest.TestCase):
+    # files that exist only at run time, once built, or once you make them (so a doc may name them)
+    RUNTIME = {"version.json", "game.json", "config.json", "alerts/config.json", "alerts/next-game.json",
+               "alerts/health.py", "data/manual.json", "report.html", "update.log"}
+
+    def test_every_file_the_docs_name_exists(self):
+        import re
+        tracked = set(subprocess.run(["git", "-C", HERE, "ls-files"], capture_output=True, text=True).stdout.split())
+        if not tracked:
+            self.skipTest("not a git checkout")
+        missing = []
+        for doc in ("README.md", "RUNBOOK.md", "CLAUDE.md", "MODEL.md", "alerts/README.md"):
+            path = os.path.join(HERE, doc)
+            if not os.path.exists(path):
+                continue
+            with open(path) as f:
+                text = f.read()
+            for m in re.finditer(r"`([^`\s]+\.(?:py|js|json|yml|md|html|sql))`", text):
+                name = m.group(1).replace("~/rink-tracker/", "")
+                if "<" in name or "?" in name or "://" in name or name.startswith(("~", "/", "site/")) or name in self.RUNTIME:
+                    continue
+                if not any(c in tracked for c in (name, os.path.normpath(os.path.join(os.path.dirname(doc), name)),
+                                                  "web/" + name)):
+                    missing.append(f"{doc}: {name}")
+        self.assertEqual(missing, [], "docs name files that aren't in the repo (renamed or removed?)")
+
+    def test_docs_name_every_secret(self):
+        # every secret a workflow uses is listed (by name) in the runbook
+        import glob
+        import re
+        used = set()
+        for wf in glob.glob(os.path.join(HERE, ".github", "workflows", "*.yml")):
+            with open(wf) as f:
+                used |= set(re.findall(r"secrets\.([A-Z_]+)", f.read())) - {"GITHUB_TOKEN"}
+        with open(os.path.join(HERE, "RUNBOOK.md")) as f:
+            runbook = f.read()
+        self.assertEqual(sorted(s for s in used if s not in runbook), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
