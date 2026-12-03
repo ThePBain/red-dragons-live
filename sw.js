@@ -7,7 +7,15 @@
 // would add another copy and the phone's storage would keep growing.
 const CACHE = "rdl-v2";
 
-self.addEventListener("install", () => self.skipWaiting());
+// saved at install, so the app opens with no signal even if you've only visited once (the versioned
+// copies the app asks for replace these as you use it; offline, the saved one is used)
+const FIRST = ["./", "app.js", "odds.js", "scorer.js", "manifest.json", "data/season.json", "data/teams.json",
+  "data/players.json", "icons/icon-192.png", ...["barlow-400", "barlow-500", "barlow-600", "barlow-condensed-500",
+  "barlow-condensed-600", "barlow-condensed-700"].map((f) => `fonts/${f}.woff2`)];
+self.addEventListener("install", (e) => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(FIRST.map((u) => c.add(u)))));
+});
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);   // earlier layouts
   await self.clients.claim();

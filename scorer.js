@@ -132,9 +132,10 @@
 
   // "14:22" (time left on the scoreboard) <-> seconds elapsed in the period
   function parseLeft(txt, plen) {
-    const digits = String(txt || "").replace(/[^0-9:]/g, "");
+    const digits = String(txt ?? "").trim();
+    if (!/^\d{1,2}:\d{2}$|^\d{1,4}$/.test(digits)) return null;     // empty, letters, "1:2:3": ask again, never 0:00
     let mm, ss;
-    if (digits.includes(":")) [mm, ss] = digits.split(":").map((v) => +v || 0);
+    if (digits.includes(":")) [mm, ss] = digits.split(":").map(Number);
     else { const n = digits.padStart(3, "0"); mm = +n.slice(0, -2); ss = +n.slice(-2); }
     if (!(ss < 60) || !Number.isFinite(mm)) return null;
     const left = mm * 60 + ss;
