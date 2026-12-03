@@ -628,6 +628,8 @@ def cmd_fit():
     cache = load_cache()
     games = unique_games(cache)
     games += score_only_games(games)        # tested: slightly better predictions on games not yet seen
+    import ncaa
+    games = [g for g in ncaa.apply_manual(games, SEASON, extra={"sh": None, "sa": None}) if "gh" in g]   # data/manual.json
     # Settings are fixed, not re-tuned daily on this season's small sample: tools/evaluate.py --tune
     # picked these independently on 2025-26 (942 games) and 2026-27, predicting every game from
     # earlier games only. The backtest below just reports how they're doing this season.

@@ -59,6 +59,18 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   replaced the cached copy of their schedule, so their games come only from opponents and NCAA.com.
   Since then: every schedule that reads is saved in `data/schedules/<season>.json` and used when a page
   stops reading (the health check names those teams), and an empty answer never replaces a cached page.
+- **Fixing a result yourself:** `data/manual.json` beats every source (ratings, standings, NCAA
+  projection, team pages). The health check lists what's in use and anything it couldn't understand.
+  ```json
+  {"games": [
+    {"date": "2026-11-21", "home": "MCLA", "away": "Salem St", "gh": 1, "ga": 2, "note": "from the box score"},
+    {"date": "2026-12-05", "home": "Cortland", "away": "Utica", "gh": 3, "ga": 2, "ot": true},
+    {"date": "2026-12-12", "home": "Anna Maria", "away": "Curry"},
+    {"date": "2026-11-14", "home": "Utica", "away": "Elmira", "remove": true}
+  ]}
+  ```
+  `gh`/`ga` = home/away goals (a shootout game is a tie plus `"so": true, "so_winner": "home"`). No score =
+  a scheduled game. Same game = the same two teams within a day. Delete an entry once a source has it right.
 - Names NCAA.com uses for programs that aren't NCAA-eligible go in `ncaa.KNOWN_OUTSIDE` (e.g. "WestConn").
 
 **Health messages**

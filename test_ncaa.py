@@ -310,6 +310,39 @@ class SeasonBoundaries(unittest.TestCase):
             ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE, ratings.SEASON = saved
         self.assertEqual(len(first), 1)
 
+    def test_your_corrections_win(self):
+        path = os.path.join(self.tmp, "manual.json")
+        games = [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False},
+                 {"date": "2099-01-11", "home": "Utica", "away": "Elmira", "gh": 4, "ga": 0, "ot": False, "so": False},
+                 {"date": "2099-01-12", "home": "Plattsburgh", "away": "Potsdam"}]
+        json.dump({"games": [
+            {"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 3, "ga": 1},            # fix a score
+            {"date": "2099-01-12", "home": "Utica", "away": "Elmira", "remove": True},               # a day off: same game
+            {"date": "2099-01-20", "home": "MCLA", "away": "Salem St", "gh": 1, "ga": 2, "ot": True}, # a game no source has
+            {"date": "2099-01-21", "home": "Nowhere U", "away": "Cortland", "gh": 1, "ga": 2},       # unknown team
+            {"date": "2098-01-21", "home": "Cortland", "away": "Oswego", "gh": 9, "ga": 9}]},         # another season
+            open(path, "w"))
+        ncaa.MANUAL_PATH = path
+        try:
+            got = ncaa.apply_manual(games, "2098-99", extra={"sh": None})
+        finally:
+            ncaa.MANUAL_PATH = None
+        self.assertEqual([(g["date"], g["home"], g.get("gh"), g.get("ga")) for g in got],
+                         [("2099-01-10", "Cortland", 3, 1), ("2099-01-12", "Plattsburgh", None, None),
+                          ("2099-01-20", "Mass Liberal Arts", 1, 2)])
+        self.assertTrue(got[2]["ot"] and got[2]["sh"] is None and got[0]["ot"] is False)
+        self.assertEqual(len(ncaa.MANUAL["used"]), 3)
+        self.assertEqual(len(ncaa.MANUAL["problems"]), 1)
+        self.assertIn("Nowhere U", ncaa.MANUAL["problems"][0])
+        self.assertEqual(games[0]["gh"], 2)                                  # the caller's list isn't changed
+        json.dump({"games": [{"date": "2099-01-12", "home": "Utica", "away": "Cortland", "remove": True}]}, open(path, "w"))
+        ncaa.MANUAL_PATH = path
+        try:
+            self.assertEqual(ncaa.apply_manual(games, "2098-99"), games)
+        finally:
+            ncaa.MANUAL_PATH = None
+        self.assertIn("no source has that game", ncaa.MANUAL["problems"][0])
+
 
 class TeamPages(unittest.TestCase):
     def test_player_merging(self):

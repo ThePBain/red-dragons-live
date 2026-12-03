@@ -315,6 +315,7 @@ def season_games(season, sites=None, verbose=False):
         m.pop("_twinned", None)
         m.pop("_srcs", None)
         m.pop("src", None)
+    merged = apply_manual(merged, season)                 # your corrections win over every source
     # games no school page labels (NCAA.com's): after a conference's last labelled regular-season
     # game, a meeting of two members is its tournament; after selection Sunday, everything is NCAA
     last_reg = {}
@@ -347,6 +348,83 @@ def season_games(season, sites=None, verbose=False):
 
 
 _REUSE = None           # {season: (played, remaining)} while a site build is running (reuse_crawls)
+MANUAL = {"used": [], "problems": []}   # data/manual.json entries applied / not understood in the last run (health check)
+MANUAL_PATH = None      # tests point this elsewhere; None = data/manual.json
+
+
+def manual_entries(season):
+    """Your own corrections, data/manual.json: {"games": [{"date", "home", "away", "gh", "ga", ...}]}.
+    An entry with a score sets that game's score (adding the game if no source has it); without a
+    score it's a scheduled game; "remove": true takes a game out. Same game = same two teams within a
+    day. Names are matched like schedule pages' ("MCLA" works). Only this season's entries apply."""
+    path = MANUAL_PATH or os.path.join(HERE, "data", "manual.json")
+    try:
+        raw = json.load(open(path)).get("games", [])
+    except OSError:
+        return []
+    except ValueError as e:
+        MANUAL["problems"] = [f"data/manual.json isn't valid JSON ({e})"]
+        return []
+    first = int(season[:4])
+    out, problems = [], []
+    for e in raw:
+        home, away = name(e.get("home", "")), name(e.get("away", ""))
+        bad = [x for x, n in ((e.get("home"), home), (e.get("away"), away)) if n not in CONF]
+        if bad or not re.match(r"^\d{4}-\d\d-\d\d$", str(e.get("date", ""))) or ("gh" in e) != ("ga" in e):
+            problems.append(f"{e.get('date')} {e.get('away')} at {e.get('home')}: " +
+                            (f"unknown team {', '.join(map(str, bad))}" if bad else "needs a date (YYYY-MM-DD) and both scores or neither"))
+            continue
+        if f"{first}-08-01" <= e["date"] < f"{first + 1}-08-01":
+            out.append(dict(e, home=home, away=away))
+    MANUAL["problems"] = problems
+    return out
+
+
+def apply_manual(games, season, extra=None):
+    """games (dicts with date/home/away, maybe gh/ga) with data/manual.json applied. `extra`: fields
+    a game added by hand also gets (ratings' games need shots: None)."""
+    entries = manual_entries(season)
+    if not entries:
+        MANUAL["used"] = []
+        return games
+    games, used = list(games), []
+    for e in entries:
+        d = date.fromisoformat(e["date"])
+        near = {(d + timedelta(k)).isoformat() for k in (-1, 0, 1)}
+        pair = frozenset((e["home"], e["away"]))
+        hits = [i for i, g in enumerate(games) if g["date"] in near and frozenset((g["home"], g["away"])) == pair]
+        if e.get("remove"):
+            if not hits:
+                MANUAL["problems"].append(f"{e['date']} {e['away']} at {e['home']}: remove, but no source has that game")
+                continue
+            games = [g for i, g in enumerate(games) if i not in hits]
+        elif hits:
+            if "gh" not in e:
+                continue                                     # a scheduled game the sources already have
+            for i in hits:
+                g = dict(games[i], date=e["date"], home=e["home"], away=e["away"])
+                for k in ("gh", "ga", "ot", "so", "so_winner", "neutral", "post", "conf"):
+                    if k in e:
+                        g[k] = e[k]
+                g.setdefault("ot", False)
+                g.setdefault("so", False)
+                games[i] = g
+            games = [g for i, g in enumerate(games) if i == hits[0] or i not in hits]
+        else:
+            g = {"date": e["date"], "home": e["home"], "away": e["away"], "neutral": e.get("neutral", False),
+                 "post": e.get("post", False), "conf": e.get("conf")}
+            if "gh" in e:
+                g.update(gh=e["gh"], ga=e["ga"], ot=e.get("ot", False), so=e.get("so", False))
+                if e.get("so_winner"):
+                    g["so_winner"] = e["so_winner"]
+            g.update(extra or {})
+            games.append(g)
+        used.append(f"{e['date']} {e['away']} at {e['home']}" + (" (removed)" if e.get("remove") else
+                    f" {e['ga']}-{e['gh']}" if "gh" in e else " (scheduled)"))
+    MANUAL["used"] = used
+    return games
+
+
 SAVED_SCHEDULES = {}    # team -> date of its saved schedule copy, for pages that didn't read this run (health check)
 
 

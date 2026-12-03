@@ -341,6 +341,10 @@ def write_health(out_dir, season):
             check("Score disagreements", len(dis) <= 3, "none" if not dis else
                   f"{len(dis)} games where two sources disagree (used the home school's score): " +
                   "; ".join(f"{d} {h} vs {a} " + " / ".join(f"{s} {sc}" for s, sc in srcs) for d, h, a, srcs in dis[:4]))
+        m = _n.MANUAL
+        check("Your corrections", not m["problems"],
+              ("; ".join(m["problems"])[:300] + " (data/manual.json)") if m["problems"] else
+              f"{len(m['used'])} from data/manual.json: " + "; ".join(m["used"])[:300] if m["used"] else "none in use")
     except Exception as e:
         check("Team names", False, f"couldn't check ({e})")
     try:
