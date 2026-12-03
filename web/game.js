@@ -260,6 +260,7 @@ function renderLive() {
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
     <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     </div>
+    ${tideTurn(w, g, opp)}
     ${tip("chart", "Tip: press and drag across the chart to see the score and odds at any moment.")}
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
@@ -385,6 +386,27 @@ function probsBlock(pw, pt, pl, opp, playoff) {
         <div><b class="c-opp">${pct(pl)}</b><small>${esc(opp)} wins</small></div></div>
     </div>
     <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`;
+}
+
+// The tide turned: the last goal that carried Cortland's chance across 50% (the one the result
+// rests on), or, if no goal ever did, the goal that moved it most. Only the new look shows it.
+function tideTurn(w, g, opp) {
+  if (!lookNew() || !w.series.length) return "";
+  const before = (x) => { let v = w.series[0][1]; for (const [t, p] of w.series) { if (t < x) v = p; else break; } return v; };
+  const after = (x) => { let v = w.series[0][1]; for (const [t, p] of w.series) { if (t <= x + 0.01) v = p; else break; } return v; };
+  const goals = w.events.filter((e) => e.kind === "goal").map((e) => ({ e, a: before(e.x), b: after(e.x) }));
+  if (!goals.length) return "";
+  const crossed = goals.filter((q) => (q.a < 0.5) !== (q.b < 0.5));
+  const turn = crossed.length ? crossed[crossed.length - 1]
+    : goals.reduce((m, q) => (Math.abs(q.b - q.a) > Math.abs(m.b - m.a) ? q : m));
+  const e = turn.e, otLen = g.playoff ? 1200 : 300;
+  const per = e.p || (e.x >= 3600 ? 4 + Math.floor((e.x - 3600) / otLen) : Math.floor(e.x / 1200) + 1);
+  const within = per <= 3 ? e.x - (per - 1) * 1200 : e.x - 3600 - (per - 4) * otLen;
+  const when = `with ${mmss((per <= 3 ? 1200 : otLen) - within)} left in ${per <= 3 ? "the " + PER(per) : PER(per)}`;
+  const team = e.team === "us" ? "Cortland" : opp;
+  const who = e.name ? `${e.name}'s goal${e.team === "us" ? "" : " for " + team}` : `${team}'s goal`;
+  return `<div class="turn"><b>${crossed.length ? "The tide turned" : "The biggest swing came"} ${esc(when)}</b>
+    <span>${esc(who)} took Cortland from ${pct(turn.a)} to ${pct(turn.b)}.</span></div>`;
 }
 
 function ppSummary(events) {
@@ -558,6 +580,7 @@ async function renderGamePage(date) {
     <p class="meta">Opening odds: <b>Cortland ${pct(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
     <canvas class="chart" id="gameChart" data-us="Cortland" data-them="${esc(g.opponent)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     </div>
+    ${tideTurn(w, g, g.opponent)}
     ${tip("chart", "Tip: press and drag across the chart to see the score and odds at any moment.")}
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>

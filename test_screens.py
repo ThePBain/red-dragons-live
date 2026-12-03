@@ -168,6 +168,19 @@ class Screens(unittest.TestCase):
                 self.assertNotRegex(dom, n, page)
         self.assertNotRegex(self.render("#today"), r'data-look=', "the current look stays the default")
 
+    def test_the_tide_turned_card(self):
+        # the new look names the goal the newest final swung on, under its chart; the current look doesn't
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            done = [g for g in json.load(f)["games"] if g.get("final")]
+        if not done:
+            self.skipTest("no finished games yet")
+        page = f"#g-{done[-1]['date']}"
+        dom = self.render("?look=new" + page)
+        self.assertRegex(dom, r'class="turn"><b>(The tide turned|The biggest swing came) with \d+:\d\d left in (the \d\w\w|\d*OT)</b>')
+        self.assertRegex(dom, r"goal(?: for [^<]+)? took Cortland from (<1|>99|\d+)% to (<1|>99|\d+)%\.")
+        self.assertNotIn('class="turn"', self.render(page))
+
     def test_all_teams_listed(self):
         dom = self.render("#teams")
         self.assertGreaterEqual(dom.count('class="trow"'), 70)

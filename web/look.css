@@ -70,3 +70,7 @@
 @media (max-width:460px){:root[data-look="tide"] .big span{font-size:3.8rem}:root[data-look="tide"] h1{font-size:1.85rem}}
 /* small panels inside the board keep the board's own shading (white chips there would hide white text) */
 :root[data-look="tide"] .hero .swing span,:root[data-look="tide"] .hero .stat,:root[data-look="tide"] .hero .if,:root[data-look="tide"] .hero .tile{background:var(--sunk)}
+/* "The tide turned": the goal the game swung on, under the chart */
+:root[data-look="tide"] .turn{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:14px;background:var(--bg);border-left:4px solid var(--glass)}
+:root[data-look="tide"] .turn b{font:700 1.25rem/1.15 var(--display)}
+:root[data-look="tide"] .turn span{font-size:.92rem}
