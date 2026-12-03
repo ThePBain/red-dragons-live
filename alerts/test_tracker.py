@@ -370,6 +370,29 @@ class Parsing(unittest.TestCase):
         self.assertEqual(mville, ["2027-01-08T19:00:00-05:00", "2027-01-09T14:00:00-05:00"])
         self.assertEqual(len({g["start"] for g in games}), len(games))  # no two games share a start
 
+    def test_row_with_no_time_span(self):
+        # Oswego's page shows only the date in the row; the time comes from the page's event list
+        page = ('<script type="application/ld+json">[{"@type": "SportsEvent", "name": "Arcadia vs Oswego", '
+                '"startDate": "2026-10-30T18:00:00"}]</script>'
+                '<li class="sidearm-schedule-game sidearm-schedule-away-game upcoming-game" data-game-id="9">'
+                '<span class="sidearm-schedule-game-opponent-name"><a aria-label="Arcadia on October 30 6:00 PM" '
+                'href="http://arcadiaknights.com/">Arcadia</a></span>'
+                '<span class="sidearm-schedule-game-opponent-date flex-item-1"><span>Oct 30 (Fri)</span></span></li>')
+        games = tracker.parse_schedule(page)
+        self.assertEqual([(g["opponent"], g["start"], g["venue"]) for g in games],
+                         [("Arcadia", "2026-10-30T18:00:00-04:00", "away")])
+
+    def test_last_game_isnt_called_off_by_the_page_footer(self):
+        # the season's last game used to come out "canceled": its row ran on into the page's own labels
+        with open(os.path.join(SAMPLES, "cortland-schedule-2026-27.html"), encoding="utf-8") as f:
+            games = tracker.parse_schedule(f.read())
+        self.assertEqual([g["status"] for g in games if g["status"]], [])
+        footer = '<div class="legend">Live Postponed Cancelled Final</div>'
+        page = ('<li class="sidearm-schedule-game sidearm-schedule-home-game" data-game-id="1">'
+                '<span class="sidearm-schedule-game-opponent-name">Utica</span>'
+                '<span class="sidearm-schedule-game-opponent-date"><span>Dec 4 (Fri)</span><span>7:00 PM</span></span></li>' + footer)
+        self.assertEqual([g["status"] for g in tracker.parse_schedule(page)], [None])
+
     def test_period_end_wording(self):
         self.assertTrue(tracker.is_period_end("Period END."))
         self.assertTrue(tracker.is_period_end("End of period."))

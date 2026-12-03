@@ -31,7 +31,7 @@ PREV = _Prev()
 def season_games(season):
     """Unique games with goals and shots for a season's box scores (this season: the live cache)."""
     path = ratings.CACHE if season == ratings.SEASON else os.path.join(HERE, "data", f"boxscores-{season}.json")
-    return ratings.unique_games(json.load(open(path)))
+    return ratings.d3_games(ratings.unique_games(json.load(open(path))))      # the same games the fit uses
 
 
 _prev = {}

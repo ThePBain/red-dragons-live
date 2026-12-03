@@ -68,6 +68,34 @@ def get(url, tries=3):
             time.sleep(2 * 3 ** k)
 
 
+# A game a school marks as an exhibition or scrimmage isn't a result. Schools spell it out
+# ("(Exhibition)") or shorten it (Potsdam: "Canton (EXH)").
+EXHIBITION = re.compile(r"exhibition|\bexh\b|\bscrimmage\b", re.I)
+
+
+def is_exhibition(text):
+    return bool(EXHIBITION.search(text or ""))
+
+_LI = re.compile(r"<(/?)li\b", re.I)
+
+
+def schedule_rows(page, start=r'<li[^>]*class="[^"]*sidearm-schedule-game '):
+    """Each game's own <li>...</li> on a Sidearm schedule page (nested link lists included), and nothing
+    after it. Cutting at the next row's start instead let the last row run on to the end of the page,
+    where the page's own "Live Postponed Cancelled Final" labels made the season's last game look
+    called off."""
+    out = []
+    for m in re.finditer(start, page):
+        depth, end = 0, len(page)
+        for t in _LI.finditer(page, m.start()):
+            depth += -1 if t.group(1) else 1
+            if depth == 0:
+                end = page.find(">", t.end()) + 1
+                break
+        out.append(page[m.start():end])
+    return out
+
+
 def clean(s):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
 
@@ -192,8 +220,7 @@ def schedule_boxscores(site, want_page=False):
         except Exception:
             continue
         # split on where each game starts (games can contain nested <li> link lists)
-        starts = [m.start() for m in re.finditer(r'<li[^>]*class="[^"]*sidearm-schedule-game ', page)]
-        lis = [page[a:b] for a, b in zip(starts, starts[1:] + [len(page)])]
+        lis = schedule_rows(page)
         if not lis:
             continue
         out = []
@@ -201,7 +228,7 @@ def schedule_boxscores(site, want_page=False):
             box = re.search(r'href="([^"]*/boxscore/\d+)"', li)
             if box:
                 url = box.group(1) if box.group(1).startswith("http") else site.rstrip("/") + box.group(1)
-                out.append((html.unescape(url), "exhibition" in clean(li).lower()))
+                out.append((html.unescape(url), is_exhibition(clean(li))))
         return (out, page) if want_page else out
     return ([], "") if want_page else []
 
@@ -372,6 +399,16 @@ def unique_games(cache):
 # ---------------------------------------------------------------- the model
 
 FEW_GAMES = 0   # extra pull toward average for teams with few games: prior x (1 + FEW_GAMES / games played)
+
+
+def d3_games(games):
+    """The games that say something about D3 teams: both sides are D3 (the NCAA's alignment) or play a D3
+    team. The crawl also picks up D1 schools playing each other (Syracuse-RIT and so on); those only
+    pull the shared averages toward D1 hockey, so they're left out of the fit."""
+    import ncaa
+    near = set(ncaa.CONF)
+    near |= {b for g in games for a, b in ((g["home"], g["away"]), (g["away"], g["home"])) if a in ncaa.CONF}
+    return [g for g in games if g["home"] in near and g["away"] in near]
 
 
 def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
@@ -630,6 +667,7 @@ def cmd_fit():
     games += score_only_games(games)        # tested: slightly better predictions on games not yet seen
     import ncaa
     games = [g for g in ncaa.apply_manual(games, SEASON, extra={"sh": None, "sa": None}) if "gh" in g]   # data/manual.json
+    games = d3_games(games)
     # Settings are fixed, not re-tuned daily on this season's small sample: tools/evaluate.py --tune
     # picked these independently on 2025-26 (942 games) and 2026-27, predicting every game from
     # earlier games only. The backtest below just reports how they're doing this season.
@@ -662,7 +700,7 @@ def model_before(date_iso, games=None):
     """Ratings fitted only on games before `date_iso` (what the model knew that morning), in the
     same shape as ratings.json's model fields. Uses the chosen prior settings in ratings.json."""
     R_ = json.load(open(OUT))
-    games = games or unique_games(json.load(open(CACHE)))
+    games = games or d3_games(unique_games(json.load(open(CACHE))))
     past = [g for g in games if g["date"] < date_iso]
     if len(past) < 10:
         return None

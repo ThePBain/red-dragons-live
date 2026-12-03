@@ -339,20 +339,59 @@ def write_health(out_dir, season):
             check("Every team's games", not none or month in (8, 9, 10),
                   (f"every team has results ({len(_n.UNREAD)} schools' own pages can't be read; their games come from opponents and NCAA.com"
                    + from_copy + ")") if not none else "no results at all for: " + ", ".join(none))
-            cut = (datetime.now().date() - __import__("datetime").timedelta(days=2)).isoformat()
-            late = [x for x in run["remaining"] if x["date"] < cut]
-            check("Missing scores", len(late) <= 5, f"{len(late)} games more than 2 days old with no score" +
-                  (": " + "; ".join(f"{x['date']} {x['away']} at {x['home']}" for x in late[:5]) if late else ""))
-            dis = _n.DISAGREEMENTS
-            check("Score disagreements", len(dis) <= 3, "none" if not dis else
-                  f"{len(dis)} games where two sources disagree (used the home school's score): " +
+            # Every problem warns (no "a few are fine"); a game you've settled in data/manual.json stops warning
+            from datetime import date as _d, timedelta as _td
+            mine = [(e["date"], frozenset((e["home"], e["away"]))) for e in _n.manual_entries(ratings.SEASON)]
+            settled = lambda d, h, a: any(p == frozenset((h, a)) and abs((_d.fromisoformat(md) - _d.fromisoformat(d)).days) <= 1
+                                          for md, p in mine)
+            cut = (datetime.now().date() - _td(days=2)).isoformat()
+            late = [x for x in run["remaining"] if x["date"] < cut and not settled(x["date"], x["home"], x["away"])]
+            check("Missing scores", not late, "none more than 2 days old" if not late else
+                  f"{len(late)} game{'s' if len(late) != 1 else ''} more than 2 days old with no score anywhere (add the score, or remove the game, in data/manual.json): " +
+                  "; ".join(f"{x['date']} {x['away']} at {x['home']}" for x in late[:5]))
+            dis = [x for x in _n.DISAGREEMENTS if not settled(x[0], x[1], x[2])]
+            check("Score disagreements", not dis, "none unsettled" if not dis else
+                  f"{len(dis)} game{'s' if len(dis) != 1 else ''} where sources disagree (using the best-supported score; confirm it in data/manual.json): " +
                   "; ".join(f"{d} {h} vs {a} " + " / ".join(f"{s} {sc}" for s, sc in srcs) for d, h, a, srcs in dis[:4]))
+            from collections import Counter as _C
+            twice = sorted(k for k, c in _C((x["date"], x["home"], x["away"]) for x in run["played"]).items() if c > 1)
+            twice += sorted((d, h, a) for d, h, a in {(x["date"], x["away"], x["home"]) for x in run["played"]} &
+                            {(x["date"], x["home"], x["away"]) for x in run["played"]} if h < a)
+            twice = [t for t in twice if not settled(*t)]
+            check("Double counts", not twice, "no game counted twice" if not twice else
+                  "the same two teams twice on one day (a real doubleheader? confirm both in data/manual.json): " +
+                  "; ".join(f"{d} {a} at {h}" for d, h, a in twice[:4]))
+            ex = _n.EXHIBITIONS
+            check("Exhibitions left out", True, "none" if not ex else
+                  f"{len(ex)} game{'s' if len(ex) != 1 else ''} another source lists, left out because a school calls them exhibitions: " +
+                  "; ".join(f"{d} {a} at {h}" for d, h, a in ex[:5]))
+            # box scores (shots, the shot ratings) should keep up with the results NCAA.com and the schools post
+            lo, hi = (datetime.now().date() - _td(days=9)).isoformat(), cut
+            known = [x for x in run["played"] if lo <= x["date"] < hi]
+            boxed = {(g["date"], frozenset((g["home"], g["away"]))) for g in ratings.unique_games(load(ratings.CACHE, {"games": {}}))}
+            have = sum(1 for x in known if any(((_d.fromisoformat(x["date"]) + _td(k)).isoformat(), frozenset((x["home"], x["away"]))) in boxed
+                                               for k in (-1, 0, 1)))
+            check("Box scores keeping up", len(known) < 6 or have >= 0.3 * len(known),
+                  f"{have} of {len(known)} D3 results from last week have a box score" +
+                  ("" if len(known) < 6 or have >= 0.3 * len(known) else " (the box score crawl may have stopped: run ratings.py by hand and read its output)"))
         m = _n.MANUAL
         check("Your corrections", not m["problems"],
               ("; ".join(m["problems"])[:300] + " (data/manual.json)") if m["problems"] else
               f"{len(m['used'])} from data/manual.json: " + "; ".join(m["used"])[:300] if m["used"] else "none in use")
     except Exception as e:
         check("Team names", False, f"couldn't check ({e})")
+    try:
+        import ncaa as _n
+        rated = set((load(ratings.OUT, {}) or {}).get("teams") or {})
+        outside = sorted(rated - set(_n.CONF))
+        linked = {t for g in ratings.d3_games(ratings.unique_games(load(ratings.CACHE, {"games": {}}))) for t in (g["home"], g["away"])}
+        stray = [t for t in outside if t not in linked]
+        check("Teams in the ratings", not stray,
+              f"{len(rated)} teams; " + ("all D3 or playing D3 teams" if not outside else
+              f"outside the NCAA's D3 list but playing D3 teams (new programs?): {', '.join(outside)[:200]}") if not stray else
+              f"teams with no D3 games in the ratings (they shouldn't be there): {', '.join(stray)[:200]}")
+    except Exception as e:
+        check("Teams in the ratings", False, f"couldn't check ({e})")
     try:
         u = actions_usage()
         if u:

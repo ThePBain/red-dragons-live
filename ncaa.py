@@ -95,8 +95,7 @@ def schedule_page(site, season, max_age=6 * 3600):
 
 
 def rows(page):
-    starts = [m.start() for m in re.finditer(r'<li[^>]*class="sidearm-schedule-game ', page)]
-    return [page[a:b] for a, b in zip(starts, starts[1:] + [len(page)])]
+    return ratings.schedule_rows(page, r'<li[^>]*class="sidearm-schedule-game ')
 
 
 def discover_sites(verbose=True):
@@ -171,7 +170,7 @@ def team_games(team, site, season):
         rec = {"date": when, "team": team, "opp": by_host or name(raw), "venue": venue,
                # exhibitions, scrimmages and called-off games don't count (a postponed game reappears
                # on its new date as its own row)
-               "exhibition": bool(re.search(r"exhibition|scrimmage|postponed|cancell?ed", ratings.clean(seg) + raw, re.I))
+               "exhibition": ratings.is_exhibition(ratings.clean(seg) + raw) or bool(re.search(r"postponed|cancell?ed", ratings.clean(seg) + raw, re.I))
                or bool(re.search(r" N sidearm-schedule-game-completed", tag)),
                # Sidearm labels conference games (a "SUNYAC" tag or "*"); conference-tournament games carry
                # no label but a "tourney" class (as do October showcases), so postseason = unlabeled Feb/Mar ones
@@ -203,6 +202,7 @@ def season_games(season, sites=None, verbose=False):
         return copy.deepcopy(_REUSE[season])
     sites = sites or json.load(open(SITES))
     copies = []
+    exhib = set()          # (date, pair) any school's page calls an exhibition: it isn't a result, whoever else lists it
     UNREAD.clear()
     MINIS.clear()
     # our own copy of every schedule we've read (data/schedules/<season>.json): a page that stops
@@ -227,6 +227,8 @@ def season_games(season, sites=None, verbose=False):
         if verbose:
             print(f"  {team:24s} {sum('result' in g for g in games):2d} played, {sum('result' not in g for g in games):2d} to go")
         for g in games:
+            if g["exhibition"] and g["opp"] in CONF and g["opp"] != team:
+                exhib.add((g["date"], frozenset((team, g["opp"]))))
             if g["exhibition"] or g["opp"] not in CONF or g["opp"] == team:
                 continue
             if g.get("mini"):
@@ -311,6 +313,9 @@ def season_games(season, sites=None, verbose=False):
         else:
             merged += left
     merged = _settle_disagreements(merged)
+    if season == ratings.SEASON:
+        EXHIBITIONS[:] = sorted((m["date"], m["home"], m["away"]) for m in merged if (m["date"], frozenset((m["home"], m["away"]))) in exhib)
+    merged = [m for m in merged if (m["date"], frozenset((m["home"], m["away"]))) not in exhib]
     for m in merged:
         m.pop("_twinned", None)
         m.pop("_srcs", None)
@@ -499,30 +504,34 @@ KNOWN_NO_GAMES = {"Anna Maria"}   # Dec 2026: site moved to PrestoSports and sho
 MINIS = []              # tiebreaker mini-games of the last season_games run (decide a series, nothing else)
 UNREAD = []             # teams whose own schedule page gave nothing in the last season_games run
 DISAGREEMENTS = []      # (date, home, away, [(source, "h-a"), ...]) found by the last season_games run
+EXHIBITIONS = []        # (date, home, away) left out because one school's page calls the game an exhibition
 
 
 def _settle_disagreements(merged):
     """Two sources that list the same game with different scores don't pair up above, so the game
-    would count twice. Find those: one-source copies of the same matchup within a day of each other,
-    from different sources. Keep the home school's copy (its scorer is the official one), else
-    NCAA.com's, and note the disagreement for the health check."""
+    would count twice. Find those: a one-source copy and another copy of the same matchup within a
+    day, from different sources (the other may already have several sources: the home school and
+    NCAA.com agreeing while the away school differs). Keep the copy with the home school's score
+    (its scorer is the official one), else NCAA.com's, else the one more sources agree on, and note
+    the disagreement for the health check. No source lists one game twice, so copies that share a
+    source are different games (a weekend series)."""
     DISAGREEMENTS.clear()
-    single = [m for m in merged if "gh" in m and len(m["_srcs"]) == 1]
+    played = [m for m in merged if "gh" in m]
     drop = set()
-    for i, a in enumerate(single):
+    rank = lambda m: (0 if m["home"] in m["_srcs"] else 1 if "ncaa" in m["_srcs"] else 2, -len(m["_srcs"]))
+    for a in [m for m in played if len(m["_srcs"]) == 1]:
         if id(a) in drop:
             continue
-        for b in single[i + 1:]:
-            if id(b) in drop or frozenset((a["home"], a["away"])) != frozenset((b["home"], b["away"])) \
+        for b in played:
+            if b is a or id(b) in drop or frozenset((a["home"], a["away"])) != frozenset((b["home"], b["away"])) \
                     or a["_srcs"] & b["_srcs"] \
                     or abs((date.fromisoformat(a["date"]) - date.fromisoformat(b["date"])).days) > 1:
                 continue
-            rank = lambda m: (0 if m["_srcs"] == {m["home"]} else 1 if m["_srcs"] == {"ncaa"} else 2)
             keep, lose = (a, b) if rank(a) <= rank(b) else (b, a)
             score = lambda m: f"{m['gh']}-{m['ga']}" if m["home"] == keep["home"] else f"{m['ga']}-{m['gh']}"
             if score(keep) != score(lose):            # same score a day apart: just a date mix-up
                 DISAGREEMENTS.append((keep["date"], keep["home"], keep["away"],
-                                      [(next(iter(m["_srcs"])), score(m)) for m in (keep, lose)]))
+                                      [("+".join(sorted(m["_srcs"])), score(m)) for m in (keep, lose)]))
             drop.add(id(lose))
             break
     return [m for m in merged if id(m) not in drop]

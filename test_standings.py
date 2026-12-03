@@ -42,5 +42,45 @@ class Rules(unittest.TestCase):
         self.assertEqual({r["team"]: r["points"] for r in out["table"]}, official)
 
 
+class Schedule(unittest.TestCase):
+    def test_exhibitions_in_every_spelling(self):
+        for s in ["Canton (EXH)", "Nazareth (Exhibition)", "Wilkes University (exhibition)", "Scrimmage: Utica"]:
+            self.assertTrue(ratings.is_exhibition(s), s)
+        for s in ["Exeter", "#3/2 Nazareth", "Plattsburgh", ""]:
+            self.assertFalse(ratings.is_exhibition(s), s)
+
+    def test_last_row_stops_at_its_own_end(self):
+        # the page after the last game carries Sidearm's own "Live Postponed Cancelled Final" labels
+        page = ('<ul><li class="sidearm-schedule-game a"><span>Feb 20</span><ul><li>Box</li></ul></li>'
+                '<li class="sidearm-schedule-game b"><span>Feb 21</span><ul><li>Box</li><li>Recap</li></ul></li></ul>'
+                '<div>Live Postponed Cancelled Final (Exhibition)</div>')
+        rows = ratings.schedule_rows(page)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(rows[1].endswith("<li>Recap</li></ul></li>"), rows[1])
+        self.assertFalse(any("Postponed" in r for r in rows))
+
+    def test_every_member_plays_the_same_conference_schedule(self):
+        # played + still to come, from the schools' own pages: a non-conference meeting between two
+        # members (Plattsburgh-Potsdam, Jan 16) or an exhibition counted as SUNYAC makes these uneven
+        import netcache
+        from collections import Counter
+        from datetime import date
+        try:
+            sites = netcache.cached("team-sites.json", ratings.team_sites)
+            rem = standings.remaining_games(sites)
+            played = standings.played_games(json.load(open(ratings.CACHE)))
+        except Exception as e:
+            self.skipTest(f"schedules unavailable: {e}")
+        today = date.today().isoformat()
+        rem = [g for g in rem if g["date"] >= today]
+        if len({g["home"] for g in rem} | {g["away"] for g in rem}) < len(standings.MEMBERS):
+            self.skipTest("not every member's schedule was readable")
+        n = Counter()
+        for g in played + rem:
+            n[g["home"]] += 1
+            n[g["away"]] += 1
+        self.assertEqual(len(set(n.values())), 1, dict(n))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -12,7 +12,9 @@ SUNY Canton's 2026-27 schedule release and Cortland's 2026 tournament preview: t
 get byes and host the semifinals; 3 hosts 6 and 4 hosts 5; teams are reseeded after each round so
 the top seed plays the lowest left; the highest remaining seed hosts the final.
 Not found anywhere reachable: SUNYAC's tiebreaker policy. Assumed: head-to-head points among the
-tied teams, then wins, then a coin flip (the usual college hockey order).
+tied teams, then wins, then a coin flip (the first two steps of ECAC's published order). It can't be the
+whole SUNYAC rule: in 2025-26 Oswego and Cortland tied on 18 points, split their two games and both had
+8 wins, and Oswego was seeded 2nd.
   python3 standings.py
 """
 import json
@@ -63,8 +65,11 @@ def playoff_win(rates, home, away):
 
 
 def remaining_games(sites):
-    """Conference games not played yet, from every member's schedule page (deduplicated)."""
+    """Conference games from today on, from every member's schedule page (deduplicated). A game played
+    today is dropped later by simulate() once its box score is in."""
     import tracker
+    from datetime import date as _d
+    today = _d.today().isoformat()
     out, seen = [], set()
     for team in MEMBERS:
         site = sites.get(team)
@@ -79,16 +84,26 @@ def remaining_games(sites):
             continue
         for g in games:
             opp = ratings.canon(g["opponent"])
-            if opp not in MEMBERS or "exhibition" in g["opponent"].lower() or re.search(r"SUNYAC|NCAA", g["opponent"]):
+            if opp not in MEMBERS or ratings.is_exhibition(g["opponent"]) or re.search(r"SUNYAC|NCAA", g["opponent"]):
                 continue
-            if "sidearm-schedule-game-completed" in g.get("classes", "") or g.get("result"):
+            if g["start"][:10] < today:
                 continue
             home, away = (team, opp) if g["venue"] == "home" else (opp, team)
             key = (g["start"][:10], home, away)
             if key not in seen:
                 seen.add(key)
                 out.append({"date": g["start"][:10], "home": home, "away": away})
-    return out
+    # members also meet outside the conference (Plattsburgh-Potsdam, Jan 16, 2027: both pages say
+    # non-conference): a game the schedule pages label that way isn't part of the race
+    try:
+        import ncaa
+        _, rem = ncaa.season_games(ratings.SEASON)
+        nonconf = [(g["date"], frozenset((g["home"], g["away"]))) for g in rem if g.get("conf") is False]
+    except Exception:
+        nonconf = []
+    labelled_out = lambda g: any(p == frozenset((g["home"], g["away"])) and
+                                 abs((_d.fromisoformat(d) - _d.fromisoformat(g["date"])).days) <= 1 for d, p in nonconf)
+    return [g for g in out if not labelled_out(g)]
 
 
 def played_games(cache, season=None):
@@ -236,10 +251,12 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
             "bracket": bracket,
             "rules": {"points": "Win 2 (regulation or overtime), tie 1, overtime loss 1; shootouts don't change points",
                       "format": "Top 6 make it; seeds 1 and 2 get byes and host the semifinals; 3 hosts 6 and 4 hosts 5 in the first round; reseeded after each round; the highest remaining seed hosts the final",
-                      "tiebreak_assumed": "Head-to-head points among the tied teams, then wins",
+                      "tiebreak_assumed": "Head-to-head points among the tied teams, then wins, then a coin flip",
+                      "tiebreak_note": "SUNYAC doesn't publish its tiebreaker anywhere I can reach, so this borrows the first two steps of ECAC's published order. It isn't the whole rule: in 2025-26 Oswego and Cortland were level on all three (18 points, a split, 8 wins) and Oswego was seeded 2nd.",
                       "sources": [["USCHO SUNYAC standings 2025-26 (points check)", "https://www.uscho.com/standings/sunyac-women/2025-2026"],
                                   ["SUNY Canton 2026-27 schedule release (format)", "https://northcountrynow.com/stories/suny-canton-womens-hockey-team-releases-2026-27-schedule,385555"],
-                                  ["Cortland 2026 tournament preview (reseeding)", "https://www.cortlandreddragons.com/news/2026/2/24/womens-ice-hockey-sunyac-womens-hockey-tournament-preview.aspx"]]}}
+                                  ["Cortland 2026 tournament preview (reseeding)", "https://www.cortlandreddragons.com/news/2026/2/24/womens-ice-hockey-sunyac-womens-hockey-tournament-preview.aspx"],
+                                  ["ECAC women's tie-breaking procedure (the assumed tiebreaker's order)", "https://ecachockey.com/sports/2022/5/10/women-tournament-ChampTieBreaking.aspx"]]}}
 
 
 def projected_bracket(seeds, pwin):

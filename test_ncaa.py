@@ -166,6 +166,38 @@ class Merging(unittest.TestCase):
         self.assertEqual(ncaa.DISAGREEMENTS, [])
 
 
+class MergingMore(unittest.TestCase):
+    rec = Merging.rec
+
+    def test_two_sources_agreeing_beat_a_third_that_differs(self):
+        # the home school and NCAA.com agree (one merged copy); the away school's page differs: one game
+        m = [self.rec("2026-11-20", "Cortland", "Oswego", 3, 2, "Cortland", "ncaa"),
+             self.rec("2026-11-20", "Cortland", "Oswego", 3, 1, "Oswego")]
+        out = ncaa._settle_disagreements(m)
+        self.assertEqual([(g["gh"], g["ga"]) for g in out], [(3, 2)])
+        self.assertEqual(len(ncaa.DISAGREEMENTS), 1)
+        self.assertEqual(ncaa.DISAGREEMENTS[0][3][0][0], "Cortland+ncaa")
+
+    def test_a_series_game_with_a_shared_source_stays(self):
+        # Fri listed by both schools, Sat only by NCAA.com and Cortland: no shared-source pairing
+        m = [self.rec("2026-11-20", "Cortland", "Oswego", 3, 2, "Cortland", "Oswego"),
+             self.rec("2026-11-21", "Oswego", "Cortland", 1, 4, "Cortland", "ncaa")]
+        self.assertEqual(len(ncaa._settle_disagreements(m)), 2)
+
+    def test_one_school_calling_it_an_exhibition_is_enough(self):
+        row = lambda d, opp, venue, ex: {"date": d, "opp": opp, "venue": venue, "exhibition": ex, "conf": False, "post": False,
+                                         "result": "W" if venue == "home" else "L", "gf": 3 if venue == "home" else 1,
+                                         "ga": 1 if venue == "home" else 3, "ot": False, "so": False}
+        listing = {"Cortland": [row("2099-01-15", "Oswego", "home", False)], "Oswego": [row("2099-01-15", "Cortland", "away", True)]}
+        saved = ncaa.team_games
+        ncaa.team_games = lambda team, site, season: listing.get(team, [])
+        try:
+            played, _ = ncaa.season_games("2099-00", sites={t: "x" for t in listing})
+        finally:
+            ncaa.team_games = saved
+        self.assertEqual(played, [])
+
+
 class SeasonBoundaries(unittest.TestCase):
     """Data from other seasons and failed reads (from the Dec 2026 code review)."""
 

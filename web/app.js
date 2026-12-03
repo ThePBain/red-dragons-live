@@ -23,8 +23,9 @@ try { player = localStorage.getItem("rdl-player"); } catch (e) {}
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // game odds to a tenth of a percent (season projections stay whole: they come from simulations)
-const pct = (p) => (p * 100).toFixed(1) + "%";
-const pct1 = (p) => (p * 100).toFixed(1) + "%";
+// odds in whole points: what the model doesn't know about the teams is worth several points, so tenths would
+// be false precision. Never "0%" or "100%" for something that can still happen.
+const pct = (p) => (p > 0 && p < 0.005 ? "<1%" : p < 1 && p > 0.995 ? ">99%" : Math.round(p * 100) + "%");
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const PER = (p) => (p <= 3 ? ["", "1st", "2nd", "3rd"][p] : p === 4 ? "OT" : `${p - 3}OT`);
 const todayET = () => (LOCAL && QS.get("today")) || new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -380,7 +381,7 @@ function renderAround() {
   }
   if (!rows.length) { el.hidden = true; return; }          // nothing tonight we can put odds on: no empty panel
   rows.sort((a, b) => (b.x.own - a.x.own) || Math.abs(b.dF) - Math.abs(a.dF));
-  const d = (v) => { const n = Math.round(v * 1000) / 10; return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n.toFixed(1)}</small>` : `<small class="meta">±0</small>`; };
+  const d = (v) => { const n = Math.round(v * 100); return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n}</small>` : `<small class="meta">±0</small>`; };
   el.hidden = false;
   el.innerHTML = `<div class="between"><h2>Tonight around D3</h2><span class="meta">${rows.length} game${rows.length === 1 ? "" : "s"} that matter</span></div>
     <div class="tiles">
@@ -1173,7 +1174,7 @@ function drawChart(cv, series, events, endX, otLen = 300) {
   g.beginPath(); g.arc(cx, cy, 5.5, 0, 7); g.fill(); g.stroke();
   const pill = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
   // the value, big, with the score then underneath, in a chip beside the dot (flips left near the edge)
-  const val = (ph * 100).toFixed(1) + "%";
+  const val = pct(ph);
   const score = `${us === "Cortland" ? "COR" : us} ${goals.us}–${goals.them}${them ? " " + them : ""}`;
   g.textBaseline = "middle"; g.textAlign = "left";
   g.font = "700 18px 'Barlow Condensed',Barlow,system-ui,sans-serif"; const w1 = g.measureText(val).width;
@@ -1427,7 +1428,7 @@ function bracketBlock(R) {
     ${R.rules ? `<details><summary>Rules used, and where they come from</summary><div class="note" style="margin-top:8px">
       <p style="margin:0 0 6px"><b>Format:</b> ${esc(R.rules.format)}.</p>
       <p style="margin:0 0 6px"><b>Points:</b> ${esc(R.rules.points)}. Checked: every team's points in the official 2025-26 and current tables add up this way.</p>
-      <p style="margin:0 0 6px"><b>Tiebreakers (assumed):</b> ${esc(R.rules.tiebreak_assumed)}. SUNYAC's tiebreaker policy isn't published anywhere I could reach, so this is the usual college hockey order.</p>
+      <p style="margin:0 0 6px"><b>Tiebreakers (assumed):</b> ${esc(R.rules.tiebreak_assumed)}. ${esc(R.rules.tiebreak_note || "SUNYAC's tiebreaker policy isn't published anywhere I could reach.")}</p>
       <p style="margin:0">Sources: ${R.rules.sources.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`).join(" · ")}</p>
     </div></details>` : ""}`;
 }
@@ -1581,13 +1582,16 @@ function renderScorecard() {
   const el = $("#scorecard");
   const done = S.games.filter((g) => g.final && g.preThen);
   if (!done.length) { el.innerHTML = `<h2>How the odds have done</h2><p class="empty">Graded after each game.</p>`; return; }
-  let brier = 0, coin = 0, ll = 0, favWins = 0, favGames = 0;
+  // the bar to beat: league-average odds (last season's home win / tie / away win shares), from Cortland's side
+  const bp = (S.track_record && S.track_record.base_p) || null;
+  const baseFor = (g) => !bp ? null : g.venue === "home" ? bp : g.venue === "away" ? [bp[2], bp[1], bp[0]]
+    : [(bp[0] + bp[2]) / 2, bp[1], (bp[0] + bp[2]) / 2];
+  let ll = 0, base = 0, favWins = 0, favGames = 0;
   const rows = done.map((g) => {
     const p = pregameThen(g), f = g.final;
     const res = f.us > f.them ? 0 : f.us < f.them ? 2 : 1;
-    brier += p.reduce((s, q, i) => s + (q - (i === res ? 1 : 0)) ** 2, 0);
-    coin += [1 / 3, 1 / 3, 1 / 3].reduce((s, q, i) => s + (q - (i === res ? 1 : 0)) ** 2, 0);
     ll -= Math.log(Math.max(1e-6, p[res]));
+    if (bp) base -= Math.log(baseFor(g)[res]);
     const fav = p[0] >= p[2] ? 0 : 2;
     if (Math.max(p[0], p[2]) >= 0.55) { favGames++; if (res === fav) favWins++; }
     const called = res === fav;
@@ -1599,8 +1603,8 @@ function renderScorecard() {
   el.innerHTML = `<div class="between"><h2>How the odds have done</h2><span class="meta">${n} game${n > 1 ? "s" : ""}</span></div>
     <div class="stats3">
       <div class="stat"><b>${favWins}/${favGames}</b><small>favourites (55%+) that won</small></div>
-      <div class="stat"><b>${Math.round(Math.exp(-ll / n) * 100)}%</b><small>chance the odds gave what actually happened, on average (guessing: 33%)</small></div>
-      ${S.track_record && S.track_record.games ? `<div class="stat"><b>${Math.round(Math.exp(-S.track_record.log_loss) * 100)}%</b><small>same, for all ${S.track_record.games} D3 games logged before they were played</small></div>` : ""}
+      <div class="stat"><b>${Math.round(Math.exp(-ll / n) * 100)}%</b><small>chance the odds gave what actually happened, on average${bp ? ` (league-average odds: ${Math.round(Math.exp(-base / n) * 100)}%)` : ""}</small></div>
+      ${S.track_record && S.track_record.games ? `<div class="stat"><b>${Math.round(Math.exp(-S.track_record.log_loss) * 100)}%</b><small>same, for all ${S.track_record.games} D3 games logged before they were played${S.track_record.baseline != null ? ` (league-average odds: ${Math.round(Math.exp(-S.track_record.baseline) * 100)}%)` : ""}</small></div>` : ""}
     </div>
     <div class="games">${rows.reverse().join("")}</div>
     <p class="note">Each game is graded on the opening odds the model had before it was played: the odds actually published, or, for games before the site existed, rebuilt from only the games played before that date.</p>`;
@@ -1612,13 +1616,14 @@ function renderRatings() {
   const R = S.ratings, opps = new Set(S.games.map((g) => g.team));
   const rows = Object.entries(R.teams).filter(([t, r]) => r.gp >= 3 || opps.has(t) || t === "Cortland")
     .sort((a, b) => (b[1].gf60 - b[1].ga60) - (a[1].gf60 - a[1].ga60));
-  const bt = R.backtest, best = Math.min(...Object.values(bt.by_weight));
+  // this season's score for the one setting the published odds use (fixed in advance), never the best of several after the fact
+  const bt = R.backtest, mine = bt.by_weight[R.blend_goal_weight] ?? bt.by_weight[String(R.blend_goal_weight)];
   el.innerHTML = `<div class="between"><h2>Team ratings</h2><span class="meta">${R.games} games · updated ${esc(dateTxt(R.updated, { month: "short", day: "numeric" }))}</span></div>
     <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Goals for /60</th><th scope="col">against /60</th><th scope="col">Net</th></tr></thead><tbody>
     ${rows.map(([t, r]) => `<tr class="${t === "Cortland" ? "us" : ""}"><td>${tlink(t)}</td><td>${esc(r.record)}</td><td>${r.gf60.toFixed(2)}</td><td>${r.ga60.toFixed(2)}</td><td>${signed(+(r.gf60 - r.ga60).toFixed(2))}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="note">How many goals each team would score and allow in a game against an average team on neutral ice, from this season's box scores and last season's results.</p>
-    ${bt.validation ? `<p class="note">Tested honestly on all ${bt.validation.games} games of last season, each predicted using only the games before it: the odds gave the real result ${Math.round(Math.exp(-bt.validation.log_loss) * 100)}% on average, against ${Math.round(Math.exp(-bt.validation.no_ratings) * 100)}% with no ratings, and the favored team won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). This season so far: ${Math.round(Math.exp(-best) * 100)}% on ${bt.games} games. (In model-speak: log loss ${bt.validation.log_loss.toFixed(3)}.)</p>` : ""}`;
+    ${bt.validation ? `<p class="note">Tested honestly on all ${bt.validation.games} games of last season, each predicted using only the games before it: the odds gave the real result ${Math.round(Math.exp(-bt.validation.log_loss) * 100)}% on average, against ${Math.round(Math.exp(-bt.validation.no_ratings) * 100)}% with no ratings, and the favored team won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). ${mine != null ? `This season so far, with the same fixed settings: ${Math.round(Math.exp(-mine) * 100)}% on ${bt.games} games (no ratings: ${Math.round(Math.exp(-bt.no_ratings) * 100)}%).` : ""} (In model-speak: log loss ${bt.validation.log_loss.toFixed(3)}.)</p>` : ""}`;
 }
 
 function modelNote() {
@@ -1627,7 +1632,7 @@ function modelNote() {
   return `<p class="note" style="margin-top:6px">Before a game, each team gets a scoring rate: how many goals it would be expected to score against this opponent. It comes from ${carry ? "last season's results, updated by" : ""} every game of this season (goals and shots, from the box scores), plus a little for home ice. From the two rates, the model works out how likely each final score is, and so the chance of a win, a tie or a loss.</p>
     <p class="note">During a game, the same calculation runs on the time that's left, starting from the current score. The rates move with what's happening: a team out-shooting what was expected is pressing and scores more often; a power play, a 5-on-3 or a pulled goalie changes both teams' rates while it lasts. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and can end in a tie; playoff overtime goes until someone scores.</p>
     <p class="note">The numbers behind it, for the curious: ${Math.round((1 - R.blend_goal_weight) * 100)}% of each rating from shots (at the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals; home ice ×${R.home_goal_factor.toFixed(2)} goals; power play ×2.2 for and ×0.3 against (×3.6 on a 5-on-3); pulled goalie ×2.5 for the attacking team and ×2 against; the team leading in the 3rd ×1.1. Every setting was chosen by how well it predicted real games it hadn't seen: the pregame odds on all 942 games of last season, and the live odds every 2 minutes through 941 of last season's games, where they beat odds that use only the score and the clock.</p>
-    <p class="note">How exact: game odds are calculated directly, so they show tenths. Season, SUNYAC and NCAA chances come from ${(S.ncaa && S.ncaa.sims || 6000).toLocaleString()} simulated seasons and are good to about a point either way, so they're shown in whole points.</p>
+    <p class="note">How exact: every chance is shown in whole points. The bigger uncertainty isn't arithmetic but the teams themselves: ratings built from a dozen or so games could be off by enough to move a game's odds several points either way. Season, SUNYAC and NCAA chances come from ${(S.ncaa && S.ncaa.sims || 6000).toLocaleString()} simulated seasons, which adds about a point of noise on top.</p>
     <p class="note">These are a model's estimates for following the season, not predictions to bet on: hockey is random, and a 70% favorite loses 3 times in 10. Data: each school's official live stats and box scores (Sidearm Stats), schedules from the schools' athletics sites, and NCAA.com's scoreboard for games those don't have. Not affiliated with SUNY Cortland, the SUNYAC or the NCAA.</p>`;
 }
 
@@ -1646,7 +1651,7 @@ async function renderGamePage(date) {
   $("#gamePanel").innerHTML = `<div class="hero">
     <div class="between"><h2>${esc(dateTxt(g.date))} · ${g.venue === "home" ? "Home" : "Away"}</h2><span class="pill">${esc(g.final.source)}</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
-    <p class="meta">Opening odds: <b>Cortland ${pct1(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
+    <p class="meta">Opening odds: <b>Cortland ${pct(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
     <canvas class="chart" id="gameChart" data-us="Cortland" data-them="${esc(g.opponent)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     </div>
     ${tip("chart", "Tip: press and drag across the chart to see the score and odds at any moment.")}

@@ -62,15 +62,35 @@ def update(played, remaining, R, today=None, days=2):
     return summary(log)
 
 
+def base_rates(season=None):
+    """League-average odds [home win, tie, away win]: how often each happened last season (NCAA.com's
+    results, neutral sites left out; a shootout is a tie). What anyone would say knowing nothing about
+    the two teams, so it's the bar the model has to beat. None if last season's file is missing."""
+    import ratings
+    path = os.path.join(HERE, "data", "ncaa-fixtures", f"{ratings.prev_season(season or ratings.SEASON)}.json")
+    try:
+        games = [g for g in json.load(open(path)) if not g.get("neutral")]
+    except (OSError, ValueError):
+        return None
+    if len(games) < 100:
+        return None
+    n = len(games)
+    tie = sum(1 for g in games if g.get("so") or g["gh"] == g["ga"]) / n
+    home = sum(1 for g in games if not g.get("so") and g["gh"] > g["ga"]) / n
+    return [round(home, 3), round(tie, 3), round(1 - home - tie, 3)]
+
+
 def summary(log=None):
     log = log if log is not None else (json.load(open(LOG)) if os.path.exists(LOG) else {})
     done = [v for v in log.values() if "result" in v]
     if not done:
-        return {"games": 0, "logged": len(log)}
+        return {"games": 0, "logged": len(log), "base_p": base_rates()}
     ll = sum(-math.log(max(1e-6, v["p"][v["result"]])) for v in done) / len(done)
-    base = sum(-math.log({0: 0.45, 1: 0.14, 2: 0.41}[v["result"]]) for v in done) / len(done)   # league-average odds
+    bp = base_rates()
+    base = sum(-math.log(bp[v["result"]]) for v in done) / len(done) if bp else None
     fav = sum(1 for v in done if max((0, 2), key=lambda k: v["p"][k]) == v["result"]) / len(done)
-    return {"games": len(done), "logged": len(log), "log_loss": round(ll, 4), "baseline": round(base, 4),
+    return {"games": len(done), "logged": len(log), "log_loss": round(ll, 4),
+            "baseline": round(base, 4) if base is not None else None, "base_p": bp,
             "favorite_won": round(fav, 3), "since": min(k.split("|")[0] for k, v in log.items() if "result" in v)}
 
 
