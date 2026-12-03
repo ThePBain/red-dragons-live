@@ -1,0 +1,9 @@
+# holds the private ntfy topic; see config.example.json
+config.json
+# runtime
+state.json
+watch-state.json
+tracker.log
+.tracker.lock
+feeds/
+__pycache__/

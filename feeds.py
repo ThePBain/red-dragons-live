@@ -2,7 +2,7 @@
 
 Three places, first match wins:
   1. games/<broadcast id>.feed.json   saved by hand
-  2. ~/cortland-tracker/feeds/<YYYY-MM-DD>-<opponent>.json
+  2. alerts/feeds/<YYYY-MM-DD>-<opponent>.json
      saved automatically by the goal-alert tracker during and after every game (live feed)
   3. sheets/<YYYY-MM-DD>-<opponent>.json
      converted from the game's box score page by boxscore.py (any game, any time)

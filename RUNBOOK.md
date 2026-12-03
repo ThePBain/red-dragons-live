@@ -6,17 +6,16 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 
 | Piece | Where | When |
 |---|---|---|
-| Season update (stats, ratings, NCAA projection, site) | GitHub Actions, private repo `ThePBain/rink-tracker`, workflow "Season update" | 6× a day |
+| Season update (stats, ratings, NCAA projection, site) | GitHub Actions, repo `ThePBain/red-dragons-live`, workflow "Season update" | 6× a day |
 | Same, from the Mac | LaunchAgent `com.pbain.rink-update` (`update.py`) | 6:38 AM and 11:45 PM |
 | Publish after an edit | LaunchAgent `com.pbain.rink-publish` (`watch.py` → `update.py --quick`) | within a minute of a change |
-| Goal alerts | GitHub Actions, public repo `ThePBain/red-dragons-live`, workflow "Game alerts" | every 15 min; stays on through a game |
+| Goal alerts | same repo, workflow "Game alerts" (runs the copy published on `gh-pages`) | every 15 min and after each cloud publish; stays on through a game |
 | Health check | same public repo, workflow "Health check" (`alerts/health.py`) | 8:15 AM Eastern daily |
-| The site | GitHub Pages: https://thepbain.github.io/red-dragons-live/ | rebuilt by any of the above |
+| The site | GitHub Pages from the `gh-pages` branch: https://thepbain.github.io/red-dragons-live/ | rebuilt by any of the above |
 
 ## Keys and secrets (names only)
 
-- `NTFY_TOPIC`: the alert channel. GitHub secret in `red-dragons-live`; locally only in `~/cortland-tracker/config.json` (never committed).
-- `SITE_DEPLOY_KEY`: lets the private repo's cloud job publish the site. Secret in `rink-tracker`, deploy key on `red-dragons-live`.
+- `NTFY_TOPIC`: the alert channel. GitHub secret in `red-dragons-live`; locally only in `alerts/config.json` (never committed).
 - Nothing else is secret. `focus.json` (which team the app follows) is public on purpose.
 
 ## When something's wrong
@@ -37,7 +36,7 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 **A publish broke something (the app looks wrong after an update)**
 1. `python3 ~/rink-tracker/update.py --rollback` lists the recent publishes; `--rollback 1` puts the
    site back one publish (2 = two back, ...). History is kept, nothing is deleted.
-2. A rollback also puts the site **on hold** (a `HOLD` file in the private repo), so neither the Mac
+2. A rollback also puts the site **on hold** (a `HOLD` file on `main`), so neither the Mac
    nor the cloud job publishes over it.
 3. Fix the code, check it with `python3 update.py --dry-run` (builds a copy, checks it, lists the
    odds that would move; publishes nothing), then `python3 update.py --release` and publish.
@@ -74,8 +73,8 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 - Names NCAA.com uses for programs that aren't NCAA-eligible go in `ncaa.KNOWN_OUTSIDE` (e.g. "WestConn").
 
 **Health messages**
-- "Cloud minutes": the private repo gets 2,000 free GitHub Actions minutes a month; the season job
-  uses about 1,000. The check warns at 85% on pace, or if runs start taking 15+ minutes.
+- "Cloud minutes": the repo is public, so GitHub Actions minutes are free; the check warns only if
+  season runs start taking 15+ minutes.
 - If the alert channel (ntfy) itself can't be reached, the daily health job fails instead of
   messaging, and GitHub emails you about the failed run.
 

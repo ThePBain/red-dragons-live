@@ -14,3 +14,10 @@ update.log
 .update.lock
 data/cache/
 .backup-state.json
+# goal alerts: config.json holds the private alert channel (see alerts/config.example.json); the rest is runtime
+alerts/config.json
+alerts/state.json
+alerts/watch-state.json
+alerts/tracker.log
+alerts/.tracker.lock
+alerts/feeds/

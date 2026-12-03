@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Every test in both projects, one command:   python3 ~/rink-tracker/test.py   (--quick: the fast ones)
+"""Every test, one command:   python3 ~/rink-tracker/test.py   (--quick: the fast ones)
 
   odds model        node test_odds.js          live odds on real games
   tagger math       node test_stats.js         shifts, ice time, possession, faceoffs
   feed readers      python3 test_feeds.py      all four readers agree on every saved game
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
-  goal alerts       test_tracker.py            ~/cortland-tracker, under the Mac's Python 3.9
+  goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
   lint              python3 lint.py            unused imports, Python 3.9 compatibility, every script parses
   site data         python3 check_site.py      the built data has the shape and sense the app expects
   tools             python3 test_tools.py      prediction log, publish comparison, health message

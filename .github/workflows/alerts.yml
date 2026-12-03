@@ -2,15 +2,14 @@
 # Every 15 minutes a short job checks the schedule; when a game's window opens (20 min before
 # the start) it stays on and polls the home team's live stats feed every 20 s through the final,
 # sending goal / period / final alerts to ntfy with the live win odds.
-# The ntfy topic is the repository secret NTFY_TOPIC. Source: ~/cortland-tracker (synced by update.py).
+# The ntfy topic is the repository secret NTFY_TOPIC. The code runs from the published site
+# (branch gh-pages: alerts/, odds.js, data/season.json), which the build copies from alerts/ here.
 name: Game alerts
 on:
   schedule:
     - cron: "*/15 * * * *"
-  # every site publish also starts a pass; on game days the season job publishes a marker a
-  # couple of hours ahead, so a late or skipped schedule can't miss a game
-  push:
-    branches: [main]
+  # the season job also starts a pass after every cloud publish; on game days it publishes a marker
+  # a couple of hours ahead, so a late or skipped schedule can't miss a game
   workflow_dispatch:
     inputs:
       mode:
@@ -35,6 +34,8 @@ jobs:
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: gh-pages            # the published site: alerts/, odds.js, data/season.json
       - uses: actions/cache/restore@v4
         with:
           path: alerts-state.json

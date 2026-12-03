@@ -299,7 +299,7 @@ def check(bid, data):
     """Find each feed goal in the video, grab the 1080p frame, and read the score before/after."""
     feed = feeds.load_feed(bid)
     if not feed:
-        sys.exit(f"--check needs the game's stat sheet: games/{bid}.feed.json or ~/cortland-tracker/feeds/")
+        sys.exit(f"--check needs the game's stat sheet: games/{bid}.feed.json or alerts/feeds/")
     cm = ClockMap(data)
     url = hudl.streams(bid)["1080p"]
     out = os.path.join(game_dir(bid), "check")

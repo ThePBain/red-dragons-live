@@ -1,0 +1,27 @@
+{
+  "team_name": "Cortland",
+  "team_match": "cortland",
+  "sport": "whockey",
+  "schedule_url": "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule",
+  "home_folder": "cortland",
+  "ntfy_server": "https://ntfy.sh",
+  "ntfy_topic": "your-private-topic-here",
+  "known_folders": {
+    "alvernia": "alvernia",
+    "buffalo st": "buffalostate",
+    "canton": "canton",
+    "elmira": "elmira",
+    "hamilton": "hamilton",
+    "manhattanville": "manhattanville",
+    "morrisville": "morrisvillestate",
+    "nazareth": "nazareth",
+    "oswego": "oswego",
+    "plattsburgh": "plattsburgh",
+    "potsdam": "potsdam",
+    "st john fisher": "sjfc",
+    "utica": "utica",
+    "william smith": "hws",
+    "williams": "williams"
+  },
+  "focus_player": "10"
+}

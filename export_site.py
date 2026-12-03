@@ -197,11 +197,10 @@ def sync_alerts(out_dir):
         js = f.read().replace('require("../web/odds.js")', 'require("../odds.js")')
     with open(os.path.join(dst, "live_odds.js"), "w") as f:
         f.write(js)
-    wf = os.path.join(out_dir, ".github", "workflows")
-    os.makedirs(wf, exist_ok=True)
-    shutil.copy(os.path.join(HERE, "cloud", "alerts.yml"), os.path.join(wf, "alerts.yml"))
-    shutil.copy(os.path.join(HERE, "cloud", "health.yml"), os.path.join(wf, "health.yml"))
     shutil.copy(os.path.join(HERE, "cloud", "health.py"), os.path.join(dst, "health.py"))
+    # the workflows live on main now (.github/workflows); the published branch carries none
+    shutil.rmtree(os.path.join(out_dir, ".github"), ignore_errors=True)
+    shutil.rmtree(os.path.join(dst, "__pycache__"), ignore_errors=True)
 
 
 def goalie_factors(feeds, prior_shots=300, strength=0.5):
@@ -265,8 +264,8 @@ def pp_factors(feeds, prior=25):
 
 
 def actions_usage(limit=2000):
-    """Cloud only: minutes this workflow has used this month (each job rounds up to a whole minute,
-    as GitHub bills), projected to the month's end. Private repos get `limit` free minutes a month."""
+    """Cloud only: minutes the season job has used this month (each job rounds up to a whole minute),
+    projected to the month's end. The repo is public, so minutes are free; this watches for slow runs."""
     import calendar
     import urllib.request
     repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
@@ -280,7 +279,7 @@ def actions_usage(limit=2000):
                                      headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
         runs = json.load(urllib.request.urlopen(req, timeout=20)).get("workflow_runs", [])
         for r in runs:
-            if r.get("run_started_at") and r.get("updated_at") and r.get("status") == "completed":
+            if r.get("name") == "Season update" and r.get("run_started_at") and r.get("updated_at") and r.get("status") == "completed":
                 secs = (datetime.fromisoformat(r["updated_at"][:19]) - datetime.fromisoformat(r["run_started_at"][:19])).total_seconds()
                 used += math.ceil(max(secs, 1) / 60)
                 n += 1
@@ -350,9 +349,9 @@ def write_health(out_dir, season):
     try:
         u = actions_usage()
         if u:
-            check("Cloud minutes", (u["projected"] or u["used"]) <= 0.85 * u["limit"] and (u["avg"] or 0) <= 15,
-                  f"{u['used']} of {u['limit']} free minutes used this month over {u['runs']} runs "
-                  f"(about {u['avg']} min each; on pace for {u['projected'] or '?'})")
+            check("Cloud minutes", (u["avg"] or 0) <= 15,
+                  f"season job: {u['used']} minutes this month over {u['runs']} runs (about {u['avg']} min each; "
+                  f"free in a public repo; a warning means runs are getting slow)")
     except Exception as e:
         print(f"  cloud minutes not checked: {e}", file=sys.stderr)
     nc = season.get("ncaa") or {}
