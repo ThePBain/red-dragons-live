@@ -81,7 +81,7 @@ class FakeGitHub(unittest.TestCase):
 
         self.sent = []
         patches = {(update, "HERE"): self.mac, (update, "SITE"): self.site, (update, "HOLD"): os.path.join(self.mac, "HOLD"),
-                   (update, "LOG"): os.path.join(self.tmp, "update.log"), (update, "BACKUP_STATE"): os.path.join(self.tmp, "state.json"),
+                   (update, "LOG"): os.path.join(self.tmp, "update.log"), (update, "BACKUP_STATE"): os.path.join(self.tmp, "state.json"), (update, "OFFSITE"): os.path.join(self.tmp, "icloud", "backups"),
                    (update, "notify"): lambda title, msg: self.sent.append(title), (update, "notable_changes"): lambda: None,
                    (paths, "TRACKER"): self.tracker, (paths, "CLOUD"): False,
                    (test, "run"): lambda quick=False, strict=False: True}
@@ -264,6 +264,105 @@ class FakeGitHub(unittest.TestCase):
         write(os.path.join(self.mac, "data", "new.json"), FAKE_TOPIC)
         self.assertFalse(self.quick_run())
         self.assertEqual(self.live("gh-pages", "index.html"), "first")
+
+
+    # ---- the weekly copy outside GitHub
+    def test_weekly_copy_outside_github(self):
+        import datetime
+        import tarfile
+        os.makedirs(os.path.join(self.tmp, "icloud"))
+        write(os.path.join(self.mac, "games", "g1", "shifts-1.json"), "[]")        # player tags: never on GitHub
+        write(os.path.join(self.mac, "games", "g1", "ocr.jsonl"), "{}\n")           # scoreboard readings: kept here
+        write(os.path.join(self.mac, "alerts", "config.json"), FAKE_TOPIC)
+        dest = update.OFFSITE
+        t0 = datetime.datetime(2026, 12, 1, 12)
+        self.assertTrue(update.offsite(now=t0))
+        bundles = sorted(f for f in os.listdir(dest) if f.endswith(".bundle"))
+        self.assertEqual(bundles, ["rdl-2026-12-01.bundle"])
+        # it restores: every branch, the code as on the Mac
+        restored = os.path.join(self.tmp, "restored")
+        subprocess.run(["git", "clone", "-q", os.path.join(dest, bundles[0]), restored], check=True)
+        self.assertEqual(open(os.path.join(restored, "code.py")).read(), "x = 1\n")
+        heads = subprocess.run(["git", "bundle", "list-heads", os.path.join(dest, bundles[0])], capture_output=True, text=True).stdout
+        self.assertIn("refs/remotes/origin/gh-pages", heads)          # the published site is in it too
+        with tarfile.open(os.path.join(dest, "rdl-local-2026-12-01.tar.gz")) as t:
+            names = t.getnames()
+        self.assertEqual(sorted(names), ["games/g1/ocr.jsonl", "games/g1/shifts-1.json"])
+        for f in os.listdir(dest):                                                # no secret anywhere
+            with open(os.path.join(dest, f), "rb") as fh:
+                self.assertNotIn(FAKE_TOPIC.encode(), fh.read(), f)
+        # under a week later: nothing new; ten weeks of copies: the last 8 kept
+        for f in os.listdir(dest):
+            os.utime(os.path.join(dest, f), (t0.timestamp(), t0.timestamp()))
+        self.assertTrue(update.offsite(now=t0 + datetime.timedelta(days=3)))
+        self.assertEqual(len([f for f in os.listdir(dest) if f.endswith(".bundle")]), 1)
+        for w in range(1, 10):
+            when = t0 + datetime.timedelta(weeks=w)
+            self.assertTrue(update.offsite(now=when))
+            for f in os.listdir(dest):
+                if when.strftime("%Y-%m-%d") in f:
+                    os.utime(os.path.join(dest, f), (when.timestamp(), when.timestamp()))
+        self.assertEqual(len([f for f in os.listdir(dest) if f.endswith(".bundle")]), update.OFFSITE_KEEP)
+        self.assertEqual(len([f for f in os.listdir(dest) if f.startswith("rdl-local-")]), update.OFFSITE_KEEP)
+
+    def test_no_icloud_no_copy_no_failure(self):
+        self.assertTrue(update.offsite())          # the patched iCloud folder doesn't exist here
+        self.assertFalse(os.path.exists(update.OFFSITE))
+
+
+    # ---- shrinking the published history
+    def site_commit(self, repo, text, when):
+        self.season(repo, when[:10], 100, text)
+        sh(repo, "add", "-A")
+        env = dict(os.environ, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
+        subprocess.run(["git", "-C", repo, "commit", "-q", "-m", f"Site: {text}"], check=True, env=env)
+
+    def test_squash_keeps_recent_builds_and_the_live_files(self):
+        import datetime
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import squash_pages
+        for d in range(1, 21):                                       # 20 daily builds in November
+            self.site_commit(self.site, f"build {d}", f"2026-11-{d:02d}T12:00:00+00:00")
+        sh(self.site, "push", "-q", "origin", "gh-pages")
+        live = self.live("gh-pages", "index.html")
+        now = datetime.datetime(2026, 11, 21, 13, tzinfo=datetime.timezone.utc)
+        dry = squash_pages.squash(self.site, days=5, now=now)
+        self.assertEqual(dry["kept"], 5)
+        self.assertEqual(self.live("gh-pages", "index.html"), live)          # a dry run changes nothing
+        self.assertEqual(sh(self.origin, "rev-list", "--count", "gh-pages"), "21")
+        r = squash_pages.squash(self.site, days=5, push=True, now=now)
+        self.assertEqual(r["action"], "pushed")
+        self.assertEqual(sh(self.origin, "rev-list", "--count", "gh-pages"), "6")   # 1 starting point + 5 builds
+        self.assertEqual(self.live("gh-pages", "index.html"), live)
+        msgs = sh(self.origin, "log", "--format=%s", "gh-pages").splitlines()
+        self.assertEqual(msgs[0], "Site: build 20")
+        self.assertIn("squashed", msgs[-1])
+        # the Mac's site/ is on the new history, so the next publish just works
+        self.assertEqual(sh(self.site, "rev-parse", "HEAD"), sh(self.origin, "rev-parse", "gh-pages"))
+
+    def test_squash_never_overwrites_a_newer_publish(self):
+        import datetime
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import squash_pages
+        for d in range(1, 11):
+            self.site_commit(self.site, f"build {d}", f"2026-11-{d:02d}T12:00:00+00:00")
+        sh(self.site, "push", "-q", "origin", "gh-pages")
+        real_git = squash_pages.git
+
+        def racing(repo, *a, env=None):                               # the cloud publishes just before the push
+            if a and a[0] == "push":
+                sh(self.cloud_site, "fetch", "-q", "origin", "gh-pages")
+                sh(self.cloud_site, "reset", "-q", "--hard", "origin/gh-pages")
+                self.site_commit(self.cloud_site, "cloud build", "2026-11-11T12:00:00+00:00")
+                sh(self.cloud_site, "push", "-q", "origin", "gh-pages")
+            return real_git(repo, *a, env=env)
+        squash_pages.git = racing
+        try:
+            with self.assertRaises(RuntimeError):
+                squash_pages.squash(self.site, days=3, push=True, now=datetime.datetime(2026, 11, 11, tzinfo=datetime.timezone.utc))
+        finally:
+            squash_pages.git = real_git
+        self.assertIn("cloud build", self.live("gh-pages", "index.html"))
 
 
 if __name__ == "__main__":

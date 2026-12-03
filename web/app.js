@@ -196,7 +196,7 @@ function pageTitle(r) {
 
 // sideways-scrolling rows (tables, the bracket, player chips) fade at the right edge while there's more there
 function scrollHints() {
-  for (const el of document.querySelectorAll("#app .tbl, #app .bracket-wrap, #app .chips")) {
+  for (const el of document.querySelectorAll("#app .tbl, #app .bk-scroll, #app .chips, #app .bk-nav")) {
     const upd = () => el.classList.toggle("more-r", el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
     if (!el.dataset.hint) { el.dataset.hint = "1"; el.addEventListener("scroll", upd, { passive: true }); }
     upd();
@@ -1456,43 +1456,133 @@ function renderRace() {
     ${bracketBlock(R)}`;
 }
 
+// ---------- brackets: one drawing for the SUNYAC playoffs and the NCAA tournament ----------
+// cols: [{title, sub, cards: [{slots: [slot, slot], from: [k | null, k | null]}]}]: from[j] is the card in the
+// column before whose winner fills slot j (null: a bye, or the first round). The second column's slots each
+// get a lane; a first-round game sits on the lane of the slot it feeds; every later card sits midway
+// between the cards that feed it. champ: {team, num, sub} for the last box. slot: {team, seed, num, sub, win, lose}
+const BK = { w: 176, gap: 30, slot: 44, head: 44, lane: 100, bye: 50 };
+function bracketHTML(id, cols, champ, focusTeam = "Cortland") {
+  const { w, gap, slot: SH, head, lane, bye } = BK;
+  const CH = 2 * SH + 1;
+  const X = (c) => c * (w + gap);
+  const mid = cols.map(() => []);
+  // a lane with a first-round game is a full card tall; a bye's lane only needs half a second-round card
+  let y = head;
+  cols[1].cards.forEach((card, i) => {
+    const c = card.from.map((k) => { const h = k != null ? lane : bye, m = y + h / 2; y += h; if (k != null) mid[0][k] = m; return m; });
+    mid[1][i] = (c[0] + c[1]) / 2;
+  });
+  for (let c = 2; c < cols.length; c++) cols[c].cards.forEach((card, i) => {
+    const ys = card.from.filter((k) => k != null).map((k) => mid[c - 1][k]);
+    mid[c][i] = ys.reduce((a, b) => a + b, 0) / ys.length;
+  });
+  const nc = cols.length + (champ ? 1 : 0);
+  const W = X(nc - 1) + w, H = y + 4;
+  const slotY = (c, i, j) => mid[c][i] - CH / 2 + SH / 2 + j * (SH + 1);
+  const winner = (card) => (card.slots.find((s) => s.win) || {}).team;
+  const paths = [];
+  const line = (x1, y1, x2, y2, hot) => paths.push(`<path d="M${x1} ${y1}H${x1 + gap / 2}V${y2}H${x2}" fill="none" stroke="${hot ? "var(--cor)" : "var(--line)"}" stroke-width="${hot ? 2 : 1.5}"/>`);
+  for (let c = 1; c < cols.length; c++) cols[c].cards.forEach((card, i) => card.from.forEach((k, j) => {
+    if (k == null || mid[c - 1][k] == null) return;
+    const t = card.slots[j].team;
+    line(X(c - 1) + w, mid[c - 1][k], X(c), slotY(c, i, j), t === focusTeam && winner(cols[c - 1].cards[k]) === t);
+  }));
+  const last = cols.length - 1;
+  if (champ) line(X(last) + w, mid[last][0], X(last + 1), mid[last][0], champ.team === focusTeam && winner(cols[last].cards[0]) === focusTeam);
+  const slotHTML = (s) => `<div class="bk-slot${s.win ? " win" : ""}${s.lose ? " lose" : ""}${s.team === focusTeam ? " us" : ""}">
+      <span class="bk-seed">${s.seed || ""}</span>
+      <span class="bk-team"><b>${s.team ? tlink(s.team) : "–"}</b>${s.sub ? `<small>${s.sub}</small>` : ""}</span>
+      <span class="bk-p">${s.num || ""}</span></div>`;
+  const cards = cols.flatMap((col, c) => col.cards.map((card, i) => `<div class="bk-card" style="left:${X(c)}px;top:${(mid[c][i] - CH / 2).toFixed(1)}px;width:${w}px">${card.slots.map(slotHTML).join("")}</div>`));
+  if (champ) cards.push(`<div class="bk-card champ" style="left:${X(last + 1)}px;top:${(mid[last][0] - 40).toFixed(1)}px;width:${w}px">
+      <div class="bk-cap">Projected champion</div>${slotHTML({ ...champ, win: true })}</div>`);
+  const heads = [...cols, ...(champ ? [{ title: "Champion", sub: champ.headSub || "" }] : [])];
+  return `<div class="bk-nav" role="group" aria-label="Jump to a round">${heads.map((c, i) => `<button type="button" data-bk="${id}" data-x="${X(i)}" aria-pressed="${i === 0}">${esc(c.title)}</button>`).join("")}</div>
+    <div class="bk-scroll" id="${id}"><div class="bk" style="width:${W}px;height:${H}px">
+      <svg width="${W}" height="${H}" aria-hidden="true">${paths.join("")}</svg>
+      ${heads.map((c, i) => `<div class="bk-head" style="left:${X(i)}px;width:${w}px">${esc(c.title)}${c.sub ? `<small>${esc(c.sub)}</small>` : ""}</div>`).join("")}
+      ${cards.join("")}
+    </div></div>`;
+}
+// round buttons: jump the bracket sideways; the button for the round in view stays lit
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-bk]");
+  if (!b) return;
+  const sc = document.getElementById(b.dataset.bk);
+  if (sc) sc.scrollTo({ left: Math.max(0, +b.dataset.x - 4), behavior: "smooth" });
+});
+document.addEventListener("scroll", (e) => {
+  const sc = e.target;
+  if (!(sc instanceof Element) || !sc.classList.contains("bk-scroll")) return;
+  const btns = [...document.querySelectorAll(`[data-bk="${sc.id}"]`)];
+  let on = 0;
+  btns.forEach((b, i) => { if (+b.dataset.x - 4 <= sc.scrollLeft + 8) on = i; });
+  if (sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4) on = btns.length - 1;
+  btns.forEach((b, i) => b.setAttribute("aria-pressed", String(i === on)));
+}, { capture: true, passive: true });
+const pctTxt = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+// the likeliest team for a spot, its chance to be there, and the next likeliest ("or X 30%")
+function likeliest(teams, chance) {
+  const ts = [...new Set(teams)].filter(Boolean).sort((a, b) => (chance(b) || 0) - (chance(a) || 0));
+  const [t, alt] = ts;
+  return { team: t, num: pctTxt(chance(t) || 0), sub: alt && (chance(alt) || 0) >= 0.05 ? `or ${esc(disp(alt))} ${pctTxt(chance(alt))}` : "" };
+}
+// mark the projected winner of each card (bold) and the other team (muted)
+function settle(card, next) {
+  const [a, b] = card.slots;
+  if (!a.team || !b.team) return card;
+  const aw = (next(a.team) || 0) >= (next(b.team) || 0);
+  a.win = aw; b.win = !aw; a.lose = !aw; b.lose = aw;
+  return card;
+}
+
 // ---------- SUNYAC playoff bracket ----------
 function bracketBlock(R) {
   const B = R.bracket;
   if (!B) return "";
   const seedOf = (t) => B.seeds.indexOf(t) + 1;
-  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
-  const slot = (team, prob, sub) => `<div class="slot ${team === "Cortland" ? "us" : ""} ${prob >= 0.5 ? "fav" : ""}">
-      <span><span class="seed">${seedOf(team) || ""}</span><b>${tlink(team)}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="p">${p(prob)}</span></div>`;
-  const top = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
-  // first round: the higher seed hosts
-  const r1 = B.first_round.map((m) => `<div class="match">${slot(m.home, m.home_win)}${slot(m.away, 1 - m.home_win)}</div>`).join("");
-  // semifinals: each bye team against its most likely opponent (reseeded: 1 plays the lowest seed
-  // left); the percentages are that game's win odds, like the first round
+  const p = pctTxt;
+  const reach = (k) => (t) => (B[k] || {})[t];
+  // first round: 3 v 6 and 4 v 5 at the higher seed; each number is that game's win chance
+  const r1 = B.first_round.map((m) => settle({ from: [null, null], slots: [
+    { team: m.home, seed: m.home_seed || seedOf(m.home), num: p(m.home_win), sub: "hosts" },
+    { team: m.away, seed: m.away_seed || seedOf(m.away), num: p(1 - m.home_win) }] }, (t) => (t === m.home ? m.home_win : 1 - m.home_win)));
+  // semifinals (reseeded: the 1 seed gets the lowest seed left): the bye team hosts its likeliest opponent
+  const gameOf = (t) => B.first_round.findIndex((m) => m.home === t || m.away === t);
+  const used = new Set();
   const semis = (B.semi_games || []).map((m, k) => {
-    const also = top(B.semis[k].opponents, 3).filter(([t]) => t !== m.away).map(([t, q]) => `${esc(t)} ${p(q)}`).join(", ");
-    return `<div class="match">${slot(m.home, m.home_win, "bye, hosts")}
-      ${slot(m.away, 1 - m.home_win, `${p(m.away_chance)} likely to be here${also ? `; else ${also}` : ""}`)}</div>`;
-  }).join("");
-  // champion: from the full simulation (seeding uncertainty included), same numbers as the summary
-  const champ = R.table.map((r) => [r.team, r.playoffs.champion]).sort((x, y) => y[1] - x[1]).slice(0, 4);
+    const opp = likeliest(Object.keys(B.semis[k].opponents), (t) => B.semis[k].opponents[t]);
+    let g = gameOf(opp.team);
+    if (g < 0 || used.has(g)) g = [0, 1].find((x) => !used.has(x)) ?? k;
+    used.add(g);
+    return settle({ from: [null, g], slots: [{ team: m.home, seed: seedOf(m.home), sub: "bye · hosts", num: "" },
+      { ...opp, seed: seedOf(opp.team) }] }, reach("final"));
+  });
+  // final at the higher seed left
   const F = B.final_game;
-  const finalBox = F ? `<div class="match">${slot(F.home, F.home_win, `hosts · ${p(F.chance[F.home])} to get here`)}${slot(F.away, 1 - F.home_win, `${p(F.chance[F.away])} to get here`)}</div>` : "";
-  const champBox = `<div class="match">${champ.map(([t, q]) => slot(t, q)).join("")}</div>`;
+  const semiOf = (t) => semis.findIndex((c) => c.slots.some((x) => x.team === t));
+  let fa = F ? semiOf(F.home) : 0, fb = F ? semiOf(F.away) : 1;
+  if (fa < 0 || fb < 0 || fa === fb) { fa = 0; fb = 1; }
+  const fin = F ? settle({ from: [fa, fb], slots: [
+    { team: F.home, seed: seedOf(F.home), num: p(F.chance[F.home]), sub: "hosts" },
+    { team: F.away, seed: seedOf(F.away), num: p(F.chance[F.away]) }] }, reach("champion")) : null;
+  const ch = likeliest(Object.keys(B.champion || {}), reach("champion"));
+  const drawn = fin ? bracketHTML("bk-sunyac", [
+    { title: "First round", sub: "chance to win the game", cards: r1 },
+    { title: "Semifinals", sub: "reseeded · chance to be here", cards: semis },
+    { title: "Final", sub: "at the higher seed", cards: [fin] },
+  ], { ...ch, seed: seedOf(ch.team), headSub: "wins the SUNYAC and its NCAA bid" }) : "";
   const us = R.table.find((r) => r.team === "Cortland");
   return `<h2 style="margin-top:6px">Playoff bracket</h2>
-    <div class="bracket-wrap"><div class="bracket">
-      <div class="bcol"><h4>First round</h4>${r1}</div>
-      <div class="bcol"><h4>Semifinals</h4>${semis}</div>
-      <div class="bcol"><h4>Final</h4>${finalBox}</div>
-      <div class="bcol"><h4>Champion</h4>${champBox}</div>
-    </div></div>
+    <p class="bk-legend">The most likely way the playoffs go, from the seeds the season most likely ends with. <b>Bold</b>: projected to advance.</p>
+    ${drawn}
     ${us ? `<div class="stats3">
       <div class="stat"><b>${p(us.playoffs.semis)}</b><small>Cortland reaches the semis</small></div>
       <div class="stat"><b>${p(us.playoffs.final)}</b><small>reaches the final</small></div>
       <div class="stat"><b>${p(us.playoffs.champion)}</b><small>wins the SUNYAC (and the automatic NCAA bid)</small></div>
     </div>` : ""}
-    <p class="note">Seeds as the season most likely ends. In each game box the percentages are that game's win odds; the small print says how likely that matchup is. The champion column is each team's chance of winning it all, from ${R.sims.toLocaleString()} simulated seasons and playoffs (playoff overtime runs until a goal).</p>
+    <p class="note">First round: each team's chance to win that game. Semifinals onward: the likeliest team in each spot and its chance to get there ("or" names the next likeliest). The semifinals are reseeded, so the top seed meets the lowest seed left. Every number comes from ${R.sims.toLocaleString()} simulated seasons and playoffs, seeding uncertainty included (playoff overtime runs until a goal).</p>
     ${R.rules ? `<details><summary>Rules used, and where they come from</summary><div class="note" style="margin-top:8px">
       <p style="margin:0 0 6px"><b>Format:</b> ${esc(R.rules.format)}.</p>
       <p style="margin:0 0 6px"><b>Points:</b> ${esc(R.rules.points)}. Checked: every team's points in the official 2025-26 and current tables add up this way.</p>
@@ -1542,25 +1632,32 @@ function renderNcaa() {
   const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   const seedOf = Object.fromEntries(B.seeds.map((s) => [s.team, s.seed]));
   const bid = (t) => (Object.values(B.aq).includes(t) ? "auto bid" : "at-large");
-  const slot = (team, prob, sub) => `<div class="slot ${team === "Cortland" ? "us" : ""} ${prob >= 0.5 ? "fav" : ""}">
-      <span><span class="seed">${seedOf[team] || ""}</span><b>${tlink(team)}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="p">${p(prob)}</span></div>`;
-  // draw in bracket order: seed 1's quarter, the unseeded quarter (they meet in one semifinal), then 2 and 3
+  const P = (k) => (t) => (B.path[t] || {})[k];
+  const G = B.first_round;
+  // first round: the higher-ranked team hosts; each number is that game's win chance
+  const r1 = G.map((m) => settle({ from: [null, null], slots: [
+    { team: m.home, seed: seedOf[m.home], num: p(m.home_win), sub: `hosts · ${bid(m.home)}` },
+    { team: m.away, seed: seedOf[m.away], num: p(1 - m.home_win), sub: bid(m.away) }] }, (t) => (t === m.home ? m.home_win : 1 - m.home_win)));
+  // quarterfinals in bracket order: seed 1's, the unseeded one (they meet in a semifinal), then seeds 2 and 3
   const qOrder = [0, 3, 1, 2].map((k) => B.quarters[k]);
-  const gOrder = qOrder.flatMap((q) => (q.game_a != null ? [q.game_a, q.game_b] : [q.game_b]));
-  const r1 = gOrder.map((i) => B.first_round[i]).map((m) => `<div class="match">${slot(m.home, m.home_win, `hosts · ${bid(m.home)}`)}${slot(m.away, 1 - m.home_win, bid(m.away))}</div>`);
-  const fromGame = (i) => {
-    const g = B.first_round[i];
-    return [g.home, g.away].map((t) => slot(t, B.path[t].semis, `${p(B.path[t].quarters)} to get here`)).join("");
-  };
-  const qf = qOrder.map((q) => `<div class="match">${q.host ? slot(q.host, B.path[q.host].semis, "bye, hosts") : fromGame(q.game_a)}${fromGame(q.game_b)}</div>`);
-  // Frozen Four sides: seed 1's quarter meets the unseeded quarter; seeds 2 and 3 meet
-  const sideTeams = (qs) => qs.flatMap((q) => [q.host, ...(q.game_a != null ? [B.first_round[q.game_a].home, B.first_round[q.game_a].away] : []),
-    B.first_round[q.game_b].home, B.first_round[q.game_b].away]).filter(Boolean);
-  const semiBox = (qs) => `<div class="match">${sideTeams(qs).sort((a, b) => B.path[b].final - B.path[a].final).slice(0, 3)
-    .map((t) => slot(t, B.path[t].final, `${p(B.path[t].semis)} to get here`)).join("")}</div>`;
-  const ff = semiBox([B.quarters[0], B.quarters[3]]) + semiBox([B.quarters[1], B.quarters[2]]);
-  const champ = [...N.table].sort((a, b) => b.champion - a.champion).slice(0, 4);
-  const champBox = `<div class="match">${champ.map((r) => slot(r.team, r.champion)).join("")}</div>`;
+  const gameTeams = (g) => [G[g].home, G[g].away];
+  const fromGame = (g) => ({ ...likeliest(gameTeams(g), P("quarters")) });
+  const qf = qOrder.map((q) => settle({ from: [q.host ? null : q.game_a, q.game_b], slots: [
+    q.host ? { team: q.host, seed: seedOf[q.host], sub: "bye · hosts", num: "" } : fromGame(q.game_a), fromGame(q.game_b)] }, P("semis")));
+  qf.forEach((c) => c.slots.forEach((x) => { x.seed = seedOf[x.team]; }));
+  const qTeams = (q) => [q.host, ...(q.game_a != null ? gameTeams(q.game_a) : []), ...gameTeams(q.game_b)].filter(Boolean);
+  const sideTeams = (a, b) => [...qTeams(qOrder[a]), ...qTeams(qOrder[b])];
+  const spot = (teams, k) => { const x = likeliest(teams, P(k)); return { ...x, seed: seedOf[x.team] }; };
+  const ff = [[0, 1], [2, 3]].map(([a, b]) => settle({ from: [a, b], slots: [spot(qTeams(qOrder[a]), "semis"), spot(qTeams(qOrder[b]), "semis")] }, P("final")));
+  const fin = settle({ from: [0, 1], slots: [spot(sideTeams(0, 1), "final"), spot(sideTeams(2, 3), "final")] }, P("champion"));
+  const ch = spot(Object.keys(B.path), "champion");
+  const site = (B.finals_site || "").split(" (")[0];
+  const drawn = bracketHTML("bk-ncaa", [
+    { title: "First round", sub: "chance to win the game", cards: r1 },
+    { title: "Quarterfinals", sub: "at the higher seed · chance to be here", cards: qf },
+    { title: "Frozen Four", sub: site ? `at ${site}` : "", cards: ff },
+    { title: "Championship", sub: site ? `at ${site}` : "", cards: [fin] },
+  ], { ...ch, headSub: "in this bracket" });
   const us = row.Cortland;
   const list = N.table.filter((r) => r.field >= 0.01).slice(0, 18);
   el.innerHTML = `<div class="between"><h2>NCAA tournament</h2><span class="meta">13 teams, March 2027</span></div>
@@ -1570,13 +1667,9 @@ function renderNcaa() {
       <div class="stat"><b>${p(us.semis)}</b><small>reaches the Frozen Four (at Plattsburgh)</small></div>
     </div>` : ""}
     <h2 style="margin-top:6px">Projected bracket</h2>
-    <div class="bracket-wrap"><div class="bracket">
-      <div class="bcol"><h4>First round</h4>${r1.join("")}</div>
-      <div class="bcol"><h4>Quarterfinals</h4>${qf.join("")}</div>
-      <div class="bcol"><h4>Frozen Four</h4>${ff}</div>
-      <div class="bcol"><h4>Champion</h4>${champBox}</div>
-    </div></div>
-    <p class="note">The most likely field, seeded by projected NPI. First round: that game's win odds. Quarterfinals and Frozen Four: each team's chance to win that round in this bracket, with the chance it gets there in small print. The champion column comes from the full simulation (${N.sims.toLocaleString()} seasons), so it includes teams that may not make this exact bracket. First teams out: ${B.first_out.map((t) => esc(disp(t))).join(", ")}.</p>
+    <p class="bk-legend">The most likely 13-team field, seeded by projected NPI; the top 3 get byes. <b>Bold</b>: projected to advance. First teams out: ${B.first_out.map((t) => esc(disp(t))).join(", ")}.</p>
+    ${drawn}
+    <p class="note">First round: each team's chance to win that game. Quarterfinals onward: the likeliest team in each spot and its chance to get there in this bracket ("or" names the next likeliest). The title chances in the table below come from all ${N.sims.toLocaleString()} simulated seasons, so they also count fields that differ from this one.</p>
     <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col"><abbr title="NCAA Power Index">NPI</abbr></th><th scope="col">Makes it</th><th scope="col">Auto bid</th><th scope="col">At-large</th><th scope="col">Bye</th><th scope="col">Title</th></tr></thead><tbody>
       ${list.map((r) => `<tr class="${r.team === "Cortland" ? "us" : ""}"><td>${tlink(r.team)}<small class="meta"> ${esc(r.conf)}</small></td><td>${r.npi_now.toFixed(1)}</td>
         <td>${p(r.field)}</td><td>${p(r.aq)}</td><td>${p(r.at_large)}</td><td>${p(r.bye)}</td><td>${p(r.champion)}</td></tr>`).join("")}

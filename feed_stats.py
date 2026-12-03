@@ -16,6 +16,8 @@ import re
 import sys
 import urllib.request
 
+import feedread
+
 FEED = "https://sidearmstats.com/{folder}/whockey/game.json?detail=full"
 PERIOD_SECONDS = 20 * 60
 
@@ -37,11 +39,9 @@ def clock(period, elapsed):
 
 
 def pick_side(feed, team):
-    team = team.lower()
-    for side in ("HomeTeam", "VisitingTeam"):
-        t = feed["Game"][side]
-        if team in (t.get("Name") or "").lower() or team in (t.get("Url") or "").lower():
-            return side
+    side = feedread.side_of(feed, team, loose=True)
+    if side:
+        return side
     sys.exit(f"No team matching '{team}': home is {feed['Game']['HomeTeam']['Name']}, "
              f"visitor is {feed['Game']['VisitingTeam']['Name']}")
 
@@ -103,17 +103,8 @@ def player_events(feed, side, number):
 def _side_lists(ice, feed, side):
     # The narrative uses a team abbreviation we can't read from Game reliably, so match by
     # which abbreviation appears in this team's own shot/penalty narratives ("by COR ...").
-    abbrev = _abbrev(feed, side)
+    abbrev = feedread.abbrev(feed, side)
     return [ice[abbrev]] if abbrev in ice else []
-
-
-def _abbrev(feed, side):
-    for p in feed["Plays"]:
-        if (p.get("Player") or {}).get("Team") == side:
-            m = re.search(r"(?:by|on \S+) ([A-Z]{2,5})\b", p["Narrative"])
-            if m:
-                return m.group(1)
-    return None
 
 
 def main():

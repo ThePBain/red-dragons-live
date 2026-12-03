@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import evaluate  # noqa: E402
 import export_site  # noqa: E402
+import feedread  # noqa: E402
 import predlog   # noqa: E402
 import ratings   # noqa: E402
 import scouting  # noqa: E402
@@ -38,7 +39,7 @@ def main(season):
     games = sorted(((u, g) for u, g in box.items() if u in feeds), key=lambda ug: ug[1]["date"])
     # every converted game once, with its date, for the goalie and power-play tables
     pbp = scouting.load_feeds([] if current else glob.glob(os.path.join(HERE, "data", f"pbp-{season}", "*.json")), season=season)
-    pbp = sorted(((scouting._feed_date(f), f) for f in pbp), key=lambda df: df[0])
+    pbp = sorted(((feedread.date_of(f), f) for f in pbp), key=lambda df: df[0])
     tables = {}
     all_box = evaluate.season_games(season)
     S0 = ratings.SETTINGS

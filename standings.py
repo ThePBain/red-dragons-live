@@ -252,11 +252,13 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
             "rules": {"points": "Win 2 (regulation or overtime), tie 1, overtime loss 1; shootouts don't change points",
                       "format": "Top 6 make it; seeds 1 and 2 get byes and host the semifinals; 3 hosts 6 and 4 hosts 5 in the first round; reseeded after each round; the highest remaining seed hosts the final",
                       "tiebreak_assumed": "Head-to-head points among the tied teams, then wins, then a coin flip",
-                      "tiebreak_note": "SUNYAC doesn't publish its tiebreaker anywhere I can reach, so this borrows the first two steps of ECAC's published order. It isn't the whole rule: in 2025-26 Oswego and Cortland were level on all three (18 points, a split, 8 wins) and Oswego was seeded 2nd.",
+                      "tiebreak_note": "SUNYAC doesn't publish its tiebreaker anywhere I can reach, so this borrows the first two steps of ECAC's published order. It isn't the whole rule: in 2025-26 Oswego and Cortland were level on all three (18 points, a split, 8 wins) and Oswego was seeded 2nd. Schools' game reports say the shootout after a tied overtime can break seeding ties (it settled the 2024-25 1st seed), but shootouts don't explain 2025-26 either (Cortland 1-0, Oswego 1-1), so the full order is still unknown.",
                       "sources": [["USCHO SUNYAC standings 2025-26 (points check)", "https://www.uscho.com/standings/sunyac-women/2025-2026"],
                                   ["SUNY Canton 2026-27 schedule release (format)", "https://northcountrynow.com/stories/suny-canton-womens-hockey-team-releases-2026-27-schedule,385555"],
                                   ["Cortland 2026 tournament preview (reseeding)", "https://www.cortlandreddragons.com/news/2026/2/24/womens-ice-hockey-sunyac-womens-hockey-tournament-preview.aspx"],
-                                  ["ECAC women's tie-breaking procedure (the assumed tiebreaker's order)", "https://ecachockey.com/sports/2022/5/10/women-tournament-ChampTieBreaking.aspx"]]}}
+                                  ["ECAC women's tie-breaking procedure (the assumed tiebreaker's order)", "https://ecachockey.com/sports/2022/5/10/women-tournament-ChampTieBreaking.aspx"],
+                                  ["Cortland report: a shootout can break seeding ties (Feb 2026)", "https://www.cortlandreddragons.com/news/2026/2/6/womens-ice-hockey-red-dragons-tie-canton-1-1-on-senior-day.aspx"],
+                                  ["Oswego report: shootout win secured the 2024-25 1st seed", "https://oswegolakers.com/news/2025/2/22/womens-ice-hockey-lakers-capture-the-regular-season-sunyac-title-against-the-red-dragons.aspx"]]}}
 
 
 def projected_bracket(seeds, pwin):

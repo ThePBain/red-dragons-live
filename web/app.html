@@ -151,23 +151,36 @@ td{text-align:right;padding:6px;border-bottom:1px solid var(--line);white-space:
 th:first-child,td:first-child{text-align:left}
 tr.us td{font-weight:600;color:var(--cor)}
 table.tight{font-size:.8rem}
-/* bracket: columns left to right, connector lines from borders; scrolls sideways on a phone */
-.bracket-wrap{overflow-x:auto;margin:0 -4px;padding:4px}
-.bracket{display:grid;grid-template-columns:repeat(4,minmax(128px,1fr));gap:14px;min-width:560px;align-items:center}
-.bcol{display:flex;flex-direction:column;justify-content:space-around;gap:14px;height:100%}
-.bcol h4{margin:0 0 2px;font:700 .95rem var(--display);color:var(--muted)}
-.match{border:1px solid var(--line);border-radius:8px;background:var(--sunk);overflow:hidden;position:relative}
-.match::after{content:"";position:absolute;right:-15px;top:50%;width:14px;border-top:1px solid var(--line)}
-.bcol:last-child .match::after{display:none}
-.slot{display:flex;justify-content:space-between;gap:6px;padding:5px 8px;font-size:.8rem;font-variant-numeric:tabular-nums}
-.slot+.slot{border-top:1px solid var(--line)}
-.slot .seed{color:var(--muted);font-size:.7rem;margin-right:4px}
-.slot b{font-weight:600}
-.slot.fav b,.slot.fav .p{color:var(--fg)}
-.slot .p{color:var(--muted);font-weight:600}
-.slot.us{background:var(--cor-soft)}
-.slot.us b{color:var(--cor)}
-.slot small{display:block;color:var(--muted);font-size:.68rem}
+/* brackets (SUNYAC playoffs, NCAA): game cards placed midway between the games that feed them, elbow
+   lines underneath; scrolls sideways on a phone, with round buttons to jump along */
+.bk-nav{display:flex;gap:6px;overflow-x:auto;margin:2px -4px 10px;padding:0 4px;scrollbar-width:none}
+.bk-nav::-webkit-scrollbar{display:none}
+.bk-nav button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;
+  font:600 .78rem var(--body);padding:7px 12px;min-height:34px;cursor:pointer}
+.bk-nav button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--panel)}
+.bk-scroll{overflow-x:auto;margin:0 -4px;padding:4px 4px 10px;scroll-snap-type:x proximity;scroll-padding-left:4px;overscroll-behavior-x:contain}
+.bk{position:relative}
+.bk>svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.bk-head{position:absolute;top:0;scroll-snap-align:start;font:700 1rem/1.1 var(--display);letter-spacing:.02em;color:var(--fg)}
+.bk-head small{display:block;font:500 .7rem/1.3 var(--body);letter-spacing:0;color:var(--muted);margin-top:2px}
+.bk-card{position:absolute;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden;
+  box-shadow:0 1px 2px rgba(10,20,30,.06)}
+.bk-slot{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;column-gap:6px;height:44px;padding:0 10px 0 6px}
+.bk-slot+.bk-slot{border-top:1px solid var(--line)}
+.bk-seed{font:700 .72rem var(--body);color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bk-team{min-width:0;line-height:1.2}
+.bk-team b{display:block;font-weight:600;font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-team small{display:block;font-size:.68rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-p{font:600 .86rem var(--body);font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+.bk-slot.lose .bk-team b,.bk-slot.lose .bk-team b a{color:var(--muted)}
+.bk-slot.win .bk-p{color:var(--fg)}
+.bk-slot.us{box-shadow:inset 3px 0 0 var(--cor);background:var(--cor-soft)}
+.bk-slot.us .bk-team b,.bk-slot.us .bk-team b a{color:var(--cor)}
+.bk-card.champ{border-color:var(--fg)}
+.bk-card.champ .bk-slot{height:56px}
+.bk-card.champ .bk-team b{font:700 1.05rem var(--display)}
+.bk-card.champ .bk-cap{font:700 .64rem var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 10px 0 30px}
+.bk-legend{font-size:.76rem;color:var(--muted);margin:0 0 8px}
 table.tight th,table.tight td{padding:5px 3px}
 table.tight th{font-size:.62rem;letter-spacing:.03em}
 .note{font-size:.84rem;color:var(--muted);line-height:1.55;margin:0;max-width:65ch}
@@ -197,9 +210,9 @@ a.tl:hover{text-decoration-style:solid}
 a.tl{position:relative}
 a.tl::after{content:"";position:absolute;inset:-9px -3px}
 abbr[title]{text-decoration:none;cursor:help}
-/* where the page puts focus after you move to it (the heading): no ring for a tap, a ring for the keyboard */
-[tabindex="-1"]:focus{outline:none}
-[tabindex="-1"]:focus-visible{outline:2px solid var(--opp);outline-offset:3px;border-radius:4px}
+/* where the page puts focus after you move to it (the heading, for screen readers): never a ring, since
+   phones drew one after a tap (a blue bar under the header); a heading isn't something to press */
+[tabindex="-1"]:focus,[tabindex="-1"]:focus-visible{outline:none}
 /* rows that scroll sideways fade out at the right edge while there's more to see */
 .more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
 a.more{font-size:.84rem;font-weight:600;color:var(--opp);text-decoration:none;align-self:flex-start}

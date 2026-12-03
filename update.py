@@ -486,6 +486,51 @@ def backup():
 
 BACKUP_STATE = os.path.join(HERE, ".backup-state.json")
 
+# A copy outside GitHub, once a week (GitHub holds the code, the data and the site; if the account or
+# the service went away, this is what's left): iCloud Drive on this Mac, the last OFFSITE_KEEP weeks.
+OFFSITE = os.environ.get("RDL_OFFSITE") or os.path.expanduser(
+    "~/Library/Mobile Documents/com~apple~CloudDocs/Red Dragons Live backups")
+OFFSITE_DAYS, OFFSITE_KEEP = 7, 8
+
+
+def offsite(now=None):
+    """Every branch as one git bundle (restore: git clone <file>.bundle), plus the files GitHub never
+    gets: player tags (games/*/shifts-*.json) and the scoreboard readings behind each clock map
+    (games/*/ocr.jsonl: rebuilding them means reading the whole video again). Never the alert settings or any other secret. Skipped
+    when the last copy is under a week old, or when this Mac has no iCloud Drive."""
+    import glob
+    import tarfile
+    now = now or datetime.datetime.now()
+    if not os.path.isdir(os.path.dirname(OFFSITE)):
+        log(f"offsite copy: skipped ({os.path.dirname(OFFSITE)} doesn't exist on this machine)")
+        return True
+    os.makedirs(OFFSITE, exist_ok=True)
+    bundles = sorted(glob.glob(os.path.join(OFFSITE, "rdl-*.bundle")))
+    if bundles and now.timestamp() - os.path.getmtime(bundles[-1]) < OFFSITE_DAYS * 86400:
+        return True
+    stamp = now.strftime("%Y-%m-%d")
+    bundle = os.path.join(OFFSITE, f"rdl-{stamp}.bundle")
+    tmp = bundle + ".part"
+    r = subprocess.run(["git", "-C", HERE, "bundle", "create", tmp, "HEAD", "--branches", "--remotes"], capture_output=True, text=True)
+    ok = r.returncode == 0 and subprocess.run(["git", "-C", HERE, "bundle", "verify", tmp], capture_output=True).returncode == 0
+    if not ok:
+        log(f"offsite copy: FAILED ({(r.stderr or '').strip()[:200]})")
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        return streak("offsite", False, "Red Dragons Live: weekly copy failing",
+                      "The Mac couldn't make its weekly copy outside GitHub 3 times in a row. See ~/rink-tracker/update.log.")
+    os.replace(tmp, bundle)
+    tags = sorted(glob.glob(os.path.join(HERE, "games", "*", "shifts-*.json")) + glob.glob(os.path.join(HERE, "games", "*", "ocr.jsonl")))
+    if tags:
+        with tarfile.open(os.path.join(OFFSITE, f"rdl-local-{stamp}.tar.gz"), "w:gz") as t:
+            for p in tags:
+                t.add(p, arcname=os.path.relpath(p, HERE))
+    for kind in ("rdl-[0-9]*.bundle", "rdl-local-*.tar.gz"):        # keep the newest OFFSITE_KEEP of each
+        for old in sorted(glob.glob(os.path.join(OFFSITE, kind)))[:-OFFSITE_KEEP]:
+            os.remove(old)
+    log(f"offsite copy: {os.path.basename(bundle)} ({os.path.getsize(bundle) / 1e6:.0f} MB), {len(tags)} local-only files (tags, scoreboard readings)")
+    return streak("offsite", True, "", "")
+
 
 def streak(key, ok, title, message):
     """Count failures in a row (per key, kept in .backup-state.json); on the third, tell the phone: the
@@ -722,6 +767,8 @@ def _main():
         if not a.cloud:
             streak("publish", ok, "Red Dragons Live: Mac can't publish",
                    "The Mac's last 3 tries to publish the site failed. See ~/rink-tracker/update.log.")
+    if not a.cloud and not a.no_push:
+        step("offsite copy", offsite)
     if a.cloud and FAILED:
         log(f"update done, but these steps failed: {', '.join(FAILED)} (the job is marked failed so it shows)")
         return False

@@ -14,6 +14,8 @@ import json
 import os
 import re
 import sys
+
+import feedread
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -339,11 +341,6 @@ def schedule(season=None):
     return games
 
 
-def iso_date(feed):
-    m, d, y = (int(x) for x in feed["Game"]["Date"].split("/"))
-    return f"{y:04d}-{m:02d}-{d:02d}"
-
-
 def backfill(refresh_days=None):
     """Save every played game's sheet. With refresh_days, skip games already saved unless
     they're that recent (scorers fix box scores for a day or two after a game)."""
@@ -366,13 +363,13 @@ def backfill(refresh_days=None):
         dm = re.search(r"(\d{1,2}/\d{1,2}/\d{4})", page)
         feed = parse(page, dm.group(1) if dm else "")
         opp = re.sub(r"^#[\d/]+\s*", "", g["opponent"]) or "game"
-        path = os.path.join(SHEETS, f"{iso_date(feed)}-{re.sub(r'[^a-z0-9]+', '-', opp.lower()).strip('-')}.json")
+        path = os.path.join(SHEETS, f"{feedread.date_of(feed)}-{re.sub(r'[^a-z0-9]+', '-', opp.lower()).strip('-')}.json")
         with open(path + ".tmp", "w") as f:
             json.dump(feed, f, indent=1)
         os.replace(path + ".tmp", path)
         gm = feed["Game"]
         saved.append(path)
-        print(f"{iso_date(feed)}  {gm['VisitingTeam']['Name']} {gm['VisitingTeam']['Score']} @ "
+        print(f"{feedread.date_of(feed)}  {gm['VisitingTeam']['Name']} {gm['VisitingTeam']['Score']} @ "
               f"{gm['HomeTeam']['Name']} {gm['HomeTeam']['Score']}  {len(feed['Plays'])} plays -> {os.path.basename(path)}")
     return saved
 
