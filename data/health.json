@@ -1,5 +1,5 @@
 {
- "built": "2026-12-02T23:52",
+ "built": "2026-12-03T00:14",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -11,7 +11,7 @@
   {
    "name": "Team ratings",
    "ok": true,
-   "detail": "319 box scores, refit 0 day(s) ago"
+   "detail": "319 box scores, refit 1 day(s) ago"
   },
   {
    "name": "Every team's results",
@@ -76,7 +76,7 @@
   {
    "name": "D3 scoreboard",
    "ok": true,
-   "detail": "for 2026-12-02, 0 games"
+   "detail": "for 2026-12-03, 0 games"
   }
  ]
 }
