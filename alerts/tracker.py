@@ -877,8 +877,10 @@ def archive_tail(game, folder, sport, team, label):
     publish_site()
 
 
-RINK_UPDATE = os.path.expanduser("~/rink-tracker/update.py")
-RINK = os.path.expanduser("~/rink-tracker")
+# the project this tracker belongs to: the repo around alerts/ (else the usual place on the Mac)
+_UP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RINK = _UP if os.path.exists(os.path.join(_UP, "update.py")) else os.path.expanduser("~/rink-tracker")
+RINK_UPDATE = os.path.join(RINK, "update.py")
 SITE_URL = "https://thepbain.github.io/red-dragons-live/"
 NODES = ("/usr/local/bin/node", "/opt/homebrew/bin/node", "/usr/bin/node")
 
@@ -1053,7 +1055,7 @@ def cmd_run(cfg, args):
     notifier = Notifier(cfg, dry_run=args.dry_run)
     state = load_json(STATE_PATH, {})
     state.setdefault("games", {})
-    log(f"Tracker started{' (dry run)' if args.dry_run else ''}; alerts go to ntfy topic {cfg['ntfy_topic']}")
+    log(f"Tracker started{' (dry run)' if args.dry_run else ''}; alerts go to the ntfy topic in the settings")   # never the topic itself: logs can be public
     while True:
         notifier.flush()
         if time.time() - state.get("schedule_at", 0) > SCHEDULE_REFRESH or not state.get("schedule"):
@@ -1146,7 +1148,7 @@ def cmd_test(cfg, args):
     send_ntfy(cfg, {"title": f"{cfg['team_name']} tracker connected",
                     "message": "Goals, period ends and finals for Cortland women's hockey will show up here.",
                     "priority": 3, "tags": ["white_check_mark"]})
-    print(f"Sent a test notification to topic {cfg['ntfy_topic']}")
+    print("Sent a test notification to the ntfy topic in the settings")
 
 
 def snapshots(feed):
