@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -304,6 +305,34 @@ class FakeGitHub(unittest.TestCase):
                     os.utime(os.path.join(dest, f), (when.timestamp(), when.timestamp()))
         self.assertEqual(len([f for f in os.listdir(dest) if f.endswith(".bundle")]), update.OFFSITE_KEEP)
         self.assertEqual(len([f for f in os.listdir(dest) if f.startswith("rdl-local-")]), update.OFFSITE_KEEP)
+
+    def test_macos_keeps_background_jobs_out_of_icloud(self):
+        # what the LaunchAgents get: iCloud Drive exists, but looking inside it is "Operation not permitted"
+        import datetime
+        os.makedirs(update.OFFSITE)
+        told, real_listdir = [], os.listdir
+        def blocked(path="."):
+            if os.path.abspath(path).startswith(os.path.abspath(update.OFFSITE)):
+                raise PermissionError(1, "Operation not permitted", path)
+            return real_listdir(path)
+        t0 = datetime.datetime(2026, 12, 3, 6, 38)
+        with mock.patch("os.listdir", blocked), mock.patch.object(update, "notify", lambda *a: told.append(a)):
+            self.assertTrue(update.offsite(now=t0))                              # never fails the update
+            self.assertTrue(update.offsite(now=t0 + datetime.timedelta(days=13)))
+            self.assertEqual(told, [])
+            self.assertTrue(update.offsite(now=t0 + datetime.timedelta(days=14)))   # two weeks without a copy
+            self.assertTrue(update.offsite(now=t0 + datetime.timedelta(days=15)))
+            self.assertEqual(len(told), 1)                                       # told once, not every run
+        self.assertEqual(real_listdir(update.OFFSITE), [])                       # nothing half-built left behind
+        self.assertIn("waiting for a run from Terminal", open(update.LOG).read())
+        # a run from Terminal makes the copy and starts the clock again
+        self.assertTrue(update.offsite(now=t0 + datetime.timedelta(days=16)))
+        self.assertTrue(any(f.endswith(".bundle") for f in real_listdir(update.OFFSITE)))
+        state = json.load(open(update.BACKUP_STATE))
+        self.assertNotIn("offsite_told", state)
+        with mock.patch("os.listdir", blocked), mock.patch.object(update, "notify", lambda *a: told.append(a)):
+            self.assertTrue(update.offsite(now=t0 + datetime.timedelta(days=20)))   # within the week: nothing to do
+        self.assertEqual(len(told), 1)
 
     def test_no_icloud_no_copy_no_failure(self):
         self.assertTrue(update.offsite())          # the patched iCloud folder doesn't exist here

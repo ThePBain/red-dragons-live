@@ -493,41 +493,84 @@ OFFSITE = os.environ.get("RDL_OFFSITE") or os.path.expanduser(
 OFFSITE_DAYS, OFFSITE_KEEP = 7, 8
 
 
+def _state():
+    try:
+        return json.load(open(BACKUP_STATE))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_state(state):
+    with open(BACKUP_STATE, "w") as f:
+        json.dump(state, f)
+
+
 def offsite(now=None):
     """Every branch as one git bundle (restore: git clone <file>.bundle), plus the files GitHub never
     gets: player tags (games/*/shifts-*.json) and the scoreboard readings behind each clock map
-    (games/*/ocr.jsonl: rebuilding them means reading the whole video again). Never the alert settings or any other secret. Skipped
-    when the last copy is under a week old, or when this Mac has no iCloud Drive."""
+    (games/*/ocr.jsonl: rebuilding them means reading the whole video again). Never the alert settings
+    or any other secret. Skipped when the last copy is under a week old (remembered here, in
+    .backup-state.json), or when this Mac has no iCloud Drive.
+    macOS keeps background jobs (the LaunchAgents) out of iCloud Drive unless their program has Full
+    Disk Access: then the copy waits for the next run from Terminal, and the phone hears about it once,
+    when the last copy is two weeks old."""
     import glob
     import tarfile
     now = now or datetime.datetime.now()
     if not os.path.isdir(os.path.dirname(OFFSITE)):
         log(f"offsite copy: skipped ({os.path.dirname(OFFSITE)} doesn't exist on this machine)")
         return True
-    os.makedirs(OFFSITE, exist_ok=True)
-    bundles = sorted(glob.glob(os.path.join(OFFSITE, "rdl-*.bundle")))
-    if bundles and now.timestamp() - os.path.getmtime(bundles[-1]) < OFFSITE_DAYS * 86400:
+    state = _state()
+    last = state.get("offsite_last")
+    if last and now.timestamp() - last < OFFSITE_DAYS * 86400:
         return True
     stamp = now.strftime("%Y-%m-%d")
     bundle = os.path.join(OFFSITE, f"rdl-{stamp}.bundle")
     tmp = bundle + ".part"
-    r = subprocess.run(["git", "-C", HERE, "bundle", "create", tmp, "HEAD", "--branches", "--remotes"], capture_output=True, text=True)
-    ok = r.returncode == 0 and subprocess.run(["git", "-C", HERE, "bundle", "verify", tmp], capture_output=True).returncode == 0
-    if not ok:
-        log(f"offsite copy: FAILED ({(r.stderr or '').strip()[:200]})")
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        return streak("offsite", False, "Red Dragons Live: weekly copy failing",
-                      "The Mac couldn't make its weekly copy outside GitHub 3 times in a row. See ~/rink-tracker/update.log.")
-    os.replace(tmp, bundle)
-    tags = sorted(glob.glob(os.path.join(HERE, "games", "*", "shifts-*.json")) + glob.glob(os.path.join(HERE, "games", "*", "ocr.jsonl")))
-    if tags:
-        with tarfile.open(os.path.join(OFFSITE, f"rdl-local-{stamp}.tar.gz"), "w:gz") as t:
-            for p in tags:
-                t.add(p, arcname=os.path.relpath(p, HERE))
-    for kind in ("rdl-[0-9]*.bundle", "rdl-local-*.tar.gz"):        # keep the newest OFFSITE_KEEP of each
-        for old in sorted(glob.glob(os.path.join(OFFSITE, kind)))[:-OFFSITE_KEEP]:
+    try:
+        os.makedirs(OFFSITE, exist_ok=True)
+        os.listdir(OFFSITE)                         # blocked in the background: find out before building 17 MB
+        for old in glob.glob(os.path.join(OFFSITE, "*.part")):         # an earlier run cut short
             os.remove(old)
+        r = subprocess.run(["git", "-C", HERE, "bundle", "create", tmp, "HEAD", "--branches", "--remotes"], capture_output=True, text=True)
+        ok = r.returncode == 0 and subprocess.run(["git", "-C", HERE, "bundle", "verify", tmp], capture_output=True).returncode == 0
+        if not ok:
+            log(f"offsite copy: FAILED ({(r.stderr or '').strip()[:200]})")
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            return streak("offsite", False, "Red Dragons Live: weekly copy failing",
+                          "The Mac couldn't make its weekly copy outside GitHub 3 times in a row. See ~/rink-tracker/update.log.")
+        os.replace(tmp, bundle)
+        tags = sorted(glob.glob(os.path.join(HERE, "games", "*", "shifts-*.json")) + glob.glob(os.path.join(HERE, "games", "*", "ocr.jsonl")))
+        if tags:
+            with tarfile.open(os.path.join(OFFSITE, f"rdl-local-{stamp}.tar.gz"), "w:gz") as t:
+                for p in tags:
+                    t.add(p, arcname=os.path.relpath(p, HERE))
+        for kind in ("rdl-[0-9]*.bundle", "rdl-local-*.tar.gz"):        # keep the newest OFFSITE_KEEP of each
+            for old in sorted(glob.glob(os.path.join(OFFSITE, kind)))[:-OFFSITE_KEEP]:
+                os.remove(old)
+    except PermissionError:
+        # macOS: a background job may not look into iCloud Drive (it can create a file there, but not
+        # list or rename one), so nothing is built until a run from Terminal
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        since = state.get("offsite_last") or state.setdefault("offsite_waiting_since", now.timestamp())
+        overdue = now.timestamp() - since >= 2 * OFFSITE_DAYS * 86400
+        log("offsite copy: waiting for a run from Terminal (macOS keeps background jobs out of iCloud Drive)")
+        if overdue and not state.get("offsite_told"):
+            notify("Red Dragons Live: weekly copy overdue",
+                   "No copy outside GitHub in two weeks: macOS keeps the Mac's background updates out of iCloud "
+                   "Drive. Run `python3 update.py --quick` in Terminal in ~/rink-tracker to make one.")
+            state["offsite_told"] = True
+        _save_state(state)
+        return True
+    state = _state()
+    state.update(offsite_last=now.timestamp())
+    state.pop("offsite_waiting_since", None)
+    state.pop("offsite_told", None)
+    _save_state(state)
     log(f"offsite copy: {os.path.basename(bundle)} ({os.path.getsize(bundle) / 1e6:.0f} MB), {len(tags)} local-only files (tags, scoreboard readings)")
     return streak("offsite", True, "", "")
 
