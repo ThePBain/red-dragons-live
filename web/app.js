@@ -2,6 +2,7 @@
 // Red Dragons Live: season data from data/season.json (built on the Mac), live game state
 // straight from Sidearm's public live-stats feed (it allows cross-site requests).
 const O = window.RinkOdds;
+const SC = window.RinkScorer;     // scorer mode: entries you make at the game (scorer.js)
 const $ = (s, el = document) => el.querySelector(s);
 // On a local preview only: ?today=YYYY-MM-DD&feed=<url> pretends it's that game day and reads that feed
 const QS = new URLSearchParams(location.search);
@@ -70,6 +71,7 @@ async function boot() {
   };
   if (DEMO) startDemo(DEMO); else tickLive();
   setInterval(() => { if (document.visibilityState === "visible" && live && live.walk && !location.hash.startsWith("#g-")) renderLive(); }, 1000);
+  setInterval(() => { if (document.visibilityState === "visible" && location.hash === "#score") scorerClock(); }, 1000);
 }
 
 function record() {
@@ -105,6 +107,7 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (/^g-\d{4}-\d{2}-\d{2}$/.test(h)) return { page: "game", date: h.slice(2), tab: "cortland" };
   if (h.startsWith("live/")) return { page: "live", id: h.slice(5), tab: "today" };
+  if (h === "score") return { page: "score", tab: "today" };
   if (h.startsWith("t/")) { const [slug, num] = h.slice(2).split("/"); return { page: "team", slug, num, tab: "teams" }; }
   const [top, sub] = h.split("/");
   if (TABS.some((t) => t[0] === top)) return { page: top, tab: top, sub: pickSub(top, sub) };
@@ -189,6 +192,7 @@ function render() {
   if (r.page === "game") return renderGamePage(r.date);
   if (r.page === "team") return renderTeamPage(r.slug, r.num);
   if (r.page === "live") return renderOtherGame(r.id);
+  if (r.page === "score") return renderScorer();
   if (r.sub) { try { localStorage.setItem("rdl-sub-" + r.page, r.sub); } catch (e) {} }
   add(pageHead(r.page, r.sub));
   if (r.page === "today") {
@@ -626,6 +630,166 @@ async function startDemo(date) {
   step();
 }
 
+// ---------- scorer mode: you enter the game (scorer.js turns your entries into a feed) ----------
+// Your entries are kept on this phone. While you're scoring a game, the live card runs from them
+// instead of the official live stats (unless you switch back on the scoring page).
+const usSide = (g) => (g.venue === "away" ? "away" : "home");
+const scoreGame = (g) => {
+  const us = S.team || "Cortland", them = g.team || g.opponent;
+  const n = S.games.filter((x) => x.date === g.date && (x.team || x.opponent) === them).indexOf(g) + 1;   // a doubleheader's 2nd game: n = 2
+  return { date: g.date, n, playoff: !!g.playoff, home: g.venue === "away" ? them : us, away: g.venue === "away" ? us : them };
+};
+const FRESH = 6 * 3600 * 1000;        // older entries (a practice run, an earlier game) aren't shown as live
+const srcKey = (g) => "rdl-score-src-" + SC.keyOf(scoreGame(g));
+const scorePref = (g) => { try { return localStorage.getItem(srcKey(g)); } catch (e) { return null; } };
+const newestEntry = (all) => Math.max(0, ...all.map((e) => e.created_at || 0));
+function scoringOn(g) {
+  if (!SC || !g || g.final || g.demo || scorePref(g) === "official") return false;
+  const all = SC.load(scoreGame(g)).filter((e) => !e.removed);
+  return all.length > 0 && Date.now() - newestEntry(all) < FRESH;
+}
+function scorerLive(g) {
+  const sg = scoreGame(g), feed = SC.toFeed(SC.load(sg), sg);
+  const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
+  if (feed.Game.IsComplete) w.state.final = true;
+  const ck = feed.Scorer.clock, before = live && live.game === g && live.walk ? live.walk.state : null;
+  live = { game: g, feed, walk: w, fetchedAt: Date.now(), changedAt: Date.now(), nPlays: feed.Plays.length, mine: true,
+    // the clock runs on from your last entry for at most 5 game minutes (about 9 real ones), then waits for you
+    clk: { p: ck.p, e: ck.e, t: ck.t || Date.now(), rate: SC.RATE, cap: 300, running: ck.running && !w.state.final, whistle: false, dir: "up" } };
+  announceGoals(before, w.state, g);
+}
+// read goals and the final aloud for screen readers (the live region is announced politely)
+function announceGoals(before, s, g) {
+  if (!before) return;
+  const line = `Cortland ${s.us}, ${g.opponent} ${s.them}.`;
+  if (s.us > before.us) announce(`Cortland goal. ${line}`);
+  else if (s.them > before.them) announce(`${g.opponent} goal. ${line}`);
+  if (s.final && !before.final) announce(`Final. ${line}`);
+}
+
+let scEdit = null;                    // the entry open in the editor
+let scClearAt = 0;                    // "tap again to delete": armed until this time
+function renderScorer() {
+  $("#app").insertAdjacentHTML("beforeend", `<a class="back" href="#today">← Today</a><section class="panel" id="scorer"></section>`);
+  drawScorer();
+}
+function scorerClock() {
+  const c = $("#scorer .clk"), g = S && focusGame();
+  if (!c || !g || !SC) return;
+  const sg = scoreGame(g), all = SC.load(sg);
+  if (!SC.ordered(all, g.playoff).length || SC.toFeed(all, sg).Game.IsComplete) return;
+  const now = SC.estimate(all, sg);
+  c.textContent = `${PER(now.period)} · ~${mmss(SC.perLen(now.period, g.playoff) - now.clock_seconds)}`;
+}
+function drawScorer() {
+  const el = $("#scorer");
+  if (!el) return;
+  const g = focusGame();
+  if (!g || g.demo || !SC) { el.innerHTML = `<p class="empty">There's no game to score right now.</p>`; return; }
+  const sg = scoreGame(g), all = SC.load(sg), entries = SC.ordered(all, g.playoff);
+  const us = usSide(g), them = us === "home" ? "away" : "home";
+  const name = { [us]: "Cortland", [them]: g.opponent };
+  const feed = SC.toFeed(all, sg), score = { home: feed.Game.HomeTeam.Score, away: feed.Game.VisitingTeam.Score };
+  const now = SC.estimate(all, sg), over = feed.Game.IsComplete;
+  const newest = newestEntry(entries), old = entries.length > 0 && Date.now() - newest >= FRESH;
+  const out = SC.goalieOut(all, g.playoff), armed = scClearAt > Date.now();
+  const clockTxt = over ? "Final" : entries.length ? `${PER(now.period)} · ~${mmss(SC.perLen(now.period, g.playoff) - now.clock_seconds)}` : "Not started";
+  const btn = (kind, t, label) => `<button type="button" class="scb${kind === "goal" ? " goal" : ""}" data-add="${kind}" data-team="${t}"${over ? " disabled" : ""}>${label}</button>`;
+  const col = (t) => `<div class="sccol"><h3 class="${t === us ? "c-cor" : "c-opp"}">${esc(name[t])}</h3>
+    ${btn("goal", t, "Goal")}${btn("shot", t, "Shot on goal")}${btn("penalty", t, "Penalty")}
+    ${btn(out[t] ? "goalie_back" : "goalie_pulled", t, out[t] ? "Goalie back in" : "Pull goalie")}</div>`;
+  const who = (e) => (e.player ? ` (${e.player})` : "");
+  const label = (e) => e.kind === "goal" ? `${name[e.team]} goal${who(e)}` : e.kind === "shot" ? `${name[e.team]} shot on goal`
+    : e.kind === "penalty" ? `${name[e.team]} penalty, ${(e.penalty_seconds || 120) / 60} min${who(e)}`
+    : e.kind === "goalie_pulled" ? `${name[e.team]} pulls the goalie` : e.kind === "goalie_back" ? `${name[e.team]} goalie back in` : `End of ${PER(e.period)}`;
+  const when = (e) => `${PER(e.period)} ${mmss(SC.perLen(e.period, g.playoff) - e.clock_seconds)}`;
+  const off = scorePref(g) === "official";
+  el.innerHTML = `
+    <div class="between"><h2>Scoring, ${esc(dateTxt(g.date))}</h2><span class="pill">${over ? "Final" : "On this phone"}</span></div>
+    ${old ? `<div class="scold"><p class="warn">These ${entries.length} entries are from ${esc(new Date(newest).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}, so they aren't shown as live. Clear them to score this game fresh.</p>
+      <button type="button" data-clear>${armed ? "Tap again to delete them" : "Clear old entries"}</button></div>` : ""}
+    ${scoreboard(g, score[us], score[them], clockTxt)}
+    <div id="scEdit"></div>
+    <div class="scgrid">${col(us)}${col(them)}</div>
+    ${over ? `<p class="meta"><b>Final.</b> To reopen the game, undo or edit the last entry.${feed.Scorer.after ? ` ${feed.Scorer.after} ${feed.Scorer.after === 1 ? "entry" : "entries"} after the final ${feed.Scorer.after === 1 ? "isn't" : "aren't"} counted.` : ""}</p>` : ""}
+    <div class="row"><button type="button" data-add="period_end"${over ? " disabled" : ""}>End of ${PER(now.period)}</button>
+      <button type="button" data-undo${entries.length ? "" : " disabled"}>Undo last</button></div>
+    ${g.folder && entries.length ? `<p class="meta">The Today page shows ${off ? "the official live stats" : "your scoring"}.
+      <button type="button" class="showall" data-src="${off ? "mine" : "official"}">${off ? "Show my scoring" : "Show the official live stats"}</button></p>` : ""}
+    <h3>Your entries</h3>
+    <ul class="log scl">${entries.length ? entries.slice().reverse().map((e) => `<li><span class="t">${when(e)}</span><span class="${e.team === us ? "c-cor" : e.team === them ? "c-opp" : ""}">${esc(label(e))}</span><button type="button" class="sce" data-edit="${esc(e.id)}" aria-label="Edit ${esc(label(e))}">Edit</button></li>`).join("")
+      : `<li><span></span><span class="empty">Tap what happens: goals, shots on goal, penalties, pulled goalies. The Today page runs the odds from your entries.</span><span></span></li>`}</ul>
+    <p class="note">Each tap is saved on this phone at once, at the time on the clock above, which runs on from your last entry at a typical pace. A goal or a penalty opens an editor, so you can set the scoreboard's exact time and the player. For now your entries stay on this phone.</p>
+    ${entries.length && !old ? `<button type="button" class="showall" data-clear>${armed ? `Tap again to delete all ${entries.length} entries` : "Clear all entries"}</button>` : ""}`;
+  const e = scEdit && all.find((x) => x.id === scEdit && !x.removed);
+  if (e) drawEditor(g, e, name, us, them); else scEdit = null;
+  bindScorer(el, g, sg);
+}
+function drawEditor(g, e, name, us, them) {
+  const plen = SC.perLen(e.period, g.playoff), periods = [];
+  for (let p = 1; p <= (g.playoff ? 7 : 4); p++) periods.push(`<option value="${p}"${p === e.period ? " selected" : ""}>${PER(p)}</option>`);
+  const title = { goal: "Goal", shot: "Shot on goal", penalty: "Penalty", goalie_pulled: "Goalie pulled", goalie_back: "Goalie back in", period_end: "End of period" }[e.kind];
+  const PENS = { 120: "2 min", 240: "4 min (double minor)", 300: "5 min (major)", 600: "10 min (misconduct: no power play)" };
+  $("#scEdit").innerHTML = `<form class="scedit" id="scForm" novalidate>
+    <h3>${title}</h3>
+    ${e.team ? `<label>Team <select name="team">${[us, them].map((t) => `<option value="${t}"${t === e.team ? " selected" : ""}>${esc(name[t])}</option>`).join("")}</select></label>` : ""}
+    <label>Period <select name="period">${periods.join("")}</select></label>
+    <label>Time left on the scoreboard <input name="left" inputmode="numeric" autocomplete="off" value="${mmss(plen - e.clock_seconds)}"></label>
+    ${e.kind === "goal" || e.kind === "penalty" ? `<label>Player (optional) <input name="player" maxlength="40" autocomplete="off" placeholder="Number or name" value="${esc(e.player || "")}"></label>` : ""}
+    ${e.kind === "penalty" ? `<label>Length <select name="pen">${SC.PEN.map((s) => `<option value="${s}"${s === (e.penalty_seconds || 120) ? " selected" : ""}>${PENS[s]}</option>`).join("")}</select></label>` : ""}
+    <p class="warn" id="scErr" hidden></p>
+    <div class="row"><button type="submit">Save</button><button type="button" data-remove="${esc(e.id)}">Remove entry</button><button type="button" data-close>Close</button></div>
+  </form>`;
+}
+function bindScorer(el, g, sg) {
+  const changed = () => { drawScorer(); tickLive(); };
+  el.onsubmit = (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target), period = +f.get("period"), plen = SC.perLen(period, g.playoff);
+    const cs = SC.parseLeft(f.get("left"), plen);
+    if (cs == null) { const x = $("#scErr"); x.textContent = `Type the time left like 14:22 (at most ${mmss(plen)}).`; x.hidden = false; return; }
+    const ch = { period, clock_seconds: cs };
+    if (f.has("team")) ch.team = f.get("team");
+    if (f.has("player")) ch.player = String(f.get("player") || "").trim().slice(0, 40) || null;
+    if (f.has("pen")) ch.penalty_seconds = +f.get("pen");
+    SC.update(sg, scEdit, ch);
+    scEdit = null;
+    changed();
+  };
+  el.onclick = (ev) => {
+    const b = ev.target.closest("button");
+    if (!b || b.type === "submit") return;
+    const d = b.dataset;
+    if (d.add) {
+      const at = SC.estimate(SC.load(sg), sg);
+      if (d.add === "period_end") at.clock_seconds = SC.perLen(at.period, g.playoff);
+      const e = SC.add(sg, { kind: d.add, team: d.team || null, period: at.period, clock_seconds: at.clock_seconds, penalty_seconds: d.add === "penalty" ? 120 : null });
+      if (d.add === "goal" || d.add === "penalty") scEdit = e.id;
+      announce(`Added: ${b.textContent}${d.team ? ", " + (d.team === usSide(g) ? "Cortland" : g.opponent) : ""}.`);
+      return changed();
+    }
+    if ("undo" in d) {
+      const last = SC.load(sg).filter((e) => !e.removed).sort((a, c) => (c.created_at || 0) - (a.created_at || 0))[0];
+      if (last) SC.update(sg, last.id, { removed: true });
+      scEdit = null;
+      return changed();
+    }
+    if (d.edit) { scEdit = d.edit; drawScorer(); const f = $("#scEdit"); f && f.scrollIntoView({ block: "nearest" }); return; }
+    if (d.remove) { SC.update(sg, d.remove, { removed: true }); scEdit = null; return changed(); }
+    if ("close" in d) { scEdit = null; return drawScorer(); }
+    if (d.src) {
+      try { if (d.src === "official") localStorage.setItem(srcKey(g), "official"); else localStorage.removeItem(srcKey(g)); } catch (e) {}
+      return changed();
+    }
+    if ("clear" in d) {
+      if (scClearAt > Date.now()) { SC.clear(sg); scClearAt = 0; scEdit = null; return changed(); }
+      scClearAt = Date.now() + 4000;
+      drawScorer();
+      setTimeout(() => { if (location.hash === "#score") drawScorer(); }, 4100);
+    }
+  };
+}
+
 // ---------- live ----------
 let liveTimer = null;
 async function tickLive() {
@@ -633,10 +797,18 @@ async function tickLive() {
   if (document.visibilityState !== "visible" && !DEMO) { liveTimer = setTimeout(tickLive, 60000); return; }   // screen off: rest
   const g = S && focusGame();
   let wait = POLL_IDLE;
+  if (g && scoringOn(g)) {                   // you're scoring this game: the live card runs from your entries
+    scorerLive(g);
+    try { if (!location.hash.startsWith("#g-")) { renderLive(); renderPlayer(); } } catch (e) { console.error(e); }
+    liveTimer = setTimeout(tickLive, 5000);
+    return;
+  }
+  if (live && live.mine) live = null;        // stopped scoring (cleared, or switched to the official stats)
   if (g && g.date === todayET() && g.folder && !g.final) {
     try {
       const r = await fetch(FEED(g.folder), { cache: "no-store" });
       const feed = await r.json();
+      if (scoringOn(g)) return tickLive();    // you started scoring while this was on its way: yours wins
       const ok = feedDate(feed) === g.date && O.side(feed, TEAM);
       // an older cached copy (fewer plays than we've already seen) would roll the score and odds
       // back: ignore it, unless it persists 90 s (then it's a real correction by the scorer)
@@ -651,12 +823,7 @@ async function tickLive() {
         const before = live && live.game === g && live.walk ? live.walk.state : null;
         live = { game: g, feed, walk: w, fetchedAt: Date.now(), clk: clockTrack(live && live.clk, feed, !!g.playoff), nPlays, changedAt };
         // read goals and the final aloud for screen readers (the live region is announced politely)
-        if (before) {
-          const s = w.state, line = `Cortland ${s.us}, ${g.opponent} ${s.them}.`;
-          if (s.us > before.us) announce(`Cortland goal. ${line}`);
-          else if (s.them > before.them) announce(`${g.opponent} goal. ${line}`);
-          if (s.final && !before.final) announce(`Final. ${line}`);
-        }
+        announceGoals(before, w.state, g);
         const plays = feed.Plays || [], lastPlay = plays[plays.length - 1] || {};
         const intermission = /period end|end of (?:the )?(?:\w+ )*period/i.test(lastPlay.Narrative || "");
         wait = !feed.Game.HasStarted || feed.Game.IsComplete ? POLL_IDLE : intermission ? 30000 : POLL_LIVE;
@@ -720,7 +887,7 @@ function liveNow() {
   const ck = live.clk;
   // the header's clock counts only in its own period (one still on the last period says nothing about this one)
   let clock = Math.max(ck && ck.p === period ? ck.e : 0, period === st.period ? plen - st.left : 0);
-  const est = ck && ck.running && ck.p === period ? Math.min(25, ck.rate * (Date.now() - ck.t) / 1000) : 0;
+  const est = ck && ck.running && ck.p === period ? Math.min(ck.cap || 25, Math.max(0, ck.rate * (Date.now() - ck.t) / 1000)) : 0;
   clock = Math.min(plen, clock + est);
   const base = period <= 3 ? (period - 1) * 1200 : 3600 + (period - 4) * plen;
   const dt = base + clock - st.elapsed;
@@ -759,10 +926,10 @@ function renderLive() {
     ${!final ? whyMoved(w, st, pw, opp) : ""}`;
   const ppHtml = st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-cor" : "c-opp"}">${st.pp.team === "us" ? "Cortland" : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : "";
   const sig = [g.date, st.us, st.them, st.period, final, st.pp && st.pp.team, st.pp && st.pp.two, st.en.us, st.en.them,
-    w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || ""].join("|");
+    w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || "", !!live.mine, !!(live.mine && est >= live.clk.cap - 0.5)].join("|");
   if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: clock, odds, power play
     const c = el.querySelector(".clk"); if (c) c.textContent = clockTxt;
-    const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = `Official live stats, updated ${lastSeen}s ago`;
+    const m = el.querySelector("#liveMeta"); if (m) m.firstChild.textContent = live.mine ? "From your scoring on this phone" : `Official live stats, updated ${lastSeen}s ago`;
     for (const [id, html] of [["#liveOdds", oddsHtml], ["#livePP", ppHtml]]) {
       const n = el.querySelector(id);
       if (n && n._html !== html) { n.innerHTML = html; n._html = html; }
@@ -774,10 +941,11 @@ function renderLive() {
   const keep_liveChart = el.querySelector("#liveChart");
   el.innerHTML = `<div class="hero">
     <div class="between"><h2>${final ? "Final" : "Live"}, ${esc(dateTxt(g.date))}</h2>
-      <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : "Live"}</span></div>
+      <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : live.mine ? "Your scoring" : "Live"}</span></div>
     ${scoreboard(g, st.us, st.them, clockTxt)}
     <div id="liveOdds" style="display:contents">${oddsHtml}</div>
     ${!final && live.error ? `<p class="warn">${esc(live.error)}</p>` : ""}
+    ${!final && live.mine && est >= live.clk.cap - 0.5 ? `<p class="warn">No entries for a while, so the clock has stopped at its estimate. <a href="#score">Add what's happened</a> to move it on.</p>` : ""}
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
     <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
     </div>
@@ -791,7 +959,10 @@ function renderLive() {
     ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
     <ul class="log">${eventLog(w, g, true)}</ul>
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
-      : `<p class="meta" id="liveMeta">Official live stats, updated ${lastSeen}s ago<span>${final ? "" : live.clk && !live.clk.running ? ". Clock stopped." : est > 3 ? ". Clock running, estimated between updates." : ""}</span></p>`}`;
+      : live.mine ? `<p class="meta" id="liveMeta">From your scoring on this phone<span>${final ? "" : est > 3 ? ". Clock estimated between your entries." : ""}</span></p>
+        <a class="more" href="#score">${final ? "Your entries" : "Keep scoring"}</a>`
+      : `<p class="meta" id="liveMeta">Official live stats, updated ${lastSeen}s ago<span>${final ? "" : live.clk && !live.clk.running ? ". Clock stopped." : est > 3 ? ". Clock running, estimated between updates." : ""}</span></p>
+        ${final ? "" : `<a class="more" href="#score">Live stats stopped? Score it yourself</a>`}`}`;
   { const n = el.querySelector("#liveChart"); if (keep_liveChart && n) n.replaceWith(keep_liveChart); }
   drawChart($("#liveChart"), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
 }
@@ -847,7 +1018,8 @@ function renderPregame(el, g, isToday) {
       <div class="stat"><b>${rr ? esc(rr.record) : "–"}</b><small>${esc(opp)} record</small></div>
     </div>
     ${g.range && g.range[1] - g.range[0] >= 0.08 ? `<p class="meta">The ratings are still settling, so this is an estimate: Cortland's chance is likely between ${Math.round(g.range[0] * 100)}% and ${Math.round(g.range[1] * 100)}%.</p>` : ""}
-    <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>
+    <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host, but you can score it yourself.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>
+    <a class="more" href="#score">Score this game yourself</a>
     ${scoutingBlock(g)}`;
 }
 
@@ -1061,7 +1233,8 @@ function renderPlayer() {
   let liveLine = "";
   if (live && live.walk && live.feed.Game.HasStarted) {
     const side = O.side(live.feed, TEAM);
-    const row = live.feed.Stats[side].PlayerGroups.Skaters.Values.find((r) => r.Uni === player);
+    const sk = ((((live.feed.Stats || {})[side] || {}).PlayerGroups || {}).Skaters || {}).Values || [];   // (your scoring has no box score)
+    const row = sk.find((r) => r.Uni === player);
     const done = live.walk.state.final;
     if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${esc(row.PlusMinus || 0)}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
   }

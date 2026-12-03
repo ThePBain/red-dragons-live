@@ -242,6 +242,12 @@ def settle_data(git, repo, bad, label):
                 if res is not None:
                     first["result"] = res
                 merged[k] = first
+        elif f.startswith("data/schedules/"):   # saved schedules: per team, the copy that changed last
+            teams = dict(cloud.get("teams", {}))
+            for t, v in mine.get("teams", {}).items():
+                if t not in teams or v.get("updated", "") > teams[t].get("updated", ""):
+                    teams[t] = v
+            merged = {"v": 1, "teams": teams}
         elif f == "data/boxscores.json":       # crawl cache: every game either side has
             merged = {"games": {**cloud.get("games", {}), **mine.get("games", {})},
                       "skip": sorted(set(cloud.get("skip", [])) | set(mine.get("skip", [])))}

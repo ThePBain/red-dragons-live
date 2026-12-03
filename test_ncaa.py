@@ -260,10 +260,10 @@ class SeasonBoundaries(unittest.TestCase):
         row = {"date": "2099-01-15", "opp": "Oswego", "venue": "home", "exhibition": False, "conf": True, "post": False}
         sites = os.path.join(self.tmp, "sites.json")
         json.dump({"Cortland": "x", "Oswego": "x"}, open(sites, "w"))
-        saved = ncaa.team_games, ncaa.ncaa_results, ncaa.SITES
+        saved = ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE
         ncaa.team_games = lambda team, site, season: calls.append(team) or ([row] if team == "Cortland" else [])
         ncaa.ncaa_results = lambda first, last, verbose=False: []
-        ncaa.SITES = sites
+        ncaa.SITES, ncaa.HERE = sites, self.tmp
         try:
             ncaa.reuse_crawls()
             first = ncaa.season_games("2099-00")
@@ -273,9 +273,114 @@ class SeasonBoundaries(unittest.TestCase):
             ncaa.season_games("2099-00")
         finally:
             ncaa.reuse_crawls(False)
-            ncaa.team_games, ncaa.ncaa_results, ncaa.SITES = saved
+            ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE = saved
         self.assertEqual(len(again[1]), 1)
         self.assertEqual(len(calls), 4)                       # two schools, read twice (not three times)
+
+    def test_unreadable_schedule_uses_our_saved_copy(self):
+        import ratings
+        row = {"date": "2099-01-15", "team": "Cortland", "opp": "Oswego", "venue": "home", "exhibition": False,
+               "conf": True, "post": False, "mini": False}
+        sites = os.path.join(self.tmp, "sites.json")
+        json.dump({"Cortland": "x", "Oswego": "x"}, open(sites, "w"))
+        pages = {"Cortland": [row]}
+        def read(team, site, season):
+            if pages.get(team) == "blocked":
+                raise OSError("bot check")
+            return pages.get(team, [])
+        saved = ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE, ratings.SEASON
+        ncaa.team_games, ncaa.ncaa_results = read, (lambda first, last, verbose=False: [])
+        ncaa.SITES, ncaa.HERE, ratings.SEASON = sites, self.tmp, "2099-00"
+        try:
+            first = ncaa.season_games("2099-00")[1]
+            store = os.path.join(self.tmp, "data", "schedules", "2099-00.json")
+            stamp = os.path.getmtime(store)
+            self.assertEqual(ncaa.season_games("2099-00")[1], first)        # nothing new: file untouched
+            self.assertEqual(os.path.getmtime(store), stamp)
+            for broken in ([], "blocked"):                                   # empty page, or an error
+                pages["Cortland"] = broken
+                self.assertEqual(ncaa.season_games("2099-00")[1], first)
+                self.assertIn("Cortland", ncaa.SAVED_SCHEDULES)
+            pages["Cortland"] = [dict(row, date="2099-01-16")]                 # readable again: the new copy wins
+            self.assertEqual(ncaa.season_games("2099-00")[1][0]["date"], "2099-01-16")
+            self.assertEqual(ncaa.SAVED_SCHEDULES, {})
+            self.assertEqual(json.load(open(store))["teams"]["Cortland"]["games"][0]["date"], "2099-01-16")
+            self.assertEqual(ncaa.season_games("2099-00", sites={"Cortland": "x"})[1][0]["date"], "2099-01-16")
+        finally:
+            ncaa.team_games, ncaa.ncaa_results, ncaa.SITES, ncaa.HERE, ratings.SEASON = saved
+        self.assertEqual(len(first), 1)
+
+    def test_your_corrections_win(self):
+        path = os.path.join(self.tmp, "manual.json")
+        games = [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False},
+                 {"date": "2099-01-11", "home": "Utica", "away": "Elmira", "gh": 4, "ga": 0, "ot": False, "so": False},
+                 {"date": "2099-01-12", "home": "Plattsburgh", "away": "Potsdam"}]
+        json.dump({"games": [
+            {"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 3, "ga": 1},            # fix a score
+            {"date": "2099-01-12", "home": "Utica", "away": "Elmira", "remove": True},               # a day off: same game
+            {"date": "2099-01-20", "home": "MCLA", "away": "Salem St", "gh": 1, "ga": 2, "ot": True}, # a game no source has
+            {"date": "2099-01-21", "home": "Nowhere U", "away": "Cortland", "gh": 1, "ga": 2},       # unknown team
+            {"date": "2098-01-21", "home": "Cortland", "away": "Oswego", "gh": 9, "ga": 9}]},         # another season
+            open(path, "w"))
+        ncaa.MANUAL_PATH = path
+        try:
+            got = ncaa.apply_manual(games, "2098-99", extra={"sh": None})
+        finally:
+            ncaa.MANUAL_PATH = None
+        self.assertEqual([(g["date"], g["home"], g.get("gh"), g.get("ga")) for g in got],
+                         [("2099-01-10", "Cortland", 3, 1), ("2099-01-12", "Plattsburgh", None, None),
+                          ("2099-01-20", "Mass Liberal Arts", 1, 2)])
+        self.assertTrue(got[2]["ot"] and got[2]["sh"] is None and got[0]["ot"] is False)
+        self.assertEqual(len(ncaa.MANUAL["used"]), 3)
+        self.assertEqual(len(ncaa.MANUAL["problems"]), 1)
+        self.assertIn("Nowhere U", ncaa.MANUAL["problems"][0])
+        self.assertEqual(games[0]["gh"], 2)                                  # the caller's list isn't changed
+        json.dump({"games": [{"date": "2099-01-12", "home": "Utica", "away": "Cortland", "remove": True}]}, open(path, "w"))
+        ncaa.MANUAL_PATH = path
+        try:
+            self.assertEqual(ncaa.apply_manual(games, "2098-99"), games)
+        finally:
+            ncaa.MANUAL_PATH = None
+        self.assertIn("no source has that game", ncaa.MANUAL["problems"][0])
+
+    def _manual(self, doc, games, extra=None):
+        path = os.path.join(self.tmp, "manual.json")
+        with open(path, "w") as f:
+            f.write(doc if isinstance(doc, str) else json.dumps(doc))
+        ncaa.MANUAL_PATH = path
+        try:
+            return ncaa.apply_manual(games, "2098-99", extra)
+        finally:
+            ncaa.MANUAL_PATH = None
+
+    def test_a_correction_touches_one_game_of_a_series(self):
+        series = [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 8, "ga": 2, "ot": False, "so": False},
+                  {"date": "2099-01-11", "home": "Cortland", "away": "Oswego", "gh": 4, "ga": 1, "ot": False, "so": False}]
+        got = self._manual({"games": [{"date": "2099-01-11", "home": "Cortland", "away": "Oswego", "gh": 5, "ga": 1}]}, series)
+        self.assertEqual([(g["date"], g["gh"]) for g in got], [("2099-01-10", 8), ("2099-01-11", 5)])
+        got = self._manual({"games": [{"date": "2099-01-11", "home": "Cortland", "away": "Oswego", "remove": True}]}, series)
+        self.assertEqual([g["date"] for g in got], ["2099-01-10"])
+        # a date a day off still finds the nearest game, and only that one
+        got = self._manual({"games": [{"date": "2099-01-12", "home": "Cortland", "away": "Oswego", "gh": 0, "ga": 3}]}, series)
+        self.assertEqual([(g["date"], g["gh"]) for g in got], [("2099-01-10", 8), ("2099-01-12", 0)])
+
+    def test_a_corrected_score_is_the_whole_result(self):
+        src = [{"date": "2099-01-10", "home": "Oswego", "away": "Cortland", "gh": 2, "ga": 2, "ot": True, "so": True,
+                "so_winner": "Oswego", "sh": 30, "sa": 20}]
+        got = self._manual({"games": [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 3, "ga": 2}]}, src)
+        g = got[0]
+        self.assertEqual((g["home"], g["gh"], g["ga"], g["ot"], g["so"], "so_winner" in g), ("Cortland", 3, 2, False, False, False))
+        self.assertEqual((g["sh"], g["sa"]), (20, 30))           # the shots follow the teams when home/away flip
+
+    def test_a_typo_in_your_corrections_never_stops_a_run(self):
+        games = [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False}]
+        for doc in ({"games": [{"date": "2099-13-45", "home": "Cortland", "away": "Oswego", "gh": 1, "ga": 0}]},
+                    {"games": [{"date": "2099-02-30", "home": "Cortland", "away": "Oswego"}]},
+                    {"games": [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": "3", "ga": 1}]},
+                    {"games": [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "remove": "yes"}]},
+                    {"games": ["Cortland 3 Oswego 1"]}, {"games": {"date": "2099-01-10"}}, [1, 2], "{not json"):
+            self.assertEqual(self._manual(doc, games), games, doc)
+            self.assertEqual(len(ncaa.MANUAL["problems"]), 1, doc)
 
 
 class TeamPages(unittest.TestCase):

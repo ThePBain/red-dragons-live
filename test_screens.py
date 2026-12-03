@@ -31,6 +31,7 @@ PAGES = {
     "#teams": [r'class="trow"'],
     "#t/williams": [r"WILLIAMS|Williams", r"Players|Coming up|Results"],
     "#more/how": [r"How the odds work", r"scoring rate"],
+    "#score": [r'id="scorer"', r"Shot on goal", r"Your entries"],
 }
 NEVER = [r"Couldn't load", r"TypeError", r"undefined</", r">NaN<", r"NaN%"]
 

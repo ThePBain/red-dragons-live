@@ -54,9 +54,22 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 - Anna Maria (Dec 2026): its site moved and shows a maintenance page, and no opponent lists them, so
   they have no results. Listed in `ncaa.KNOWN_NO_GAMES`; take it out once their page is back.
 - Mass Liberal Arts (Dec 2, 2026): moved to PrestoSports (`athletics.mcla.edu/sports/wice/...`), which
-  answers automated reads with an empty bot check (not worked around). The old schedule URL is a 404,
-  so the app keeps using the last saved copy of their schedule; results still come from opponents and
-  NCAA.com. A postponed MCLA game would stay on the schedule until this is sorted out.
+  answers automated reads with an empty bot check (not worked around). That empty answer had already
+  replaced the cached copy of their schedule, so their games come only from opponents and NCAA.com.
+  Since then: every schedule that reads is saved in `data/schedules/<season>.json` and used when a page
+  stops reading (the health check names those teams), and an empty answer never replaces a cached page.
+- **Fixing a result yourself:** `data/manual.json` beats every source (ratings, standings, NCAA
+  projection, team pages). The health check lists what's in use and anything it couldn't understand.
+  ```json
+  {"games": [
+    {"date": "2026-11-21", "home": "MCLA", "away": "Salem St", "gh": 1, "ga": 2, "note": "from the box score"},
+    {"date": "2026-12-05", "home": "Cortland", "away": "Utica", "gh": 3, "ga": 2, "ot": true},
+    {"date": "2026-12-12", "home": "Anna Maria", "away": "Curry"},
+    {"date": "2026-11-14", "home": "Utica", "away": "Elmira", "remove": true}
+  ]}
+  ```
+  `gh`/`ga` = home/away goals (a shootout game is a tie plus `"so": true, "so_winner": "home"`). No score =
+  a scheduled game. Same game = the same two teams within a day. Delete an entry once a source has it right.
 - Names NCAA.com uses for programs that aren't NCAA-eligible go in `ncaa.KNOWN_OUTSIDE` (e.g. "WestConn").
 
 **Health messages**
@@ -80,6 +93,12 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 - The alert job logs how often the feed's clock updated ("header clock: ... seconds between
   changes") at each final: GitHub → `red-dragons-live` → Actions → the game's "Game alerts" run. If
   the median is over 25 s, the app's clock estimate between updates should be revisited.
+- No live stats, or they stopped: Today → "Score this game yourself" (or "Live stats stopped? Score
+  it yourself"), or go to `#score`. Tap goals, shots on goal, penalties, pulled goalies and period
+  ends; a goal or penalty opens an editor for the scoreboard's time and the player. The Today card
+  then runs from your entries ("Your scoring"); if the game has a feed, the scoring page can switch
+  back to the official stats. Entries stay on that phone only (localStorage) for now; entries more
+  than 6 hours old aren't shown as live (a practice run won't take over game day: clear it anyway).
 
 ## Needs you
 - Ice-time accuracy: tag two full games in the Mac tagger (`python3 server.py`, then open http://localhost:4600) so the "~5 min" estimate can be checked against real ice time.

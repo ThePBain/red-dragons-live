@@ -2,6 +2,7 @@
 """Every test, one command:   python3 ~/rink-tracker/test.py   (--quick: the fast ones)
 
   odds model        node test_odds.js          live odds on real games
+  scorer mode       node test_scorer.js        typed-in entries give the same odds as the feed
   tagger math       node test_stats.js         shifts, ice time, possession, faceoffs
   feed readers      python3 test_feeds.py      all four readers agree on every saved game
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
@@ -25,6 +26,7 @@ PY = sys.executable
 SUITES = [   # (name, command, cwd, quick?)
     ("lint", [PY, "lint.py"], HERE, True),
     ("odds model", [NODE, "test_odds.js"], HERE, True),
+    ("scorer mode", [NODE, "test_scorer.js"], HERE, True),
     ("tagger math", [NODE, "test_stats.js"], HERE, True),
     ("feed readers", [PY, "test_feeds.py"], HERE, True),
     ("clock sync", [PY, "test_clocksync.py"], HERE, False),

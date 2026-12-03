@@ -88,6 +88,42 @@ class DataMerge(unittest.TestCase):
         self.assertEqual(out["g1"]["result"], 0)
         self.assertEqual(out["g2"]["p"], [0.6, 0.1, 0.3])                       # the first odds published
 
+    def test_saved_schedules_merge_team_by_team(self):
+        from unittest import mock
+        import update
+        cloud = {"v": 1, "teams": {"Cortland": {"updated": "2026-12-02", "games": [1, 2]},
+                                   "Oswego": {"updated": "2026-11-20", "games": [1]}}}
+        mine = {"v": 1, "teams": {"Cortland": {"updated": "2026-12-01", "games": [1]},
+                                  "Oswego": {"updated": "2026-12-01", "games": [1, 2]},
+                                  "Utica": {"updated": "2026-11-30", "games": [3]}}}
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, "data", "schedules"))
+            git = lambda repo, *a: subprocess.CompletedProcess(a, 0, json.dumps(cloud if a[1].startswith(":2:") else mine), "")
+            with mock.patch.object(update, "log", lambda *a: None):
+                update.settle_data(git, tmp, ["data/schedules/2026-27.json"], "test")
+            out = json.load(open(os.path.join(tmp, "data", "schedules", "2026-27.json")))["teams"]
+        finally:
+            shutil.rmtree(tmp)
+        self.assertEqual({t: v["updated"] for t, v in out.items()},                # the copy that changed last
+                         {"Cortland": "2026-12-02", "Oswego": "2026-12-01", "Utica": "2026-11-30"})
+
+
+class Cache(unittest.TestCase):
+    def test_an_empty_answer_never_replaces_a_saved_page(self):
+        import netcache
+        tmp = tempfile.mkdtemp()
+        saved = netcache.DIR, netcache.MAX_AGE
+        netcache.DIR, netcache.MAX_AGE = tmp, 0
+        try:
+            self.assertEqual(netcache.cached("p.html", lambda: "<li>schedule</li>"), "<li>schedule</li>")
+            self.assertEqual(netcache.cached("p.html", lambda: ""), "<li>schedule</li>")      # bot check: keep the copy
+            self.assertEqual(open(os.path.join(tmp, "p.html")).read(), "<li>schedule</li>")
+            self.assertEqual(netcache.cached("q.html", lambda: ""), "")                       # nothing saved yet: as is
+        finally:
+            netcache.DIR, netcache.MAX_AGE = saved
+            shutil.rmtree(tmp)
+
 
 class UpdateLock(unittest.TestCase):
     def test_lock_lets_go_when_the_run_ends(self):
