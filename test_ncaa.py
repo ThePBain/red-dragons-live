@@ -404,6 +404,27 @@ class SeasonBoundaries(unittest.TestCase):
         self.assertEqual((g["home"], g["gh"], g["ga"], g["ot"], g["so"], "so_winner" in g), ("Cortland", 3, 2, False, False, False))
         self.assertEqual((g["sh"], g["sa"]), (20, 30))           # the shots follow the teams when home/away flip
 
+    def test_shots_for_a_game_no_box_score_has(self):
+        # NCAA.com gave the score (home/away the other way round); you add shots read off the school's box score
+        src = [{"date": "2099-01-10", "home": "Worcester St", "away": "Framingham St", "gh": 5, "ga": 2, "ot": False,
+                "so": False, "sh": None, "sa": None}]
+        got = self._manual({"games": [{"date": "2099-01-10", "home": "Framingham St", "away": "Worcester St",
+                                       "sh": 18, "sa": 41}]}, src)
+        g = got[0]
+        self.assertEqual((g["home"], g["gh"], g["ga"], g["sh"], g["sa"]), ("Worcester St", 5, 2, 41, 18))
+        self.assertIn("shots", ncaa.MANUAL["used"][0])
+        self.assertIsNone(src[0]["sh"])                                       # the caller's list isn't changed
+        # with a score: the whole result, shots included; a game no source has gets them too
+        got = self._manual({"games": [{"date": "2099-01-10", "home": "Worcester St", "away": "Framingham St",
+                                       "gh": 4, "ga": 2, "sh": 40, "sa": 19},
+                                      {"date": "2099-01-20", "home": "Salem St", "away": "MCLA", "gh": 1, "ga": 0,
+                                       "sh": 25, "sa": 22}]}, src, extra={"sh": None, "sa": None})
+        self.assertEqual([(g["gh"], g["sh"], g["sa"]) for g in got], [(4, 40, 19), (1, 25, 22)])
+        for bad in ({"sh": 30}, {"sh": "30", "sa": 20}, {"sh": 30, "sa": -1}):
+            self.assertEqual(self._manual({"games": [dict({"date": "2099-01-10", "home": "Worcester St",
+                                                           "away": "Framingham St"}, **bad)]}, src), src, bad)
+            self.assertEqual(len(ncaa.MANUAL["problems"]), 1, bad)
+
     def test_a_typo_in_your_corrections_never_stops_a_run(self):
         games = [{"date": "2099-01-10", "home": "Cortland", "away": "Oswego", "gh": 2, "ga": 1, "ot": False, "so": False}]
         for doc in ({"games": [{"date": "2099-13-45", "home": "Cortland", "away": "Oswego", "gh": 1, "ga": 0}]},

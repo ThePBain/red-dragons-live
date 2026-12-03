@@ -88,11 +88,14 @@ What runs where, and what to do when something looks wrong. Nothing here contain
     {"date": "2026-11-21", "home": "MCLA", "away": "Salem St", "gh": 1, "ga": 2, "note": "from the box score"},
     {"date": "2026-12-05", "home": "Cortland", "away": "Utica", "gh": 3, "ga": 2, "ot": true},
     {"date": "2026-12-12", "home": "Anna Maria", "away": "Curry"},
-    {"date": "2026-11-14", "home": "Utica", "away": "Elmira", "remove": true}
+    {"date": "2026-11-14", "home": "Utica", "away": "Elmira", "remove": true},
+    {"date": "2026-11-06", "home": "Worcester St", "away": "Framingham St", "sh": 41, "sa": 18}
   ]}
   ```
   `gh`/`ga` = home/away goals (a shootout game is a tie plus `"so": true, "so_winner": "home"`). No score =
-  a scheduled game. Same game = the same two teams within a day. Delete an entry once a source has it right.
+  a scheduled game. `sh`/`sa` = home/away shots on goal, for games whose box score only a site we don't
+  read has (PrestoSports schools): copy them from the box score in a browser; alone they keep the
+  sources' score. Same game = the same two teams within a day. Delete an entry once a source has it right.
 - Names NCAA.com uses for programs that aren't NCAA-eligible go in `ncaa.KNOWN_OUTSIDE` (e.g. "WestConn").
 
 **Health messages**

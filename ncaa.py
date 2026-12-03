@@ -362,7 +362,8 @@ def manual_entries(season):
     An entry with a score sets that game's score (adding the game if no source has it); without a
     score it's a scheduled game; "remove": true takes a game out. Same game = the two teams' game on
     that date, else their nearest within a day (one game only: a weekend series keeps the other). A
-    corrected score is the whole result: "ot"/"so" are false unless the entry says so. Names are
+    corrected score is the whole result: "ot"/"so" are false unless the entry says so. "sh"/"sa" (home and
+    away shots on goal) fill in shots for a game no readable box score has. Names are
     matched like schedule pages' ("MCLA" works). Only this season's entries apply; an entry that
     can't be understood is skipped and listed in the health check, never stops a run."""
     path = MANUAL_PATH or os.path.join(HERE, "data", "manual.json")
@@ -382,6 +383,7 @@ def manual_entries(season):
     first = int(season[:4])
     out, problems = [], []
     score = lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 50
+    shots = lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 150
     for e in raw:
         if not isinstance(e, dict):
             problems.append(f"not a game entry: {json.dumps(e)[:60]}")
@@ -396,6 +398,9 @@ def manual_entries(season):
                "needs a real date (YYYY-MM-DD)" if not ok_date else
                "needs both scores or neither" if ("gh" in e) != ("ga" in e) else
                "scores must be whole numbers, like 3" if "gh" in e and not (score(e["gh"]) and score(e["ga"])) else
+               "needs both shot totals (sh home, sa away) or neither" if ("sh" in e) != ("sa" in e) else
+               "shots must be whole numbers, like 31" if "sh" in e and not (shots(e["sh"]) and shots(e["sa"])) else
+               "shots need a score too (gh and ga), or a game a source already has" if "sh" in e and e.get("remove") else
                "ot, so, remove, neutral and post must be true or false"
                if any(k in e and not isinstance(e[k], bool) for k in ("ot", "so", "remove", "neutral", "post")) else None)
         if why:
@@ -428,16 +433,23 @@ def apply_manual(games, season, extra=None):
                 continue
             games = [g for i, g in enumerate(games) if i not in hits]
         elif hits:
-            if "gh" not in e:
+            if "gh" not in e and "sh" not in e:
                 continue                                     # a scheduled game the sources already have
             i = hits[0]
+            if "gh" not in e:                                # shots only: the sources' score stands
+                g = dict(games[i])
+                flip = g["home"] != e["home"]
+                g["sh"], g["sa"] = (e["sa"], e["sh"]) if flip else (e["sh"], e["sa"])
+                games[i] = g
+                used.append(f"{e['date']} {e['away']} at {e['home']} (shots {e['sa']}-{e['sh']})")
+                continue
             g = dict(games[i], date=e["date"], home=e["home"], away=e["away"])
             if games[i]["home"] != e["home"] and "sh" in g:         # the source had home and away the other way round
                 g["sh"], g["sa"] = g.get("sa"), g.get("sh")
             # a corrected score is the whole result: overtime and shootout as the entry says (default no)
             g.pop("so_winner", None)
             g.update(ot=e.get("ot", False), so=e.get("so", False))
-            for k in ("gh", "ga", "so_winner", "neutral", "post", "conf"):
+            for k in ("gh", "ga", "sh", "sa", "so_winner", "neutral", "post", "conf"):
                 if k in e:
                     g[k] = e[k]
             games[i] = g
@@ -449,6 +461,8 @@ def apply_manual(games, season, extra=None):
                 if e.get("so_winner"):
                     g["so_winner"] = e["so_winner"]
             g.update(extra or {})
+            if "sh" in e:
+                g.update(sh=e["sh"], sa=e["sa"])
             games.append(g)
         used.append(f"{e['date']} {e['away']} at {e['home']}" + (" (removed)" if e.get("remove") else
                     f" {e['ga']}-{e['gh']}" if "gh" in e else " (scheduled)"))
