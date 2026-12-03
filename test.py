@@ -40,13 +40,16 @@ SUITES = [   # (name, command, cwd, quick?)
     ("NCAA projection", [PY, "-W", "ignore", "test_ncaa.py"], HERE, True),
     ("site data", [PY, "check_site.py"], HERE, True),
     ("tools", [PY, "-W", "ignore", "test_tools.py"], HERE, True),
+    ("design colors", [PY39, "test_design_colors.py"], HERE, True),
+    ("design tokens", [PY, "test_design_tokens.py"], HERE, True),
     ("screens", [PY, "test_screens.py"], HERE, True),
     ("publishing", [PY, "-W", "ignore", "test_publish.py"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
 ]
 
 
-UNITTEST = {"test_publish.py", "test_feeds.py", "test_standings.py", "test_ncaa.py", "test_tools.py", "test_screens.py", "test_tracker.py"}
+UNITTEST = {"test_publish.py", "test_feeds.py", "test_standings.py", "test_ncaa.py", "test_tools.py", "test_screens.py", "test_tracker.py",
+            "test_design_colors.py", "test_design_tokens.py"}
 
 
 def skipped(out):

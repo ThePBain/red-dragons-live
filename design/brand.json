@@ -1,0 +1,12 @@
+{
+  "note": "The product's name and wording live only here, so a name change is one edit. Public by design. Nothing reads this yet: the app is still Red Dragons Live until the move (docs/decisions/0001-name.md).",
+  "status": "working name: not cleared for trademark use, don't announce",
+  "name": "Tidesway",
+  "short_name": "Tidesway",
+  "wordmark": "tidesway",
+  "tagline": "Follow the swing.",
+  "description": "Live scores, win chances, standings and alerts for the teams you follow. Free and independent.",
+  "independence": "Not affiliated with any school, conference or the NCAA.",
+  "domains": {"planned": ["tidesway.app", "tidesway.com"], "registered": []},
+  "legacy": {"name": "Red Dragons Live", "url": "https://thepbain.github.io/red-dragons-live/"}
+}

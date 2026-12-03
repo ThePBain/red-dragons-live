@@ -68,7 +68,7 @@ def unread_locals(path, tree):
 
 def main():
     problems = []
-    pys = files("*.py") + files("tools/*.py") + files("cloud/*.py")
+    pys = files("*.py") + files("tools/*.py") + files("cloud/*.py") + files("design/*.py")
     for p in pys:
         try:
             tree = ast.parse(open(p).read(), p)

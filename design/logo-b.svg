@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Concept B: crossing line</title>
+  <!-- The live chart in one stroke: the even line (50%) in ink, and a win-chance curve in tide teal that
+       swings above and below it and ends at the "now" dot. The curve finishes level, near the line, so it
+       can't read as an upward stock arrow. Concept, not final art. -->
+  <path class="ink" fill="#101A23" d="M4 30 L60 30 L60 34 L4 34 Z"/>
+  <path class="tide" fill="none" stroke="#0B6F72" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"
+        d="M6 39 C12 39 14 21 21 21 C29 21 30 43 38 43 C45 43 47 28 53 28"/>
+  <circle class="tide" fill="#0B6F72" cx="53" cy="28" r="6.5"/>
+</svg>
