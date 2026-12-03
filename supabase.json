@@ -1,0 +1,6 @@
+{
+  "project": "swingtide",
+  "url": "https://smhjhbckbfynuugoykkt.supabase.co",
+  "publishable_key": "sb_publishable_y-BRfbjNfzzr18Mxp9pFIA_hNSIdBak",
+  "note": "Both values are public by design (every visitor's browser gets them); row-level security rules decide what anyone can read or write. The secret key and the database password are never stored in this repo: the secret key lives only in GitHub secrets as SUPABASE_SECRET_KEY."
+}
