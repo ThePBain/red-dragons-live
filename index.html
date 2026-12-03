@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="rdl-version" content="294095da5a66">
+<meta name="rdl-version" content="fed3694045fa">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://sidearmstats.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -26,7 +26,7 @@
 <link rel="apple-touch-startup-image" href="icons/launch-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)">
 <link rel="apple-touch-startup-image" href="icons/launch-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
 <title>Red Dragons Live</title>
-<link rel="preload" href="data/season.json?v=294095da5a66" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="data/season.json?v=fed3694045fa" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -114,6 +114,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(
 .swing{display:flex;gap:8px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
 .swing span{background:var(--sunk);border-radius:6px;padding:5px 9px;font-variant-numeric:tabular-nums}
 .swing b{color:var(--fg)}
+.relchart{width:100%;max-width:380px;height:auto;display:block;margin:14px auto 10px}
 canvas.chart{width:100%;height:160px;display:block;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .wrapup{padding:2px 2px 16px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -371,8 +372,8 @@ button.showall{min-height:40px}
   </header>
   <p class="empty" id="loading" style="text-align:center;padding:40px 0">Loading the season…</p>
 </main>
-<script src="odds.js?v=294095da5a66"></script>
-<script src="scorer.js?v=294095da5a66"></script>
-<script src="app.js?v=294095da5a66"></script>
+<script src="odds.js?v=fed3694045fa"></script>
+<script src="scorer.js?v=fed3694045fa"></script>
+<script src="app.js?v=fed3694045fa"></script>
 </body>
 </html>
