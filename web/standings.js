@@ -12,10 +12,13 @@ function viewTeam() {
   return t ? t.team : null;
 }
 
-// ---------- a conference's table: the perspective team's, or one picked from the list ----------
-// The build team's conference has the season's simulations (renderRace: the race and the playoff bracket);
-// any other shows its table from a member's team file, labelled with how sure we are of its points (hub.js
-// confTable). Full pages for every conference come later.
+// ---------- a conference: the perspective team's, or one picked from the list ----------
+// From data/conferences/<id>.json: the table, then the race and the projected bracket where the conference's
+// rules let it be simulated, then its rules, each saying how it's known (sourced, with the link; inferred;
+// assumed). The build team's conference keeps season.json's race and bracket (renderRace) and its own "Rules used,
+// and where they come from" (every source link it always had), with the file's labels under the race's heading.
+// A conference whose file can't be had shows its table from a member's team file (hub.js confTable): plainer,
+// never blank.
 async function renderConference(sub) {
   const seq = renderSeq;
   const el = $("#confs");
@@ -39,6 +42,7 @@ async function renderConference(sub) {
     el.outerHTML = `<section class="panel" id="confs">${chooser}</section><section class="panel" id="race"></section>`;
     if (!chooser) $("#confs").remove();
     renderRace();
+    ownConfRules(conf, seq);
     return;
   }
   if (!conf) {
@@ -48,15 +52,164 @@ async function renderConference(sub) {
   }
   const members = TEAMS.teams.filter((t) => t.conf === conf);
   const v = viewId(), inIt = v && members.some((t) => t.slug === v) ? v : null;
+  const C = await loadConf(conf);
+  if (seq !== renderSeq || !$("#confs")) return;
+  if (C && Array.isArray(C.table) && C.table.length) {
+    el.innerHTML = chooser;
+    el.insertAdjacentHTML("afterend", confPage(C, inIt));
+    scrollHints();
+    foldNotes();
+    return;
+  }
+  // no conference file (or no table in it): the table from a member's team file
   const T = members.length ? await loadTeam(inIt || members[0].slug) : null;
   if (seq !== renderSeq || !$("#confs")) return;
   if (!T || !T.conference || !T.conference.length) {
-    el.innerHTML = `${chooser}${T ? `<p class="empty">No ${esc(conf)} table yet this season.</p>` : loadFailed("this table")}`;
+    el.innerHTML = `${chooser}${independent(conf) ? `<p class="empty">Independents have no conference table.</p>`
+      : T || C ? `<p class="empty">No ${esc(conf)} table yet this season.</p>` : loadFailed("this table")}`;
     return;
   }
   el.innerHTML = chooser;
-  el.insertAdjacentHTML("afterend", confTable(T, inIt));
+  el.insertAdjacentHTML("afterend", confTable(T, inIt, C));
   scrollHints();
+}
+
+// how each rule is known, in words (never color alone). A rule marked sourced shows as sourced only with its link.
+const RULE_STATUS = { sourced: "Sourced", inferred: "Inferred", assumed: "Assumed" };
+const httpUrl = (u) => (typeof u === "string" && /^https?:\/\//.test(u) ? u : null);
+const capFirst = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
+// the conference's labels ("Points inferred", "Tiebreak assumed", "Rules sourced"), for the top of its table: a
+// list, so a screen reader announces it with its name
+function confLabels(C) {
+  const L = C && Array.isArray(C.labels) ? C.labels.filter((x) => typeof x === "string" && x) : [];
+  return L.length ? `<ul class="labels" role="list" aria-label="How the rules are known">${L.map((x) => `<li class="pill">${esc(capFirst(x))}</li>`).join("")}</ul>` : "";
+}
+// a rule's links: its "sources" list when it has one, else its "source" (source first, so the main link leads)
+function ruleLinks(r) {
+  const all = [r.source || r.source_url, ...(Array.isArray(r.sources) ? r.sources : [])].map(httpUrl).filter(Boolean);
+  return [...new Set(all)];
+}
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+// rules as a list: each one's plain sentence, how it's known (read out as "Status: …") and, where there are any,
+// the links it comes from (one: "Source"; several: each by its site, or "Source 2" where two share a site)
+function rulesList(rules) {
+  return `<ul class="rules">${(rules || []).filter((r) => r && r.text).map((r) => {
+    const urls = ruleLinks(r);
+    const st = RULE_STATUS[r.status] ? r.status : "assumed";
+    const shown = st === "sourced" && !urls.length ? "No source recorded" : RULE_STATUS[st];
+    const one = st === "sourced" ? "Source" : "What it's based on";
+    const hosts = urls.map(hostOf);
+    const links = urls.length === 1 ? ` <a href="${esc(urls[0])}" target="_blank" rel="noopener">${one}</a>`
+      : urls.length ? ` <span>${st === "sourced" ? "Sources" : "Based on"}: ${urls.map((u, i) => {
+        const h = hosts[i], label = h && hosts.indexOf(h) === hosts.lastIndexOf(h) ? h : `Source ${i + 1}`;
+        return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+      }).join(" · ")}</span>` : "";
+    return `<li data-rule="${esc(r.rule)}" data-status="${st === "sourced" && !urls.length ? "unsourced" : st}"><span class="sr">Status: </span><span class="pill rst">${esc(shown)}</span><span class="sr">. </span>
+      <span>${esc(r.text)}${links}${r.note ? `<small class="meta">${esc(capFirst(r.note))}</small>` : ""}</span></li>`;
+  }).join("")}</ul>`;
+}
+const RULES_KEY = "Sourced: a published rule or announcement says so (linked). Inferred: worked out from published results, a source whose link isn't recorded, or a published rule followed only in part or in its own way. Assumed: nothing published was found, so it's our best guess.";
+function rulesPanel(C) {
+  const rules = (C.rules || []).filter((r) => r && r.text);
+  if (!rules.length) return "";
+  return `<section class="panel" id="confrules"><h2>${esc(C.code)} rules</h2>
+    <p class="meta">What the standings and simulations use, and how each is known.</p>
+    ${rulesList(rules)}
+    <p class="note">${RULES_KEY}</p></section>`;
+}
+// the build team's conference: its file's labels under the race's heading, in the space renderRace kept for them
+// (drawn with the table when the file was already here). Its rules stay the race's own "Rules used, and where they
+// come from", which has every source the family's page always had; no second rules list.
+async function ownConfRules(conf, seq) {
+  const race = $("#race");
+  if (!race || !race.querySelector(".labels[data-wait]")) return;
+  const C = await loadConf(conf);
+  const spot = $("#race .labels[data-wait]");
+  if (seq !== renderSeq || !spot) return;
+  const labels = confLabels(C);
+  if (labels) spot.outerHTML = labels; else spot.remove();
+}
+// renderRace's line under its heading: the labels if the conference's file is here, else room kept for them
+const raceLabels = () => confLabels(confNow(focusConf())) || `<ul class="labels" data-wait aria-hidden="true"></ul>`;
+
+// a team id's name as the pipeline's files spell it (for tlink, followClass and the brackets), and its row class
+const teamNameOf = (id) => (teamRow(id) || {}).team || nameOf(id);
+const followClassOf = (id) => (id && id === viewId() ? "is-perspective" : id && ST.isFollowing(id) ? "is-followed" : "");
+
+// a conference page from its file: table, race and bracket (when simulated), rules
+function confPage(C, me) {
+  const byPts = C.table_order === "points";
+  const rows = C.table.map((r) => {
+    const name = nameOf(r.id);
+    return `<tr class="${r.id === me ? "is-perspective" : followClassOf(r.id)}"><td>${r.id === me ? esc(name) : teamLink(r.id, name)}${followMarkOf(r.id)}</td><td>${esc(r.rec)}</td>${byPts ? `<td>${r.pts == null ? "–" : esc(r.pts)}</td>` : ""}</tr>`;
+  }).join("");
+  const pts = (C.rules || []).find((r) => r.rule === "points");
+  const note = !byPts ? "Conference games played so far, as wins, losses and ties. The order is our estimate."
+    : `Conference games played so far.${pts ? ` Points: ${esc(pts.text)} (${esc((RULE_STATUS[pts.status] || "Assumed").toLowerCase())}; see the rules below).` : ""}`;
+  const table = `<section class="panel" id="conftable"><h2>${esc(C.code)} table</h2>
+    ${byPts ? confLabels(C) : `<p class="meta">This conference's points system isn't recorded here, so the table shows W-L-T only.</p>`}
+    <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">W-L-T</th>${byPts ? `<th scope="col">Pts</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">${note}</p></section>`;
+  return table + (C.race && C.race.teams && C.race.teams.length ? confRace(C) : "") + (byPts ? rulesPanel(C) : "");
+}
+
+// a simulated conference race (data/conferences race) and its projected bracket from the format's template
+function confRace(C) {
+  const R = C.race, B = C.bracket, p = pctTxt;
+  const now = Object.fromEntries(C.table.map((r) => [r.id, r]));
+  const byes = B && whole(B.byes) > 0 && R.teams.some((t) => t.bye != null);
+  const sims = whole(R.sims).toLocaleString();
+  const rows = R.teams.map((t) => `<tr class="${followClassOf(t.id)}"><td>${teamLink(t.id, nameOf(t.id))}${followMarkOf(t.id)}</td>
+      <td>${now[t.id] && now[t.id].pts != null ? esc(now[t.id].pts) : "–"}</td><td>${whole(t.proj_points)}</td><td>${p(t.first)}</td>
+      ${byes ? `<td>${t.bye == null ? "–" : p(t.bye)}</td>` : ""}<td>${p(t.playoffs)}</td><td>${p(t.title)}</td></tr>`).join("");
+  const title = C.automatic_bid ? "Title (NCAA bid)" : "Title";
+  return `<section class="panel" id="confrace"><div class="between"><h2>${esc(C.code)} race</h2><span class="meta">${sims} simulated seasons</span></div>
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col">Pts</th><th scope="col">Proj.</th><th scope="col">1st</th>
+      ${byes ? `<th scope="col">Bye</th>` : ""}<th scope="col">Playoffs</th><th scope="col">${title}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">"Proj." is projected points after the rest of the season is played out ${sims} times with the team ratings.${byes ? ` Bye: a top-${whole(B.byes)} finish.` : ""}${B ? ` Playoffs: one of the ${whole(B.teams)} teams in the conference tournament.` : ""} Title: wins the conference tournament${C.automatic_bid ? " and its automatic NCAA bid" : ""}. The rules these use, and how sure each is, are below.</p>
+    ${B ? confBracket(C) : ""}</section>`;
+}
+
+// the tournament drawn from its template (bracket by seed), with the seeds the season most likely ends with: the
+// race's teams in projected-points order. Later rounds name where each team comes from; the last box is the
+// likeliest champion.
+function confBracket(C) {
+  const R = C.race, B = C.bracket;
+  if (!B.rounds || B.rounds.length < 2) return "";
+  const seedSlot = (n) => {
+    const t = R.teams[n - 1];
+    return t ? { team: teamNameOf(t.id), seed: n, num: pctTxt((t.places || [])[n - 1] || 0) } : { seed: n };
+  };
+  const gameName = (gid) => {
+    for (const rd of B.rounds) {
+      const g = rd.games.find((x) => x.id === gid);
+      if (g) return esc(g.slots.every((x) => x.seed) ? `${whole(g.slots[0].seed)} v ${whole(g.slots[1].seed)}` : capFirst(rd.name).replace(/s$/, ""));
+    }
+    return esc(gid);
+  };
+  const host = (rd) => (rd.series ? "series at the higher seed" : rd.host === "highest_seed_left" ? "at the highest seed left"
+    : rd.host === "semifinal_site" ? "where the semifinals were played" : "at the higher seed");
+  const cols = B.rounds.map((rd, c) => {
+    const prev = c ? B.rounds[c - 1].games.map((g) => g.id) : [];
+    const used = new Set();
+    const cards = rd.games.map((g) => {
+      const from = [], slots = g.slots.map((x) => {
+        if (x.seed) { from.push(null); return seedSlot(whole(x.seed)); }
+        if (x.winner) { const k = prev.indexOf(x.winner); from.push(k >= 0 ? k : null); if (k >= 0) used.add(k); return { sub: `winner of ${gameName(x.winner)}` }; }
+        const k = prev.findIndex((id, i) => !used.has(i) && (x.lowest_seed_of || x.highest_seed_of || []).includes(id));
+        if (k >= 0) used.add(k);
+        from.push(k >= 0 ? k : null);
+        return { sub: x.lowest_seed_of ? "lowest seed left" : "highest seed left" };
+      });
+      return { from, slots };
+    });
+    return { title: capFirst(rd.name), sub: c ? host(rd) : `${host(rd)} · chance of each seed`, cards };
+  });
+  const title = Object.fromEntries(R.teams.map((t) => [teamNameOf(t.id), t.title]));
+  const ch = likeliest(Object.keys(title), (t) => title[t]);
+  return `<h2 style="margin-top:6px">Projected bracket</h2>
+    <p class="bk-legend">The seeds the season most likely ends with, and each team's chance of finishing in that place. ${B.reseed ? "The winners are reseeded: the top seed meets the lowest seed left. " : ""}The last box is the likeliest champion and its chance.</p>
+    ${bracketHTML("bk-c-" + esc(C.id), cols, { ...ch, seed: (R.teams.findIndex((t) => teamNameOf(t.id) === ch.team) + 1) || "", headSub: C.automatic_bid ? `wins the ${C.code} and its NCAA bid` : `wins the ${C.code}` })}`;
 }
 
 // ---------- conference race ----------
@@ -65,7 +218,8 @@ function renderRace() {
   if (!R) { el.remove(); return; }
   const rec = (r) => r.map((x) => (Number.isInteger(x) ? x : x.toFixed(0))).join("-");
   const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
-  el.innerHTML = `<div class="between"><h2>SUNYAC race</h2><span class="meta">${R.games_left} conference games left</span></div>
+  el.innerHTML = `<div class="between"><h2>${esc(focusConf() || "Conference")} race</h2><span class="meta">${whole(R.games_left)} conference games left</span></div>
+    ${raceLabels()}
     <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Pts</th><th scope="col">Proj.</th><th scope="col">1st</th><th scope="col">Top 2</th></tr></thead><tbody>
     ${R.table.map((r) => `<tr class="${followClass(r.team)}"><td>${tlink(r.team)}${followMark(r.team)}</td><td>${rec(r.now)}${r.ol ? `<small> (${r.ol} OTL)</small>` : ""}</td><td>${r.points}</td>
       <td>${Math.round(r.proj_points)}</td><td>${p(r.first)}</td><td>${p(r.top2)}</td></tr>`).join("")}
@@ -74,7 +228,7 @@ function renderRace() {
     ${bracketBlock(R)}`;
 }
 
-// ---------- brackets: one drawing for the SUNYAC playoffs and the NCAA tournament ----------
+// ---------- brackets: one drawing for the build team's conference playoffs and the NCAA tournament ----------
 // cols: [{title, sub, cards: [{slots: [slot, slot], from: [k | null, k | null]}]}]: from[j] is the card in the
 // column before whose winner fills slot j (null: a bye, or the first round). The second column's slots each
 // get a lane; a first-round game sits on the lane of the slot it feeds; every later card sits midway
@@ -155,7 +309,7 @@ function settle(card, next) {
   return card;
 }
 
-// ---------- SUNYAC playoff bracket ----------
+// ---------- the build team's conference playoff bracket (focusConf) ----------
 function bracketBlock(R) {
   const B = R.bracket;
   if (!B) return "";
@@ -186,11 +340,11 @@ function bracketBlock(R) {
     { team: F.home, seed: seedOf(F.home), num: p(F.chance[F.home]), sub: "hosts" },
     { team: F.away, seed: seedOf(F.away), num: p(F.chance[F.away]) }] }, reach("champion")) : null;
   const ch = likeliest(Object.keys(B.champion || {}), reach("champion"));
-  const drawn = fin ? bracketHTML("bk-sunyac", [
+  const drawn = fin ? bracketHTML("bk-conf", [
     { title: "First round", sub: "chance to win the game", cards: r1 },
     { title: "Semifinals", sub: "reseeded · chance to be here", cards: semis },
     { title: "Final", sub: "at the higher seed", cards: [fin] },
-  ], { ...ch, seed: seedOf(ch.team), headSub: "wins the SUNYAC and its NCAA bid" }) : "";
+  ], { ...ch, seed: seedOf(ch.team), headSub: `wins the ${focusConf() || "conference"} and its NCAA bid` }) : "";
   const us = R.table.find((r) => isPersp(r.team));
   return `<h2 style="margin-top:6px">Playoff bracket</h2>
     <p class="bk-legend">The most likely way the playoffs go, from the seeds the season most likely ends with. <b>Bold</b>: projected to advance.</p>
@@ -198,55 +352,121 @@ function bracketBlock(R) {
     ${us ? `<div class="stats3">
       <div class="stat"><b>${p(us.playoffs.semis)}</b><small>${esc(persp.name)} reaches the semis</small></div>
       <div class="stat"><b>${p(us.playoffs.final)}</b><small>reaches the final</small></div>
-      <div class="stat"><b>${p(us.playoffs.champion)}</b><small>wins the SUNYAC (and the automatic NCAA bid)</small></div>
+      <div class="stat"><b>${p(us.playoffs.champion)}</b><small>wins the ${esc(focusConf() || "conference")} (and the automatic NCAA bid)</small></div>
     </div>` : ""}
     <p class="note">First round: each team's chance to win that game. Semifinals onward: the likeliest team in each spot and its chance to get there ("or" names the next likeliest). The semifinals are reseeded, so the top seed meets the lowest seed left. Every number comes from ${R.sims.toLocaleString()} simulated seasons and playoffs, seeding uncertainty included (playoff overtime runs until a goal).</p>
-    ${R.rules ? `<details><summary>Rules used, and where they come from</summary><div class="note" style="margin-top:8px">
+    ${R.rules ? `<details class="rules-used"><summary>Rules used, and where they come from</summary><div class="note" style="margin-top:8px">
       <p style="margin:0 0 6px"><b>Format:</b> ${esc(R.rules.format)}.</p>
       <p style="margin:0 0 6px"><b>Points:</b> ${esc(R.rules.points)}. Checked: every team's points in USCHO's 2025-26 and current tables add up this way.</p>
-      <p style="margin:0 0 6px"><b>Tiebreakers (assumed):</b> ${esc(R.rules.tiebreak_assumed)}. ${esc(R.rules.tiebreak_note || "SUNYAC's tiebreaker policy isn't published anywhere I could reach.")}</p>
+      <p style="margin:0 0 6px"><b>Tiebreakers (assumed):</b> ${esc(R.rules.tiebreak_assumed)}. ${esc(R.rules.tiebreak_note || `${focusConf() || "The conference"}'s tiebreaker policy isn't published anywhere we could find.`)}</p>
       <p style="margin:0">Sources: ${R.rules.sources.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`).join(" · ")}</p>
     </div></details>` : ""}`;
 }
 
 // ---------- what matters for the team ----------
+// The perspective team's (with none, the build team's). The build team's comes from season.json, as it always has
+// (renderMatters below, unchanged); any other team's from data/matters/<id>.json (renderMattersFor).
 function renderMatters() {
   const el = $("#matters"), M = S.ncaa && S.ncaa.what_matters;
   if (!el) return;
+  const v = viewId();
+  if (v && v !== focusId()) { renderMattersFor(v); return; }
   if (!M) { el.remove(); return; }
   const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   const d = (s) => esc(dateTxt(s, { weekday: "short", month: "short", day: "numeric" }));
-  const ord = (n) => n + (["th", "st", "nd", "rd"][n] || "th");
+  const ord = (n) => whole(n) + (["th", "st", "nd", "rd"][whole(n)] || "th");
   const label = (g, r) => (r === "tie" ? "Tie" : isPersp(r) ? `${persp.name} wins` : g.own ? `${disp(r)} wins` : `${disp(r)} wins`);
   const delta = (x, base) => { const v = Math.round((x - base) * 100); return v ? `<small class="${v > 0 ? "up" : "down"}">${v > 0 ? "+" : ""}${v}</small>` : ""; };
   const games = M.games.map((g) => `<div class="kg">
-      <div class="between"><span><b>${tlink(g.away)} at ${tlink(g.home)}</b><small class="meta"> · ${d(g.date)}${g.conf ? " · SUNYAC" : ""}</small></span>
+      <div class="between"><span><b>${tlink(g.away)} at ${tlink(g.home)}</b><small class="meta"> · ${d(g.date)}${g.conf && focusConf() ? ` · ${esc(focusConf())}` : ""}</small></span>
         ${g.own ? `<span class="pill">${esc(persp.name)} game</span>` : ""}</div>
       <div class="ifs">${g.if.map((o) => `<div class="if"><span>${esc(label(g, o.result))}</span>
         <span><b>${p(o.field)}</b>${delta(o.field, M.base.field)}<small>NCAA</small></span>
-        <span><b>${p(o.top2)}</b>${delta(o.top2, M.base.top2)}<small>SUNYAC top 2</small></span></div>`).join("")}</div>
+        <span><b>${p(o.top2)}</b>${delta(o.top2, M.base.top2)}<small>${esc(focusConf() || "conference")} top 2</small></span></div>`).join("")}</div>
     </div>`).join("");
   const maxF = Math.max(...M.by_finish.map((r) => r.field), 0.01);
   el.innerHTML = `<div class="between"><h2>What matters for ${esc(persp.name)}</h2><span class="meta">Now ${p(M.base.field)} to make the NCAA, ${p(M.base.top2)} top 2</span></div>
-    ${games ? `<p class="note">The games in the next ${M.days} days that move ${esc(persp.name)}'s chances most: ${esc(persp.name)}'s NCAA chance and its chance of a top-2 SUNYAC seed (a bye and a home semifinal) after each result, with the change from today. Other teams' games matter through the NCAA Power Index: when a team loses, every team that played it gets a weaker strength of schedule, and conference rivals of ${esc(persp.name)}'s at-large competitors move too.</p>${games}` : `<p class="empty">No games in the next ${M.days} days move ${esc(persp.name)}'s chances much.</p>`}
+    ${games ? `<p class="note">The games in the next ${whole(M.days)} days that move ${esc(persp.name)}'s chances most: ${esc(persp.name)}'s NCAA chance and its chance of a top-2 ${esc(focusConf() || "conference")} seed (a bye and a home semifinal) after each result, with the change from today. Other teams' games matter through the NCAA Power Index: when a team loses, every team that played it gets a weaker strength of schedule, and conference rivals of ${esc(persp.name)}'s at-large competitors move too.</p>${games}` : `<p class="empty">No games in the next ${whole(M.days)} days move ${esc(persp.name)}'s chances much.</p>`}
     <h2 style="margin-top:4px">If ${esc(persp.name)} finishes…</h2>
-    <div class="tbl"><table class="tight"><thead><tr><th scope="col">SUNYAC finish</th><th scope="col">How likely</th><th scope="col">NCAA chance</th><th scope="col"></th></tr></thead><tbody>
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">${esc(focusConf() || "Conference")} finish</th><th scope="col">How likely</th><th scope="col">NCAA chance</th><th scope="col"></th></tr></thead><tbody>
       ${M.by_finish.map((r) => `<tr><td>${ord(r.seed)}${r.seed > 6 ? " (out of the playoffs)" : r.seed <= 2 ? " (bye)" : ""}</td><td>${p(r.chance)}</td><td>${p(r.field)}</td>
         <td style="width:35%"><div class="bar thin"><div style="width:${(r.field / maxF) * 100}%;background:var(--team-mark)"></div></div></td></tr>`).join("")}
     </tbody></table></div>
     <h2 style="margin-top:4px">If ${esc(persp.name)} wins…</h2>
-    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Of ${M.games_left} regular-season games left</th><th scope="col">How likely</th><th scope="col">NCAA chance</th></tr></thead><tbody>
-      ${M.by_wins.map((r) => `<tr><td>${r.wins} win${r.wins === 1 ? "" : "s"}</td><td>${p(r.chance)}</td><td>${p(r.field)}</td></tr>`).join("")}
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Of ${whole(M.games_left)} regular-season games left</th><th scope="col">How likely</th><th scope="col">NCAA chance</th></tr></thead><tbody>
+      ${M.by_wins.map((r) => `<tr><td>${whole(r.wins)} win${whole(r.wins) === 1 ? "" : "s"}</td><td>${p(r.chance)}</td><td>${p(r.field)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note">All from the same ${S.ncaa.sims.toLocaleString()} simulated seasons as the brackets below: each simulated season is sorted by what happened in it. NCAA chance includes winning the SUNYAC's automatic bid.</p>`;
+    <p class="note">All from the same ${whole(S.ncaa.sims).toLocaleString()} simulated seasons as the brackets below: each simulated season is sorted by what happened in it. NCAA chance includes winning the ${esc(focusConf() || "conference")}'s automatic bid.</p>`;
+}
+
+// What matters for any team, from its data/matters/<id>.json (team ids, its conference's own bye count): the key
+// games of the next weeks with its NCAA chance (and bye chance, where its conference has byes) after each result,
+// then the same by conference finish and by wins. A missing file: says so and points to the tables.
+async function renderMattersFor(id) {
+  const seq = renderSeq, el = $("#matters");
+  el.innerHTML = `<p class="empty">Loading what matters for ${esc(nameOf(id))}…</p>`;
+  const M = await loadMatters(id);
+  await teamsLoading;
+  if (seq !== renderSeq || !$("#matters")) return;
+  const name = nameOf(id);
+  if (!M || !Array.isArray(M.games)) {
+    el.innerHTML = `<h2>What matters for ${esc(name)}</h2><p class="empty">This isn't available right now. Pull down to try again, or see the <a href="#standings/conf">conference table</a> and the <a href="#standings/ncaa">NCAA picture</a>.</p>`;
+    return;
+  }
+  const p = pctTxt, conf = M.conference || confOfTeam(id) || "conference";
+  const byesN = whole(M.byes), playoffN = whole(M.playoff_teams), days = whole(M.days);
+  const hasBye = byesN > 0 && M.base && M.base.bye != null;
+  const byeTxt = hasBye ? `${conf} bye (top ${byesN})` : "";
+  const d = (s) => esc(dateTxt(s, { weekday: "short", month: "short", day: "numeric" }));
+  const delta = (x, base) => { if (x == null || base == null) return ""; const v = Math.round((x - base) * 100); return v ? `<small class="${v > 0 ? "up" : "down"}">${v > 0 ? "+" : ""}${v}</small>` : ""; };
+  const label = (r) => (r === "tie" ? "Tie" : `${nameOf(r)} wins`);
+  const games = M.games.map((g) => `<div class="kg">
+      <div class="between"><span><b>${teamLink(g.away, nameOf(g.away))} at ${teamLink(g.home, nameOf(g.home))}</b><small class="meta"> · ${d(g.date)}${g.conf ? ` · ${esc(conf)}` : ""}</small></span>
+        ${g.own ? `<span class="pill">${esc(name)} game</span>` : ""}</div>
+      <div class="ifs">${(g.if || []).map((o) => `<div class="if${hasBye ? "" : " two"}"><span>${esc(label(o.result))}</span>
+        <span><b>${p(o.field)}</b>${delta(o.field, M.base.field)}<small>NCAA</small></span>
+        ${hasBye ? `<span><b>${o.bye == null ? "–" : p(o.bye)}</b>${delta(o.bye, M.base.bye)}<small>${esc(conf)} bye</small></span>` : ""}</div>`).join("")}</div>
+    </div>`).join("");
+  const fin = M.by_finish || [], wins = M.by_wins || [];
+  const maxF = Math.max(...fin.map((r) => r.field), 0.01);
+  el.innerHTML = `<div class="between"><h2>What matters for ${esc(name)}</h2><span class="meta">Now ${p(M.base.field)} to make the NCAA${hasBye ? `, ${p(M.base.bye)} ${esc(conf)} bye` : ""}</span></div>
+    ${games ? `<p class="note">The games in the next ${days} days that move ${esc(name)}'s chances most: its NCAA chance${hasBye ? ` and its chance of a ${esc(byeTxt)}` : ""} after each result, with the change from today. Other teams' games matter through the NCAA Power Index: when a team loses, every team that played it gets a weaker strength of schedule, and conference rivals of ${esc(name)}'s at-large competitors move too.</p>${games}` : `<p class="empty">No games in the next ${days} days move ${esc(name)}'s chances much.</p>`}
+    ${fin.length ? `<h2 style="margin-top:4px">If ${esc(name)} finishes…</h2>
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">${esc(conf)} finish</th><th scope="col">How likely</th><th scope="col">NCAA chance</th><th scope="col"></th></tr></thead><tbody>
+      ${fin.map((r) => { const k = whole(r.seed); return `<tr><td>${ordinal(k)}${playoffN && k > playoffN ? " (out of the playoffs)" : byesN && k <= byesN ? " (bye)" : ""}</td><td>${p(r.chance)}</td><td>${p(r.field)}</td>
+        <td style="width:35%"><div class="bar thin"><div style="width:${(r.field / maxF) * 100}%;background:var(--muted)"></div></div></td></tr>`; }).join("")}
+    </tbody></table></div>` : `<p class="meta">No conference finishes here: ${independent(conf) ? "independents have no conference table, so only the NCAA chances are simulated" : "with no rules recorded for the conference, its standings aren't simulated, only the NCAA chances"}.</p>`}
+    ${wins.length ? `<h2 style="margin-top:4px">If ${esc(name)} wins…</h2>
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Of ${whole(M.games_left)} regular-season games left</th><th scope="col">How likely</th><th scope="col">NCAA chance</th></tr></thead><tbody>
+      ${wins.map((r) => `<tr><td>${whole(r.wins)} win${whole(r.wins) === 1 ? "" : "s"}</td><td>${p(r.chance)}</td><td>${p(r.field)}</td></tr>`).join("")}
+    </tbody></table></div>` : ""}
+    <p class="note">All from the same ${whole(M.sims).toLocaleString()} simulated seasons as the NCAA bracket: each simulated season is sorted by what happened in it.${M.base.aq > 0 ? ` NCAA chance includes winning the ${esc(conf)}'s automatic bid.` : ""}</p>`;
+  foldNotes();
 }
 
 // ---------- NCAA tournament projection ----------
-function renderNcaa() {
-  const el = $("#ncaa"), N = S.ncaa;
+// Its numbers (field size, byes, at-large picks, the finals host and year) come from the tournament descriptor
+// (data/league.json tournament); without it, from the projected bracket itself. The perspective team is
+// highlighted wherever it appears, and its outlook leads.
+async function renderNcaa() {
+  const seq = renderSeq, el = $("#ncaa"), N = S.ncaa;
   if (!el) return;
   if (!N || !N.bracket) { el.remove(); return; }
   const B = N.bracket, row = Object.fromEntries(N.table.map((r) => [r.team, r]));
+  const vt = viewTeam(), us = vt ? row[vt] : null;           // the perspective team's outlook (none: just the picture)
+  el.innerHTML = `<p class="empty">Loading the NCAA picture…</p>`;
+  const [L, UC] = await Promise.all([loadLeague(), us ? loadConf(us.conf) : null]);
+  if (seq !== renderSeq || !$("#ncaa")) return;
+  const D = (L && L.tournament && L.tournament.kind === "ncaa" && L.tournament) || {};
+  const int = (x, d) => (Number.isInteger(x) && x > 0 ? x : d);
+  // without the descriptor, from the bracket: the seeded teams (byes) and two teams in each first-round game, and
+  // the bracket's own list of at-large picks
+  const fieldN = int(D.field_size, B.seeds.length + 2 * B.first_round.length);
+  const byesN = int(D.byes, B.quarters.filter((q) => q.host).length);
+  const atLarge = int(D.at_large, (B.at_large || []).length);
+  const when = D.selection_day && /^\d{4}-\d\d-\d\d$/.test(D.selection_day) ? dateTxt(D.selection_day, { month: "long" }) : "";
+  const year = int(D.year, 0);
+  const hostId = typeof D.host === "string" && teamRow(D.host) ? D.host : null;
   const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   const seedOf = Object.fromEntries(B.seeds.map((s) => [s.team, s.seed]));
   const bid = (t) => (Object.values(B.aq).includes(t) ? "auto bid" : "at-large");
@@ -269,25 +489,28 @@ function renderNcaa() {
   const ff = [[0, 1], [2, 3]].map(([a, b]) => settle({ from: [a, b], slots: [spot(qTeams(qOrder[a]), "semis"), spot(qTeams(qOrder[b]), "semis")] }, P("final")));
   const fin = settle({ from: [0, 1], slots: [spot(sideTeams(0, 1), "final"), spot(sideTeams(2, 3), "final")] }, P("champion"));
   const ch = spot(Object.keys(B.path), "champion");
-  const site = (B.finals_site || "").split(" (")[0];
+  const site = hostId ? nameOf(hostId) : (B.finals_site || "").split(" (")[0];
   const drawn = bracketHTML("bk-ncaa", [
     { title: "First round", sub: "chance to win the game", cards: r1 },
     { title: "Quarterfinals", sub: "at the higher seed · chance to be here", cards: qf },
     { title: "Frozen Four", sub: site ? `at ${site}` : "", cards: ff },
     { title: "Championship", sub: site ? `at ${site}` : "", cards: [fin] },
   ], { ...ch, headSub: "in this bracket" });
-  const vt = viewTeam(), us = vt ? row[vt] : null;           // the perspective team's outlook (none: just the picture)
-  const noAQ = us && typeof CONF_NO_AQ !== "undefined" && CONF_NO_AQ.includes(us.conf);
+  // its conference gives no automatic bid: as the conference's file says, or without it, as the bracket's list of
+  // automatic bids (one per conference that has one) says
+  const noAQ = !!us && (UC ? UC.automatic_bid === false : !Object.prototype.hasOwnProperty.call(B.aq || {}, us.conf));
+  const indie = !!us && independent(us.conf);
   const list = N.table.filter((r) => r.field >= 0.01).slice(0, 18);
-  el.innerHTML = `<div class="between"><h2>NCAA tournament</h2><span class="meta">13 teams, March 2027</span></div>
+  const dRules = Array.isArray(D.rules) ? D.rules.filter((r) => r && r.text) : [];
+  el.innerHTML = `<div class="between"><h2>NCAA tournament</h2><span class="meta">${whole(fieldN)} teams${when || year ? `, ${esc([when, year || ""].filter(Boolean).join(" "))}` : ""}</span></div>
     ${us ? `<div class="stats3">
       <div class="stat"><b>${p(us.field)}</b><small>${esc(disp(us.team))} makes the NCAA field</small></div>
-      ${noAQ ? `<div class="stat"><b>${p(us.at_large)}</b><small>at-large bid (the ${esc(us.conf)} has no automatic bid)</small></div>`
+      ${noAQ ? `<div class="stat"><b>${p(us.at_large)}</b><small>at-large bid (${indie ? "no automatic bid as an independent" : `the ${esc(us.conf)} has no automatic bid`})</small></div>`
         : `<div class="stat"><b>${p(us.aq)} + ${p(us.at_large)}</b><small>${esc(us.conf)} title (automatic bid) + at-large bid</small></div>`}
-      <div class="stat"><b>${p(us.semis)}</b><small>reaches the Frozen Four (at Plattsburgh)</small></div>
+      <div class="stat"><b>${p(us.semis)}</b><small>reaches the Frozen Four${site ? ` (at ${esc(site)})` : ""}</small></div>
     </div>` : ""}
     <h2 style="margin-top:6px">Projected bracket</h2>
-    <p class="bk-legend">The most likely 13-team field, seeded by projected NPI; the top 3 get byes. <b>Bold</b>: projected to advance. First teams out: ${B.first_out.map((t) => esc(disp(t))).join(", ")}.</p>
+    <p class="bk-legend">The most likely ${fieldN}-team field, seeded by projected NPI; the top ${byesN} get byes. <b>Bold</b>: projected to advance. First teams out: ${B.first_out.map((t) => esc(disp(t))).join(", ")}.</p>
     ${drawn}
     <p class="note">First round: each team's chance to win that game. Quarterfinals onward: the likeliest team in each spot and its chance to get there in this bracket ("or" names the next likeliest). The title chances in the table below come from all ${N.sims.toLocaleString()} simulated seasons, so they also count fields that differ from this one.</p>
     <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col"><abbr title="NCAA Power Index">NPI</abbr></th><th scope="col">Makes it</th><th scope="col">Auto bid</th><th scope="col">At-large</th><th scope="col">Bye</th><th scope="col">Title</th></tr></thead><tbody>
@@ -295,14 +518,17 @@ function renderNcaa() {
         <td>${p(r.field)}</td><td>${p(r.aq)}</td><td>${p(r.at_large)}</td><td>${p(r.bye)}</td><td>${p(r.champion)}</td></tr>`).join("")}
       ${us && !list.includes(us) ? `<tr class="is-perspective"><td>${esc(disp(us.team))}${followMark(us.team)}<small class="meta"> ${esc(us.conf)}</small></td><td>${us.npi_now.toFixed(1)}</td><td>${p(us.field)}</td><td>${p(us.aq)}</td><td>${p(us.at_large)}</td><td>${p(us.bye)}</td><td>${p(us.champion)}</td></tr>` : ""}
     </tbody></table></div>
-    <p class="note">NPI is the NCAA Power Index today, computed with the committee's published formula from every D3 game so far. Makes it: chance to make the 13-team field; Auto bid: as a conference champion (the automatic qualifier); At-large: as one of the 6 at-large picks; Bye: a top-3 seed.</p>
+    <p class="note">NPI is the NCAA Power Index today, computed with the committee's published formula from every ${DIVISION}game so far. Makes it: chance to make the ${fieldN}-team field; Auto bid: as a conference champion (the automatic qualifier); At-large: as one of the ${atLarge} at-large picks; Bye: a top-${byesN} seed.</p>
     <details><summary>Rules used, checks, and what's approximated</summary><div class="note" style="margin-top:8px">
       <p style="margin:0 0 6px"><b>Field:</b> ${esc(N.rules.field)}</p>
       <p style="margin:0 0 6px"><b>NPI:</b> ${esc(N.rules.npi)}</p>
       <p style="margin:0 0 6px"><b>Bracket:</b> ${esc(N.rules.bracket)}</p>
       <p style="margin:0 0 6px"><b>Checked:</b> ${N.rules.checks.map(esc).join(" ")}</p>
-      <p style="margin:0 0 6px"><b>Conference tournaments (verified):</b> ${Object.entries(N.conference_rules).map(([c, v]) => `${esc(c)}: ${esc(v)}`).join("; ")}.</p>
+      ${dRules.length ? `<p style="margin:0 0 6px"><b>The tournament${year ? ` (${year})` : ""}:</b></p>${rulesList(dRules)}` : ""}
+      <p style="margin:0 0 6px"><b>Conference tournaments:</b> each conference's page has its table and, where its rules are recorded, its format and how sure each rule is: ${(TEAMS ? TEAMS.conferences.filter((c) => TEAMS.teams.filter((t) => t.conf === c).length > 1) : Object.keys(N.conference_rules || {})).map((c) => `<a href="#standings/${esc(slugOf(c))}">${esc(c)}</a>`).join(" · ")}.</p>
       <p style="margin:0 0 6px"><b>Approximations:</b></p><ul style="margin:0 0 6px;padding-left:18px">${N.rules.approximations.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
       <p style="margin:0">Sources: ${N.rules.sources.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`).join(" · ")}</p>
     </div></details>`;
+  scrollHints();
+  foldNotes();
 }

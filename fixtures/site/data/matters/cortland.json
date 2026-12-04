@@ -1,81 +1,85 @@
 {
- "team": "cortland",
- "season": "2026-27",
- "updated": "2026-12-03T06:45",
- "days": 21,
- "games_left": 16,
  "base": {
-  "field": 0.3248,
-  "top2": 0.6053
+  "aq": 0.216,
+  "bye": 0.5968,
+  "field": 0.3247
  },
  "by_finish": [
   {
-   "aq": 0.335,
-   "chance": 0.078,
-   "field": 0.625,
+   "aq": 0.314,
+   "chance": 0.067,
+   "field": 0.644,
    "seed": 1
   },
   {
-   "aq": 0.227,
-   "chance": 0.527,
-   "field": 0.368,
+   "aq": 0.237,
+   "chance": 0.529,
+   "field": 0.378,
    "seed": 2
   },
   {
    "aq": 0.18,
-   "chance": 0.352,
-   "field": 0.215,
+   "chance": 0.357,
+   "field": 0.212,
    "seed": 3
   },
   {
-   "aq": 0.15,
+   "aq": 0.124,
    "chance": 0.039,
-   "field": 0.15,
+   "field": 0.124,
    "seed": 4
   }
  ],
  "by_wins": [
   {
-   "chance": 0.039,
-   "field": 0.178,
+   "chance": 0.013,
+   "field": 0.123,
+   "wins": 7
+  },
+  {
+   "chance": 0.042,
+   "field": 0.156,
    "wins": 8
   },
   {
-   "chance": 0.1,
-   "field": 0.2,
+   "chance": 0.102,
+   "field": 0.179,
    "wins": 9
   },
   {
-   "chance": 0.183,
-   "field": 0.207,
+   "chance": 0.19,
+   "field": 0.21,
    "wins": 10
   },
   {
-   "chance": 0.242,
-   "field": 0.216,
+   "chance": 0.236,
+   "field": 0.243,
    "wins": 11
   },
   {
-   "chance": 0.225,
-   "field": 0.358,
+   "chance": 0.21,
+   "field": 0.337,
    "wins": 12
   },
   {
-   "chance": 0.126,
-   "field": 0.522,
+   "chance": 0.133,
+   "field": 0.537,
    "wins": 13
   },
   {
-   "chance": 0.058,
-   "field": 0.76,
+   "chance": 0.057,
+   "field": 0.777,
    "wins": 14
   },
   {
-   "chance": 0.014,
-   "field": 0.917,
+   "chance": 0.013,
+   "field": 0.936,
    "wins": 15
   }
  ],
+ "byes": 2,
+ "conference": "SUNYAC",
+ "days": 21,
  "games": [
   {
    "away": "cortland",
@@ -84,28 +88,32 @@
    "home": "utica",
    "if": [
     {
-     "chance": 0.201,
-     "field": 0.245,
-     "result": "utica",
-     "top2": 0.596
+     "bye": 0.59,
+     "chance": 0.198,
+     "field": 0.233,
+     "result": "utica"
     },
     {
-     "chance": 0.113,
-     "field": 0.292,
-     "result": "tie",
-     "top2": 0.605
+     "bye": 0.588,
+     "chance": 0.121,
+     "field": 0.274,
+     "result": "tie"
     },
     {
-     "chance": 0.686,
-     "field": 0.354,
-     "result": "cortland",
-     "top2": 0.608
+     "bye": 0.6,
+     "chance": 0.681,
+     "field": 0.36,
+     "result": "cortland"
     }
    ],
    "own": true,
-   "swing": 0.109
+   "swing": 0.127
   }
  ],
+ "games_left": 16,
+ "playoff_teams": 6,
+ "season": "2026-27",
+ "sims": 6000,
  "soon": [
   {
    "away": "cortland",
@@ -115,27 +123,29 @@
    "home": "utica",
    "if": [
     {
-     "chance": 0.2007,
-     "field": 0.245,
-     "result": "utica",
-     "top2": 0.5955
+     "bye": 0.59,
+     "chance": 0.198,
+     "field": 0.233,
+     "result": "utica"
     },
     {
-     "chance": 0.1132,
-     "field": 0.2916,
-     "result": "tie",
-     "top2": 0.6053
+     "bye": 0.588,
+     "chance": 0.121,
+     "field": 0.274,
+     "result": "tie"
     },
     {
-     "chance": 0.6862,
-     "field": 0.3537,
-     "result": "cortland",
-     "top2": 0.6082
+     "bye": 0.6,
+     "chance": 0.681,
+     "field": 0.36,
+     "result": "cortland"
     }
    ],
    "neutral": false,
    "own": true,
-   "swing": 0.109
+   "swing": 0.127
   }
- ]
+ ],
+ "team": "cortland",
+ "updated": "2026-12-03T22:00"
 }

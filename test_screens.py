@@ -11,6 +11,7 @@ A few test-only pages (scortest/pushtest/oldtab/storemigrate/storefresh.html) ar
 injected at a marker. If the marker isn't in the page (a renamed script, a reworded tag), building the
 page fails loudly (TestPages, which needs no Chrome) instead of quietly testing a page with no test in it."""
 import functools
+import html
 import http.server
 import os
 import re
@@ -25,6 +26,18 @@ SITE = os.path.abspath(os.environ.get("RDL_TEST_SITE") or os.path.join(HERE, "si
 CHROMES = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome") or "",
            shutil.which("chromium") or "", shutil.which("chromium-browser") or ""]
 CHROME = next((c for c in CHROMES if c and os.path.exists(c)), None)
+
+def _ncaa_cards(site=SITE):
+    """How many game boxes the NCAA bracket draws, from the projection itself: its first-round games, its
+    quarterfinals, two semifinals, the final and the champion (13 for a 13-team field with 3 byes)."""
+    import json
+    try:
+        with open(os.path.join(site, "data", "season.json")) as f:
+            B = json.load(f)["ncaa"]["bracket"]
+        return len(B["first_round"]) + len(B["quarters"]) + 2 + 1 + 1
+    except (OSError, KeyError, TypeError, ValueError):
+        return 13
+
 
 # page -> things that must appear in the rendered page (regexes). A plain "#..." page is a phone that has
 # never opened the app (follows nobody: neutral). "routes.html?f=<ids>#..." is the same page on a phone that
@@ -49,21 +62,29 @@ PAGES = {
         r'class="bk-slot[^"]*\bis-perspective"',
         # the bracket's star comes after the name
         r'class="bk-name">(?:(?!</b>).)*</span><span class="star"'],
-    "#standings/ncaa": [r"NCAA tournament", r"Projected bracket", r'(?:class="bk-card[^"]*".*?){13}', r'<path d="M'],
-    "#more/record": [r"Tested on past seasons", r'class="relchart"'],
+    "#standings/ncaa": [r"NCAA tournament", r"Projected bracket", r'(?:class="bk-card[^"]*".*?){%d}' % _ncaa_cards(), r'<path d="M'],
+    "#more/record": [r"Tested on past seasons", r'class="relchart"', r"How the win chances have done"],
+    # the model's record and the ratings from the perspective team's side (more.js): the build team's games graded
+    # one by one; another team gets the league-wide record, saying so; the ratings lead with its own line
+    "routes.html?f=cortland#more/record": [r"Cortland · \d+ games?", r"said Cortland \d+%"],
+    "routes.html?f=williams#more/record": [r"How the win chances have done", r"Williams's own games aren't graded here yet"],
+    "routes.html?f=williams#more/ratings": [r"Williams's net goals per 60, \d+(?:st|nd|rd|th) of \d+ teams",
+                                            r'<tr class="is-perspective"><td>(?:(?!</td>).)*>Williams</a>'],
     "#teams": [r'class="trow"', r'data-follow="williams"[^>]*aria-pressed="false"'],
     # another team's page: a Follow button, its schedule, and (reached by a link) the sticky follow chip
     "#t/williams": [r"<h2>Williams</h2>", r"<h2>Schedule</h2>", r'id="hubhead".*?data-follow="williams"[^>]*aria-pressed="false"',
                     r'id="followchip"', r'href="#g/'],
     # its own row in tables is the neutral is-page-team, never the perspective team's color
     "#t/williams/race": [r"NESCAC table", r'<tr class="is-page-team"><td>Williams', r"<th scope=\"col\">Pts</th>"],
-    "#more/how": [r"How the odds work", r"scoring rate"],
+    "#more/how": [r"How the win chances work", r"scoring rate"],
     # Standings: following nobody, the NCAA picture; following a team, its conference's table (the build team's
     # conference keeps its race and bracket); any conference by address, with how sure its points are
     "#standings": [r'nav class="seg[^"]*"[^>]*>.*?href="#standings/conf"[^>]*>Conferences</a>', r"NCAA tournament"],
-    "routes.html?f=williams#standings": [r"NESCAC table", r'<tr class="is-perspective"><td>Williams', r'class="on" aria-current="page">NESCAC</a>'],
+    # (any perspective team has What matters too; its first visit opens on its conference)
+    "routes.html?f=williams#standings": [r"NESCAC table", r'<tr class="is-perspective"><td>Williams', r'class="on" aria-current="page">NESCAC</a>',
+                                         r'href="#standings/matters"[^>]*>What matters</a>', r"NESCAC rules"],
     "#standings/conf": [r'<nav class="confs"', r"Pick a conference to see its table"],
-    "#standings/lec": [r"LEC table", r"Points system not published"],
+    "#standings/lec": [r"LEC table", r"This conference's points system isn't recorded here, so the table shows W-L-T only"],
     "routes.html?f=cortland#more/ratings": [r"Team ratings", r'<tr class="is-perspective"><td>(?:(?!</td>).)*class="star"'],
     "#score": [r'id="scorer"', r"Shot on goal", r"Your entries"],
 }
@@ -147,6 +168,55 @@ def test_board(date, site=None):
     return json.dumps({"date": date, "games": out}).encode()
 
 
+def test_data_file(path, q, site=None):
+    """A data file changed so a test can tell the page reads it. /testleague.json: league.json with the NCAA
+    tournament's field size, at-large picks, year and finals host from ?field=&at_large=&year=&host=.
+    /testconf.json?conf=<id>&unsource=<rule>: that conference's file with <rule> marked sourced but its link
+    taken away (what the pipeline refuses to write: the page must never call it sourced); &sources=<rule>: <rule>
+    gets a "sources" list (its source, then two links on one other site); &inject=1: the race's and bracket's
+    counts become markup, which the page must never draw as markup.
+    /testmatters.json?team=<id>&inject=1: that team's What matters file with its counts (days, games left,
+    simulations, a finish and a win count) made markup the same way."""
+    import json
+    site = site or SITE
+    one = lambda k: (q.get(k) or [None])[0]
+    if path == "/testleague.json":
+        with open(os.path.join(site, "data", "league.json")) as f:
+            L = json.load(f)
+        t = L["tournament"]
+        for k in ("field", "at_large", "year"):
+            if one(k):
+                t["field_size" if k == "field" else k] = int(one(k))
+        if one("host"):
+            t["host"] = one("host")
+        return json.dumps(L).encode()
+    if path == "/testmatters.json":
+        with open(os.path.join(site, "data", "matters", f"{one('team')}.json")) as f:
+            M = json.load(f)
+        if one("inject"):
+            M["days"] = M["games_left"] = M["sims"] = INJECT
+            for k, key in (("by_finish", "seed"), ("by_wins", "wins")):
+                if M.get(k):
+                    M[k][0][key] = INJECT
+        return json.dumps(M).encode()
+    with open(os.path.join(site, "data", "conferences", f"{one('conf')}.json")) as f:
+        C = json.load(f)
+    for r in C["rules"]:
+        if r["rule"] == one("unsource"):
+            r.update(status="sourced", source=None, source_url=None)
+        if r["rule"] == one("sources"):
+            r["sources"] = [r["source"], "https://example.org/one", "https://example.org/two"]
+    if one("inject"):
+        if C.get("race"):
+            C["race"]["sims"] = INJECT
+        if C.get("bracket"):
+            C["bracket"]["teams"] = C["bracket"]["byes"] = INJECT
+    return json.dumps(C).encode()
+
+
+INJECT = '<i id="injected">9</i>'          # a count turned into markup (test_data_file)
+
+
 def page_without(script, site=None):
     """The built index.html with one of its scripts left out, as if it never loaded (signal lost mid-update)."""
     with open(os.path.join(site or SITE, "index.html")) as f:
@@ -179,6 +249,15 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
             date = (q.get("date") or ["2026-12-04"])[0]
             body = (live_feed(date, (q.get("home") or [None])[0], (q.get("away") or [None])[0]) if path == "/testfeed.json"
                     else test_board(date, self.directory))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path in ("/testleague.json", "/testconf.json", "/testmatters.json"):   # a data file changed for a test
+            from urllib.parse import parse_qs, urlparse
+            body = test_data_file(path, parse_qs(urlparse(self.path).query), self.directory)
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -223,24 +302,52 @@ class TestPages(unittest.TestCase):
 
 
 class ConferenceLabels(unittest.TestCase):
-    """hub.js's lists of how each conference's points are known agree with ncaa.py (no Chrome needed)."""
+    """How each conference's points, rules and automatic bid are known comes from its data file
+    (data/conferences/<id>.json), never from lists in the page's code (no Chrome needed)."""
 
-    def test_hub_lists_match_ncaa(self):
+    def test_no_conference_lists_in_the_code(self):
         import sys
         import warnings
         sys.path.insert(0, HERE)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")            # ncaa.py's module-level file reads
             import ncaa
-        with open(os.path.join(HERE, "web", "hub.js")) as f:
-            js = f.read()
-        lists = {name: re.findall(r'"([^"]+)"', body) for name, body in re.findall(r"const (CONF_\w+) = \[([^\]]*)\]", js)}
-        confs = set(ncaa.CONFERENCES)
-        self.assertEqual(set(lists["CONF_NO_RULES"]), confs - set(ncaa.CONF_RULES))
-        self.assertEqual(set(lists["CONF_NO_AQ"]), confs - set(ncaa.AQ_CONFERENCES))
-        self.assertTrue(set(lists["CONF_POINTS_SOURCED"]) <= set(ncaa.CONF_RULES))
-        # docs/data-contracts.md section 6 records these two as inferred, not sourced
-        self.assertFalse({"SUNYAC", "UCHC"} & set(lists["CONF_POINTS_SOURCED"]))
+        for js in ("hub.js", "standings.js", "teams.js", "today.js", "app.js"):
+            with open(os.path.join(HERE, "web", js)) as f:
+                src = f.read()
+            self.assertNotRegex(src, r"const CONF_\w+ = \[", f"{js}: a hard-coded conference list")
+            for code in ncaa.CONFERENCES:
+                self.assertNotIn(f'"{code}"', src, f"{js} names the conference {code!r}: take it from the data")
+
+    def test_the_fixture_files_say_how_each_rule_is_known(self):
+        import glob
+        import json
+        for path in glob.glob(os.path.join(HERE, "fixtures", "site", "data", "conferences", "*.json")):
+            with open(path) as f:
+                C = json.load(f)
+            self.assertTrue(C["labels"], path)
+            for r in C["rules"]:
+                self.assertIn(r["status"], ("sourced", "inferred", "assumed"), path)
+                if r["status"] == "sourced":
+                    self.assertRegex(r["source"] or "", r"^https?://", f"{path}: {r['rule']} sourced without a link")
+
+
+class TeamNamesFromData(unittest.TestCase):
+    """The pages that name the build team (More, Goal alerts, Scorer mode) take its names from the data, and
+    the alerts page holds no alert channel (no Chrome needed)."""
+
+    def test_no_build_team_names_or_alert_channels_in_code(self):
+        import json
+        with open(os.path.join(HERE, "fixtures", "site", "data", "teams", "cortland.json")) as f:
+            team = json.load(f)
+        names = {team["team"], team["name"]} - {""}
+        for js in ("more.js", "alerts.js", "scoremode.js"):
+            with open(os.path.join(HERE, "web", js)) as f:
+                src = f.read()
+            for n in names:
+                self.assertNotIn(n.lower(), src.lower(), f"{js} names {n!r}: take it from the data (persp)")
+            for word in ("ntfy", "topic"):
+                self.assertNotIn(word, src.lower(), f"{js} mentions {word!r}")
 
 
 @unittest.skipUnless(CHROME and os.path.exists(os.path.join(SITE, "index.html")), "Chrome or the built site isn't available")
@@ -353,6 +460,45 @@ class Screens(unittest.TestCase):
         self.assertNotRegex(dom, r'id="bellbtn"[^>]*hidden')
         self.assertRegex(dom, r"Turn on goal alerts|Notifications are blocked|can't receive alerts")
         self.assertNotIn("switched on yet", dom)
+        for n in NEVER:
+            self.assertNotRegex(dom, n)
+
+    def test_more_and_alerts_follow_the_perspective(self):
+        # More (more.js): no "odds" left in what people read; following nobody, the build team's games graded one
+        # by one as the page always had them; a league-wide percentage only from 20 logged games (before that,
+        # "too few games logged yet"), whoever's perspective it is
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            SJ = json.load(f)
+        live = bool(SJ.get("push"))
+        TR = SJ.get("track_record") or {}
+        text = lambda dom: re.sub(r"<[^>]*>", " ", re.sub(r"(?s)<(script|style)\b.*?</\1>", " ", dom))
+        for page in ("#more/record", "#more/ratings", "#more/how", "routes.html?f=cortland#more/record"):
+            self.assertNotRegex(text(self.render(page)), r"(?i)\bodds\b", page)
+        for page in ("#more/record", "routes.html?f=cortland#more/record", "routes.html?f=williams#more/record"):
+            dom = self.render(page)
+            if "williams" not in page:
+                self.assertIn("said Cortland", dom, page)
+                self.assertRegex(dom, r"favourites \(55%\+\) that won", page)
+            if TR.get("games") and TR["games"] < 20:
+                self.assertRegex(dom, r"(?i)too few games logged yet", page)
+                self.assertNotIn("favorites that won, all teams", dom, page)
+                self.assertNotIn("league games logged before they were played", dom, page)
+        self.assertNotIn("net goals per 60", self.render("#more/ratings"))
+        # Goal alerts (alerts.js): the build team's section, named from the data, for every viewer (the family's
+        # way in is unchanged); another team's follower reads that its alerts aren't available yet
+        dom = self.render("routes.html?f=williams#alerts")
+        self.assertIn("Alerts for Williams games aren't available yet", dom)
+        self.assertNotRegex(dom, r"<h3[^>]*>Cortland</h3>")     # one heading (Goal alerts), not the team's again
+        self.assertIn("every Cortland goal", dom)
+        if not live:
+            self.assertIn("switched on yet", dom)
+        dom = self.render("routes.html?f=cortland#alerts")
+        self.assertNotIn("aren't available yet", dom)
+        self.assertIn("every Cortland goal", dom)
+        dom = self.render("#alerts")
+        self.assertIn("sent only for Cortland games", dom)
+        self.assertNotIn("aren't available yet", dom)
         for n in NEVER:
             self.assertNotRegex(dom, n)
 
@@ -642,7 +788,7 @@ class Screens(unittest.TestCase):
         if not unpub:
             self.skipTest("no team in a conference without published points")
         got, dom = self.route_result(f"routes.html#t/{unpub}/race")
-        self.assertRegex(dom, r"Points system not published")
+        self.assertRegex(dom, r"points system isn't recorded here")
         self.assertNotRegex(dom, r'id="conftable".*?<th scope="col">Pts</th>')
         self.assertEqual(got["errors"], [])
 
@@ -776,14 +922,287 @@ class Screens(unittest.TestCase):
         self.assertEqual(got["savedPlayers"], [])
         self.assertEqual(got["errors"], [])
 
-    def test_what_matters_is_only_the_build_teams(self):
-        # a saved "What matters" opens only when the perspective team is the build team (its simulations)
+    def test_what_matters_for_any_team(self):
+        # What matters for the perspective team, whoever it is: the build team's from season.json as it always was;
+        # any other's from data/matters/<id>.json, with its own conference's bye count; a team whose conference
+        # publishes no rules gets the NCAA chances only; a missing file says so (no error, never blank)
+        import json
         got, dom = self.route_result("routes.html?f=williams&seed=sub:standings=matters#standings")
-        self.assertRegex(dom, r"NESCAC table")
-        self.assertNotRegex(dom, r"What matters for ")
+        self.assertIn("What matters for Williams", got["h2"])
         self.assertEqual(got["errors"], [])
         got, dom = self.route_result("routes.html?f=cortland&seed=sub:standings=matters#standings")
         self.assertRegex(dom, r"What matters for Cortland")
+        self.assertRegex(dom, r"top 2</small>")                 # the build team's view, unchanged
+        self.assertEqual(got["errors"], [])
+        with open(os.path.join(SITE, "data", "matters", "utica.json")) as f:
+            M = json.load(f)
+        got, dom = self.route_result("routes.html?f=utica#standings/matters")
+        self.assertIn("What matters for Utica", got["h2"])
+        if M["games"]:
+            g = M["games"][0]
+            self.assertRegex(dom, r'class="kg"')
+            self.assertIn(f'href="#t/{g["home"]}"', dom)
+        if M["byes"] and M["base"]["bye"] is not None:
+            self.assertIn(f"{M['conference']} bye", dom)
+            self.assertIn("If Utica finishes…", got["h2"])
+        self.assertNotIn("top 2</small>", dom)               # (the build team's own wording)
+        self.assertEqual(got["errors"], [])
+        for n in NEVER:
+            self.assertNotRegex(dom, n)
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            unpub = next((t["slug"] for t in json.load(f)["teams"] if t["conf"] in ("LEC", "MASCAC", "WIAC")), None)
+        if unpub:
+            got, dom = self.route_result(f"routes.html?f={unpub}#standings/matters")
+            self.assertTrue(any(h.startswith("What matters for ") for h in got["h2"]), got["h2"])
+            self.assertFalse(any(h.startswith("If ") and "finishes" in h for h in got["h2"]), got["h2"])
+            self.assertIn("No conference finishes here", dom)
+            self.assertEqual(got["errors"], [])
+        got, dom = self.route_result("routes.html?f=williams&block=data/matters/#standings/matters")
+        self.assertIn("What matters for Williams", got["h2"])
+        self.assertIn("isn't available right now", dom)
+        self.assertEqual(got["errors"], [])
+
+    def test_conference_rules_say_how_each_is_known(self):
+        # a conference's page: its table, its race and bracket where simulated, then its rules, each with how it's
+        # known in words ("Sourced" only with its link); the labels from its file. One with no published rules:
+        # the table only, records only, said plainly
+        import json
+        STATUS = {"sourced": "Sourced", "inferred": "Inferred", "assumed": "Assumed"}
+        cap = lambda x: x[:1].upper() + x[1:]
+        checked = 0
+        for conf in ("uchc", "miac", "nescac", "cne"):
+            path = os.path.join(SITE, "data", "conferences", f"{conf}.json")
+            if not os.path.exists(path):
+                continue
+            with open(path) as f:
+                C = json.load(f)
+            got, dom = self.route_result(f"routes.html#standings/{conf}")
+            self.assertEqual(got["errors"], [], conf)
+            self.assertIn(f"{C['code']} table", got["h2"])
+            self.assertIn(f"{C['code']} rules", got["h2"])
+            self.assertEqual(got["labels"], [cap(x) for x in C["labels"]], conf)
+            if C["race"]:
+                self.assertIn(f"{C['code']} race", got["h2"])
+                self.assertIn("Projected bracket", got["h2"])
+                self.assertRegex(dom, r'(?s)(?:class="bk-card[^"]*".*?){3}')
+                if any(rd.get("host") == "semifinal_site" for rd in (C.get("bracket") or {}).get("rounds", [])):
+                    self.assertIn("where the semifinals were played", dom, conf)    # the final stays at their rink
+            shown = {r["rule"]: r for r in got["rules"]}
+            for r in C["rules"]:
+                s = shown[r["rule"]]
+                self.assertEqual(s["shown"], STATUS[r["status"]], f"{conf} {r['rule']}")
+                if r["status"] == "sourced":
+                    self.assertEqual(s["link"], r["source"], f"{conf} {r['rule']}")
+                self.assertIn(r["text"], s["text"])
+            for n in NEVER:
+                self.assertNotRegex(dom, n)
+            checked += 1
+        self.assertGreater(checked, 0, "no conference files in the site")
+        # a rule marked sourced without its link (which the pipeline refuses to write) is never shown as sourced
+        got, dom = self.route_result("routes.html?swap=data/conferences/uchc.json=testconf.json%3Fconf%3Duchc%26unsource%3Dpoints#standings/uchc")
+        pts = next(r for r in got["rules"] if r["rule"] == "points")
+        self.assertEqual((pts["shown"], pts["status"], pts["link"]), ("No source recorded", "unsourced", None))
+        self.assertFalse(any(r["shown"] == "Sourced" and not r["link"] for r in got["rules"]))
+        self.assertEqual(got["errors"], [])
+        # no published rules: the table only (records, no points), no rules list, no race
+        got, dom = self.route_result("routes.html#standings/lec")
+        self.assertIn("LEC table", got["h2"])
+        self.assertRegex(dom, r"points system isn't recorded here")
+        self.assertNotRegex(dom, r'id="conftable".*?<th scope="col">Pts</th>')
+        self.assertEqual(got["rules"], [])
+        self.assertNotIn("LEC race", got["h2"])
+        self.assertEqual(got["errors"], [])
+        # the build team's conference keeps its own race and bracket and its own "Rules used, and where they come
+        # from" with every source link it always had; the file's labels go under the race's heading, and there's
+        # no second rules list
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        own = (S.get("focus") or {}).get("conference")
+        if own and S.get("standings"):
+            with open(os.path.join(SITE, "data", "conferences", f"{own.lower()}.json")) as f:
+                C = json.load(f)
+            got, dom = self.route_result(f"routes.html?f=cortland&waitfor=%23race%20.labels%20.pill#standings/{own.lower()}")
+            self.assertIn(f"{own} race", got["h2"])
+            self.assertIn("Playoff bracket", got["h2"])
+            self.assertEqual(got["labels"], [cap(x) for x in C["labels"]])
+            self.assertIn('class="rules-used"', dom)
+            self.assertIn("Rules used, and where they come from", dom)
+            for label, url in S["standings"]["rules"]["sources"]:
+                self.assertIn(f'href="{html.escape(url)}"', dom, label)
+            self.assertNotIn('id="confrules"', dom)
+            self.assertNotIn('class="labels" data-wait', dom)    # the room kept for the labels is filled
+            self.assertEqual(got["errors"], [])
+        # the conference's file can't be had: its table from a team file, never blank or an error
+        got, dom = self.route_result("routes.html?block=data/conferences/#standings/uchc")
+        self.assertIn("UCHC table", got["h2"])
+        self.assertRegex(dom, r'id="conftable"')
+        self.assertEqual(got["errors"], [])
+
+    def test_a_team_pages_standings_say_how_the_points_are_known(self):
+        # the team page's Standings section: the conference file's labels and a link to its rules; without the
+        # file, the plain table
+        import json
+        with open(os.path.join(SITE, "data", "conferences", "uchc.json")) as f:
+            C = json.load(f)
+        got, dom = self.route_result("routes.html#t/utica/race")
+        self.assertIn("UCHC table", got["h2"])
+        self.assertEqual(got["labels"], [x[:1].upper() + x[1:] for x in C["labels"]])
+        self.assertIn('href="#standings/uchc"', dom)
+        self.assertEqual(got["errors"], [])
+        got, dom = self.route_result("routes.html?block=data/conferences/#t/utica/race")
+        self.assertIn("UCHC table", got["h2"])
+        self.assertEqual(got["labels"], [])
+        self.assertEqual(got["errors"], [])
+
+    def test_the_ncaa_page_takes_its_numbers_from_the_descriptor(self):
+        # field size, at-large picks, byes, the finals host and the year come from league.json's tournament
+        # descriptor (here also a changed copy, to show nothing is written in the code); the perspective team leads
+        # and is highlighted
+        import datetime
+        import json
+        with open(os.path.join(SITE, "data", "league.json")) as f:
+            D = json.load(f)["tournament"]
+        month = datetime.date.fromisoformat(D["selection_day"]).strftime("%B")
+        got, dom = self.route_result("routes.html#standings/ncaa")
+        self.assertEqual(got["ncaaMeta"], f"{D['field_size']} teams, {month} {D['year']}")
+        self.assertIn(f"{D['field_size']}-team field", dom)
+        self.assertEqual(got["errors"], [])
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            TJ = json.load(f)
+        names = {t["slug"]: (TJ.get("display") or {}).get(t["team"], t["team"]) for t in TJ["teams"]}
+        host = next(x for x in sorted(names) if x != D["host"])
+        got, dom = self.route_result(f"routes.html?swap=data/league.json=testleague.json%3Ffield%3D99%26at_large%3D41%26year%3D2031%26host%3D{host}#standings/ncaa")
+        self.assertEqual(got["ncaaMeta"], f"99 teams, {month} 2031")
+        self.assertIn("99-team field", dom)
+        self.assertIn("one of the 41 at-large picks", dom)
+        self.assertIn(f"at {names[host]}", dom)
+        self.assertEqual(got["errors"], [])
+        # without the descriptor: the numbers from the projected bracket (its seeded teams and two in each
+        # first-round game; its at-large list), the same as the descriptor's, no error
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            B = json.load(f)["ncaa"]["bracket"]
+        got, dom = self.route_result("routes.html?block=data/league.json#standings/ncaa")
+        self.assertEqual(got["ncaaMeta"], f"{len(B['seeds']) + 2 * len(B['first_round'])} teams")
+        self.assertEqual(got["ncaaMeta"], f"{D['field_size']} teams")
+        self.assertIn(f"one of the {len(B['at_large'])} at-large picks", dom)
+        self.assertEqual(len(B["at_large"]), D["at_large"])
+        self.assertEqual(got["errors"], [])
+        # the perspective team (not the build team): its outlook first, its row in its highlight
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        row = next((r for r in S["ncaa"]["table"] if r["team"] != S["team"] and r["field"] >= 0.01), None)
+        if row:
+            slug = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", row["team"].lower()))
+            got, dom = self.route_result(f"routes.html?f={slug}#standings/ncaa")
+            self.assertRegex(dom, rf'makes the NCAA field')
+            self.assertRegex(dom, r'<tr class="is-perspective"><td>(?:(?!</td>).)*' + re.escape(names.get(slug, row["team"])))
+            self.assertEqual(got["errors"], [])
+
+    def test_independents_sources_and_counts(self):
+        # an independent (no conference): no table, and its missing automatic bid said as an independent's, on the
+        # conference, NCAA, What matters and team pages (with or without the conference files)
+        import json
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            TJ = json.load(f)
+        ind = next((t["slug"] for t in TJ["teams"] if t["conf"] == "Independent"), None)
+        if ind:
+            got, dom = self.route_result("routes.html#standings/independent")
+            self.assertIn("Independents have no conference table.", dom)
+            self.assertEqual(got["errors"], [])
+            for extra in ("", "&block=data/conferences/"):
+                got, dom = self.route_result(f"routes.html?f={ind}{extra}#standings/ncaa")
+                self.assertIn("no automatic bid as an independent", dom, extra)
+                self.assertNotIn("the Independent has", dom)
+                self.assertEqual(got["errors"], [])
+            got, dom = self.route_result(f"routes.html?f={ind}#standings/matters")
+            self.assertIn("independents have no conference table", dom)
+            self.assertEqual(got["errors"], [])
+            got, dom = self.route_result(f"routes.html#t/{ind}/race")
+            self.assertNotIn("The Independent champion", dom)
+            self.assertEqual(got["errors"], [])
+        # a rule's "sources" list: every link, the main one first, each by its site ("Source n" where two share
+        # one); the status is read out as "Status: …"; the labels are a named list
+        path = os.path.join(SITE, "data", "conferences", "uchc.json")
+        if os.path.exists(path):
+            with open(path) as f:
+                C = json.load(f)
+            tb = next(r for r in C["rules"] if r["rule"] == "tiebreak")
+            got, dom = self.route_result("routes.html?swap=data/conferences/uchc.json=testconf.json%3Fconf%3Duchc%26sources%3Dtiebreak#standings/uchc")
+            shown = next(r for r in got["rules"] if r["rule"] == "tiebreak")
+            self.assertEqual(shown["link"], tb["source"])
+            li = re.search(r'<li data-rule="tiebreak".*?</li>', dom, re.S).group(0)
+            host = re.sub(r"^www\.", "", re.match(r"https?://([^/]+)", tb["source"]).group(1))
+            self.assertIn(f">{host}</a>", li)
+            self.assertIn(">Source 2</a>", li)
+            self.assertIn(">Source 3</a>", li)
+            self.assertIn('href="https://example.org/two"', li)
+            self.assertRegex(li, r'<span class="sr">Status: </span><span class="pill rst">')
+            self.assertRegex(dom, r'<ul class="labels" role="list" aria-label="How the rules are known">')
+            self.assertEqual(got["errors"], [])
+            # counts from the files are numbers on the page, never markup
+            got, dom = self.route_result("routes.html?swap=data/conferences/uchc.json=testconf.json%3Fconf%3Duchc%26inject%3D1#standings/uchc")
+            self.assertNotIn('id="injected"', dom)
+            self.assertEqual(got["errors"], [])
+        got, dom = self.route_result("routes.html?f=utica&swap=data/matters/utica.json=testmatters.json%3Fteam%3Dutica%26inject%3D1#standings/matters")
+        self.assertIn("What matters for Utica", got["h2"])
+        self.assertNotIn('id="injected"', dom)
+        self.assertEqual(got["errors"], [])
+
+    def test_the_division_spelled_out(self):
+        # the Teams line and the Scores note name the division in full (one constant in app.js); the header
+        # keeps the short form
+        got, dom = self.route_result("routes.html#teams")
+        self.assertIn("Every Division III team and player.", dom)
+        S, nxt, team, opp = self._next_game()
+        day = nxt["date"]
+        got, dom = self.route_result(f"routes.html?today={day}&board=testboard.json%3Fdate%3D{day}#scores")
+        if got["rows"]:
+            self.assertIn("Every Division III women's game today", dom)
+        self.assertEqual(got["errors"], [])
+
+    def test_tonight_around_for_other_followed_teams(self):
+        # My teams, for a followed team other than the build team: under its card, tonight's games that matter to
+        # it (from data/matters/<id>.json), with its NCAA chance as tonight stands. The build team's own panel is
+        # the one it always had, and it gets no second one
+        import glob
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", json.load(f)["team"].lower()))
+        pick = None
+        for path in sorted(glob.glob(os.path.join(SITE, "data", "matters", "*.json"))):
+            with open(path) as f:
+                M = json.load(f)
+            if M["team"] == focus:
+                continue
+            x = next((g for g in M["soon"] if g["own"] or (g.get("clear") and g["swing"] >= 0.005)), None)
+            if x:
+                pick = (M, x["date"])
+                break
+        if not pick:
+            self.skipTest("no team has a game that matters in the next days")
+        M, day = pick
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            TJ = json.load(f)
+        name = next((TJ.get("display") or {}).get(t["team"], t["team"]) for t in TJ["teams"] if t["slug"] == M["team"])
+        live = f"today={day}&board=testboard.json%3Fdate%3D{day}&feedall=nofeed.json"
+        got, dom = self.route_result(f"routes.html?f={M['team']}&{live}&waitfor=.around:not([hidden])#home")
+        A = [a for a in got["around"] if a["team"] == M["team"]]
+        self.assertEqual(len(A), 1, got["around"])
+        self.assertFalse(A[0]["hidden"], A[0])
+        self.assertGreaterEqual(A[0]["games"], 1)
+        self.assertIn(f"Tonight around D3 for {name}", A[0]["text"])
+        self.assertRegex(A[0]["text"], rf"{re.escape(name)}'s NCAA chance as tonight stands · was (<1|>99|\d+)%")
+        self.assertEqual(got["errors"], [])
+        for n in NEVER:
+            self.assertNotRegex(dom, n)
+        # a day with nothing for it: no empty panel
+        got, dom = self.route_result(f"routes.html?f={M['team']}&today=2026-12-20#home")
+        self.assertTrue(all(a["hidden"] for a in got["around"]), got["around"])
+        self.assertEqual(got["errors"], [])
+        # the build team's follower: its own panel as before, no second one for it
+        got, dom = self.route_result(f"routes.html?f={focus},{M['team']}&{live}&waitfor=.around:not([hidden])#home")
+        self.assertEqual([a["team"] for a in got["around"]], [M["team"]])
+        self.assertIn("live", [s for s in re.findall(r'<section class="panel" id="(\w+)"', dom)])
         self.assertEqual(got["errors"], [])
 
     def _next_game(self):

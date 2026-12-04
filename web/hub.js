@@ -5,15 +5,9 @@
 // replays, estimated ice time and scouting. Every section shows only when its data exists.
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
-// ---------- where each conference's standings points come from ----------
-// From ncaa.CONF_RULES and its "verified" notes (docs/data-contracts.md, section 6); test_screens.py checks
-// these lists against ncaa.py. Sourced: a published points legend or rule book says so. No rules: ncaa.py
-// has nothing for the conference and guesses 2-2-1-1, so its table shows records only. Any other
-// conference's points are inferred: they add up in its published standings, but no legend says so.
-const CONF_POINTS_SOURCED = ["CNE", "MIAC", "MAC", "NCHA"];
-const CONF_NO_RULES = ["LEC", "MASCAC", "WIAC", "Independent"];
-// conferences whose champion gets no automatic NCAA bid (the ones not in ncaa.AQ_CONFERENCES)
-const CONF_NO_AQ = ["LEC", "MASCAC", "WIAC", "Independent"];
+// How each conference's points and automatic bid are known comes from its data/conferences/<id>.json (rules with
+// a status and link, labels, automatic_bid), fetched for the Standings section (confTable, hubRace). Without
+// that file the table says only what the team file shows: points where it has them, records where it doesn't.
 
 // ---------- player (the build's team: per-game lines) ----------
 // a player shown because a link named them (#t/<team>/players/<n>): highlighted for this view, never saved as
@@ -28,6 +22,7 @@ function topScorer() {
 function renderPlayer() {
   const el = $("#player");
   if (!el) return;
+  if (typeof syncFocusSub === "function") syncFocusSub();      // the player card follows the build team's game live
   const nums = Object.keys(S.players).sort((a, b) => +a - +b);
   if (!S.players[player]) player = topScorer() || nums[0];
   const pick = linkedPlayer && S.players[linkedPlayer] ? linkedPlayer : player;      // the one shown
@@ -62,7 +57,7 @@ function renderPlayer() {
       ${poss == null ? "" : `<div class="stat"><b>${poss.toFixed(1)}s</b><small>with the puck / game</small></div>`}
       ${p.fow + p.fol ? `<div class="stat"><b>${Math.round((100 * p.fow) / (p.fow + p.fol))}%</b><small>faceoffs ${p.fow}-${p.fol}</small></div>` : ""}
     </div>
-    ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in ${esc(persp.name)}'s games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
+    ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in ${esc(persp.name)}'s games, and the share of goals a player is on the ice for tracks the share of the game spent on the ice. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
     ${(() => {
       // ice time and puck columns only once one of the player's games is tagged (otherwise every row is "–")
       const tagOf = (g) => g.video && g.video.tags && g.video.tags[pick] && g.video.tags[pick].summary;
@@ -292,7 +287,7 @@ function hubSubs(T, id) {
   return HUB_SUBS.filter(([k]) => has[k]).map(([k]) => k);
 }
 function hubHead(T, id, name) {
-  const conf = T.conf_record && T.conf !== "Independent" ? ` · ${esc(T.conf_record)} in conference` : "";
+  const conf = T.conf_record && (T.conference || []).length ? ` · ${esc(T.conf_record)} in conference` : "";
   return `<section class="panel" id="hubhead">
     <div class="between hubtop"><div><h2>${esc(name)}</h2>
       <p class="meta">${esc(T.conf)}${T.record ? ` · ${esc(T.record)}` : ""}${conf}</p></div>
@@ -340,48 +335,55 @@ function hubStats(T, name) {
   return `<section class="panel" id="team"><div class="between"><h2>${esc(name)} team stats</h2><span class="meta">${st.gp} box scores</span></div>${teamStatsHTML(st, name)}</section>`;
 }
 
-// the conference table, labelled with how sure we are of its points
-function confTable(T, id) {
+// the conference table, labelled with how sure we are of its points (C: the conference's file, or null)
+function confTable(T, id, C) {
   if (!T.conference || !T.conference.length) return "";
-  const noRules = CONF_NO_RULES.includes(T.conf), sourced = CONF_POINTS_SOURCED.includes(T.conf);
+  const noRules = C ? C.table_order === "record" : T.conference.every((r) => r.pts == null);
+  const pts = C && (C.rules || []).find((r) => r.rule === "points");
+  const how = pts && { sourced: "Points use the conference's published system.",
+    inferred: "The conference doesn't publish its points system; these are the points that add up in its published standings.",
+    assumed: "Nothing published says how the conference awards points; these are our best guess." }[pts.status];
   const pageRow = isView(id) ? "is-perspective" : "is-page-team";
   const rows = T.conference.map((r) => {
     const me = (r.slug || slugOf(r.team)) === id;
-    return `<tr class="${me ? pageRow : followClass(r.team)}"><td>${me ? esc(disp(r.team)) : tlink(r.team)}${followMark(r.team)}</td><td>${esc(r.rec)}</td>${noRules ? "" : `<td>${r.pts}</td>`}</tr>`;
+    return `<tr class="${me ? pageRow : followClass(r.team)}"><td>${me ? esc(disp(r.team)) : tlink(r.team)}${followMark(r.team)}</td><td>${esc(r.rec)}</td>${noRules ? "" : `<td>${r.pts == null ? "–" : esc(r.pts)}</td>`}</tr>`;
   }).join("");
   const note = noRules ? "Conference games played so far, as wins, losses and ties. The order is our estimate."
-    : sourced ? "Conference games played so far. Points use the conference's published system."
-    : "Conference games played so far. The conference doesn't publish its points system; these are the points that add up in its published standings.";
+    : `Conference games played so far.${how ? " " + how : ""}`;
   return `<section class="panel" id="conftable"><h2>${esc(T.conf)} table</h2>
-    ${noRules ? `<p class="meta">Points system not published, so the table shows W-L-T only.</p>` : ""}
+    ${noRules ? `<p class="meta">This conference's points system isn't recorded here, so the table shows W-L-T only.</p>` : C && typeof confLabels === "function" ? confLabels(C) : ""}
     <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">W-L-T</th>${noRules ? "" : `<th scope="col">Pts</th>`}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">${note}</p></section>`;
+    <p class="note">${note}</p>
+    ${C && !noRules ? `<a class="more" href="#standings/${esc(slugOf(C.code || T.conf))}">The ${esc(T.conf)}'s rules and how each is known</a>` : ""}</section>`;
 }
 
-function hubRace(T, id) {
+function hubRace(T, id, C) {
   // simulated chances in whole points, never "0%" or "100%" for what can still happen
   const p = (x) => (x == null ? "–" : x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   const place = (T.conference || []).findIndex((r) => (r.slug || slugOf(r.team)) === id) + 1;
-  const noAQ = CONF_NO_AQ.includes(T.conf);
+  // its conference's champion gets no automatic bid: only when the conference's file says so (without the file,
+  // the automatic-bid chance shows only if there is one, and nothing is claimed about the conference)
+  const noAQ = C ? C.automatic_bid === false : null;
+  const showAQ = noAQ === false || (noAQ == null && T.ncaa && T.ncaa.aq > 0);
   return `<section class="panel" id="stand"><h2>Where they stand</h2>
       <div class="stats3">
-        <div class="stat"><b>${esc(T.record || "–")}</b><small>record${T.conf_record && T.conf !== "Independent" ? ` · ${esc(T.conf_record)} in conference` : ""}</small></div>
-        <div class="stat"><b>${T.npi_rank ? "#" + T.npi_rank : "–"}</b><small>NPI rank of ${T.teams}${T.npi ? ` (${T.npi.toFixed(1)})` : ""}</small></div>
+        <div class="stat"><b>${esc(T.record || "–")}</b><small>record${T.conf_record && (T.conference || []).length ? ` · ${esc(T.conf_record)} in conference` : ""}</small></div>
+        <div class="stat"><b>${T.npi_rank ? "#" + whole(T.npi_rank) : "–"}</b><small>NPI rank of ${whole(T.teams)}${T.npi ? ` (${T.npi.toFixed(1)})` : ""}</small></div>
         ${place ? `<div class="stat"><b>#${place}</b><small>in the ${esc(T.conf)} table</small></div>` : ""}
-        <div class="stat"><b>${T.rating ? "#" + T.rating.rank : "–"}</b><small>team rating${T.rating ? ` · ${T.rating.gf60.toFixed(1)}–${T.rating.ga60.toFixed(1)} goals` : ""}</small></div>
+        <div class="stat"><b>${T.rating ? "#" + whole(T.rating.rank) : "–"}</b><small>team rating${T.rating ? ` · ${T.rating.gf60.toFixed(1)}–${T.rating.ga60.toFixed(1)} goals` : ""}</small></div>
         ${T.ncaa ? `<div class="stat"><b>${p(T.ncaa.field)}</b><small>makes the NCAA field</small></div>
         <div class="stat"><b>${p(T.ncaa.champion)}</b><small>wins the national title</small></div>` : ""}
       </div>
       ${id === focusId() && S.standings ? `<a class="more" href="#standings">The conference race and playoff bracket</a>` : ""}
     </section>
-    ${confTable(T, id)}
+    ${confTable(T, id, C)}
     ${T.ncaa ? `<section class="panel"><div class="between"><h2>NCAA outlook</h2><a class="more" href="#standings/ncaa">Full bracket</a></div>
       <div class="stats3">
-        ${noAQ ? "" : `<div class="stat"><b>${p(T.ncaa.aq)}</b><small>wins the ${esc(T.conf)} (automatic bid)</small></div>`}
+        ${!showAQ ? "" : `<div class="stat"><b>${p(T.ncaa.aq)}</b><small>wins the ${esc(T.conf)} (automatic bid)</small></div>`}
         <div class="stat"><b>${p(T.ncaa.at_large)}</b><small>gets an at-large bid</small></div>
         <div class="stat"><b>${p(T.ncaa.semis)}</b><small>reaches the national semifinals</small></div>
       </div>
-      ${noAQ ? `<p class="note">The ${esc(T.conf)} champion doesn't get an automatic bid, so an at-large bid is the way in.</p>` : ""}</section>` : ""}`;
+      ${noAQ ? `<p class="note">${independent(T.conf) ? "No automatic bid as an independent" : `The ${esc(T.conf)} champion doesn't get an automatic bid`}, so an at-large bid is the way in.</p>` : ""}</section>` : ""}`;
 }
 
 async function renderHub(id, sub, num) {
@@ -398,6 +400,9 @@ async function renderHub(id, sub, num) {
   if (!T) { tp.innerHTML = loadFailed("this team"); return; }
   const name = T.name || disp(T.team) || nameOf(id);
   const subs = hubSubs(T, id), s = subs.includes(sub) ? sub : subs[0];
+  // the Standings section: its conference's file (rule labels, automatic bid), null if it can't be had
+  const C = s === "race" ? await loadConf(T.conf) : null;
+  if (seq !== renderSeq || !$("#tp")) return;
   if (s && mine) ST.set("sub:" + id, s);
   const seg = subs.length > 1 ? `<nav class="seg pg" aria-label="${esc(name)} sections">${subs.map((k) => {
     const label = HUB_SUBS.find((x) => x[0] === k)[1];
@@ -407,7 +412,7 @@ async function renderHub(id, sub, num) {
   if (s === "schedule") body = T.games && T.games.length ? hubSchedule(T, id) : `<section class="panel" id="live"></section>`;
   else if (s === "players") body = hubPlayers(T, id, num);
   else if (s === "stats") body = hubStats(T, name);
-  else if (s === "race") body = hubRace(T, id);
+  else if (s === "race") body = hubRace(T, id, C);
   else body = `<section class="panel"><p class="empty">No games or stats for ${esc(name)} yet this season.</p></section>`;
   tp.outerHTML = hubHead(T, id, name) + seg + body;
   if ($("#hubnext")) watchHubNext(T, id, seq);

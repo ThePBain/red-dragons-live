@@ -2,12 +2,38 @@
 // The More tab: the model's record, past-season tests, and the ratings.
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
-// ---------- scorecard: how the opening odds have held up ----------
+// ---------- scorecard: how the opening win chances have held up ----------
+// From the perspective team's side (viewId). Grading a team's games one by one needs the chances the model
+// gave before each of them, and those are kept only for the build team's games (season.json preThen); the
+// league's track record (S.track_record) is one total over every game logged, with no per-team split. So:
+// the build team as perspective, or no team set, its games graded (as the page always was) plus the league
+// total; any other team, the league total, saying plainly that it's every team's games. A league-wide
+// percentage on a handful of games says nothing, so under LEAGUE_MIN logged games it isn't shown at all.
+const LEAGUE_MIN = 20;
+const pctOf = (ll) => Math.round(Math.exp(-ll) * 100);      // an average log loss as "the chance it gave"
+const leagueEnough = (TR) => !!(TR && whole(TR.games) >= LEAGUE_MIN);
+const tooFew = (TR) => `Too few games logged yet for league-wide numbers (${whole(TR && TR.games)} so far; they're shown from ${LEAGUE_MIN}).`;
+function leagueRecord(TR, withFavorites = true) {
+  if (!leagueEnough(TR)) return "";
+  const n = whole(TR.games);
+  return `<div class="stat"><b>${pctOf(TR.log_loss)}%</b><small>average chance the win chances gave what actually happened, all ${n} league games logged before they were played${TR.baseline != null ? ` (league-average chances: ${pctOf(TR.baseline)}%)` : ""}</small></div>
+    ${withFavorites && TR.favorite_won != null ? `<div class="stat"><b>${Math.round(TR.favorite_won * 100)}%</b><small>favorites that won, all teams (a tie counts as a miss)</small></div>` : ""}`;
+}
 function renderScorecard() {
   const el = $("#scorecard");
+  const v = viewId(), TR = S.track_record && S.track_record.games ? S.track_record : null;
+  const head = (meta) => `<div class="between"><h2>How the win chances have done</h2>${meta ? `<span class="meta">${meta}</span>` : ""}</div>`;
+  if (v && v !== focusId()) {
+    const own = `Game-by-game grades are kept only for ${esc(persp.name)}'s games so far, so ${esc(nameOf(v))}'s own games aren't graded here yet.`;
+    if (!TR) { el.innerHTML = `${head("")}<p class="empty">Graded after each game.</p><p class="note">${own}</p>`; return; }
+    const n = whole(TR.games);
+    el.innerHTML = leagueEnough(TR) ? `${head(`${n} games · all teams`)}<div class="stats3">${leagueRecord(TR)}</div><p class="note">These are every team's games together. ${own}</p>`
+      : `${head(`${n} game${n === 1 ? "" : "s"} · all teams`)}<p class="empty">${tooFew(TR)}</p><p class="note">${own}</p>`;
+    return;
+  }
   const done = S.games.filter((g) => g.final && g.preThen);
-  if (!done.length) { el.innerHTML = `<h2>How the odds have done</h2><p class="empty">Graded after each game.</p>`; return; }
-  // the bar to beat: league-average odds (last season's home win / tie / away win shares), from the team's side
+  if (!done.length) { el.innerHTML = `${head("")}<p class="empty">Graded after each game.</p>`; return; }
+  // the bar to beat: league-average chances (last season's home win / tie / away win shares), from the team's side
   const bp = (S.track_record && S.track_record.base_p) || null;
   const baseFor = (g) => !bp ? null : g.venue === "home" ? bp : g.venue === "away" ? [bp[2], bp[1], bp[0]]
     : [(bp[0] + bp[2]) / 2, bp[1], (bp[0] + bp[2]) / 2];
@@ -25,17 +51,18 @@ function renderScorecard() {
       <span class="r ${resCls(f)}">${resultTxt(f)}<small>${called ? "called it" : "upset"}</small></span></div>`;
   });
   const n = done.length;
-  el.innerHTML = `<div class="between"><h2>How the odds have done</h2><span class="meta">${n} game${n > 1 ? "s" : ""}</span></div>
+  el.innerHTML = `${head(`${esc(persp.name)} · ${n} game${n > 1 ? "s" : ""}`)}
     <div class="stats3">
       <div class="stat"><b>${favWins}/${favGames}</b><small>favourites (55%+) that won</small></div>
-      <div class="stat"><b>${Math.round(Math.exp(-ll / n) * 100)}%</b><small>chance the odds gave what actually happened, on average${bp ? ` (league-average odds: ${Math.round(Math.exp(-base / n) * 100)}%)` : ""}</small></div>
-      ${S.track_record && S.track_record.games ? `<div class="stat"><b>${Math.round(Math.exp(-S.track_record.log_loss) * 100)}%</b><small>same, for all ${S.track_record.games} D3 games logged before they were played${S.track_record.baseline != null ? ` (league-average odds: ${Math.round(Math.exp(-S.track_record.baseline) * 100)}%)` : ""}</small></div>` : ""}
+      <div class="stat"><b>${Math.round(Math.exp(-ll / n) * 100)}%</b><small>chance the win chances gave what actually happened, on average${bp ? ` (league-average chances: ${Math.round(Math.exp(-base / n) * 100)}%)` : ""}</small></div>
+      ${leagueRecord(TR, false)}
     </div>
+    ${TR && !leagueEnough(TR) ? `<p class="meta">${tooFew(TR)}</p>` : ""}
     <div class="games">${rows.reverse().join("")}</div>
-    <p class="note">Each game is graded on the opening odds the model had before it was played: the odds actually published, or, for games before the site existed, rebuilt from only the games played before that date.</p>`;
+    <p class="note">${esc(persp.name)}'s games, each graded on the win chances the model gave before it was played: the ones actually published, or, for games before the site existed, rebuilt from only the games played before that date.${leagueEnough(TR) ? " The league-wide numbers count every team's games." : ""}</p>`;
 }
 
-// ---------- the honest tests on past seasons: every D3 game predicted only from games before it ----------
+// ---------- the honest tests on past seasons: every league game predicted only from games before it ----------
 function renderTested() {
   const el = $("#tested"), T = S.tested;
   if (!el) return;
@@ -49,41 +76,52 @@ function renderTested() {
     <text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${t * 100}%</text>
     <text x="${sx(t)}" y="${H - B + 16}" text-anchor="middle" fill="var(--muted)" font-size="11">${t * 100}%</text>`).join("");
   const dots = T.calibration.map((c) => `<circle cx="${sx(c.predicted).toFixed(1)}" cy="${sy(c.actual).toFixed(1)}" r="${(4 + 6 * Math.sqrt(c.n / maxN)).toFixed(1)}"
-    fill="var(--accent)" stroke="var(--panel)" stroke-width="2"><title>Odds of ${Math.round(c.predicted * 100)}% on average: it happened ${Math.round(c.actual * 100)}% of the time (${c.n} chances)</title></circle>`).join("");
+    fill="var(--accent)" stroke="var(--panel)" stroke-width="2"><title>Win chance of ${Math.round(c.predicted * 100)}% on average: it happened ${Math.round(c.actual * 100)}% of the time (${c.n} chances)</title></circle>`).join("");
   const nc = T.ncaa && T.ncaa[0], first = nc && nc.dates[0];
   const seasons = T.seasons.length;
   el.innerHTML = `<div class="between"><h2>Tested on past seasons</h2><span class="meta">${T.games.toLocaleString()} games · ${seasons} season${seasons > 1 ? "s" : ""}</span></div>
     <div class="stats3">
-      <div class="stat"><b>${chance(T.log_loss)}%</b><small>average chance the opening odds gave what happened after 60 minutes (no ratings: ${chance(T.no_ratings)}%)</small></div>
-      ${T.puck_drop ? `<div class="stat"><b>${chance(T.puck_drop.log_loss)}%</b><small>same for the published odds, overtime included, ${T.puck_drop.games.toLocaleString()} games (league-average odds: ${chance(T.puck_drop.league_average)}%)</small></div>` : ""}
+      <div class="stat"><b>${chance(T.log_loss)}%</b><small>average chance the opening win chances gave what happened after 60 minutes (no ratings: ${chance(T.no_ratings)}%)</small></div>
+      ${T.puck_drop ? `<div class="stat"><b>${chance(T.puck_drop.log_loss)}%</b><small>same for the published win chances, overtime included, ${T.puck_drop.games.toLocaleString()} games (league-average chances: ${chance(T.puck_drop.league_average)}%)</small></div>` : ""}
       ${first ? `<div class="stat"><b>${first.in_field} of 13</b><small>of the real NCAA field were among the 13 likeliest on ${esc(dateTxt(first.cut, { month: "short", day: "numeric" }))}, ${esc(nc.season)}</small></div>` : ""}
     </div>
-    <svg class="relchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Odds against how often it happened, ${T.games} past games: ${T.calibration.map((c) => `${Math.round(c.predicted * 100)}% happened ${Math.round(c.actual * 100)}%`).join(", ")}">
+    <svg class="relchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Win chances against how often it happened, ${T.games} past games: ${T.calibration.map((c) => `${Math.round(c.predicted * 100)}% happened ${Math.round(c.actual * 100)}%`).join(", ")}">
       ${grid}
       <line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(1)}" y2="${sy(1)}" stroke="var(--tie)" stroke-width="1.5" stroke-dasharray="4 4"/>
       ${dots}
-      <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="12">Odds the model gave</text>
+      <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="12">Win chance the model gave</text>
       <text transform="translate(12 ${(Tp + H - B) / 2}) rotate(-90)" text-anchor="middle" fill="var(--muted)" font-size="12">How often it happened</text>
     </svg>
-    <p class="note">Each dot is a band of odds (each team's chance to win in 60 minutes); bigger dots, more games. On the dashed line the odds meant what they said. Underdogs given 10–20% won ${Math.round(T.calibration[1].actual * 100)}% of the time, a little less than the odds said; correcting that was tested and made one season worse, so it's left alone.</p>
-    <details class="how"><summary>As a table</summary><div class="tbl"><table><thead><tr><th scope="col">Odds</th><th scope="col">Chances</th><th scope="col">Average odds</th><th scope="col">Happened</th></tr></thead><tbody>
+    <p class="note">Each dot is a band of win chances (each team's chance to win in 60 minutes); bigger dots, more games. On the dashed line the chances meant what they said. Underdogs given 10–20% won ${Math.round(T.calibration[1].actual * 100)}% of the time, a little less than the chances said; correcting that was tested and made one season worse, so it's left alone.</p>
+    <details class="how"><summary>As a table</summary><div class="tbl"><table><thead><tr><th scope="col">Win chance</th><th scope="col">How many</th><th scope="col">Average</th><th scope="col">Happened</th></tr></thead><tbody>
       ${T.calibration.map((c) => `<tr><td>${esc(c.range)}</td><td>${c.n}</td><td>${Math.round(c.predicted * 100)}%</td><td>${Math.round(c.actual * 100)}%</td></tr>`).join("")}</tbody></table></div></details>`;
 }
 
 // ---------- ratings ----------
+// Every team with 3+ games, plus the perspective team and the teams you follow (and, for the build team, its
+// opponents). With a perspective team, its own line comes first; with none, the table alone, league-wide.
 function renderRatings() {
   const el = $("#ratings");
-  const R = S.ratings, opps = new Set(S.games.map((g) => g.team));
-  const rows = Object.entries(R.teams).filter(([t, r]) => r.gp >= 3 || opps.has(t) || isPersp(t))
+  const R = S.ratings, v = viewId(), own = !!v && v === focusId();
+  const opps = new Set(own ? S.games.map((g) => g.team) : []);
+  const rows = Object.entries(R.teams).filter(([t, r]) => r.gp >= 3 || opps.has(t) || isFollowed(t))
     .sort((a, b) => (b[1].gf60 - b[1].ga60) - (a[1].gf60 - a[1].ga60));
-  // this season's score for the one setting the published odds use (fixed in advance), never the best of several after the fact
+  const vt = v ? viewTeam() : null, mineR = vt && R.teams[vt];
+  const rank = mineR ? rows.findIndex(([t]) => t === vt) + 1 : 0;
+  const mineLine = mineR ? `<div class="stats3">
+      <div class="stat"><b>${signed(+(mineR.gf60 - mineR.ga60).toFixed(2))}</b><small>${esc(disp(vt))}'s net goals per 60${rank ? `, ${ordinal(rank)} of ${rows.length} teams` : ""}</small></div>
+      <div class="stat"><b>${mineR.gf60.toFixed(2)}</b><small>goals for per 60</small></div>
+      <div class="stat"><b>${mineR.ga60.toFixed(2)}</b><small>goals against per 60</small></div>
+    </div>` : "";
+  // this season's score for the one setting the published chances use (fixed in advance), never the best of several after the fact
   const bt = R.backtest, mine = bt.by_weight[R.blend_goal_weight] ?? bt.by_weight[String(R.blend_goal_weight)];
   el.innerHTML = `<div class="between"><h2>Team ratings</h2><span class="meta">${R.games} games · updated ${esc(dateTxt(R.updated, { month: "short", day: "numeric" }))}</span></div>
+    ${mineLine}
     <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Goals for /60</th><th scope="col">against /60</th><th scope="col">Net</th></tr></thead><tbody>
     ${rows.map(([t, r]) => `<tr class="${followClass(t)}"><td>${tlink(t)}${followMark(t)}</td><td>${esc(r.record)}</td><td>${r.gf60.toFixed(2)}</td><td>${r.ga60.toFixed(2)}</td><td>${signed(+(r.gf60 - r.ga60).toFixed(2))}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="note">How many goals each team would score and allow in a game against an average team on neutral ice, from this season's box scores and last season's results.</p>
-    ${bt.validation ? `<p class="note">Tested honestly on all ${bt.validation.games} games of last season, each predicted using only the games before it: the odds gave the real result ${Math.round(Math.exp(-bt.validation.log_loss) * 100)}% on average, against ${Math.round(Math.exp(-bt.validation.no_ratings) * 100)}% with no ratings, and the favored team won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). ${mine != null ? `This season so far, with the same fixed settings: ${Math.round(Math.exp(-mine) * 100)}% on ${bt.games} games (no ratings: ${Math.round(Math.exp(-bt.no_ratings) * 100)}%).` : ""} (In model-speak: log loss ${bt.validation.log_loss.toFixed(3)}.)</p>` : ""}`;
+    ${bt.validation ? `<p class="note">Tested honestly on all ${bt.validation.games} games of last season, each predicted using only the games before it: the win chances gave the real result ${Math.round(Math.exp(-bt.validation.log_loss) * 100)}% on average, against ${Math.round(Math.exp(-bt.validation.no_ratings) * 100)}% with no ratings, and the favored team won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). ${mine != null ? `This season so far, with the same fixed settings: ${Math.round(Math.exp(-mine) * 100)}% on ${bt.games} games (no ratings: ${Math.round(Math.exp(-bt.no_ratings) * 100)}%).` : ""} (In model-speak: log loss ${bt.validation.log_loss.toFixed(3)}.)</p>` : ""}`;
 }
 
 function modelNote() {
@@ -91,7 +129,7 @@ function modelNote() {
   const carry = R.prior_scale && (R.prior_scale[0] || R.prior_scale[1]);
   return `<p class="note" style="margin-top:6px">Before a game, each team gets a scoring rate: how many goals it would be expected to score against this opponent. It comes from ${carry ? "last season's results, updated by" : ""} every game of this season (goals and shots, from the box scores), plus a little for home ice. From the two rates, the model works out how likely each final score is, and so the chance of a win, a tie or a loss.</p>
     <p class="note">During a game, the same calculation runs on the time that's left, starting from the current score. The rates move with what's happening: a team out-shooting what was expected is pressing and scores more often; a power play, a 5-on-3 or a pulled goalie changes both teams' rates while it lasts. Regular-season games tied after 60 minutes play 5 minutes of 3-on-3 and can end in a tie; playoff overtime goes until someone scores.</p>
-    <p class="note">The numbers behind it, for the curious: ${Math.round((1 - R.blend_goal_weight) * 100)}% of each rating from shots (at the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals; home ice ×${R.home_goal_factor.toFixed(2)} goals; power play ×2.2 for and ×0.3 against (×3.6 on a 5-on-3); pulled goalie ×2.5 for the attacking team and ×2 against; the team leading in the 3rd ×1.1. Every setting was chosen by how well it predicted real games it hadn't seen: the pregame odds on all 942 games of last season, and the live odds every 2 minutes through 941 of last season's games, where they beat odds that use only the score and the clock.</p>
-    <p class="note">How exact: every chance is shown in whole points. The bigger uncertainty isn't arithmetic but the teams themselves: ratings built from a dozen or so games could be off by enough to move a game's odds several points either way. Season, SUNYAC and NCAA chances come from ${(S.ncaa && S.ncaa.sims || 6000).toLocaleString()} simulated seasons, which adds about a point of noise on top.</p>
+    <p class="note">The numbers behind it, for the curious: ${Math.round((1 - R.blend_goal_weight) * 100)}% of each rating from shots (at the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals; home ice ×${R.home_goal_factor.toFixed(2)} goals; power play ×2.2 for and ×0.3 against (×3.6 on a 5-on-3); pulled goalie ×2.5 for the attacking team and ×2 against; the team leading in the 3rd ×1.1. Every setting was chosen by how well it predicted real games it hadn't seen: the pregame win chances on all 942 games of last season, and the live win chances every 2 minutes through 941 of last season's games, where they beat chances that use only the score and the clock.</p>
+    <p class="note">How exact: every chance is shown in whole points. The bigger uncertainty isn't arithmetic but the teams themselves: ratings built from a dozen or so games could be off by enough to move a game's win chances several points either way. Season, conference and NCAA chances come from ${(S.ncaa && S.ncaa.sims || 6000).toLocaleString()} simulated seasons, which adds about a point of noise on top.</p>
     <p class="note">These are a model's estimates for following the season, not predictions to bet on: hockey is random, and a 70% favorite loses 3 times in 10. Data: each school's official live stats and box scores (Sidearm Stats), schedules from the schools' athletics sites, and NCAA.com's scoreboard for games those don't have. An independent project: not affiliated with any school, conference or the NCAA.</p>`;
 }

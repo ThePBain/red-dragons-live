@@ -172,27 +172,55 @@
   "host": "plattsburgh",
   "automatic_bids": 7,
   "at_large": 6,
+  "selection_day": "2027-03-07",
   "rules": [
    {
     "rule": "field_size",
     "value": 13,
+    "text": "13 teams: 7 conference champions (automatic bids) and 6 at-large teams by the NCAA Power Index",
     "status": "sourced",
+    "source": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
     "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
-    "note": "7 automatic bids + 6 at-large; 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)"
+    "sources": [
+     "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"
+    ],
+    "note": "automatic bids plus at-large teams; the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)"
    },
    {
     "rule": "byes",
     "value": 3,
+    "text": "The top 3 seeds get byes and host quarterfinals",
     "status": "inferred",
+    "source": "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced",
     "source_url": "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced",
-    "note": "the top 3 host quarterfinals after a bye, as the 2026 bracket did (ncaa.py RULES)"
+    "sources": [
+     "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced"
+    ],
+    "note": "the top 3 host quarterfinals after a bye, as the 2026 bracket did"
    },
    {
     "rule": "host",
     "value": "plattsburgh",
+    "text": "The semifinals and final are at one host's rink",
     "status": "sourced",
+    "source": "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours",
     "source_url": "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours",
-    "note": "semifinals and final, Stafford Ice Arena; earlier rounds at the higher-ranked team"
+    "sources": [
+     "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours"
+    ],
+    "note": "semifinals and final; earlier rounds at the higher-ranked team"
+   },
+   {
+    "rule": "selection_day",
+    "value": "2027-03-07",
+    "text": "The field is announced on selection Sunday",
+    "status": "inferred",
+    "source": "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced",
+    "source_url": "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced",
+    "sources": [
+     "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced"
+    ],
+    "note": "three weeks before the last Sunday of March, as in 2024-2026"
    }
   ]
  }

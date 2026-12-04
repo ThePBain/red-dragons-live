@@ -1,6 +1,6 @@
 "use strict";
 // My teams (each followed team: live, next, last; the build team's live card, where it stands and tonight
-// around D3) and Scores (every game today, live first, with the build team's live card on top when it plays).
+// around the league) and Scores (every game today, live first, with the build team's live card on top when it plays).
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
 // ---------- My teams ----------
@@ -40,8 +40,10 @@ function renderHome(add) {
       if (window.navigator.standalone || matchMedia("(display-mode: standalone)").matches)
         $("#snapshot") && $("#snapshot").insertAdjacentHTML("afterend", tip("refresh", "Tip: pull down from the top of any page to refresh.").replace('<p class="tip"', '<p class="tip pg"'));
     } else {
-      add(`<section class="panel teamcard" data-team="${esc(id)}"><h2>${esc(nameOf(id))}</h2><p class="empty">Loading the latest games…</p></section>`);
+      add(`<section class="panel teamcard" data-team="${esc(id)}"><h2>${esc(nameOf(id))}</h2><p class="empty">Loading the latest games…</p></section>
+        <section class="panel around" data-around="${esc(id)}" hidden></section>`);
       fillTeamCard(id, renderSeq);
+      startAroundFor(id, renderSeq);
     }
   }
 }
@@ -112,7 +114,7 @@ function renderSnapshot() {
   const p = S.players[player] || {}, pname = (S.roster[player] || "#" + player).replace(/^\w\.\s*/, "");
   const ord = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
   el.innerHTML = `<div class="tiles">
-      ${row ? `<a class="tile" href="#standings/sunyac"><b>${ord(place)}</b><small>SUNYAC now · ${row.points} pts · ${Math.round(row.top2 * 100)}% top 2</small></a>` : ""}
+      ${row ? `<a class="tile" href="#standings/${focusConf() ? esc(slugOf(focusConf())) : "conf"}"><b>${ord(place)}</b><small>${esc(focusConf() || "Conference")} now · ${row.points} pts · ${Math.round(row.top2 * 100)}% top 2</small></a>` : ""}
       ${nc ? `<a class="tile" href="#standings/ncaa"><b>${Math.round(nc.field * 100)}%</b><small>to make the NCAA field</small></a>` : ""}
       <a class="tile" href="#t/${esc(focusId())}/players"><b>${(p.g ?? 0) + (p.a ?? 0)} pts</b><small>${esc(nameCase(pname))}: ${p.g ?? 0} goals, ${p.a ?? 0} assists</small></a>
     </div>`;
@@ -129,8 +131,8 @@ function renderUpNext() {
     ${last.length ? `<h2>Recent</h2><div class="games">${last.map(scheduleRow).join("")}</div>` : ""}`;
 }
 
-// ---------- tonight around D3: games that move the team's chances, followed live ----------
-// From the season simulations we know the team's NCAA (and SUNYAC top-2) chance after each result
+// ---------- tonight around the league: games that move the team's chances, followed live ----------
+// From the season simulations we know the team's NCAA (and conference top-2) chance after each result
 // of each game. Tonight each game's live win chances weight those results, and the effects add up into
 // the team's chances as the night stands: base + sum over games of (live-weighted - average).
 let around = null;
@@ -189,28 +191,39 @@ function aroundOdds(x) {
     return { p: ourHome ? p : [p[2], p[1], p[0]], label, score: "" };
   }
   const b = boardGame(x), f = b && b.folder && around.feeds[b.folder];
-  const start = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!(b && b.playoff) };
   const homeIsBoardHome = b && b.home_team === x.home;
-  if (b && b.pre) {
-    let p = O.prob(b.pre, start), label = b.time ? `starts ${b.time}` : "not started", hs = 0, as_ = 0;
-    const way = f ? feedSides(f, b.home_id, b.away_id) : "other";          // this game, not another at the same rink
-    if (f && feedDate(f) === board.date && f.Game.HasStarted && way !== "other") {
-      const side = way === "straight" ? "HomeTeam" : "VisitingTeam";
-      const w = O.walk(f, null, b.pre, { side, playoff: !!b.playoff });
-      let st = w.state;
-      if (f.Game.IsComplete) st.final = true;
-      st = O.headerClock(f, st, !!b.playoff);     // the header's clock, only when it can be trusted
-      p = O.prob(b.pre, st); hs = st.us; as_ = st.them;
-      label = st.final ? `Final` : `${PER(st.period)} ${mmss(st.left)}`;
-    }
-    // b.pre is the board's home team's view
-    const out = homeIsBoardHome ? p : [p[2], p[1], p[0]];
-    const sh = homeIsBoardHome ? hs : as_, sa = homeIsBoardHome ? as_ : hs;
-    return { p: out, label, score: f && f.Game.HasStarted ? `${disp(x.away)} ${sa}, ${disp(x.home)} ${sh}` : "" };
+  const L = boardLive(b, f);
+  if (L) {
+    // L.p is the board's home team's view
+    const out = homeIsBoardHome ? L.p : [L.p[2], L.p[1], L.p[0]];
+    const sh = homeIsBoardHome ? L.hs : L.as_, sa = homeIsBoardHome ? L.as_ : L.hs;
+    return { p: out, label: L.label, score: L.on ? `${disp(x.away)} ${sa}, ${disp(x.home)} ${sh}` : "" };
   }
   // no odds for this game (no feed / a team we don't rate): the simulations' own chances
   const c = (r) => (x.if.find((o) => o.result === r) || {}).chance || 0;
   return { p: [c(x.home), c("tie"), c(x.away)], label: "", score: "" };
+}
+
+// One of today's scoreboard games, from its home team's side: [P(home wins), P(tie), P(away wins)] before it starts,
+// live from its feed (f) once it's on, with a label and the score {p, label, hs, as_, on}; null when the board has
+// no pregame chances for it (a team we don't rate)
+function boardLive(b, f) {
+  if (!b || !b.pre) return null;
+  const start = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!b.playoff };
+  let p = O.prob(b.pre, start), label = b.time ? `starts ${b.time}` : "not started", hs = 0, as_ = 0;
+  const way = f ? feedSides(f, b.home_id, b.away_id) : "other";          // this game, not another at the same rink
+  // on: this game's own feed (not another game at the same rink, nor an earlier day's), and it has started
+  const on = !!(f && f.Game.HasStarted && way !== "other" && (LF && LF.feedDate ? LF.feedDate(f) : feedDate(f)) === board.date);
+  if (on) {
+    const side = way === "straight" ? "HomeTeam" : "VisitingTeam";
+    const w = O.walk(f, null, b.pre, { side, playoff: !!b.playoff });
+    let st = w.state;
+    if (f.Game.IsComplete) st.final = true;
+    st = O.headerClock(f, st, !!b.playoff);     // the header's clock, only when it can be trusted
+    p = O.prob(b.pre, st); hs = st.us; as_ = st.them;
+    label = st.final ? `Final` : `${PER(st.period)} ${mmss(st.left)}`;
+  }
+  return { p, label, hs, as_, on };
 }
 
 function renderAround() {
@@ -236,10 +249,10 @@ function renderAround() {
   rows.sort((a, b) => (b.x.own - a.x.own) || Math.abs(b.dF) - Math.abs(a.dF));
   const d = (v) => { const n = Math.round(v * 100); return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n}</small>` : ""; };   // no change: say nothing
   el.hidden = false;
-  el.innerHTML = `<div class="between"><h2>Tonight around D3</h2><span class="meta">${rows.length} game${rows.length === 1 ? " that matters" : "s that matter"}</span></div>
+  el.innerHTML = `<div class="between"><h2>Tonight around ${esc(DIVISION.trim())}</h2><span class="meta">${rows.length} game${rows.length === 1 ? " that matters" : "s that matter"}</span></div>
     <div class="tiles">
       <div class="tile"><b>${p(field)}</b><small>${esc(persp.name)}'s NCAA chance as tonight stands · was ${p(M.base.field)}</small></div>
-      <div class="tile"><b>${p(top2)}</b><small>SUNYAC top-2 chance · was ${p(M.base.top2)}</small></div>
+      <div class="tile"><b>${p(top2)}</b><small>${esc(focusConf() || "Conference")} top-2 chance · was ${p(M.base.top2)}</small></div>
     </div>
     <div class="games">${rows.map(({ x, o, dF }) => {
       const odds = (r) => (r.result === x.home ? o.p[0] : r.result === "tie" ? o.p[1] : o.p[2]);
@@ -254,10 +267,96 @@ function renderAround() {
             <span><b>${p(r.field)}</b><small>NCAA</small></span><span><b>${p(r.top2)}</b><small>top 2</small></span></div>`;
         }).join("")}</div></div>`;
     }).join("")}</div>
-    <p class="note">Each game's result changes ${esc(persp.name)}'s chances through the SUNYAC table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live win chances of every game weight those results, so the totals move as tonight's scores do, with each game's live stats. Small effects (under half a point) are left out.</p>`;
+    <p class="note">Each game's result changes ${esc(persp.name)}'s chances through the ${esc(focusConf() || "conference")} table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live win chances of every game weight those results, so the totals move as tonight's scores do, with each game's live stats. Small effects (under half a point) are left out.</p>`;
 }
 
-// ---------- D3 scoreboard: today's games, live from each game's feed ----------
+// ---------- tonight around the league for any other team you follow ----------
+// The same idea as the build team's panel above, from the team's data/matters/<id>.json (`soon[]`: team ids, the
+// conference's own bye count instead of top 2): tonight's games that move its NCAA chance, each weighted by its
+// live win chances (LiveFeed, every 30 s, while My teams is on screen). One panel under each followed team's card;
+// hidden when nothing tonight matters to it, or its file can't be had.
+const aroundFor = {};          // team id -> {M, games, feeds, draw}, while its panel is on screen
+const aroundEl = (id) => document.querySelector(`#app .around[data-around="${CSS.escape(id)}"]`);
+// today's scoreboard game between a matters game's two teams (ids)
+function boardGameOf(x) {
+  return (board && board.date === todayET() && board.games.find((b) => b.home_id && b.away_id && b.home_id !== b.away_id &&
+    [b.home_id, b.away_id].includes(x.home) && [b.home_id, b.away_id].includes(x.away))) || null;
+}
+async function startAroundFor(id, seq) {
+  const M = await loadMatters(id);
+  if (seq !== renderSeq || !M || !Array.isArray(M.soon) || !M.base) return;
+  const today = todayET();
+  // its own games, and other games the pipeline marks as clearly moving its chances (clear: not just noise)
+  const games = M.soon.filter((x) => x && x.date === today && Array.isArray(x.if) && x.if.length && (x.own || (x.clear && x.swing >= AROUND_MIN)));
+  if (!games.length) return;
+  if (!board) board = await getBoard();
+  await teamsLoading;
+  if (seq !== renderSeq || !aroundEl(id)) return;
+  const st = { M, games, feeds: {}, draw: () => renderAroundFor(id) };
+  aroundFor[id] = st;
+  const offs = [];
+  for (const x of games) {
+    const b = boardGameOf(x);
+    if (!b || !b.folder || !LF) continue;
+    offs.push(LF.subscribe(b.folder, (s) => { if (aroundFor[id] === st) { st.feeds[b.folder] = s.feed; soon(st.draw); } },
+      { id: boardKey(b) + "|around", date: board.date, start: b.start || undefined, doubleheader: boardDH(b), every: 30000 }));
+  }
+  onLeave(() => { offs.forEach((off) => off()); if (aroundFor[id] === st) delete aroundFor[id]; });
+  try { renderAroundFor(id); } catch (e) { console.error(e); }
+}
+function renderAroundFor(id) {
+  const el = aroundEl(id), st = aroundFor[id];
+  if (!el || !st) return;
+  const M = st.M, name = nameOf(id), conf = M.conference || "conference";
+  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const hasBye = M.byes > 0 && M.base.bye != null;
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  let field = M.base.field, bye = hasBye ? M.base.bye : 0;
+  const rows = [];
+  for (const x of st.games) {
+    const b = boardGameOf(x), L = boardLive(b, b && b.folder && st.feeds[b.folder]);
+    let o;
+    if (L) {
+      const straight = b.home_id === x.home;
+      o = { p: straight ? L.p : [L.p[2], L.p[1], L.p[0]], label: L.label,
+        score: L.on ? `${nameOf(x.away)} ${straight ? L.as_ : L.hs}, ${nameOf(x.home)} ${straight ? L.hs : L.as_}` : "" };
+    } else {          // no chances on the board for it: the simulations' own
+      const c = (r) => (x.if.find((q) => q.result === r) || {}).chance || 0;
+      o = { p: [c(x.home), c("tie"), c(x.away)], label: "", score: "" };
+    }
+    const pr = { [x.home]: o.p[0], tie: o.p[1], [x.away]: o.p[2] };
+    const tot = x.if.reduce((s, r) => s + (pr[r.result] ?? 0), 0), totC = x.if.reduce((s, r) => s + (r.chance || 0), 0);
+    const now = (k) => x.if.reduce((s, r) => s + (pr[r.result] ?? 0) * (r[k] ?? 0), 0) / Math.max(1e-9, tot);
+    const avg = (k) => x.if.reduce((s, r) => s + (r.chance || 0) * (r[k] ?? 0), 0) / Math.max(1e-9, totC);
+    const dF = now("field") - avg("field");
+    field += dF;
+    if (hasBye) bye += now("bye") - avg("bye");
+    rows.push({ x, o, dF });
+  }
+  if (!rows.length) { el.hidden = true; return; }
+  rows.sort((a, b) => (b.x.own - a.x.own) || Math.abs(b.dF) - Math.abs(a.dF));
+  const d = (v) => { const n = Math.round(v * 100); return n ? `<small class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : ""}${n}</small>` : ""; };
+  el.hidden = false;
+  el.innerHTML = `<div class="between"><h2>Tonight around ${esc(DIVISION.trim())} for ${esc(name)}</h2><span class="meta">${rows.length} game${rows.length === 1 ? " that matters" : "s that matter"}</span></div>
+    <div class="tiles">
+      <div class="tile"><b>${p(clamp(field))}</b><small>${esc(name)}'s NCAA chance as tonight stands · was ${p(M.base.field)}</small></div>
+      ${hasBye ? `<div class="tile"><b>${p(clamp(bye))}</b><small>${esc(conf)} bye (top ${whole(M.byes)}) chance · was ${p(M.base.bye)}</small></div>` : ""}
+    </div>
+    <div class="games">${rows.map(({ x, o, dF }) => {
+      const chanceOf = (r) => (r.result === x.home ? o.p[0] : r.result === "tie" ? o.p[1] : o.p[2]);
+      const done = Math.max(...o.p) === 1;          // finished: only what happened
+      const res = x.if.filter((r) => (done ? chanceOf(r) === 1 : r.chance >= 0.02));
+      return `<div class="kg">
+        <div class="between"><span><b>${teamLink(x.away, nameOf(x.away))} at ${teamLink(x.home, nameOf(x.home))}</b>${o.label ? `<small class="meta"> · ${esc(o.label)}</small>` : ""}</span>
+          <span>${d(dF)}<small class="meta"> NCAA now</small></span></div>
+        ${o.score ? `<p class="meta" style="margin:0">${esc(o.score)}</p>` : ""}
+        <div class="ifs">${res.map((r) => `<div class="if${hasBye ? "" : " two"}"><span>${r.result === "tie" ? "Tie" : esc(nameOf(r.result)) + (done ? " won" : " wins")} <small class="meta">${done ? "final" : pct(chanceOf(r)) + " likely"}</small></span>
+            <span><b>${p(r.field)}</b><small>NCAA</small></span>${hasBye ? `<span><b>${r.bye == null ? "–" : p(r.bye)}</b><small>bye</small></span>` : ""}</div>`).join("")}</div></div>`;
+    }).join("")}</div>
+    <p class="note">Each game's result changes ${esc(name)}'s chances through the NCAA Power Index (strength of schedule, rivals for at-large bids)${hasBye ? ` and the ${esc(conf)} table` : ""}. The live win chances of every game weight those results, so the totals move as tonight's scores do. Small effects (under half a point) are left out.</p>`;
+}
+
+// ---------- the league's scoreboard: today's games, live from each game's feed ----------
 let board = null;
 // Which league team a feed's team is: its name, id or abbreviation spelled as one of ours (teams.json's names
 // and the names the app shows, the scoreboard's listed names), once both are tidied the same way (a ranking in
@@ -414,7 +513,7 @@ function renderBoard() {
   const games = rows.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) ||
     (a.x.start || "9").localeCompare(b.x.start || "9") || a.i - b.i).map((r) => r.x);
   const nLive = games.filter((x) => isOn(x.live)).length;
-  el.innerHTML = `<div class="between"><h2>D3 women's hockey today</h2><span class="meta">${games.length} game${games.length === 1 ? "" : "s"}${nLive ? ` · ${nLive} live` : ""}</span></div>
+  el.innerHTML = `<div class="between"><h2>${esc(DIVISION)}women's hockey today</h2><span class="meta">${games.length} game${games.length === 1 ? "" : "s"}${nLive ? ` · ${nLive} live` : ""}</span></div>
     <div class="games">${games.map(scoreRow).join("")}</div>
-    <p class="note">Every Division III women's game today, scores straight from each game's official feed. Times are Eastern (ET). Tap Watch for live win chances, shots and goals.</p>`;
+    <p class="note">Every ${esc(DIVISION_NAME)}women's game today, scores straight from each game's official feed. Times are Eastern (ET). Tap Watch for live win chances, shots and goals.</p>`;
 }

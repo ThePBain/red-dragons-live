@@ -23,8 +23,11 @@ function oldAppPhone() {
 }
 // no perspective team yet (none followed): no team color from the first paint (renderHeader keeps this up)
 if (!(ST.persp && ST.persp()) && !oldAppPhone()) document.documentElement.setAttribute("data-neutral", "");
+// the league's division, named in this one place: spelled out where a sentence names it (the Teams and Scores
+// lines), and short in the header and headings (the short form is made from the long one, so they can't disagree)
+const DIVISION_NAME = "Division III ";
 // the header's league words before the season loads (renderHeader adds the team in front)
-const DIVISION = "D3 ";
+const DIVISION = DIVISION_NAME.replace(/^Division (I+) $/, (m, r) => `D${r.length} `);
 { const c = document.getElementById("ctx"); if (c && !c.textContent) c.textContent = DIVISION; }
 // the app's name, from the page (the build fills it in from design/brand.json); read once, before titles change
 const SITE = (document.querySelector('meta[name="application-name"]') || {}).content || document.title;
@@ -59,6 +62,12 @@ let player = null;           // the player you last picked this season (else the
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// a count from a data file, safe to put in a page: a whole number, or 0 when it isn't one
+const whole = (x) => { const n = Math.round(Number(x)); return Number.isFinite(n) ? n : 0; };
+// 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st
+const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+// teams with no conference (teams.json files them as independents): no table, no automatic bid
+const independent = (conf) => /^independents?$/i.test(String(conf || "").trim());
 // game odds to a tenth of a percent (season projections stay whole: they come from simulations)
 // odds in whole points: what the model doesn't know about the teams is worth several points, so tenths would
 // be false precision. Never "0%" or "100%" for something that can still happen.
@@ -152,7 +161,8 @@ async function boot() {
   { const g = focusGame(), t = g && (g.team || g.opponent);
     if (t && knownTeam(t)) fetch(`data/teams/${slugOf(t)}.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`).catch(() => {}); }
   // the clock and win chances run on between feed updates: redraw live boards every second
-  setInterval(() => { if (document.visibilityState === "visible") { if (live && live.walk) renderLive(); redrawGame(); } }, 1000);
+  setInterval(() => { if (document.visibilityState === "visible") { if (live && live.walk) renderLive(); redrawGame();
+    if (typeof syncFocusSub === "function") syncFocusSub(); } }, 1000);   // a live card drawn late still gets its feed
   setInterval(() => { if (document.visibilityState === "visible" && location.hash === "#score") scorerClock(); }, 1000);
 }
 
@@ -250,22 +260,22 @@ const pages = () => ({
   home: ["My teams", "Your teams' games, live first, and where they stand."],
   scores: ["Scores", "Every game today, live games first."],
   standings: ["Standings", viewId() ? `Where ${nameOf(viewId())} stands in its conference and the NCAA race.` : "Each conference's table and the NCAA tournament picture."],
-  teams: ["Teams", "Every Division III team and player. Search, browse by conference, and follow your teams."],
+  teams: ["Teams", `Every ${DIVISION_NAME}team and player. Search, browse by conference, and follow your teams.`],
   more: ["More", "How accurate the win chances have been, the team ratings, and how it all works."],
 });
 const SUBS = {
   more: [["record", "Model record"], ["ratings", "Ratings"], ["how", "How it works"]],
 };
-// Standings: What matters (the build team's own simulations, so only when it's the perspective team, or when an
-// address asks for it), a conference ("conf": the perspective team's, else a list to choose from; or one by its
-// id, like the old #standings/<conference>), and the NCAA picture
-const hasMatters = () => !!(S && S.ncaa && S.ncaa.what_matters);
+// Standings: What matters (the perspective team's: season.json's for the build team, data/matters/<id>.json for any
+// other; with no team, the build team's, when an address asks for it), a conference ("conf": the perspective
+// team's, else a list to choose from; or one by its id, like the old #standings/<conference>), and the NCAA picture
+const hasMatters = () => !!(viewId() || (S && S.ncaa && S.ncaa.what_matters));
 const confName = (slug) => (TEAMS && TEAMS.conferences.find((c) => slugOf(c) === slug)) ||
   (S && S.focus && S.focus.conference && slugOf(S.focus.conference) === slug ? S.focus.conference : null);
 const confOfTeam = (id) => { const t = TEAMS && id && TEAMS.teams.find((x) => x.slug === id); return t ? t.conf : S && id === focusId() && S.focus ? S.focus.conference || null : null; };
 function standingsSubs(cur) {
   const v = viewId(), list = [];
-  if (hasMatters() && (v === focusId() || cur === "matters")) list.push(["matters", "What matters"]);
+  if (hasMatters() && (v || cur === "matters")) list.push(["matters", "What matters"]);
   const named = cur && !["conf", "matters", "ncaa"].includes(cur) ? confName(cur) || cur.toUpperCase() : null;
   list.push(named ? [cur, named] : ["conf", (v && confOfTeam(v)) || "Conferences"]);
   list.push(["ncaa", "NCAA"]);
@@ -278,8 +288,9 @@ function pickSub(tab, sub) {
       (/^[a-z][a-z0-9-]*$/.test(x) && (!TEAMS || !!confName(x))));        // a conference (checked once the list is here)
     if (ok(sub)) return sub;
     const s = ST.get("sub:" + tab, null), v = viewId();
-    if (ok(s) && (s !== "matters" || v === focusId())) return s;     // What matters is the build team's own
-    return v && v === focusId() && hasMatters() ? "matters" : v ? "conf" : "ncaa";
+    if (ok(s) && (s !== "matters" || v)) return s;          // a saved What matters: the perspective team's
+    // first visit: What matters for the build team (as it always was), the conference table for any other team
+    return v && v === focusId() && S && S.ncaa && S.ncaa.what_matters ? "matters" : v ? "conf" : "ncaa";
   }
   const list = SUBS[tab];
   if (!list) return null;
@@ -421,7 +432,7 @@ function render() {
   } else {
     if (r.sub === "record") { add(`<section class="panel" id="scorecard"></section><section class="panel" id="tested"></section>`); renderScorecard(); renderTested(); }
     else if (r.sub === "ratings") { add(`<section class="panel" id="ratings"></section>`); renderRatings(); }
-    else add(`<section class="panel nofold"><h2>How the odds work</h2>${modelNote()}</section>`);
+    else add(`<section class="panel nofold"><h2>How the win chances work</h2>${modelNote()}</section>`);
     add(`<p class="meta pg" id="updated" style="text-align:center">Stats updated ${esc(etStamp(S.updated))}</p>`);
   }
   foldNotes();
@@ -495,6 +506,8 @@ function setTeamColor(el, c = {}) {
 }
 // the focus team's id (its slug), and saving the player picked on its pages, per season (store.js)
 const focusId = () => slugOf(S && S.team);
+// the build team's conference as season.json names it ("" if it doesn't): its race, bracket and What matters
+const focusConf = () => (S && S.focus && S.focus.conference) || "";
 const savePlayer = (num) => ST.setPlayer(focusId(), S.season, num);
 const knownTeam = (name) => TEAMS && TEAMS.teams.some((t) => t.team === name);
 // a team name that opens its page (plain text if we have no page for it)
@@ -514,6 +527,25 @@ function loadTeam(id) {
   }
   return teamCache[id];
 }
+// the league's other files, fetched only when a page needs them (data/conferences/<id>.json, data/matters/<id>.json,
+// data/league.json): once per visit, a failed or missing one forgotten (so a retry can work) and given as null,
+// which every page that reads them turns into a plainer view, never a blank or an error
+const dataCache = {};
+const dataNow = {};          // the files already here, for drawing them with a page instead of after it
+function loadData(path) {
+  if (!dataCache[path]) {
+    const V = (document.querySelector('meta[name="rdl-version"]') || {}).content || "";
+    dataCache[path] = fetch(`data/${path}?v=${V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((x) => { if (!x || typeof x !== "object") { delete dataCache[path]; return null; } dataNow[path] = x; return x; });
+  }
+  return dataCache[path];
+}
+const confNow = (conf) => (conf && okId(slugOf(conf)) ? dataNow[`conferences/${slugOf(conf)}.json`] || null : null);
+const okId = (id) => typeof id === "string" && /^[a-z0-9][a-z0-9-]*$/.test(id);
+// a conference's page by its name or code (its slug is the file name); a team's What matters by its id
+const loadConf = (conf) => (conf && okId(slugOf(conf)) ? loadData(`conferences/${slugOf(conf)}.json`) : Promise.resolve(null));
+const loadMatters = (id) => (okId(id) ? loadData(`matters/${id}.json`) : Promise.resolve(null));
+const loadLeague = () => loadData("league.json");
 // season.json's games are the build team's own view; give each the id of the same game in its team file
 // (matched by date and opponent, in order for a doubleheader), so links and old addresses find it
 function mapSeasonIds(T) {

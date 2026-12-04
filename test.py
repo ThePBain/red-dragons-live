@@ -15,6 +15,7 @@ test or a missing suite fails, as it does before every publish)
   NCAA projection   python3 test_ncaa.py       the NCAA projection against real results; schedule rows, playoff flags
   team registry     python3 test_registry.py   frozen team ids, exact name matching (registry/, ids.py)
   game records      python3 test_games.py      neutral game records, rosters, league.json, shared pregame rates
+  league pages      python3 test_league_pages.py  every team's what-matters, conference pages and rule labels, build team unchanged
   live folders      python3 test_livehost.py   each school's live-stats folder: the committed cache, refresh rules, never-fetch list
   site data         python3 check_site.py      the built data has the shape and sense the app expects; sizes, links
   tools             python3 test_tools.py      prediction log, publish comparison, health message
@@ -57,6 +58,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("NCAA projection", [PY, "-W", "ignore", "test_ncaa.py"], HERE, True),
     ("team registry", [PY, "-W", "ignore", "test_registry.py"], HERE, True),
     ("game records", [PY, "-W", "ignore", "test_games.py"], HERE, True),
+    ("league pages", [PY, "-W", "ignore", "test_league_pages.py"], HERE, True),
     ("live folders", [PY, "test_livehost.py"], HERE, True),
     ("site data", [PY, "check_site.py"], HERE, True),
     ("tools", [PY, "-W", "ignore", "test_tools.py"], HERE, True),
@@ -72,6 +74,7 @@ SUITES = [   # (name, command, cwd, quick?)
 
 
 UNITTEST = {"test_publish.py", "test_feeds.py", "test_standings.py", "test_ncaa.py", "test_registry.py", "test_games.py",
+            "test_league_pages.py",
             "test_tools.py", "test_screens.py", "test_tracker.py",
             "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
             "test_icons.py"}

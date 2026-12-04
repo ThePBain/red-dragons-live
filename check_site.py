@@ -18,11 +18,37 @@ BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams
           "data/league.json": 80_000, "data/scoreboard.json": 60_000, "data/health.json": 30_000, "index.html": 80_000}
 # the per-team files (data/teams/<id>.json): each one, and all of them together (every build republishes them)
 TEAM_FILE_BUDGET, TEAM_FILES_BUDGET = 40_000, 2_000_000
+# the other folders of one file per team or conference: (each, all together)
+DIR_BUDGET = {"data/teams": (TEAM_FILE_BUDGET, TEAM_FILES_BUDGET),
+              "data/matters": (8_000, 400_000),         # what matters for each team: 3-6 KB each, at most 8 own games (teams.matters_page)
+              "data/conferences": (12_000, 100_000)}    # each conference's table, rules, bracket and race
+RULE_STATUS = ("sourced", "inferred", "assumed")
+# a rule's text and note are plain words for the page: no file names, code names or table names
+CODE_WORDS = re.compile(r"\.py\b|\b[a-z]+_[a-z_]+\b|RULES")
+
+
+def rule_problems(rel, rules):
+    """Problems in a list of rule entries (a conference page's rules, league.json's tournament rules):
+    an unknown status, "sourced" without a link, a link that isn't one, code names in the words."""
+    P = []
+    for r in rules or [{}]:
+        if r.get("status") not in RULE_STATUS:
+            P.append(f"{rel}: rule {r.get('rule')} has status {r.get('status')!r}")
+        elif r["status"] == "sourced" and not str(r.get("source") or "").startswith("http"):
+            P.append(f"{rel}: rule {r.get('rule')} is labelled sourced without a link")
+        if "sources" in r and (not isinstance(r["sources"], list) or (r["sources"][:1] or [None])[0] != r.get("source")
+                               or not all(str(u).startswith("http") for u in r["sources"])):
+            P.append(f"{rel}: rule {r.get('rule')} has sources that don't start with its source")
+        for k in ("text", "note"):
+            m = CODE_WORDS.search(str(r.get(k) or ""))
+            if m:
+                P.append(f"{rel}: rule {r.get('rule')} {k} has a code name in it ({m.group(0)!r}): say it in plain words")
+    return P
 # every script the page loads (export_site.SCRIPTS) needs one, and only those: a new script without a
 # budget, or a budget left behind for a retired one, is a problem
 SCRIPT_BUDGET = {"look.js": 10_000, "store.js": 20_000, "odds.js": 60_000, "livefeed.js": 30_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
                  "game.js": 80_000, "scoremode.js": 30_000, "hub.js": 40_000, "teams.js": 20_000,
-                 "more.js": 30_000, "standings.js": 40_000, "alerts.js": 30_000}
+                 "more.js": 30_000, "standings.js": 50_000, "alerts.js": 30_000}
 
 
 def site_scripts():
@@ -178,10 +204,15 @@ def check(site, refs=False):
                     if k not in page:
                         P.append(f"team page {r.get('slug')}: no '{k}'")
                         break
+        P += league_pages(site, T, bool(((S or {}).get("ncaa") or {}).get("table")))
     sb = load(site, "data/scoreboard.json", P)
     if sb is not None and not isinstance(sb.get("games"), list):
         P.append("scoreboard.json: no games list")
     load(site, "data/players.json", P)
+    if os.path.exists(os.path.join(site, "data", "league.json")):
+        L = load(site, "data/league.json", P) or {}
+        if (L.get("tournament") or {}).get("rules"):
+            P += rule_problems("data/league.json", L["tournament"]["rules"])
     v = load(site, "version.json", P)
     if v is not None and not v.get("v"):
         P.append("version.json: no version")
@@ -213,16 +244,52 @@ def unbudgeted_data(site):
 
 
 def team_file_sizes(site):
-    """data/teams/<id>.json: each within TEAM_FILE_BUDGET, all together within TEAM_FILES_BUDGET."""
-    d = os.path.join(site, "data", "teams")
-    if not os.path.isdir(d):
-        return []
-    sizes = {f: os.path.getsize(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".json")}
-    P = [f"data/teams/{f} is {n // 1000} KB (budget {TEAM_FILE_BUDGET // 1000} KB): slow on a phone"
-         for f, n in sorted(sizes.items()) if n > TEAM_FILE_BUDGET]
-    total = sum(sizes.values())
-    if total > TEAM_FILES_BUDGET:
-        P.append(f"data/teams/ is {total // 1000} KB in all (budget {TEAM_FILES_BUDGET // 1000} KB): every build republishes it")
+    """Every folder in DIR_BUDGET (data/teams, data/matters, data/conferences): each file within its
+    budget, all of them together within the folder's."""
+    P = []
+    for rel, (each, all_) in DIR_BUDGET.items():
+        d = os.path.join(site, rel)
+        if not os.path.isdir(d):
+            continue
+        sizes = {f: os.path.getsize(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".json")}
+        P += [f"{rel}/{f} is {n // 1000} KB (budget {each // 1000} KB): slow on a phone"
+              for f, n in sorted(sizes.items()) if n > each]
+        total = sum(sizes.values())
+        if total > all_:
+            P.append(f"{rel}/ is {total // 1000} KB in all (budget {all_ // 1000} KB): every build republishes it")
+    return P
+
+
+def league_pages(site, T, projected):
+    """data/conferences/<conf>.json for every conference in teams.json, each with labels and every rule
+    labelled (a "sourced" rule always has its link); with an NCAA projection, data/matters/<id>.json
+    for every team."""
+    P = []
+    for c in T.get("conferences") or []:
+        rel = f"data/conferences/{c.lower()}.json"
+        if not os.path.exists(os.path.join(site, rel)):
+            P.append(f"{rel}: missing")
+            continue
+        page = load(site, rel, P) or {}
+        if not page.get("labels"):
+            P.append(f"{rel}: no labels saying how sure its rules are")
+        P += rule_problems(rel, page.get("rules"))
+        for k in ("table", "members"):
+            if not isinstance(page.get(k), list):
+                P.append(f"{rel}: no {k} list")
+    if projected:
+        for r in T.get("teams") or []:
+            rel = f"data/matters/{r.get('slug')}.json"
+            if not os.path.exists(os.path.join(site, rel)):
+                P.append(f"{rel}: missing")
+                continue
+            page = load(site, rel, P) or {}
+            base = page.get("base") or {}
+            if not num(base.get("field"), 0, 1):
+                P.append(f"{rel}: odd NCAA chance {base.get('field')!r}")
+            for k in ("games", "soon", "by_finish", "by_wins"):
+                if not isinstance(page.get(k), list):
+                    P.append(f"{rel}: no {k} list")
     return P
 
 

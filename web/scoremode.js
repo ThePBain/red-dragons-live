@@ -6,8 +6,10 @@
 // Your entries are kept on this phone. While you're scoring a game, the live card runs from them
 // instead of the official live stats (unless you switch back on the scoring page).
 const usSide = (g) => (g.venue === "away" ? "away" : "home");
+// the build team (season.json's team): its name keys this phone's saved entries (SC.keyOf), so it must stay
+// exactly as the data spells it
 const scoreGame = (g) => {
-  const us = S.team || "Cortland", them = g.team || g.opponent;
+  const us = persp.team, them = g.team || g.opponent;
   const n = S.games.filter((x) => x.date === g.date && (x.team || x.opponent) === them).indexOf(g) + 1;   // a doubleheader's 2nd game: n = 2
   return { date: g.date, n, playoff: !!g.playoff, home: g.venue === "away" ? them : us, away: g.venue === "away" ? us : them };
 };
@@ -33,8 +35,8 @@ function scorerLive(g) {
 // read goals and the final aloud for screen readers (the live region is announced politely)
 function announceGoals(before, s, g) {
   if (!before) return;
-  const line = `Cortland ${s.us}, ${g.opponent} ${s.them}.`;
-  if (s.us > before.us) announce(`Cortland goal. ${line}`);
+  const line = `${persp.name} ${s.us}, ${g.opponent} ${s.them}.`;
+  if (s.us > before.us) announce(`${persp.name} goal. ${line}`);
   else if (s.them > before.them) announce(`${g.opponent} goal. ${line}`);
   if (s.final && !before.final) announce(`Final. ${line}`);
 }
@@ -71,7 +73,7 @@ function drawScorer() {
   if (!g || g.demo || !SC) { el.innerHTML = `<p class="empty">There's no game to score right now.</p>`; return; }
   const sg = scoreGame(g), all = SC.load(sg), entries = SC.ordered(all, g.playoff);
   const us = usSide(g), them = us === "home" ? "away" : "home";
-  const name = { [us]: "Cortland", [them]: g.opponent };
+  const name = { [us]: persp.name, [them]: g.opponent };
   const feed = SC.toFeed(all, sg), score = { home: feed.Game.HomeTeam.Score, away: feed.Game.VisitingTeam.Score };
   const now = SC.estimate(all, sg), over = feed.Game.IsComplete;
   const newest = newestEntry(entries), old = entries.length > 0 && Date.now() - newest >= FRESH;
@@ -102,7 +104,7 @@ function drawScorer() {
       <button type="button" class="showall" data-src="${off ? "mine" : "official"}">${off ? "Show my scoring" : "Show the official live stats"}</button></p>` : ""}
     <h3>Your entries</h3>
     <ul class="log scl">${entries.length ? entries.slice().reverse().map((e) => `<li><span class="t">${when(e)}</span><span class="${e.team === us ? "c-cor" : e.team === them ? "c-opp" : ""}">${esc(label(e))}</span><button type="button" class="sce" data-edit="${esc(e.id)}" aria-label="Edit ${esc(label(e))}">Edit</button></li>`).join("")
-      : `<li class="none"><span class="empty">Tap what happens: goals, shots on goal, penalties, pulled goalies. The Today page runs the odds from your entries.</span></li>`}</ul>
+      : `<li class="none"><span class="empty">Tap what happens: goals, shots on goal, penalties, pulled goalies. The live card runs the win chances from your entries.</span></li>`}</ul>
     <p class="note">Each tap is saved on this phone at once, at the time on the clock above, which runs on from your last entry at a typical pace. A goal or a penalty opens an editor, so you can set the scoreboard's exact time and the player. For now your entries stay on this phone.</p>
     ${entries.length && !old ? `<button type="button" class="showall" data-clear>${armed ? `Tap again to delete all ${entries.length} entries` : "Clear all entries"}</button>` : ""}`;
   const e = scEdit && all.find((x) => x.id === scEdit && !x.removed);
@@ -174,7 +176,7 @@ function bindScorer(el, g, sg) {
       if (d.add === "period_end") at.clock_seconds = SC.perLen(at.period, g.playoff);
       const e = SC.add(sg, { kind: d.add, team: d.team || null, period: at.period, clock_seconds: at.clock_seconds, penalty_seconds: d.add === "penalty" ? 120 : null });
       if (d.add === "goal" || d.add === "penalty") scEdit = e.id;
-      const said = `Added: ${b.textContent}${d.team ? ", " + (d.team === usSide(g) ? "Cortland" : g.opponent) : ""}`;
+      const said = `Added: ${b.textContent}${d.team ? ", " + (d.team === usSide(g) ? persp.name : g.opponent) : ""}`;
       announce(said + ".");
       scOk = { text: `✓ ${said}`, until: Date.now() + 2500 };
       setTimeout(() => { const o = $("#scOk"); if (o && scOk && scOk.until <= Date.now()) o.textContent = ""; }, 2600);

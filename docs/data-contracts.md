@@ -1,6 +1,7 @@
 # Data contracts for the any-team app
 
-- **Status:** Draft, written Dec 3, 2026 (step C0). Nothing in the pipeline writes the new files yet.
+- **Status:** Draft, written Dec 3, 2026 (step C0). Sections 5-7 updated for P5a-c (Dec 3): the build writes
+  data/matters and data/conferences, and league.json's tournament descriptor.
 - **Who this is for:** anyone writing a pipeline step that produces these files, or an app screen that reads them.
 - **Samples:** small, real-shaped JSON under `fixtures/site/`. It uses the same paths as the published
   site, so a test can treat `fixtures/site` as the site root.
@@ -152,40 +153,56 @@ about one team.
 ## 5. `site/data/matters/<id>.json`
 
 "What matters" for one team: which results would change its NCAA chances most. There is one file
-per team, so any team someone follows can have the panel.
+per team (every team in `ncaa.TEAMS`, 79), so any team someone follows can have the panel.
 
-- **Produced by (planned):** `ncaa.what_matters()`, run for every team (or every followed team)
-  from the same simulations `ncaa.simulate()` already runs.
-- **Read by:** Today (today.js "games that matter") and Standings (standings.js `#matters`).
-- **Today:** season.json `ncaa.what_matters`, for the focus team only, with canonical names.
-- **Sample:** fixtures/site/data/matters/cortland.json, the real Dec 3 values with names turned into
-  ids. It keeps only games among the sample teams.
+- **Produced by:** `export_site.build()` → `ncaa.build(per_team=True)` (the same 6,000 simulations
+  as the NCAA table; `ncaa.SimCounts.matters` per team, key `"bye"`) → `teams.matters_page()` →
+  `teams.write_league_pages()`. Written with the old `updated` kept when nothing else changed.
+- **Read by:** My teams / Scores ("Tonight around D3": `soon[]`), Standings (`#matters`).
+- **Today:** season.json `ncaa.what_matters` stays for the build team, unchanged (canonical names,
+  `top2`, untrimmed `soon[]`). This file is the general version.
+- **Sample:** fixtures/site/data/matters/cortland.json and utica.json, the real Dec 3 values,
+  keeping only games among the sample teams.
+- **Size:** 3-5 KB each (Dec 3: 1.8-4.7 KB, median 3.0 KB, 236 KB for all; the busiest day of 2025-26,
+  Jan 9, 5.6 KB). check_site budget: 8 KB each (at most 8 own games keep a busy February page under
+  it; test_league_pages.py checks Jan 9 and a made-up worst case), 400 KB for the folder.
 
 | field | type | meaning |
 |---|---|---|
 | `team` | string | team id |
 | `season`, `updated` | string | |
+| `sims` | int | simulated seasons everything is counted from (6000) |
+| `conference` | string | the team's conference code |
+| `byes` | int or null | first-round byes in its conference tournament (`ncaa.FORMATS`: 2, 3 or 0). `null`: no rules recorded for the conference (LEC, MASCAC, WIAC, Independent) |
+| `playoff_teams` | int or null | teams in its conference tournament; `null` as above |
 | `days` | int | how many days ahead the key games look (21) |
-| `games_left` | int | games the team has left |
-| `base` | `{field, top2}` | chance of making the NCAA field, and of a top-2 conference finish (a first-round bye), before any result |
-| `by_finish[]` | `{seed, chance, field, aq}` | chance of each conference finish, and the NCAA field / automatic-bid chance given that finish |
-| `by_wins[]` | `{wins, chance, field}` | the same by total wins |
-| `games[]` | object | the team's key games: `{date, home, away, conf, own, swing, if: [{result, chance, field, top2}]}`. `result` is a team id or `"tie"`. `swing` is the gap in `field` between the best and worst result |
-| `soon[]` | object | the next few days' games anywhere that move the team's chances. Same shape as `games[]`, plus `neutral` and `clear` (whether one result is clearly better for the team) |
+| `games_left` | int | regular-season games the team has left |
+| `base` | `{field, bye, aq}` | before any result: chance of making the NCAA field; of a bye (a top-`byes` conference finish; `null` when `byes` is 0 or null); of the conference's automatic bid (from the NCAA table; 0 outside the AQ conferences) |
+| `by_finish[]` | `{seed, chance, field, aq}` | chance of each conference finish (1 = first) and the NCAA field / automatic-bid chance given it. Finishes under 1% are left out. **Empty** for conferences whose standings aren't simulated (no rules) |
+| `by_wins[]` | `{wins, chance, field}` | the same by wins in the games left |
+| `games[]` | object | key games in the next `days` days, biggest `swing` first: `{date, home, away, conf, own, swing, if: [{result, chance, field, bye}]}`. `result` is a team id or `"tie"`; `field`/`bye` are the chances given that result (`bye` null as in `base`). `swing` is the gap between the home-win and away-win results, counted only when it's beyond simulation noise (own games always). **Trimmed:** the team's own key games (the 8 soonest; 2025-26 never had more) plus the 4 biggest swings elsewhere |
+| `soon[]` | object | games in the next 3 days, by date: the `games[]` shape plus `neutral` and `clear` (the effect is beyond noise, or it's the team's own game). Non-own results are pulled toward `base` in proportion to how rare they are. **Trimmed:** the team's own games plus other games up to 5 in all, clear ones first, then by swing. Rows rounded to 3 places |
 
-`top2` is about the team's own conference. The name is kept from today's SUNYAC panel.
+Changed from the C0 draft: `top2` became `bye`, counted with each conference's own bye count
+(SUNYAC/UCHC 2, MIAC/CNE 3, others none) instead of always "top 2"; added `sims`, `conference`,
+`byes`, `playoff_teams` and `base.aq`.
 
 ## 6. `site/data/conferences/<conf>.json`
 
-`<conf>` is the conference code in lowercase (`sunyac`, `uchc`).
+`<conf>` is the conference code in lowercase: `cne`, `independent`, `lec`, `mac`, `mascac`, `miac`,
+`ncha`, `nescac`, `sunyac`, `uchc`, `wiac` (every key of `ncaa.CONFERENCES`, also teams.json
+`conferences`).
 
-- **Produced by (planned):** the export step. It comes from `ncaa.CONFERENCES` (members),
-  `ncaa.CONF_RULES` and `ncaa.TIEBREAKS` (rules), `ncaa.conference_table()` (table), and
-  `ncaa.AQ_CONFERENCES`. The SUNYAC race simulation (standings.py) stays in season.json for now.
-- **Read by:** Standings (standings.js), the team page's conference table (teams.js).
-- **Today:** the `conference[]` table in each team file, and season.json `standings` (SUNYAC only)
-  and `ncaa.conference_rules` (as free text).
-- **Samples:** sunyac.json and uchc.json under fixtures/site/data/conferences/.
+- **Produced by:** `teams.conference_page()`, written by `teams.write_league_pages()` in
+  `export_site.build()`. Members from `ncaa.CONFERENCES`; rules from `ncaa.conference_rules()`
+  (values from `CONF_RULES`, `TIEBREAKS`, `FORMATS`; status and link from `ncaa.RULE_SOURCES`);
+  table from `teams.conf_table()`; race from `ncaa.race()` over the projection's simulations.
+- **Read by:** Standings (standings.js), the team page's conference table (hub.js).
+- **Today:** the `conference[]` table in each team file; season.json `standings` (the SUNYAC race,
+  standings.py) and `ncaa.conference_rules` (free text).
+- **Samples:** sunyac.json, uchc.json, miac.json (all rules sourced, with a race) and lec.json (no
+  rules) under fixtures/site/data/conferences/.
+- **Size:** 1-6 KB each (Dec 3); check_site budget 12 KB each, 100 KB for the folder.
 
 | field | type | meaning | example |
 |---|---|---|---|
@@ -193,21 +210,36 @@ per team, so any team someone follows can have the panel.
 | `code` | string | code as written in `ncaa.CONFERENCES` and the registry's `conference` | `"UCHC"` |
 | `season`, `updated` | string | | |
 | `members` | string[] | team ids | `["albertus-magnus", ...]` |
-| `automatic_bid` | bool | the champion gets an NCAA automatic bid. The `automatic_bid` rule below records where this comes from | `true` |
+| `automatic_bid` | bool | the champion gets an NCAA automatic bid (the `automatic_bid` rule says where from) | `true` |
+| `labels` | string[] | **never empty.** How sure the rules are, for the page header: `["rules not recorded"]` (LEC, MASCAC, WIAC, Independent: no rules of theirs are recorded here, which doesn't mean they publish none); otherwise `"<rule> <status>"` for each of points / shootout points / tiebreak / format that isn't sourced (`["points inferred", "shootout points inferred", "tiebreak assumed"]`), or `["rules sourced"]` | `["format inferred"]` |
 | `rules[]` | rule[] | the rules standings and simulations use, each with where it comes from (below) | |
-| `tournament` | tournament descriptor or null | the conference tournament (section 7). `null` for conferences without an automatic bid, whose tournaments aren't simulated (WIAC, LEC, MASCAC) | |
-| `table[]` | `{id, pts, rec}` | standings from finished conference games, in order (`ncaa.conference_table`). `rec` is `W-L-T` | `{"id": "nazareth", "pts": 12, "rec": "4-0-0"}` |
+| `table_order` | `"points"` or `"record"` | how `table` is ordered: the conference's points and tiebreakers, or (no rules) most wins then fewest losses, which is **not** an official standing | `"points"` |
+| `table[]` | `{id, pts, rec}` | standings from finished conference games, in order. `rec` is `W-L-T`. `pts` is `null` for conferences without rules (no made-up points system); a whole number is an int, a NESCAC 1.5-point tie keeps its half. Empty for the Independent | `{"id": "nazareth", "pts": 12, "rec": "4-0-0"}` |
+| `tournament` | tournament descriptor or null | the conference tournament (section 7); `null` without rules | |
+| `bracket` | bracket template or null | the tournament's games by seed (below); `null` without rules | |
+| `race_source` | `"simulated"`, `"standings"` or null | where the race is: `"simulated"`, in `race` (from the NCAA projection's simulations); `"standings"`, season.json `standings` (the conference standings.py simulates on its own, SUNYAC: `race` is null here); null: no race (no rules) | `"simulated"` |
+| `race` | object or null | `{sims, teams: [{id, proj_points, places, first, bye, playoffs, title}]}`, by projected points: average final points; `places[k]` the chance of finishing k+1-th (one per member); chances of first place, a bye (`null` when the format has none), a tournament spot, and the title (= the automatic bid) | see miac.json |
+
+Races are simulated for MIAC, NCHA, MAC, NESCAC, UCHC and CNE (decision D8), even where the format
+is only *inferred*; the labels say so. The SUNYAC race stays standings.py's (race_source
+`"standings"`); its page is labelled "tiebreak assumed". LEC, MASCAC, WIAC and Independent get a
+table only.
 
 ### Rule entries
 
-Each entry: `{rule, value, status, source_url, note}`.
+Each entry: `{rule, value, text, status, source, source_url, sources, note}`. The same shape is used
+in league.json `tournament.rules`. `text` and `note` are plain words for the page: no file, function or
+table names (check_site rejects anything matching `\.py\b`, a snake_case word, or `RULES`).
 
 | field | type | meaning |
 |---|---|---|
 | `rule` | string | one of the names below |
 | `value` | any | the value the code uses |
-| `status` | `"sourced"`, `"inferred"` or `"assumed"` | **sourced:** a published rule or announcement says so, and `source_url` points to it. **inferred:** worked out from published data, such as points that add up in a standings table, or checked against a source whose link isn't recorded. **assumed:** nothing found; the code's best guess |
-| `source_url` | string or null | where it comes from. A URL is required for `sourced`. Only URLs already recorded in the code or docs (ncaa.py `RULES["sources"]`, the standings.py sources) are used |
+| `text` | string | the rule in a plain sentence, for display ("3 points for a regulation win, 2 for an overtime or shootout win, 1 for an overtime or shootout loss") |
+| `status` | `"sourced"`, `"inferred"` or `"assumed"` | **sourced:** a published rule or announcement says what `text` says, and `source` links to it (when the code uses only the first steps of a longer published rule, the note says which). **inferred:** worked out from published data, such as points that add up in a standings table; checked against a source whose link isn't recorded; or a published rule the code follows only in part or in its own way (the link is kept as the basis). **assumed:** nothing found; the code's best guess (it may link what it was borrowed from) |
+| `source` | string or null | the link it comes from. Always a URL for `sourced` (the code refuses otherwise, and test_league_pages.py / check_site.py check it). Only links already recorded in the code are used (ncaa.py `RULES["sources"]`, `standings.RULES["sources"]`, looked up by name). An `inferred` rule may carry the link of what it was worked out from (SUNYAC points: USCHO's table) |
+| `source_url` | string or null | the same as `source` (the C0 name, kept so either reads) |
+| `sources` | string[] | every link the rule rests on, `source` first; `[]` when there's none. Several when different links back different parts (the note says which supports what: SUNYAC's format, SUNY Canton's release and Cortland's preview) |
 | `note` | string or null | anything the status alone doesn't say: which season the source covers, known gaps |
 
 Rule names:
@@ -226,24 +258,44 @@ Rule names:
   - `gd_tied`: goal differential among the tied teams.
 - `format`: the tournament format code (`CONF_RULES[c]["format"]`): `six_byes2_reseed`,
   `five_byes3`, `four`, `eight_one_site` or `eight_series`.
-- `playoff_teams`, `byes`: ints. They describe the same format in numbers.
-- `automatic_bid`: bool.
+- `playoff_teams`, `byes`: ints. They describe the same format in numbers, with its status.
+- `order`: only for conferences without rules: `"record"`, *assumed* (how the table is listed).
+- `automatic_bid`: bool, *sourced* (the NCAA 2025-26 manual) for every conference; its note says the
+  2026-27 manual isn't out, as league.json's field size does.
 
-What the samples record, taken only from ncaa.py and standings.py as they are today:
+The statuses as recorded (`ncaa.RULE_SOURCES`, from CONF_RULES "verified", TIEBREAKS and RULES):
 
-- **SUNYAC.**
-  - Points 2/2/1/1 and shootout `false`: *inferred*. They add up in USCHO's tables, and there is no
-    published legend.
-  - Format, 6 teams, 2 byes: *sourced*, from SUNY Canton's 2026-27 release.
-  - Tiebreak `["h2h", "wins"]`: *assumed*. The code itself says so, and the rule is known to be
-    incomplete.
-  - Automatic bid: *sourced*, from the NCAA manual.
-- **UCHC.**
-  - Points 3/2/1/1 and shootout `false`: *inferred*, a fit to the 2025-26 table.
-  - Tiebreak `["h2h", "wins", "reg"]`: *sourced*, from the UCHC's 2020-21 page.
-  - Format, 6 teams, 2 byes: *inferred*. ncaa.py says the 2026 UCHC releases confirm it but records
-    no URL, so it can't be marked sourced until someone adds the link.
-  - Automatic bid: *sourced*.
+| conference | points | shootout points | tiebreak | format (teams, byes) |
+|---|---|---|---|---|
+| SUNYAC | inferred (USCHO table) | inferred (USCHO table; Cortland and Oswego reports) | **assumed** (ECAC's first two steps, then a coin flip) | sourced (SUNY Canton release; reseeding: Cortland preview) |
+| UCHC | inferred (fit to 2025-26) | inferred | inferred (2020-21 rules, 3rd step skipped) | inferred (2026 releases, no link) |
+| CNE | sourced (standings legend) | sourced | **assumed** | inferred (2026 bracket, no link) |
+| MIAC | sourced (policy book) | sourced | sourced (first 4 of 10 steps) | sourced |
+| MAC | sourced (standings legend) | sourced | inferred (points where the MAC compares won-loss records; 4th step left out) | inferred (2026 release, no link) |
+| NESCAC | **assumed** (no women's legend) | inferred (1.5 each: one Wesleyan recap) | **assumed** | inferred (2026 releases, no link) |
+| NCHA | sourced (standings legend) | sourced | sourced (step 1 and the win counts of step 2) | inferred (2026 releases, no link) |
+| LEC, MASCAC, WIAC, Independent | none: "rules not recorded" | | | |
+
+A link added to `RULES["sources"]` (and the entry in `RULE_SOURCES` switched to it) is what turns
+an inferred rule into a sourced one.
+
+### Bracket template
+
+`{format, teams, byes, reseed, rounds: [{round, name, host, series, games: [{id, slots: [slot, slot]}]}]}`
+from `ncaa.bracket_template()`, matching `ncaa.conference_tournament()`:
+
+- `name`: `"first round"`, `"quarterfinals"`, `"semifinals"` or `"final"`.
+- `host`: `"higher_seed"` (the higher seed of each game hosts), `"highest_seed_left"` (the highest
+  seed still in hosts every game of the round: NESCAC semifinals) or `"semifinal_site"` (the final is
+  where the semifinals were, even when that host lost its semifinal: the NESCAC final, as
+  `conference_tournament` plays it and as the NESCAC's 2026 releases described it).
+- `series`: true for NCHA quarterfinals (two games at the higher seed, then a mini-game if level).
+- A slot is `{"seed": n}`, `{"winner": "<game id>"}`, or after reseeding (`six_byes2_reseed`)
+  `{"lowest_seed_of": ["q1", "q2"]}` (the lowest-seeded winner: the larger seed number) /
+  `{"highest_seed_of": [...]}`.
+
+Example (`six_byes2_reseed`): round 1 `q1` 3 v 6, `q2` 4 v 5; round 2 `s1` 1 v lowest seed of q1/q2,
+`s2` 2 v highest seed of q1/q2; round 3 `f` winner s1 v winner s2.
 
 ## 7. Tournament descriptor
 
@@ -255,17 +307,19 @@ The same shape for the NCAA tournament (`tournament` in `site/data/league.json`)
 | `kind` | `"ncaa"` or `"conference"` | | `"ncaa"` | `"conference"` |
 | `year` | int | calendar year the tournament is played (spring) | `2027` | `2027` |
 | `field_size` | int | teams in it | `13` | `6` |
-| `byes` | int | teams that skip the first round | `3` | `2` |
-| `host` | string | a team id, when one team hosts the final rounds, or `"higher_seed"` when the higher seed hosts each game | `"plattsburgh"` (semifinals and final; earlier rounds at the higher-ranked team) | `"higher_seed"` |
+| `byes` | int | teams that skip the first round (`ncaa.NCAA_BYES`; `ncaa.FORMATS`) | `3` | `2` |
+| `host` | string | a team id, when one team hosts the final rounds (`ncaa.FINALS_HOST`); `"higher_seed"` when the higher seed hosts each game; `"highest_seed_left"` when the highest seed left after the quarterfinals hosts the semifinals and the final (NESCAC) | `"plattsburgh"` (semifinals and final; earlier rounds at the higher-ranked team) | `"higher_seed"` |
 | `format` | string | *optional, conference only*: the `format` code above | | `"six_byes2_reseed"` |
 | `automatic_bids`, `at_large` | int | *optional, NCAA only*: 7 and 6 (`ncaa.AQ_CONFERENCES`, `ncaa.AT_LARGE`) | `7`, `6` | |
-| `rules[]` | rule[] | *NCAA only*: where field size, byes and host come from (same entry shape as section 6). Conference descriptors use the conference's own `rules[]` | see sample | |
+| `selection_day` | string | *optional, NCAA only*: the Sunday the field is announced (`ncaa.selection_day`) | `"2027-03-07"` | |
+| `rules[]` | rule[] | *NCAA only*: where field size, byes, host and selection day come from (entry shape of section 6). Conference descriptors use the conference's own `rules[]` | see sample | |
 
-NCAA sample provenance:
+NCAA provenance:
 
 - Field of 13: *sourced* (2025-26 manual).
 - 3 byes: *inferred*. The 2026 bracket had them, and the manual's wording isn't quoted in the code.
 - Plattsburgh as host: *sourced* (USCHO, 2024 site selection).
+- Selection day: *inferred*, three weeks before the last Sunday of March as in 2024-2026.
 
 ## 8. Browser Store API: `window.Store`
 

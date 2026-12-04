@@ -591,6 +591,11 @@ def league_data(R, goalies, pp, updated):
     picks = next(u for n, u in ncaa.RULES["sources"] if "selections" in n)
     host = next(u for n, u in ncaa.RULES["sources"] if "finals at" in n)
     first = int(ratings.SEASON[:4])
+    sel = ncaa.selection_day(f"{first + 1}-01-01")
+    rule = lambda name, value, status, url, text, note: {"rule": name, "value": value, "text": text, "status": status,
+                                                          "source": url, "source_url": url, "sources": [url] if url else [],
+                                                          "note": note}
+    size = len(ncaa.AQ_CONFERENCES) + ncaa.AT_LARGE
     return {
         "league": ids.LEAGUE, "season": ratings.SEASON, "updated": updated,
         "model": {"goals": {"base": r4(m["goals"][0]), "home": r4(m["goals"][1])},
@@ -604,15 +609,19 @@ def league_data(R, goalies, pp, updated):
         "goalies": {idof[t]: v for t, v in sorted(goalies.items()) if t in idof},
         "pp": {idof[t]: v for t, v in sorted(pp.items()) if t in idof},
         "tournament": {
-            "kind": "ncaa", "year": first + 1, "field_size": len(ncaa.AQ_CONFERENCES) + ncaa.AT_LARGE, "byes": 3,
+            "kind": "ncaa", "year": first + 1, "field_size": size, "byes": ncaa.NCAA_BYES,
             "host": idof.get(ncaa.FINALS_HOST), "automatic_bids": len(ncaa.AQ_CONFERENCES), "at_large": ncaa.AT_LARGE,
+            "selection_day": sel,
             "rules": [
-                {"rule": "field_size", "value": len(ncaa.AQ_CONFERENCES) + ncaa.AT_LARGE, "status": "sourced", "source_url": manual,
-                 "note": "automatic bids + at-large; the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)"},
-                {"rule": "byes", "value": 3, "status": "inferred", "source_url": picks,
-                 "note": "the top 3 host quarterfinals after a bye, as the 2026 bracket did (ncaa.py RULES)"},
-                {"rule": "host", "value": idof.get(ncaa.FINALS_HOST), "status": "sourced", "source_url": host,
-                 "note": "semifinals and final; earlier rounds at the higher-ranked team"}]},
+                rule("field_size", size, "sourced", manual, f"{size} teams: {len(ncaa.AQ_CONFERENCES)} conference champions "
+                     f"(automatic bids) and {ncaa.AT_LARGE} at-large teams by the NCAA Power Index",
+                     "automatic bids plus at-large teams; " + ncaa.AQ_NOTE),
+                rule("byes", ncaa.NCAA_BYES, "inferred", picks, f"The top {ncaa.NCAA_BYES} seeds get byes and host quarterfinals",
+                     f"the top {ncaa.NCAA_BYES} host quarterfinals after a bye, as the 2026 bracket did"),
+                rule("host", idof.get(ncaa.FINALS_HOST), "sourced", host, "The semifinals and final are at one host's rink",
+                     "semifinals and final; earlier rounds at the higher-ranked team"),
+                rule("selection_day", sel, "inferred", picks, "The field is announced on selection Sunday",
+                     "three weeks before the last Sunday of March, as in 2024-2026")]},
     }
 
 
@@ -773,9 +782,11 @@ def build(out_dir):
         season["standings"] = standings.build()
     except Exception as e:      # the race panel is a bonus; never block a publish over it
         print(f"  standings skipped: {e}", file=sys.stderr)
+    per_team = {}               # every team's what-matters and the conference races (data/matters, data/conferences)
     try:
         import ncaa
-        season["ncaa"] = ncaa.build()
+        season["ncaa"] = ncaa.build(per_team=True)
+        per_team = {k: season["ncaa"].pop(k) for k in ("matters", "races")}
     except Exception as e:      # same for the NCAA projection
         print(f"  NCAA projection skipped: {e}", file=sys.stderr)
     try:          # the real track record: every D3 game's odds logged before it's played
@@ -790,6 +801,13 @@ def build(out_dir):
         teams.build(out_dir, ncaa_out=season.get("ncaa"), feeds=pbp, known=known_games(season["games"]))
     except Exception as e:      # team pages too
         print(f"  team pages skipped: {e}", file=sys.stderr)
+    try:          # conference pages (rules with their sources) and every team's what-matters
+        import ncaa as _n
+        import teams
+        teams.write_league_pages(out_dir, _n.season_games(ratings.SEASON)[0], dict(season.get("ncaa") or {}, **per_team),
+                                 updated=season["updated"])
+    except Exception as e:
+        print(f"  conference and what-matters pages skipped: {e}", file=sys.stderr)
     try:
         write_keeping_stamp(os.path.join(out_dir, "data", "league.json"),
                             league_data(R, season["goalies"], season["pp"], season["updated"]))

@@ -356,7 +356,7 @@ function drawBoard(el, V, L, chartId) {
 // the chart's color roles (drawChart): the team color only for the build team's own side when it's this
 // phone's perspective team (the one team whose color the app knows); anyone else's side is neutral
 const chartRoles = (V) => (V.mine && V.usId === focusId() && viewId() === focusId() ? "" : ' data-roles="subject,opp"');
-const noChances = "No win chances for this game: one of the teams isn't in the ratings (not a Division III women's program we track).";
+const noChances = "No win chances for this game: one of the teams isn't in the ratings (not a program in the league we track).";
 
 // Minutes since the feed last added a play, when that's long enough to worry about (but not
 // during an intermission, when no plays are expected).
@@ -475,7 +475,7 @@ function seasonWrap() {
       <div class="stat"><b>${gf}-${ga}</b><small>goals for and against</small></div>
       ${tp ? `<div class="stat"><b>${(tp.g || 0) + (tp.a || 0)}</b><small>points, ${name} (#${esc(top)})</small></div>` : ""}
     </div>
-    ${tr ? `<p class="meta" style="margin:8px 0 0">The odds' track record this season: ${tr.games} D3 games logged before they were played, favorite won ${Math.round(tr.favorite_won * 100)}%.</p>` : ""}
+    ${tr ? `<p class="meta" style="margin:8px 0 0">The win chances' track record this season: ${tr.games} league game${tr.games === 1 ? "" : "s"} logged before ${tr.games === 1 ? "it was" : "they were"} played, favorite won ${Math.round(tr.favorite_won * 100)}%.</p>` : ""}
     <p class="meta" style="margin:8px 0 0">Next season's games show up here as soon as the schedule is posted. <a href="#t/${esc(focusId())}/schedule">Every result</a> · <a href="#t/${esc(focusId())}/players">Player stats</a></p>
   </div>`;
 }

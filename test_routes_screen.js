@@ -9,6 +9,9 @@
 //   ?board=<url>   today's scoreboard (data/scoreboard.json) comes from <url>
 //   ?click=pick:<id>  tap the "Follow a team" prompt's button, follow <id> in the picker, tap Done, then open
 //                  My teams: what each step showed goes in "picker"
+//   ?block=<prefix>,<prefix>  data files whose address starts with a prefix answer 404 (a file that can't be had)
+//   ?swap=<prefix>=<url>;...  data files whose address starts with a prefix come from <url> instead
+//   ?waitfor=<selector>  once drawn, wait (up to 4 s) until the selector matches before reporting
 // Once the app has drawn (and the page's own loading is done), it writes what it saw into
 // <pre id="routeresult"> (JSON): the address it ended on, the page's headings, errors, follows.
 (() => {
@@ -27,6 +30,17 @@
     const real = window.fetch.bind(window);
     window.fetch = (url, o) => real(String(url).startsWith("data/scoreboard.json") ? q.get("board") : url, o);
   }
+  const blocked = (q.get("block") || "").split(",").filter(Boolean);
+  const swaps = (q.get("swap") || "").split(";").filter(Boolean).map((kv) => [kv.slice(0, kv.indexOf("=")), kv.slice(kv.indexOf("=") + 1)]);
+  if (blocked.length || swaps.length) {
+    const real = window.fetch.bind(window);
+    window.fetch = (url, o) => {
+      const u = String(url);
+      if (blocked.some((b) => u.startsWith(b))) return Promise.resolve(new Response("", { status: 404 }));
+      const sw = swaps.find(([from]) => u.startsWith(from));
+      return real(sw ? sw[1] : url, o);
+    };
+  }
   // (this listener was added before app.js's, so it runs before the app starts: after app.js has configured LiveFeed)
   if (q.get("feedall")) document.addEventListener("DOMContentLoaded", () => { if (window.LiveFeed) window.LiveFeed.configure({ url: () => q.get("feedall") }); });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +50,7 @@
   window.addEventListener("load", async () => {
     for (let i = 0; i < 60 && !drawn(); i++) await wait(100);
     await wait(400);
+    if (q.get("waitfor")) { for (let i = 0; i < 40 && !document.querySelector(q.get("waitfor")); i++) await wait(100); await wait(200); }
     const out = { clicked: null };
     if (q.get("click") === "follow") {
       const b = document.querySelector("#hubhead [data-follow]");
@@ -101,6 +116,16 @@
       legacySeen: St ? St.get("tip:legacy", false) : null,
       savedPlayers: Object.keys(localStorage).filter((k) => k.startsWith("st:v1:player:")),
       picked: ((document.querySelector("#player .chips .on") || {}).dataset || {}).num || null,
+      // a conference's rules as shown: each rule's status in words, its (first) link and its own text, and the labels
+      rules: [...document.querySelectorAll("#app .rules li")].map((li) => ({ rule: li.dataset.rule, status: li.dataset.status,
+        shown: (li.querySelector(".rst") || {}).textContent || "", link: (li.querySelector("a[href^='http']") || { getAttribute: () => null }).getAttribute("href"),
+        text: (li.querySelector(":scope > span:last-child") || li).textContent.replace(/\s+/g, " ").trim().slice(0, 300) })),
+      labels: [...document.querySelectorAll("#app .labels .pill")].map((x) => x.textContent.trim()),
+      // tonight around the league for other followed teams: its panel's state and what it shows
+      around: [...document.querySelectorAll("#app .around")].map((x) => ({ team: x.dataset.around, hidden: x.hidden,
+        text: x.textContent.replace(/\s+/g, " ").trim().slice(0, 400), games: x.querySelectorAll(".kg").length })),
+      buildAround: document.querySelector("#around") ? { hidden: document.querySelector("#around").hidden } : null,
+      ncaaMeta: ((document.querySelector("#ncaa .between .meta") || {}).textContent || "").trim(),
       hubNext: document.querySelector("#hubnext") ? [document.querySelector("#hubnext").textContent.replace(/\s+/g, " ").trim(), (document.querySelector("#hubnext a.more") || { getAttribute: () => null }).getAttribute("href")] : null,
       errors,
     });

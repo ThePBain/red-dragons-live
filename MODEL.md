@@ -82,7 +82,8 @@ on 156 games and kept only where they helped both halves of those games.
 ## Season and tournament chances (standings.py, ncaa.py)
 
 The rest of the season is played out 6,000 times (SUNYAC table: 10,000) from the ratings, with the
-real tiebreakers, conference tournament formats, the NCAA Power Index formula and the committee's
+conferences' tiebreakers as far as they're recorded (most only their first steps: each rule's note
+says which), conference tournament formats, the NCAA Power Index formula and the committee's
 bracket habits (checked against the 2024-2026 brackets). With 6,000 runs a 50% chance is good to
 about ±0.6 points from simulation alone; the real uncertainty is larger (the ratings themselves are
 estimates), so every chance is shown in whole percents, and a game's odds come with a likely range
@@ -97,6 +98,35 @@ while the ratings are still settling.
   games: Lake Forest's official 2025-26 record (12-16) leaves out the mini-game it won.
 - The SUNYAC table counts only games the schools label as conference games; it matches USCHO's
   2025-26 table exactly.
+
+### Every team's chances from the same simulations (Dec 2026)
+- Each simulated season records, for every team: in the NCAA field or not, automatic bid or not, its
+  conference finish (AQ conferences only) and its wins in the games left. "What matters" for any team
+  (data/matters/<id>.json) and the conference races (data/conferences/<conf>.json) are counted from
+  those same 6,000 seasons, so they agree with the NCAA table. Counting is one pass per game over bit
+  masks of the simulations (`ncaa.SimCounts`), about 1 second for all 79 teams. It draws no random
+  numbers, so the build team's numbers are exactly what they were (test_league_pages.py checks this
+  byte for byte against a file the earlier code wrote).
+- A team's "bye" chance is a top finish within its own conference's bye count (`ncaa.FORMATS`: 2 in
+  six-team formats, 3 in five-team ones, none in four- and eight-team ones). Conferences with no
+  recorded rules (LEC, MASCAC, WIAC, the Independent) get no bye chance, no finish table, no race and
+  no bracket. Their table is listed by record, with no points (no unsourced 2-2-1-1 system).
+- Every conference rule shown carries a label: sourced (with its recorded link), inferred or assumed
+  (`ncaa.RULE_SOURCES`). The races run for the conferences D8 lists even where the format is only
+  inferred (UCHC, CNE, MAC, NESCAC, NCHA: checked against 2026 releases whose links aren't recorded),
+  and the labels say so. The SUNYAC race stays standings.py's own (10,000 runs, season.json `standings`).
+- A published rule the code follows only in part says so in its note. Tiebreakers: MIAC uses the
+  first 4 of its 10 steps and NCHA its 1st step and the win counts of its 2nd (both still *sourced*:
+  the steps shown are the published ones, in order); UCHC skips its 3rd step (record against the top
+  seeds) and MAC compares points where its rule compares won-loss records, so both are *inferred*,
+  with the rule linked. The SUNYAC tiebreaker is *assumed*: ECAC's first two steps and a coin flip.
+  The NESCAC's 1.5 points for a tie after a shootout is *inferred* from one Wesleyan game recap.
+- A rule may rest on several links (`sources`); the note says which supports what. SUNYAC's format:
+  SUNY Canton's 2026-27 release gives the 6 teams, the byes and who hosts; the reseeding rests only on
+  Cortland's 2026 tournament preview.
+- NESCAC: the highest seed left after the quarterfinals hosts the semifinals and the final, and the
+  final stays there even if that team loses its semifinal (the bracket's final host is
+  `semifinal_site`).
 
 ### Data cleaning
 - One game, once: copies from both schools and NCAA.com are merged (a day apart is the same game when

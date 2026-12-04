@@ -43,7 +43,7 @@
 /* Layout: one phone-width column of panels. Live/next game first, then the player, schedule, ratings.
    A game view (#g-<date>) replaces the column with that game's replay and lines. */
 :root{
-  /* ice by day: cool blue-white rink, Cortland red, blue-line blue for opponents */
+  /* ice by day: cool blue-white rink, the build team's red, blue-line blue for opponents */
   --bg:#EAF0F5; --panel:#FFFFFF; --sunk:#E2EBF2; --fg:#13202E; --muted:#56687A; --line:#D2DEE8;
   /* color roles: --team is the followed (perspective) team's own marks (text; --team-mark for bars, lines and
      dots; --team-soft for tinted rows; --on-team for text on it), set at runtime by setTeamColor() in app.js.
@@ -180,7 +180,7 @@ tr.is-perspective td,tr.is-selected td{font-weight:600;color:var(--team)}
 tr.is-followed td,tr.is-page-team td,tr.is-selected.is-page-team td{font-weight:600;color:var(--fg)}
 .star{font-size:.82em;margin-left:.3em}
 table.tight{font-size:.8rem}
-/* brackets (SUNYAC playoffs, NCAA): game cards placed midway between the games that feed them, elbow
+/* brackets (conference playoffs, NCAA): game cards placed midway between the games that feed them, elbow
    lines underneath; scrolls sideways on a phone, with round buttons to jump along */
 .bk-nav{display:flex;gap:6px;overflow-x:auto;margin:2px -4px 10px;padding:0 4px;scrollbar-width:none}
 .bk-nav::-webkit-scrollbar{display:none}
@@ -287,6 +287,17 @@ button.tipx{min-height:44px;padding:4px 10px;font-size:.78rem;flex:0 0 auto}
 .if span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 .if b{font-weight:700}
 .if small{display:block;font-size:.7rem;color:var(--muted)}
+.if.two{grid-template-columns:minmax(0,1fr) 5.6em}
+/* how a conference's rules are known: labels under its table, and each rule with its status in words */
+.labels{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.labels[data-wait]{min-height:46px}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.rules li{display:flex;gap:10px;align-items:baseline;font-size:.88rem;line-height:1.45}
+.rules li>span:last-child{min-width:0}
+.rules small.meta{display:block;font-size:.78rem}
+.rules .rst{flex:0 0 auto;min-width:6.4em;justify-content:center}
+.rules li[data-status="sourced"] .rst{border:1px solid var(--muted)}
+.rules li[data-status="assumed"] .rst,.rules li[data-status="unsourced"] .rst{border:1px dashed var(--muted)}
 small.up{color:var(--good);margin-left:4px;font-size:.72rem;display:inline;text-transform:none;letter-spacing:0}
 small.down{color:var(--negative);margin-left:4px;font-size:.72rem;display:inline;text-transform:none;letter-spacing:0}
 a.watch{display:block;margin-top:3px;font:600 .72rem var(--body);color:var(--opp);text-decoration:none}
@@ -305,7 +316,7 @@ nav.seg{display:flex;gap:4px;background:var(--sunk);border-radius:12px;padding:4
 nav.seg::-webkit-scrollbar{display:none}
 nav.seg a{flex:1 0 auto;text-align:center;padding:9px 12px;border-radius:9px;text-decoration:none;color:var(--muted);font:600 .9rem var(--body);white-space:nowrap}
 nav.seg a.on{background:var(--panel);color:var(--accent);box-shadow:0 1px 0 var(--line)}
-/* the game card: an arena scoreboard. Deep navy board, Cortland red as the accent, opponent in
+/* the game card: an arena scoreboard. Deep navy board, the build team's red as the accent, opponent in
    ice blue, a faint red center line and faceoff circle behind the score */
 .hero{position:relative;overflow:hidden;margin:-16px -16px 0;padding:18px 16px 16px;border-radius:14px 14px 0 0;
   background:#102235;color:#fff;display:flex;flex-direction:column;gap:14px;

@@ -218,6 +218,109 @@ def roster(stats):
     return out
 
 
+def conf_table(conf, played):
+    """[(team, points, "W-L-T")] in standings order from the finished conference games. A conference
+    whose points system isn't recorded (ncaa.CONF_RULES: no automatic bid) gets no points (None) and is
+    listed by record, most wins then fewest losses: no made-up points system is ever shown as its table."""
+    members = ncaa.CONFERENCES[conf]
+    m = set(members)
+    cg = [g for g in played if g["home"] in m and g["away"] in m and g.get("conf")]
+    recs = {t: [0, 0, 0] for t in members}
+    for g in cg:
+        for us, f, a in ((g["home"], g["gh"], g["ga"]), (g["away"], g["ga"], g["gh"])):
+            recs[us][0 if f > a else 1 if f < a else 2] += 1
+    if conf in ncaa.CONF_RULES:
+        order, pts = ncaa.conference_table(conf, cg)
+    else:
+        order, pts = sorted(members, key=lambda t: (-recs[t][0], recs[t][1], t)), {}
+    whole = lambda p: int(p) if p is not None and p == int(p) else p      # 6.0 -> 6 (a 1.5-point tie stays 1.5)
+    return [(t, whole(pts.get(t)), "-".join(map(str, recs[t]))) for t in order]
+
+
+def conference_page(conf, played, race=None, season=None, updated=None):
+    """data/conferences/<conf>.json (docs/data-contracts.md section 6): members, the rules with where
+    each comes from, labels saying how sure they are, the table, and for conferences with rules the
+    tournament and its bracket by seed; `race` (ncaa.race, from the projection's simulations) for the
+    conferences the projection simulates, except the one standings.py simulates on its own (its race
+    stays season.json `standings`)."""
+    import standings
+    season = season or ratings.SEASON
+    rules = ncaa.conference_rules(conf)
+    own_race = bool(standings.MEMBERS) and ncaa.CONF.get(standings.MEMBERS[0]) == conf
+    fmt = ncaa.CONF_RULES.get(conf, {}).get("format")
+    return {
+        "id": conf.lower(), "code": conf, "season": season, "updated": updated,
+        "members": [slug(t) for t in ncaa.CONFERENCES[conf]],
+        "automatic_bid": conf in ncaa.AQ_CONFERENCES,
+        "labels": ncaa.rule_labels(conf, rules), "rules": rules,
+        "table_order": "points" if conf in ncaa.CONF_RULES else "record",
+        "table": [{"id": slug(t), "pts": p, "rec": rec} for t, p, rec in
+                  (conf_table(conf, played) if conf != "Independent" else [])],
+        "tournament": ncaa.conference_tournament_descriptor(conf, season),
+        "bracket": ncaa.bracket_template(fmt) if fmt else None,
+        "race_source": "standings" if own_race else "simulated" if race and fmt else None,
+        "race": {"sims": race["sims"], "teams": [dict({k: v for k, v in r.items() if k != "team"}, id=slug(r["team"]))
+                                                 for r in race["teams"]]} if race and fmt and not own_race else None,
+    }
+
+
+MATTERS_OWN = 8      # a team's own games on its what-matters page: 2025-26 never had more than 8 in 21 days
+
+
+def matters_page(team, m, row=None, sims=None, season=None, updated=None, others=4, soon=5, own_max=MATTERS_OWN):
+    """data/matters/<id>.json (docs/data-contracts.md section 5): one team's what-matters
+    (ncaa.SimCounts.matters, key "bye"), team names turned into ids, trimmed to a few KB (under
+    check_site's 8 KB): the team's own key games (the `own_max` soonest) plus the `others` biggest
+    swings elsewhere, and in the next 3 days its own
+    games plus other games up to `soon` in all, clear effects first, then by swing. row: the team's NCAA table row (its
+    automatic-bid chance)."""
+    conf = ncaa.CONF.get(team)
+    fmt = ncaa.FORMATS.get(ncaa.CONF_RULES.get(conf, {}).get("format"))
+
+    def ids_(g, r3=False):
+        out = dict(g, home=slug(g["home"]), away=slug(g["away"]),
+                   **{"if": [dict(r, result=r["result"] if r["result"] == "tie" else slug(r["result"]),
+                                  **({k: round(r[k], 3) if r[k] is not None else None for k in ("chance", "field", "bye")} if r3 else {}))
+                             for r in g["if"]]})
+        return out
+    own = sorted((g for g in m["games"] if g["own"]), key=lambda g: g["date"])[:own_max]
+    games = sorted(own + [g for g in m["games"] if not g["own"]][:others], key=lambda g: (-g["swing"], g["date"]))
+    keep = [g for g in m["soon"] if g["own"]]
+    keep += sorted((g for g in m["soon"] if not g["own"]), key=lambda g: (-g["clear"], -g["swing"]))[:max(0, soon - len(keep))]
+    keep.sort(key=lambda x: (x["date"], -x["clear"], -x["swing"]))
+    return {"team": slug(team), "season": season or ratings.SEASON, "updated": updated, "sims": sims,
+            "conference": conf, "byes": fmt["byes"] if fmt else None, "playoff_teams": fmt["teams"] if fmt else None,
+            "days": m["days"], "games_left": m["games_left"],
+            "base": dict(m["base"], aq=row.get("aq") if row else None),
+            "by_finish": m["by_finish"], "by_wins": m["by_wins"],
+            "games": [ids_(g) for g in games], "soon": [ids_(g, r3=True) for g in keep]}
+
+
+def write_league_pages(out_dir, played, ncaa_out=None, updated=None):
+    """data/conferences/<conf>.json for every conference and, with the projection's per-team output
+    (ncaa.build(per_team=True): "matters" and "races"), data/matters/<id>.json for every team. Files
+    left from an earlier build that this one doesn't write are removed. Returns the paths written."""
+    from export_site import write_keeping_stamp
+    nc = ncaa_out or {}
+    races, matters = nc.get("races") or {}, nc.get("matters") or {}
+    rows = {r["team"]: r for r in nc.get("table") or []}
+    written = []
+    for sub, pages in (("conferences", {c.lower(): conference_page(c, played, races.get(c), updated=updated)
+                                        for c in ncaa.CONFERENCES}),
+                       ("matters", {slug(t): matters_page(t, m, rows.get(t), nc.get("sims"), updated=updated)
+                                    for t, m in matters.items() if m})):
+        d = os.path.join(out_dir, "data", sub)
+        os.makedirs(d, exist_ok=True)
+        for name, page in pages.items():
+            write_keeping_stamp(os.path.join(d, f"{name}.json"), page)
+            written.append(os.path.join(d, f"{name}.json"))
+        if pages or sub == "conferences":
+            for f in os.listdir(d):
+                if f.endswith(".json") and f[:-5] not in pages:
+                    os.remove(os.path.join(d, f))
+    return written
+
+
 def odds(S, home, away, neutral=False):
     """(home win, tie, away win) for a regular-season game: 60 minutes, then 5 minutes of overtime."""
     lh, la = S.rates(home, away, neutral)
@@ -253,19 +356,8 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
     strength = {t: r["attack"] + r["defence"] for t, r in rated.items() if t in ncaa.CONF}
     str_rank = {t: i + 1 for i, t in enumerate(sorted(strength, key=lambda t: -strength[t]))}
     outlook = {r["team"]: r for r in (ncaa_out or {}).get("table", [])}
-    conf_tables = {}
-    for c, members in ncaa.CONFERENCES.items():
-        if c == "Independent":
-            continue
-        m = set(members)
-        cg = [g for g in played if g["home"] in m and g["away"] in m and g.get("conf")]
-        # conferences without an automatic bid: no verified points system, so a plain 2-1-1 table
-        order, pts = ncaa.conference_table(c, cg, ncaa.CONF_RULES.get(c, {"points": (2, 2, 1, 1), "shootout": False}))
-        recs = {t: [0, 0, 0] for t in members}
-        for g in cg:
-            for us, f, a in ((g["home"], g["gh"], g["ga"]), (g["away"], g["ga"], g["gh"])):
-                recs[us][0 if f > a else 1 if f < a else 2] += 1
-        conf_tables[c] = [{"team": t, "slug": slug(t), "pts": pts[t], "rec": "-".join(map(str, recs[t]))} for t in order]
+    conf_tables = {c: [{"team": t, "slug": slug(t), "pts": p, "rec": rec} for t, p, rec in conf_table(c, played)]
+                   for c in ncaa.CONFERENCES if c != "Independent"}
 
     os.makedirs(os.path.join(out_dir, "data", "teams"), exist_ok=True)
     index, people = [], []

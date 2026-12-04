@@ -1,0 +1,85 @@
+{
+ "automatic_bid": false,
+ "bracket": null,
+ "code": "LEC",
+ "id": "lec",
+ "labels": [
+  "rules not recorded"
+ ],
+ "members": [
+  "keene-st",
+  "new-england-college",
+  "norwich",
+  "plymouth-st",
+  "umass-boston",
+  "southern-maine",
+  "vermont-st-castleton"
+ ],
+ "race": null,
+ "race_source": null,
+ "rules": [
+  {
+   "note": "no points system, tiebreaker or tournament format is recorded for this conference",
+   "rule": "order",
+   "source": null,
+   "source_url": null,
+   "sources": [],
+   "status": "assumed",
+   "text": "Rules not recorded here: teams are listed by conference record (most wins, then fewest losses), not by official standings",
+   "value": "record"
+  },
+  {
+   "note": "the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)",
+   "rule": "automatic_bid",
+   "source": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
+   "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
+   "sources": [
+    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"
+   ],
+   "status": "sourced",
+   "text": "No automatic NCAA bid: its teams can only get in at large",
+   "value": false
+  }
+ ],
+ "season": "2026-27",
+ "table": [
+  {
+   "id": "norwich",
+   "pts": null,
+   "rec": "5-0-0"
+  },
+  {
+   "id": "plymouth-st",
+   "pts": null,
+   "rec": "3-1-1"
+  },
+  {
+   "id": "vermont-st-castleton",
+   "pts": null,
+   "rec": "2-1-2"
+  },
+  {
+   "id": "southern-maine",
+   "pts": null,
+   "rec": "2-3-0"
+  },
+  {
+   "id": "keene-st",
+   "pts": null,
+   "rec": "2-4-0"
+  },
+  {
+   "id": "umass-boston",
+   "pts": null,
+   "rec": "1-3-1"
+  },
+  {
+   "id": "new-england-college",
+   "pts": null,
+   "rec": "1-4-0"
+  }
+ ],
+ "table_order": "record",
+ "tournament": null,
+ "updated": "2026-12-03T22:00"
+}

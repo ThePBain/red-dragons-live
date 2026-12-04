@@ -57,6 +57,7 @@ AQ_CONFERENCES = ["CNE", "MAC", "MIAC", "NESCAC", "SUNYAC", "NCHA", "UCHC"]   # 
 CONF = {t: c for c, ts in CONFERENCES.items() for t in ts}
 TEAMS = list(CONF)
 AT_LARGE = 6
+NCAA_BYES = 3                   # the top 3 seeds skip the first round and host quarterfinals (2026 bracket; RULES)
 FINALS_HOST = "Plattsburgh"     # 2027 finals, awarded in the NCAA's 2024 site selection
 
 # The committee's NPI settings ("NPI dials"), 2025-26 manual section 2.4
@@ -853,6 +854,18 @@ CONF_RULES = {
 }
 
 
+# each tournament format in numbers: teams that qualify, and how many of them skip the first round
+# (conference_tournament plays them; bracket_template describes them)
+FORMATS = {"six_byes2_reseed": {"teams": 6, "byes": 2}, "five_byes3": {"teams": 5, "byes": 3}, "four": {"teams": 4, "byes": 0},
+           "eight_one_site": {"teams": 8, "byes": 0}, "eight_series": {"teams": 8, "byes": 0}}
+
+
+def byes_of(conf):
+    """First-round byes in this conference's tournament, from its rules; None where we have no rules."""
+    r = CONF_RULES.get(conf)
+    return FORMATS[r["format"]]["byes"] if r else None
+
+
 def conf_points(rule, reg_w, ot_w, ot_l, ties):
     pw, po, pl, pt = rule["points"]
     return pw * reg_w + po * ot_w + pl * ot_l + (pt if pt is not None else 1.5) * ties
@@ -1178,7 +1191,7 @@ def build_bracket(field_npi, conf_of=CONF):
     top seed the weakest game."""
     import itertools
     order = sorted(field_npi, key=lambda t: -field_npi[t])
-    seeds, rest = order[:3], order[3:]
+    seeds, rest = order[:NCAA_BYES], order[NCAA_BYES:]
     region = lambda t: "W" if conf_of.get(t) in WEST else "E"
 
     # the best pairing depends only on each unseeded team's conference and region, in NPI order, so
@@ -1291,8 +1304,8 @@ RULES = {
         "Conference standings points: MIAC from its policy book; CNE, MAC and NCHA from their standings legends; "
         "SUNYAC checked against USCHO's 2025-26 table. The UCHC states none (its points are the ones that add "
         "up to the 2025-26 table), and the NESCAC publishes no women's legend for wins and overtime (a tie after "
-        "the shootout is 1.5 points each, from school reports). Tiebreakers follow the MIAC (2026), NCHA and MAC "
-        "rules and the UCHC's 2020-21 rules. The NESCAC order used (head-to-head regulation wins, then regulation "
+        "the shootout is 1.5 points each, from school reports). Tiebreakers use the first steps of the MIAC (2026), "
+        "NCHA, MAC and UCHC (2020-21) orders, not all of them; each conference's page says which steps. The NESCAC order used (head-to-head regulation wins, then regulation "
         "and overtime wins, then all wins) is not sourced: no link to its rules is recorded here. SUNYAC and CNE "
         "publish none we could reach, so head-to-head then wins is assumed.",
         "WIAC, LEC and MASCAC tournaments (no automatic bid) aren't simulated; their games would move NPI a little.",
@@ -1324,7 +1337,12 @@ RULES = {
 }
 
 
-def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
+def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=False):
+    """The rest of the season, the conference tournaments and the NCAA tournament, `sims` times.
+
+    per_team: also return "matters" ({team: what_matters for that team}) and "races" ({conference:
+    its race}), counted from these same simulations (the site's data/matters and data/conferences
+    files); the build team's what_matters is the same either way."""
     today = today or date.today().isoformat()
     rnd = random.Random(seed)
     S = Season(R, rnd, spread=ratings.SETTINGS.get("spread", 0))
@@ -1334,7 +1352,12 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     npi_sum = Counter()
     champs = {c: Counter() for c in AQ_CONFERENCES}
     FOCUS = focus.TEAM
-    outcomes = []          # per simulation: (each remaining game's result, Cortland's season)
+    # every team's season in every simulation, one byte per simulation (SimCounts): made the NCAA field,
+    # won its conference's automatic bid, its conference finish (0: not ranked, outside the AQ
+    # conferences), its wins in the games left; and each remaining game's result (0 home win, 1 tie, 2 away)
+    counts = SimCounts(todo, sims)
+    place = {c: {t: [0] * len(CONFERENCES[c]) for t in CONFERENCES[c]} for c in AQ_CONFERENCES}   # finishes, for the races
+    pts_sum = Counter()
     in_conf = lambda g, members: g["home"] in members and g["away"] in members and g.get("conf")
     played_conf = {c: [g for g in played if in_conf(g, set(CONFERENCES[c]))] for c in AQ_CONFERENCES}   # once, not every sim
     # conference tournament games already played (before NCAA selection: later meetings are NCAA games)
@@ -1343,7 +1366,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
     played_post = {c: sorted([g for g in played + minis if g.get("post") and g["date"] <= sel and
                               g["home"] in CONFERENCES[c] and g["away"] in CONFERENCES[c]],
                              key=lambda g: (g["date"], bool(g.get("mini")))) for c in AQ_CONFERENCES}
-    for _ in range(sims):
+    for s_i in range(sims):
         S.draw()                       # this season's true strengths (rating uncertainty)
         season = list(played)
         sim_games = []
@@ -1356,10 +1379,12 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
         for c in AQ_CONFERENCES:
             members = set(CONFERENCES[c])
             cg = played_conf[c] + [g for g in sim_games if in_conf(g, members)]
-            order, _ = conference_table(c, cg)
-            if FOCUS in members:
-                focus_seed = order.index(FOCUS) + 1
-            n = {"six_byes2_reseed": 6, "five_byes3": 5, "four": 4, "eight_one_site": 8, "eight_series": 8}[CONF_RULES[c]["format"]]
+            order, pts = conference_table(c, cg)
+            for i, t in enumerate(order):
+                counts.seed[t][s_i] = i + 1
+                place[c][t][i] += 1
+                pts_sum[t] += pts[t]
+            n = FORMATS[CONF_RULES[c]["format"]]["teams"]
             champ, pg = conference_tournament(c, order[:n], S, played_post[c])
             aq[c] = champ
             champs[c][champ] += 1
@@ -1375,17 +1400,17 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
         reach = play_ncaa(br, nv, S)
         for t in auto:
             stat[t]["aq"] += 1
+            counts.aq[t][s_i] = 1
         for t in large:
             stat[t]["at_large"] += 1
+        for t in field:
+            counts.field[t][s_i] = 1
         for t in br["seeds"]:
             stat[t]["bye"] += 1
         for t, r in reach.items():
             for k in range(1, r + 1):
                 stat[t][("field", "quarters", "semis", "final", "champion")[k - 1]] += 1
-        res = bytes(0 if g["gh"] > g["ga"] else 2 if g["gh"] < g["ga"] else 1 for g in sim_games)
-        wins = sum(1 for g in sim_games if FOCUS in (g["home"], g["away"]) and
-                   (g["gh"] > g["ga"] if g["home"] == FOCUS else g["ga"] > g["gh"]))
-        outcomes.append((res, {"field": FOCUS in field, "aq": FOCUS in auto, "seed": focus_seed, "wins": wins}))
+        counts.add(s_i, sim_games)
     mean_npi = {t: npi_sum[t] / sims for t in TEAMS}
     table = []
     for t in TEAMS:
@@ -1426,100 +1451,435 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None):
         "finals_site": "Plattsburgh (Stafford Ice Arena)",
     }
     return {"sims": sims, "games_played": len(played), "games_left": len(todo), "table": table, "bracket": bracket,
-            "what_matters": what_matters(todo, outcomes, FOCUS, today),
+            "what_matters": counts.matters(FOCUS, today, byes=byes_of(CONF.get(FOCUS)), key="top2"),
             "conference_champions": {c: {t: round(n / sims, 3) for t, n in champs[c].most_common(5)} for c in AQ_CONFERENCES},
-            "rules": RULES, "conference_rules": {c: r["verified"] for c, r in CONF_RULES.items()}}
+            "rules": RULES, "conference_rules": {c: r["verified"] for c, r in CONF_RULES.items()},
+            **({"matters": {t: counts.matters(t, today, byes=byes_of(CONF[t]), key="bye", show=None) for t in TEAMS},
+                "races": {c: race(c, place[c], pts_sum, champs[c], sims) for c in AQ_CONFERENCES}} if per_team else {})}
 
 
-def what_matters(todo, outcomes, focus, today, days=21, show=8):
-    """How the rest of the season moves one team's chances, from the simulations themselves.
+def race(conf, place, pts_sum, champs, sims):
+    """A conference race from the simulations: each team's chance of every finish, its average final
+    points, and its chances of first place, a bye, a tournament spot and the title (automatic bid)."""
+    fmt = FORMATS[CONF_RULES[conf]["format"]]
+    n, b = fmt["teams"], fmt["byes"]
+    r3 = lambda x: round(x / sims, 3)
+    rows = [{"team": t, "proj_points": round(pts_sum[t] / sims, 1), "places": [r3(x) for x in f], "first": r3(f[0]),
+             "bye": r3(sum(f[:b])) if b else None, "playoffs": r3(sum(f[:n])), "title": r3(champs[t])}
+            for t, f in place.items()]
+    rows.sort(key=lambda r: (-r["proj_points"], r["team"]))
+    return {"sims": sims, "teams": rows}
 
-    Key games: each remaining game in the next `days` days, split by its result; the swing is the
-    gap in the team's NCAA chance (and SUNYAC top-2 chance) between the best and worst result.
-    What-ifs: the team's NCAA chance by where it finishes in the conference, and by how many of its
-    remaining games it wins."""
-    from datetime import date as _d, timedelta
-    n = len(outcomes)
-    if not n:
+
+# ---------------------------------------------------------------- rule labels (data/conferences)
+
+# Where each conference rule comes from, for the app's rule labels (docs/data-contracts.md section 6):
+# rule -> (status, source, note). status "sourced": a published rule or announcement says what the
+# rule's text says, and `source` names its link; "inferred": worked out from published data, checked
+# against something whose link isn't recorded, or a published rule the code follows only in part or
+# in its own way; "assumed": nothing found, the code's best guess (it may name what it was borrowed
+# from). `source` is one name or a list of names (several links, the first the main one; the note says
+# which supports what); each must already be recorded in RULES["sources"] or standings.RULES["sources"]
+# (matched by the start of its name). A note is plain words for the page: no code names. playoff_teams
+# and byes default to the format's entry. Taken from CONF_RULES[c]["verified"], TIEBREAKS' comments
+# and RULES["approximations"]: change them together.
+RULE_SOURCES = {
+    "SUNYAC": {
+        "points": ("inferred", "USCHO SUNYAC standings", "no published legend; every team's points add up in USCHO's 2025-26 table"),
+        "shootout_points": ("inferred", ["USCHO SUNYAC standings", "Cortland report", "Oswego report"],
+                            "USCHO's 2025-26 table: a shootout after a tied overtime doesn't change points. Cortland's and "
+                            "Oswego's game reports: it can break a seeding tie (it settled the 2024-25 1st seed); no SUNYAC "
+                            "rule we could reach says how"),
+        "tiebreak": ("assumed", ["ECAC women's tie-breaking procedure", "USCHO SUNYAC standings", "Cortland 2026 tournament preview"],
+                     "The SUNYAC publishes no tiebreaker we could reach, so this borrows the first two of the ECAC's eight "
+                     "published steps (its later ones, from points against the top four on, are left out) and ends with a "
+                     "coin flip; this table lists teams still level in name order. It can't be the whole SUNYAC rule: in "
+                     "2025-26 Oswego and Cortland were level on all three (18 points, a split, 8 wins; USCHO's table) and "
+                     "Oswego was seeded 2nd (Cortland's tournament preview)"),
+        "format": ("sourced", ["SUNY Canton 2026-27 schedule release", "Cortland 2026 tournament preview"],
+                   "6 teams, byes and semifinal home games for seeds 1 and 2, 3 hosting 6 and 4 hosting 5, and the highest "
+                   "seed left hosting the final: SUNY Canton's 2026-27 schedule release. Reseeding after the first round "
+                   "rests only on Cortland's 2026 tournament preview, a school's page, not a published SUNYAC rule"),
+        "playoff_teams": ("sourced", "SUNY Canton 2026-27 schedule release", "SUNY Canton's 2026-27 schedule release (seeds 1 to 6)"),
+        "byes": ("sourced", "SUNY Canton 2026-27 schedule release", "SUNY Canton's 2026-27 schedule release"),
+    },
+    "UCHC": {
+        "points": ("inferred", None, "points aren't stated anywhere; these add up to the 2025-26 table"),
+        "shootout_points": ("inferred", None, "part of the same fit to the 2025-26 table"),
+        "tiebreak": ("inferred", "UCHC women's tiebreakers",
+                     "From the UCHC's 2020-21 rules, the latest published, in part. They list head-to-head results, league "
+                     "wins, the record against the top seeds in order, regulation wins, fewest goals allowed, goals scored "
+                     "(at most 5 a game), results against common opponents, then a coin toss. Used here: head-to-head, "
+                     "league wins and regulation wins. Left out: the record against the top seeds (which comes before "
+                     "regulation wins) and every step after regulation wins"),
+        "format": ("inferred", None, "checked against the 2026 UCHC releases, whose link isn't recorded"),
+    },
+    "CNE": {
+        "points": ("sourced", "CNE women's standings", "the 2025-26 standings legend"),
+        "shootout_points": ("sourced", "CNE women's standings", "2 for an overtime or shootout win, 1 for an overtime or shootout loss"),
+        "tiebreak": ("assumed", None, "not published anywhere reachable: head-to-head, then wins, is assumed"),
+        "format": ("inferred", None, "checked against the 2026 bracket, whose link isn't recorded"),
+    },
+    "MIAC": {
+        "points": ("sourced", "MIAC women's hockey policy book", "bylaw 6.1.2 (revised June 2026)"),
+        "shootout_points": ("sourced", "MIAC women's hockey policy book", "bylaw 6.1.2 (revised June 2026)"),
+        "tiebreak": ("inferred", "MIAC women's hockey policy book",
+                     "bylaw 7.2.1.1 (revised June 2026), its first 4 of 10 steps: head-to-head points, regulation wins, "
+                     "regulation and overtime wins, then all wins, shootouts included. Its later steps (wins against the top 4, results down "
+                     "the table, three goal-differential steps, a random draw) aren't used here. Teams still level are listed by name, and a tie isn't restarted once one team is separated"),
+        "format": ("sourced", "MIAC women's hockey policy book", "bylaw 7.2 (revised June 2026)"),
+    },
+    "MAC": {
+        "points": ("sourced", "MAC women's standings", "the 2026-27 standings legend"),
+        "shootout_points": ("sourced", "MAC women's standings", "the legend counts a shootout as overtime"),
+        "tiebreak": ("inferred", "MAC tie-breaking procedures",
+                     "Adapted from the MAC's tie-breaking procedures (all sports). Its first two steps compare won-loss "
+                     "records, head-to-head and then against teams from the top of the table down; here both compare "
+                     "standings points instead, so an overtime loss counts. Its 3rd step, goal differential among the tied "
+                     "teams, is used; its 4th, goal differential against teams from the top down, is left out"),
+        "format": ("inferred", None, "checked against the MAC's 2026 field release, whose link isn't recorded"),
+    },
+    "NESCAC": {
+        "points": ("assumed", None, "no published women's legend for wins and overtime; the 1.5 points each for a tie after "
+                   "the shootout comes from a school's game recap"),
+        "shootout_points": ("inferred", "NESCAC shootouts",
+                            "A Wesleyan game recap (January 2026) says a shootout left a team with 1.5 points in the NESCAC "
+                            "standings: here both teams get 1.5 and the shootout picks no winner. No NESCAC rule we could "
+                            "reach says so"),
+        "tiebreak": ("assumed", None, "no link to the NESCAC's rules is recorded"),
+        "format": ("inferred", None, "checked against the NESCAC's 2026 releases, whose link isn't recorded: the highest seed "
+                   "left after the quarterfinals hosts the semifinals and the final"),
+    },
+    "NCHA": {
+        "points": ("sourced", "NCHA women's standings", "the 2026-27 standings legend"),
+        "shootout_points": ("sourced", "NCHA women's standings", "2 for an overtime or shootout win, 1 for an overtime or shootout loss"),
+        "tiebreak": ("inferred", "NCHA tiebreaker criteria",
+                     "Its 1st step (head-to-head) and the win counts listed under its 2nd (regulation wins, then regulation "
+                     "and overtime wins, then shootout wins added). Its later steps (wins against the top four, results "
+                     "down the table, three goal-differential steps, a random draw) aren't used here. Teams still level are listed by name, and a tie isn't restarted once one team is separated"),
+        "format": ("inferred", None, "checked against the NCHA's 2026 releases, whose link isn't recorded"),
+    },
+}
+AQ_SOURCE = "NCAA 2025-26 D3 women's ice hockey pre-championship manual"     # which conferences have an automatic bid
+AQ_NOTE = "the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)"   # as league.json's field size says
+
+TIEBREAK_TEXT = {"h2h": "head-to-head points among the tied teams", "h2h_reg": "head-to-head regulation wins",
+                 "h2h_regot": "head-to-head regulation and overtime wins", "h2h_wins": "head-to-head wins",
+                 "reg": "regulation wins in conference games", "regot": "regulation and overtime wins in conference games",
+                 "wins": "wins in conference games", "vs_order": "points against the other teams, from the top of the table down",
+                 "gd_tied": "goal differential among the tied teams"}
+FORMAT_TEXT = {
+    "six_byes2_reseed": "The top 6 make the tournament and seeds 1 and 2 get byes. 3 hosts 6 and 4 hosts 5; then 1 hosts "
+                        "the lowest seed left and 2 the other. The final is at the higher seed.",
+    "five_byes3": "The top 5 make the tournament and seeds 1-3 get byes. 4 hosts 5; then 1 hosts that winner and 2 hosts 3. "
+                  "The final is at the higher seed.",
+    "four": "The top 4 make the tournament: 1 hosts 4 and 2 hosts 3. The final is at the higher seed.",
+    "eight_one_site": "The top 8 make the tournament. Quarterfinals at the higher seed (1-8, 4-5, 2-7, 3-6); the highest "
+                      "seed left hosts the semifinals and the final.",
+    "eight_series": "The top 8 make the tournament. Quarterfinals are two-game series at the higher seed (2 points a win, 1 an "
+                    "overtime loss; a mini-game if level), then single-game semifinals and final at the higher seed.",
+}
+
+
+def recorded_sources():
+    """{name: url} for every source link recorded in the code (RULES and standings.RULES)."""
+    return dict(RULES["sources"] + standings.RULES["sources"])
+
+
+def source_url(name):
+    """The recorded link whose name starts with `name`; KeyError if none (a "sourced" rule needs one)."""
+    hits = [u for n, u in recorded_sources().items() if n.startswith(name)]
+    if len(hits) != 1:
+        raise KeyError(f"no single recorded source named {name!r}")
+    return hits[0]
+
+
+def conference_rules(conf):
+    """The rules the standings and simulations use for one conference, each labelled with where it
+    comes from: [{rule, value, text, status, source, source_url, sources, note}] (sources: every link
+    it rests on, the first one also in source and source_url, or [] and null). Conferences without
+    rules here (no automatic bid: we have no sourced points, tiebreakers or format for them) get the
+    automatic-bid rule and the table's order only."""
+    def entry(rule, value, text, status, src, note):
+        urls = [source_url(n) for n in ([src] if isinstance(src, str) else src or [])]
+        url = urls[0] if urls else None
+        if status == "sourced" and not url:
+            raise ValueError(f"{conf} {rule}: sourced without a recorded link")
+        return {"rule": rule, "value": value, "text": text, "status": status, "source": url, "source_url": url,
+                "sources": urls, "note": note}
+    aq = conf in AQ_CONFERENCES
+    out = []
+    if conf in CONF_RULES:
+        r, src = CONF_RULES[conf], RULE_SOURCES[conf]
+        pw, po, pl, pt = r["points"]
+        ot = "overtime or shootout" if r["shootout"] else "overtime"
+        tie = f", {pt:g} for a tie" if pt is not None else ""
+        out.append(entry("points", {"reg_win": pw, "ot_win": po, "ot_loss": pl, "tie": pt},
+                         f"{pw:g} points for a regulation win, {po:g} for an {ot} win, {pl:g} for an {ot} loss{tie}", *src["points"]))
+        out.append(entry("shootout_points", r["shootout"],
+                         "A tie after overtime goes to a shootout, whose winner gets the extra point" if r["shootout"]
+                         else "A tie after overtime stays a tie in the standings", *src["shootout_points"]))
+        order = TIEBREAKS.get(conf, DEFAULT_TIEBREAK)
+        # the SUNYAC race (standings.rank) ends with a coin flip; the projection's tables use names there
+        flip = ", then a coin flip" if standings.MEMBERS and CONF.get(standings.MEMBERS[0]) == conf else ""
+        out.append(entry("tiebreak", order, "Teams level on points: " + ", then ".join(TIEBREAK_TEXT[k] for k in order) + flip,
+                         *src["tiebreak"]))
+        fmt = FORMATS[r["format"]]
+        out.append(entry("format", r["format"], FORMAT_TEXT[r["format"]], *src["format"]))
+        out.append(entry("playoff_teams", fmt["teams"], f"{fmt['teams']} teams make the tournament",
+                         *src.get("playoff_teams", src["format"])))
+        out.append(entry("byes", fmt["byes"], f"{fmt['byes']} first-round byes" if fmt["byes"] else "No byes",
+                         *src.get("byes", src["format"])))
+    else:
+        out.append(entry("order", "record", "Rules not recorded here: teams are listed by conference record (most wins, "
+                         "then fewest losses), not by official standings", "assumed", None,
+                         "no points system, tiebreaker or tournament format is recorded for this conference"))
+    out.append(entry("automatic_bid", aq, "The tournament champion gets an automatic NCAA bid" if aq
+                     else "No automatic NCAA bid: its teams can only get in at large", "sourced", AQ_SOURCE, AQ_NOTE))
+    return out
+
+
+RULE_LABEL = {"points": "points", "shootout_points": "shootout points", "tiebreak": "tiebreak", "format": "format"}
+
+
+def rule_labels(conf, rules=None):
+    """Short labels for how sure the conference's rules are, for the page header: ["rules not
+    recorded"] (no rules of its own recorded here, whether or not the conference publishes any), or
+    "<rule> <status>" for each rule that isn't sourced, or ["rules sourced"]."""
+    if conf not in CONF_RULES:
+        return ["rules not recorded"]
+    rules = rules or conference_rules(conf)
+    out = [f"{RULE_LABEL[r['rule']]} {r['status']}" for r in rules if r["rule"] in RULE_LABEL and r["status"] != "sourced"]
+    return out or ["rules sourced"]
+
+
+def bracket_template(fmt):
+    """The tournament's games by seed, as conference_tournament plays them. Each round: {round, name,
+    host, series, games: [{id, slots: [slot, slot]}]}; a slot is {"seed": n}, {"winner": game id}, or,
+    after reseeding, {"lowest_seed_of": [game ids]} / {"highest_seed_of": [game ids]} (of those games'
+    winners, the one seeded lowest, i.e. the larger seed number / seeded highest). host: "higher_seed" (the higher seed of each game hosts),
+    "highest_seed_left" (the highest seed still in hosts every game of the round) or "semifinal_site"
+    (the final is where the semifinals were, even if that host lost its semifinal: NESCAC)."""
+    seed = lambda n: {"seed": n}
+    win = lambda g: {"winner": g}
+    game = lambda gid, a, b: {"id": gid, "slots": [a, b]}
+    rnd = lambda k, name, games, host="higher_seed", series=False: {"round": k, "name": name, "host": host, "series": series, "games": games}
+    final = lambda k, a, b, host="higher_seed": rnd(k, "final", [game("f", win(a), win(b))], host)
+    if fmt == "six_byes2_reseed":
+        rounds = [rnd(1, "quarterfinals", [game("q1", seed(3), seed(6)), game("q2", seed(4), seed(5))]),
+                  rnd(2, "semifinals", [game("s1", seed(1), {"lowest_seed_of": ["q1", "q2"]}),
+                                        game("s2", seed(2), {"highest_seed_of": ["q1", "q2"]})]),
+                  final(3, "s1", "s2")]
+    elif fmt == "five_byes3":
+        rounds = [rnd(1, "first round", [game("r1", seed(4), seed(5))]),
+                  rnd(2, "semifinals", [game("s1", seed(1), win("r1")), game("s2", seed(2), seed(3))]),
+                  final(3, "s1", "s2")]
+    elif fmt == "four":
+        rounds = [rnd(1, "semifinals", [game("s1", seed(1), seed(4)), game("s2", seed(2), seed(3))]), final(2, "s1", "s2")]
+    elif fmt in ("eight_one_site", "eight_series"):
+        q = [game("q1", seed(1), seed(8)), game("q2", seed(4), seed(5)), game("q3", seed(2), seed(7)), game("q4", seed(3), seed(6))]
+        one = fmt == "eight_one_site"       # the highest seed left after the quarterfinals hosts the rest
+        rounds = [rnd(1, "quarterfinals", q, series=fmt == "eight_series"),
+                  rnd(2, "semifinals", [game("s1", win("q1"), win("q2")), game("s2", win("q3"), win("q4"))],
+                      "highest_seed_left" if one else "higher_seed"),
+                  final(3, "s1", "s2", "semifinal_site" if one else "higher_seed")]
+    else:
+        raise ValueError(fmt)
+    f = FORMATS[fmt]
+    return {"format": fmt, "teams": f["teams"], "byes": f["byes"], "reseed": fmt == "six_byes2_reseed", "rounds": rounds}
+
+
+def season_year(season):
+    """The calendar year a season's tournaments are played in ("2026-27" -> 2027)."""
+    return int(season[:4]) + 1
+
+
+def conference_tournament_descriptor(conf, season):
+    """The tournament descriptor (docs/data-contracts.md section 7) of a conference with rules, else None."""
+    if conf not in CONF_RULES:
         return None
-    horizon = (_d.fromisoformat(today) + timedelta(days=days)).isoformat()
-    base = {"field": sum(o[1]["field"] for o in outcomes) / n, "top2": sum(o[1]["seed"] <= 2 for o in outcomes) / n}
-    games = []
-    for i, g in enumerate(todo):
-        if g["date"] > horizon:
-            continue
-        own = focus in (g["home"], g["away"])
-        by = {}
-        for res, f in outcomes:
-            b = by.setdefault(res[i], [0, 0, 0])
-            b[0] += 1
-            b[1] += f["field"]
-            b[2] += f["seed"] <= 2
-        rows = {r: {"chance": c / n, "field": round(fl / c, 3), "top2": round(t2 / c, 3)} for r, (c, fl, t2) in by.items() if c >= 0.03 * n}
-        if 0 not in by or 2 not in by or by[0][0] < 0.08 * n or by[2][0] < 0.08 * n:
-            continue
-        # home win vs away win, and only differences well beyond simulation noise (3.5 standard errors:
-        # about 150 games get tested, so a looser bar lets flukes through)
-        (n1, f1, t1), (n2, f2, t2) = by[0], by[2]
-        def gap(a, na, b_, nb):
-            pa, pb = a / na, b_ / nb
-            se = math.sqrt(max(pa * (1 - pa), 1e-4) / na + max(pb * (1 - pb), 1e-4) / nb)
-            return abs(pa - pb), abs(pa - pb) > 3.5 * se
-        (sw_f, ok_f), (sw_t, ok_t) = gap(f1, n1, f2, n2), gap(t1, n1, t2, n2)
-        swing = max(sw_f if ok_f else 0, sw_t if ok_t else 0)
-        if not own and swing < 0.03:
-            continue
-        name = {0: g["home"], 1: "tie", 2: g["away"]}
-        games.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),
-                      "swing": round(swing if not own else max(sw_f, sw_t), 3),
-                      "if": [dict(result=name[r], **{k: v[k] for k in ("field", "top2")}, chance=round(v["chance"], 3))
-                             for r, v in sorted(rows.items())]})
-    games.sort(key=lambda x: (-x["swing"], x["date"]))
-    # every game in the next 3 days, effects and all (small ones flagged), so the app can follow
-    # tonight's games live and combine them into the team's chances as they stand
-    soon_to = (_d.fromisoformat(today) + timedelta(days=3)).isoformat()
-    soon = []
-    for i, g in enumerate(todo):
-        if g["date"] > soon_to:
-            continue
-        by = {}
-        for res, f in outcomes:
-            b = by.setdefault(res[i], [0, 0, 0])
-            b[0] += 1
-            b[1] += f["field"]
-            b[2] += f["seed"] <= 2
-        name = {0: g["home"], 1: "tie", 2: g["away"]}
-        # a rare result rests on few simulations, so its effect is mostly noise: pull it toward the
-        # average in proportion (weight c / (c + 400) simulations)
-        own = focus in (g["home"], g["away"])
-        shrink = (lambda v, c, b: v) if own else (lambda v, c, b: b + (v - b) * c / (c + 400))   # own games: well measured
-        rows = [{"result": name[r], "chance": round(c / n, 4), "field": round(shrink(fl / c, c, base["field"]), 4),
-                 "top2": round(shrink(t2 / c, c, base["top2"]), 4)}
-                for r, (c, fl, t2) in sorted(by.items())]
-        big = next((x for x in games if x["date"] == g["date"] and x["home"] == g["home"] and x["away"] == g["away"]), None)
-        spread_f = max(r["field"] for r in rows) - min(r["field"] for r in rows)
-        soon.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),
-                     "neutral": bool(g.get("neutral")), "clear": bool(big) or own,
-                     "swing": big["swing"] if big else round(spread_f, 3), "if": rows})
-    soon.sort(key=lambda x: (x["date"], -x["clear"], -x["swing"]))
-    by_seed = {}
-    for _, f in outcomes:
-        b = by_seed.setdefault(f["seed"], [0, 0, 0])
-        b[0] += 1
-        b[1] += f["field"]
-        b[2] += f["aq"]
-    by_wins = {}
-    for _, f in outcomes:
-        b = by_wins.setdefault(f["wins"], [0, 0])
-        b[0] += 1
-        b[1] += f["field"]
-    left = sum(1 for g in todo if focus in (g["home"], g["away"]))
-    return {"team": focus, "base": {k: round(v, 4) for k, v in base.items()}, "games": games[:show], "days": days, "soon": soon,
-            "by_finish": [{"seed": s, "chance": round(c / n, 3), "field": round(fl / c, 3), "aq": round(aq / c, 3)}
-                          for s, (c, fl, aq) in sorted(by_seed.items()) if c >= 0.01 * n],
-            "by_wins": [{"wins": w, "chance": round(c / n, 3), "field": round(fl / c, 3)}
-                        for w, (c, fl) in sorted(by_wins.items()) if c >= 0.01 * n],
-            "games_left": left}
+    fmt = CONF_RULES[conf]["format"]
+    return {"kind": "conference", "year": season_year(season), "field_size": FORMATS[fmt]["teams"], "byes": FORMATS[fmt]["byes"],
+            "host": "highest_seed_left" if fmt == "eight_one_site" else "higher_seed", "format": fmt}
+
+
+def popcount(x):
+    """Set bits in an int (int.bit_count needs Python 3.10; the Mac runs 3.9)."""
+    return bin(x).count("1")
+
+
+class SimCounts:
+    """The simulations, one byte per simulation for each team and each remaining game, so that "in how
+    many simulations did A and B both happen" is one AND of two bit masks and one popcount. That makes
+    what_matters for every team one pass per game instead of one pass over every simulation per game
+    per team.
+
+    field / aq / seed / wins: {team: bytearray(sims)}: made the NCAA field (1/0), won the automatic
+    bid (1/0), conference finish (1 = first; 0 = not ranked: outside the AQ conferences), wins in the
+    remaining games. results[i][s]: game i of `todo` in simulation s (0 home win, 1 tie, 2 away win)."""
+
+    def __init__(self, todo, sims):
+        self.todo, self.n = todo, sims
+        self.field, self.aq, self.seed, self.wins = ({t: bytearray(sims) for t in TEAMS} for _ in range(4))
+        self.results = [bytearray(sims) for _ in todo]
+        self._masks = {}
+
+    def team(self, t):
+        """Room for a team outside the league table (a test's made-up name)."""
+        for d in (self.field, self.aq, self.seed, self.wins):
+            d.setdefault(t, bytearray(self.n))
+
+    def add(self, s, sim_games):
+        """Simulation s's results of the remaining games (in `todo` order), and each team's wins in them."""
+        res, wins = self.results, self.wins
+        for i, g in enumerate(sim_games):
+            h, a = g["gh"], g["ga"]
+            if h > a:
+                w = wins.get(g["home"])
+                if w is not None:
+                    w[s] += 1
+            elif a > h:
+                res[i][s] = 2
+                w = wins.get(g["away"])
+                if w is not None:
+                    w[s] += 1
+            else:
+                res[i][s] = 1
+
+    def mask(self, values, v, key=None):
+        """Bit mask of the simulations where values[s] == v (cached under key)."""
+        if key is not None and key in self._masks:
+            return self._masks[key]
+        m = int(bytes(values).translate(_EQ[v]), 2) if self.n else 0
+        if key is not None:
+            self._masks[key] = m
+        return m
+
+    def game(self, i):
+        """{result: mask} for game i, only results that happen in some simulation."""
+        k = ("g", i)
+        if k not in self._masks:
+            col = bytes(self.results[i])
+            self._masks[k] = {r: self.mask(col, r) for r in (0, 1, 2) if r in col}
+        return self._masks[k]
+
+    def matters(self, team, today, days=21, show=8, byes=2, key="top2"):
+        """How the rest of the season moves one team's chances, from the simulations themselves.
+
+        Key games: each remaining game in the next `days` days, split by its result; the swing is the
+        gap in the team's NCAA chance (and its chance of a conference bye: finishing in the top `byes`)
+        between the best and worst result. What-ifs: the team's NCAA chance by where it finishes in the
+        conference, and by how many of its remaining games it wins. byes None or 0 (no rules, or a format
+        without byes): the bye chances are null. key: the bye chance's name ("top2" in season.json, where
+        the app has always read it; "bye" in data/matters). show: how many key games (None: all)."""
+        from datetime import date as _d, timedelta
+        n, todo = self.n, self.todo
+        if not n:
+            return None
+        self.team(team)
+        F = self.mask(self.field[team], 1, ("field", team))
+        T = None
+        if byes:
+            seeds = bytes(self.seed[team])
+            T = 0
+            for k in range(1, byes + 1):
+                T |= self.mask(seeds, k)
+        AQ = self.mask(self.aq[team], 1, ("aq", team))
+        horizon = (_d.fromisoformat(today) + timedelta(days=days)).isoformat()
+        base = {"field": popcount(F) / n, key: popcount(T) / n if T is not None else None}
+
+        def split(i):
+            """{result: [simulations, of them in the field, of them with a bye]} for game i."""
+            return {r: [popcount(M), popcount(M & F), popcount(M & T) if T is not None else None]
+                    for r, M in self.game(i).items()}
+        ratio = lambda a, c: round(a / c, 3) if a is not None else None
+        games = []
+        for i, g in enumerate(todo):
+            if g["date"] > horizon:
+                continue
+            own = team in (g["home"], g["away"])
+            by = split(i)
+            rows = {r: {"chance": c / n, "field": ratio(fl, c), key: ratio(t2, c)} for r, (c, fl, t2) in by.items() if c >= 0.03 * n}
+            if 0 not in by or 2 not in by or by[0][0] < 0.08 * n or by[2][0] < 0.08 * n:
+                continue
+            # home win vs away win, and only differences well beyond simulation noise (3.5 standard errors:
+            # about 150 games get tested, so a looser bar lets flukes through)
+            (n1, f1, t1), (n2, f2, t2) = by[0], by[2]
+
+            def gap(a, na, b_, nb):
+                if a is None:
+                    return 0, False
+                pa, pb = a / na, b_ / nb
+                se = math.sqrt(max(pa * (1 - pa), 1e-4) / na + max(pb * (1 - pb), 1e-4) / nb)
+                return abs(pa - pb), abs(pa - pb) > 3.5 * se
+            (sw_f, ok_f), (sw_t, ok_t) = gap(f1, n1, f2, n2), gap(t1, n1, t2, n2)
+            swing = max(sw_f if ok_f else 0, sw_t if ok_t else 0)
+            if not own and swing < 0.03:
+                continue
+            name = {0: g["home"], 1: "tie", 2: g["away"]}
+            games.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),
+                          "swing": round(swing if not own else max(sw_f, sw_t), 3),
+                          "if": [dict(result=name[r], **{k: v[k] for k in ("field", key)}, chance=round(v["chance"], 3))
+                                 for r, v in sorted(rows.items())]})
+        games.sort(key=lambda x: (-x["swing"], x["date"]))
+        # every game in the next 3 days, effects and all (small ones flagged), so the app can follow
+        # tonight's games live and combine them into the team's chances as they stand
+        soon_to = (_d.fromisoformat(today) + timedelta(days=3)).isoformat()
+        soon = []
+        for i, g in enumerate(todo):
+            if g["date"] > soon_to:
+                continue
+            by = split(i)
+            name = {0: g["home"], 1: "tie", 2: g["away"]}
+            # a rare result rests on few simulations, so its effect is mostly noise: pull it toward the
+            # average in proportion (weight c / (c + 400) simulations)
+            own = team in (g["home"], g["away"])
+            shrink = (lambda v, c, b: v) if own else (lambda v, c, b: b + (v - b) * c / (c + 400))   # own games: well measured
+            rows = [{"result": name[r], "chance": round(c / n, 4), "field": round(shrink(fl / c, c, base["field"]), 4),
+                     key: round(shrink(t2 / c, c, base[key]), 4) if t2 is not None else None}
+                    for r, (c, fl, t2) in sorted(by.items())]
+            big = next((x for x in games if x["date"] == g["date"] and x["home"] == g["home"] and x["away"] == g["away"]), None)
+            spread_f = max(r["field"] for r in rows) - min(r["field"] for r in rows)
+            soon.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),
+                         "neutral": bool(g.get("neutral")), "clear": bool(big) or own,
+                         "swing": big["swing"] if big else round(spread_f, 3), "if": rows})
+        soon.sort(key=lambda x: (x["date"], -x["clear"], -x["swing"]))
+        seeds = bytes(self.seed[team])
+        by_finish = []
+        for k in sorted(set(seeds) - {0}):
+            M = self.mask(seeds, k)
+            c = popcount(M)
+            if c >= 0.01 * n:
+                by_finish.append({"seed": k, "chance": round(c / n, 3), "field": round(popcount(M & F) / c, 3),
+                                  "aq": round(popcount(M & AQ) / c, 3)})
+        wins = bytes(self.wins[team])
+        by_wins = []
+        for w in sorted(set(wins)):
+            M = self.mask(wins, w)
+            c = popcount(M)
+            if c >= 0.01 * n:
+                by_wins.append({"wins": w, "chance": round(c / n, 3), "field": round(popcount(M & F) / c, 3)})
+        left = sum(1 for g in todo if team in (g["home"], g["away"]))
+        return {"team": team, "base": {k: round(v, 4) if v is not None else None for k, v in base.items()},
+                "games": games if show is None else games[:show], "days": days, "soon": soon,
+                "by_finish": by_finish, "by_wins": by_wins, "games_left": left}
+
+
+# byte value v -> "1", every other byte -> "0" (SimCounts.mask reads the result as a binary number)
+_EQ = [bytes(49 if i == v else 48 for i in range(256)) for v in range(256)]
+
+
+def what_matters(todo, outcomes, focus, today, days=21, show=8, byes=2):
+    """SimCounts.matters for simulations given as a list of (each remaining game's result as bytes,
+    {"field": bool, "aq": bool, "seed": conference finish or None, "wins": int}) for one team."""
+    c = SimCounts(todo, len(outcomes))
+    c.team(focus)
+    for s, (res, f) in enumerate(outcomes):
+        for i, r in enumerate(res):
+            c.results[i][s] = r
+        c.field[focus][s], c.aq[focus][s] = bool(f["field"]), bool(f["aq"])
+        c.seed[focus][s], c.wins[focus][s] = f["seed"] or 0, f["wins"]
+    return c.matters(focus, today, days=days, show=show, byes=byes)
 
 
 def check(season="2025-26", selection="2026-03-08"):
@@ -1534,10 +1894,11 @@ def check(season="2025-26", selection="2026-03-08"):
     return {"season": season, "picked": pick, "real": sorted(real), "matched": len(set(pick) & real)}
 
 
-def build(R=None):
+def build(R=None, per_team=False):
+    """This season's projection (season.json `ncaa`); per_team: plus "matters" and "races" (simulate)."""
     R = R or json.load(open(ratings.OUT))
     played, remaining = season_games(ratings.SEASON)
-    out = simulate(played, remaining, R)
+    out = simulate(played, remaining, R, per_team=per_team)
     out["rules"] = dict(RULES, checks=[
         "Reproduces the NCAA's first published D3 women's NPI table (Feb. 2025) within 0.7 points on average "
         "(Middlebury, Augsburg, Gustavus, UW-River Falls in its top 7).",
