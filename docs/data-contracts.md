@@ -67,7 +67,7 @@ Top level: `{"league": "d3-womens-hockey", "sport": "whockey", "season": "2026-2
 | `site` | string or null | athletics website (data/d3-sites.json) | `"https://gocardinalsports.com"` |
 | `live_host` | string or null | the team's folder on Sidearm live stats, the `<folder>` in `https://sidearmstats.com/<folder>/whockey/game.json`, used for its home games. `null` until recorded. Today only the alert tracker's private settings hold one, for the focus team | `null` |
 | `color` | string or null | `#rrggbb` team color. **Always `null` unless a source is recorded.** Don't guess colors from logos | `null` |
-| `aliases` | string[] | lowercase names schedules and feeds use for this team, in the form `ratings.canon` matches | `["plattsburgh", "plattsburgh st.", "plattsburgh state"]` |
+| `aliases` | string[] | names schedules, feeds and scoreboards use for this team, in `ids.norm` form (lower case, punctuation and "and"/"&" dropped). `ids.id_of` matches them exactly, never by prefix. They include SUNY-prefixed, official and former names and NCAA.com's bracketed states (`ids.EXTRA_ALIASES`: "SUNY Oswego", "Buffalo State University", "Utica College", "Castleton University", "Trinity (CT)"). No alias names two teams | `["plattsburgh", "plattsburgh st", "plattsburgh state", "suny plattsburgh"]` |
 
 ## 2. Neutral game record
 
@@ -83,15 +83,16 @@ lists the game. It replaces the focus-team view in season.json `games[]` (`oppon
 
 | field | type | meaning | example |
 |---|---|---|---|
-| `id` | string | `{date}-{home}-{away}`, using team ids. A second game between the same two teams on the same date gets `-2`. The first game never has a suffix | `"2026-12-04-utica-cortland"`, doubleheader: `"2027-01-09-manhattanville-cortland-2"` (illustrative) |
+| `id` | string | `{date}-{home}-{away}`, using team ids. A second game between the same two teams on the same date gets `-2`. The first game never has a suffix. Which game of a doubleheader is first: by start time when both are known, else by the order the home school's schedule page lists them (`home_row` from `ncaa.season_games`), else the order the sources give. So a start time going missing or changing doesn't swap the two ids. **An id changes only if the source corrects which team is home (or the game's date, or drops one game of a doubleheader)** | `"2026-12-04-utica-cortland"`, doubleheader: `"2027-01-09-manhattanville-cortland-2"` (illustrative) |
 | `date` | string | local game date | `"2026-12-04"` |
-| `start_utc` | string or null | puck drop, UTC. `null` when the time is TBA or not recorded (the pipeline records times only for the focus team today) | `"2026-12-04T21:00:00Z"` |
+| `start_utc` | string or null | puck drop, UTC. `null` when the time is TBA or not recorded (from the schools' schedule pages, JSON-LD; the focus team's own schedule fills its games) | `"2026-12-04T21:00:00Z"` |
 | `home` | string | home team id. On neutral ice, the team the schedule lists as home | `"utica"` |
 | `away` | string | away team id | `"cortland"` |
 | `neutral` | bool | played at a neutral site (no home ice in the model: hf 0.5) | `false` |
 | `playoff` | bool | conference or NCAA tournament game, where overtime runs until a goal (`ncaa.postseason`) | `false` |
 | `folder` | string or null | the Sidearm live-stats folder that will carry the game (usually the home team's `live_host`) | `null` |
-| `pre` | object or null | pregame expected goals and shots per 60, home side's view: `{home, away, homeShots, awayShots}`. For a finished game, the rates published before it (season.json `preThen`); `null` if none were recorded | `{"home": 1.513, "away": 2.879, "homeShots": 20.93, "awayShots": 35.12}` |
+| `pre` | object or null | pregame expected goals and shots per 60, home side's view: `{home, away, homeShots, awayShots}`. For a game still to play, the current rates. For a finished game, season.json's `preThen` (the focus team's games only); `null` if none were recorded | `{"home": 1.513, "away": 2.879, "homeShots": 20.93, "awayShots": 35.12}` |
+| `pre_source` | string or null | *additive.* Where `pre` comes from: `"published"`, rates that went out before the game (a finished game whose season.json `preThenSource` says it was published before the game, or a game still to play: today's rates); `"rebuilt"`, a finished game's rates worked out afterwards from the games before it (`preThenSource` "rebuilt from ..."), which were never shown before puck drop. `null` exactly when `pre` is `null`. A screen that calls a pick "called before the game" uses only `"published"` | `"published"` |
 | `final` | object or null | final score `{home, away}` (goals after overtime; a shootout doesn't add a goal). `null` until the game is final | `{"home": 4, "away": 3}` |
 
 Mapping from today's focus-team record: when the focus team is home, `home = us` and `away = them`
@@ -113,7 +114,7 @@ uses the home team's view, as `us`/`them`.
 | field | type | meaning |
 |---|---|---|
 | `games` | game record[] | every regular-season and playoff game this team plays this season, played and remaining, sorted by `date`, as neutral game records (section 2). Exhibitions are left out, as they are in `results[]` today |
-| `roster` | object[] | one row per player seen in this season's box scores, after `teams.merge_players()`: `{num: string, name: string, pos: "skater" or "goalie", gp: int}`. Box scores only separate skaters from goalies, so `pos` has no finer positions. Rows follow the order of `stats.skaters` and then `stats.goalies` |
+| `roster` | object[] | one row per player seen in this season's box scores, after `teams.merge_players()`: `{num: string, name: string, pos: "skater" or "goalie", gp: int}`. Box scores only separate skaters from goalies, so `pos` has no finer positions. Rows follow the order of `stats.skaters` and then `stats.goalies`. `(num, name)` is unique: a goalie a box score also lists as a skater is one row, the goalie's, with the larger `gp`. Names have no leading "." (some box scores write ". Jane Doe") |
 
 The fixtures' `games[]` lists only games among the four sample teams. A real file lists every game.
 

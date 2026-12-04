@@ -204,7 +204,9 @@ def opponent_sites(page, own):
         if not (opp and link):
             continue
         host = link.group(1).replace("http://", "https://")
-        if any(x in host for x in ("sunyac", "ncaa.com", "uchc", "nescac", "cha", own)):
+        # conference and NCAA sites, not schools ("nchahockey" is the NCHA's site; a bare "cha" also
+        # matched gochathamcougars.com and norwichathletics.com)
+        if any(x in host for x in ("sunyac", "ncaa.com", "uchc", "nescac", "nchahockey", own)):
             continue
         name = canon(clean(opp.group(1)))
         if name not in ("Tbd", "Tba") and not re.search(r"round|semifinal|final|tournament|classic|consolation", name, re.I):
@@ -539,6 +541,19 @@ def blended(goal_m, shot_m, shoot_pct, w, team, opp, home_flag):
     g = expect(goal_m, team, opp, home_flag)
     s = expect(shot_m, team, opp, home_flag) * shoot_pct
     return math.exp(w * math.log(g) + (1 - w) * math.log(s))
+
+
+def pre_rates(R, us, them, hf):
+    """Pregame expected goals and shots per 60 for `us` against `them`, from ratings.json R. hf is
+    us's home-ice share: 1 at home, 0 away, 0.5 on neutral ice (them gets 1 - hf). The one copy of
+    this the site build uses (season.json's games, the scoreboard, the team files' game records)."""
+    m = R["model"]
+    gm, sm = tuple(m["goals"]), tuple(m["shots"])
+    w, pct = R["blend_goal_weight"], R["shooting_pct"]
+    return {"us": round(blended(gm, sm, pct, w, us, them, hf), 3),
+            "them": round(blended(gm, sm, pct, w, them, us, 1 - hf), 3),
+            "usShots": round(expect(sm, us, them, hf), 2),
+            "themShots": round(expect(sm, them, us, 1 - hf), 2)}
 
 
 def outcome_probs(lh, la):

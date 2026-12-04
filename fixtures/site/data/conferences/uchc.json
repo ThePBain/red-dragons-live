@@ -1,0 +1,127 @@
+{
+ "id": "uchc",
+ "code": "UCHC",
+ "season": "2026-27",
+ "updated": "2026-12-03T06:45",
+ "members": [
+  "albertus-magnus",
+  "chatham",
+  "elmira",
+  "hilbert",
+  "manhattanville",
+  "nazareth",
+  "st-john-fisher",
+  "utica"
+ ],
+ "automatic_bid": true,
+ "rules": [
+  {
+   "rule": "points",
+   "value": {
+    "reg_win": 3,
+    "ot_win": 2,
+    "ot_loss": 1,
+    "tie": 1
+   },
+   "status": "inferred",
+   "source_url": null,
+   "note": "points aren't stated anywhere; these add up to the 2025-26 table (ncaa.py CONF_RULES)"
+  },
+  {
+   "rule": "shootout_points",
+   "value": false,
+   "status": "inferred",
+   "source_url": null,
+   "note": "part of the same fit to the 2025-26 table"
+  },
+  {
+   "rule": "tiebreak",
+   "value": [
+    "h2h",
+    "wins",
+    "reg"
+   ],
+   "status": "sourced",
+   "source_url": "https://theuchc.com/sports/2021/3/19/Playoffs2021.aspx",
+   "note": "UCHC women's tiebreakers, 2020-21, the latest published"
+  },
+  {
+   "rule": "format",
+   "value": "six_byes2_reseed",
+   "status": "inferred",
+   "source_url": null,
+   "note": "ncaa.py says checked against the 2026 UCHC releases (top 6, seeds 1-2 bye and host semifinals, final at the higher seed) but records no URL; add it to mark this sourced"
+  },
+  {
+   "rule": "playoff_teams",
+   "value": 6,
+   "status": "inferred",
+   "source_url": null,
+   "note": "same as format"
+  },
+  {
+   "rule": "byes",
+   "value": 2,
+   "status": "inferred",
+   "source_url": null,
+   "note": "same as format"
+  },
+  {
+   "rule": "automatic_bid",
+   "value": true,
+   "status": "sourced",
+   "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
+   "note": null
+  }
+ ],
+ "tournament": {
+  "kind": "conference",
+  "year": 2027,
+  "field_size": 6,
+  "byes": 2,
+  "host": "higher_seed",
+  "format": "six_byes2_reseed"
+ },
+ "table": [
+  {
+   "id": "nazareth",
+   "pts": 12,
+   "rec": "4-0-0"
+  },
+  {
+   "id": "albertus-magnus",
+   "pts": 11,
+   "rec": "4-0-0"
+  },
+  {
+   "id": "elmira",
+   "pts": 10,
+   "rec": "3-0-1"
+  },
+  {
+   "id": "manhattanville",
+   "pts": 6,
+   "rec": "2-2-0"
+  },
+  {
+   "id": "utica",
+   "pts": 6,
+   "rec": "2-2-0"
+  },
+  {
+   "id": "hilbert",
+   "pts": 1,
+   "rec": "0-4-0"
+  },
+  {
+   "id": "st-john-fisher",
+   "pts": 1,
+   "rec": "0-3-1"
+  },
+  {
+   "id": "chatham",
+   "pts": 0,
+   "rec": "0-4-0"
+  }
+ ]
+}

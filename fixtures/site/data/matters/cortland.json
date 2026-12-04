@@ -1,0 +1,141 @@
+{
+ "team": "cortland",
+ "season": "2026-27",
+ "updated": "2026-12-03T06:45",
+ "days": 21,
+ "games_left": 16,
+ "base": {
+  "field": 0.3248,
+  "top2": 0.6053
+ },
+ "by_finish": [
+  {
+   "aq": 0.335,
+   "chance": 0.078,
+   "field": 0.625,
+   "seed": 1
+  },
+  {
+   "aq": 0.227,
+   "chance": 0.527,
+   "field": 0.368,
+   "seed": 2
+  },
+  {
+   "aq": 0.18,
+   "chance": 0.352,
+   "field": 0.215,
+   "seed": 3
+  },
+  {
+   "aq": 0.15,
+   "chance": 0.039,
+   "field": 0.15,
+   "seed": 4
+  }
+ ],
+ "by_wins": [
+  {
+   "chance": 0.039,
+   "field": 0.178,
+   "wins": 8
+  },
+  {
+   "chance": 0.1,
+   "field": 0.2,
+   "wins": 9
+  },
+  {
+   "chance": 0.183,
+   "field": 0.207,
+   "wins": 10
+  },
+  {
+   "chance": 0.242,
+   "field": 0.216,
+   "wins": 11
+  },
+  {
+   "chance": 0.225,
+   "field": 0.358,
+   "wins": 12
+  },
+  {
+   "chance": 0.126,
+   "field": 0.522,
+   "wins": 13
+  },
+  {
+   "chance": 0.058,
+   "field": 0.76,
+   "wins": 14
+  },
+  {
+   "chance": 0.014,
+   "field": 0.917,
+   "wins": 15
+  }
+ ],
+ "games": [
+  {
+   "away": "cortland",
+   "conf": false,
+   "date": "2026-12-04",
+   "home": "utica",
+   "if": [
+    {
+     "chance": 0.201,
+     "field": 0.245,
+     "result": "utica",
+     "top2": 0.596
+    },
+    {
+     "chance": 0.113,
+     "field": 0.292,
+     "result": "tie",
+     "top2": 0.605
+    },
+    {
+     "chance": 0.686,
+     "field": 0.354,
+     "result": "cortland",
+     "top2": 0.608
+    }
+   ],
+   "own": true,
+   "swing": 0.109
+  }
+ ],
+ "soon": [
+  {
+   "away": "cortland",
+   "clear": true,
+   "conf": false,
+   "date": "2026-12-04",
+   "home": "utica",
+   "if": [
+    {
+     "chance": 0.2007,
+     "field": 0.245,
+     "result": "utica",
+     "top2": 0.5955
+    },
+    {
+     "chance": 0.1132,
+     "field": 0.2916,
+     "result": "tie",
+     "top2": 0.6053
+    },
+    {
+     "chance": 0.6862,
+     "field": 0.3537,
+     "result": "cortland",
+     "top2": 0.6082
+    }
+   ],
+   "neutral": false,
+   "own": true,
+   "swing": 0.109
+  }
+ ]
+}

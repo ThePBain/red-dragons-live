@@ -9,7 +9,12 @@
 
 :root[data-look="tide"]{
   --bg:#FFFFFF; --panel:#F3F8F7; --sunk:#E4EFED; --fg:#0B2226; --muted:#4B6367; --line:#D6E3E1;   /* muted on panel 5.9:1 */
-  --cor:#C8102E; --cor-soft:#C8102E17; --opp:#3D6B70; --opp-soft:#3D6B7017; --tie:#8CA2A6; --on-cor:#FFFFFF;  /* both 5.4:1 or better */
+  /* color roles (app.html explains them): the team's are the followed team's, set at runtime later; the rest are tokens */
+  --team:#C8102E; --team-mark:var(--team); --team-soft:#C8102E17; --on-team:#FFFFFF;  /* team and opponent both 5.4:1 or better */
+  --accent:#0B6F72; --accent-soft:#0B6F7217; --live:#0B6F72; --on-live:#FFFFFF;
+  --negative:#B42318; --negative-soft:#B4231817; --positive:#17773A;
+  --cor:var(--team); --cor-soft:var(--team-soft); --on-cor:var(--on-team);
+  --opp:#3D6B70; --opp-soft:#3D6B7017; --tie:#8CA2A6;
   --good:#17773A; --warn:#8A5300; --hero:#C8102E;
   --sea:#0B3B40; --on-sea:#E8F4F2; --on-sea-2:#A3C7C3; --glass:#0B6F72; --glass-soft:#0B6F7217;
   --display:"Big Shoulders Display","Barlow Condensed","Arial Narrow",sans-serif;
@@ -18,18 +23,27 @@
 }
 @media (prefers-color-scheme:dark){:root[data-look="tide"]:not([data-theme="light"]){
   --bg:#071B1E; --panel:#0C2629; --sunk:#12302F; --fg:#E4F1EF; --muted:#93B2AE; --line:#1F3B3F;  /* muted 7:1 */
-  --cor:#FF7C82; --cor-soft:#FF7C8226; --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B; --on-cor:#1A0508;  /* cor 4.6:1 or better, also on its own tinted rows */
+  --team:#FF7C82; --team-mark:var(--team); --team-soft:#FF7C8226; --on-team:#1A0508;  /* team 4.6:1 or better, also on its own tinted rows */
+  --accent:#4FCDC6; --accent-soft:#4FCDC622; --live:#4FCDC6; --on-live:#071B1E;
+  --negative:#FF7B6E; --negative-soft:#FF7B6E26; --positive:#5BD08A;
+  --cor:var(--team); --cor-soft:var(--team-soft); --on-cor:var(--on-team);
+  --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B;
   --good:#5BD08A; --warn:#E8AE4F; --glass:#4FCDC6; --glass-soft:#4FCDC622; --sea:#114148;
   --tide-us:#D12035; --tide-them:#3E5C60; --tide-line:#0C2629; color-scheme:dark}}
 :root[data-look="tide"][data-theme="dark"]{
   --bg:#071B1E; --panel:#0C2629; --sunk:#12302F; --fg:#E4F1EF; --muted:#93B2AE; --line:#1F3B3F;
-  --cor:#FF7C82; --cor-soft:#FF7C8226; --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B; --on-cor:#1A0508;
+  --team:#FF7C82; --team-mark:var(--team); --team-soft:#FF7C8226; --on-team:#1A0508;
+  --accent:#4FCDC6; --accent-soft:#4FCDC622; --live:#4FCDC6; --on-live:#071B1E;
+  --negative:#FF7B6E; --negative-soft:#FF7B6E26; --positive:#5BD08A;
+  --cor:var(--team); --cor-soft:var(--team-soft); --on-cor:var(--on-team);
+  --opp:#86B9BC; --opp-soft:#86B9BC22; --tie:#5D777B;
   --good:#5BD08A; --warn:#E8AE4F; --glass:#4FCDC6; --glass-soft:#4FCDC622; --sea:#114148;
   --tide-us:#D12035; --tide-them:#3E5C60; --tide-line:#0C2629; color-scheme:dark}
 
 /* on the dark board the team red is lifted again: #FF7C82 is 4.5:1 on #114148 (5.8:1 in its well) */
-@media (prefers-color-scheme:dark){:root[data-look="tide"]:not([data-theme="light"]) .hero{--cor:#FF7C82; --cor-soft:rgba(255,124,130,.16)}}
-:root[data-look="tide"][data-theme="dark"] .hero{--cor:#FF7C82; --cor-soft:rgba(255,124,130,.16)}
+/* text on a fill of the board red (the chart's scrub chip): dark ink, 7.9:1 */
+@media (prefers-color-scheme:dark){:root[data-look="tide"]:not([data-theme="light"]) .hero{--team:#FF7C82; --team-soft:rgba(255,124,130,.16); --on-team:#1A0508; --on-cor:var(--on-team)}}
+:root[data-look="tide"][data-theme="dark"] .hero{--team:#FF7C82; --team-soft:rgba(255,124,130,.16); --on-team:#1A0508; --on-cor:var(--on-team)}
 
 /* the header: a deep-water band reaching the screen's edges (and up under the status bar) */
 :root[data-look="tide"] header.top{background:var(--sea);color:var(--on-sea);padding:6px 0 18px;
@@ -59,7 +73,9 @@
 
 /* the game board: deep water instead of the arena */
 :root[data-look="tide"] .hero{background:var(--sea);box-shadow:none;border-radius:18px 18px 0 0;
-  --fg:#FFFFFF; --muted:#A3C7C3; --line:rgba(232,244,242,.14); --cor:#FF6F78; --cor-soft:rgba(255,111,120,.16);  /* 4.55:1 on the light board */
+  --fg:#FFFFFF; --muted:#A3C7C3; --line:rgba(232,244,242,.14); --team:#FF6F78; --team-soft:rgba(255,111,120,.16);  /* 4.55:1 on the light board */
+  --team-mark:var(--team); --cor:var(--team); --cor-soft:var(--team-soft); --on-team:#1A0508; --on-cor:var(--on-team);  /* ink on it 7.3:1 */
+  --live:#4FCDC6; --negative:#FF7E71; --positive:#5BD08A;   /* the -on-board tokens */
   --opp:#A3C7C3; --opp-soft:rgba(163,199,195,.16); --tie:rgba(232,244,242,.32); --panel:#082E32; --sunk:rgba(255,255,255,.07);
   --tide-us:#C8102E; --tide-them:#2E6268; --tide-line:#FFFFFF}
 :root[data-look="tide"] .hero:last-child{border-radius:18px}

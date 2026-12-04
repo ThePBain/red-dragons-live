@@ -7,7 +7,7 @@ function renderScorecard() {
   const el = $("#scorecard");
   const done = S.games.filter((g) => g.final && g.preThen);
   if (!done.length) { el.innerHTML = `<h2>How the odds have done</h2><p class="empty">Graded after each game.</p>`; return; }
-  // the bar to beat: league-average odds (last season's home win / tie / away win shares), from Cortland's side
+  // the bar to beat: league-average odds (last season's home win / tie / away win shares), from the team's side
   const bp = (S.track_record && S.track_record.base_p) || null;
   const baseFor = (g) => !bp ? null : g.venue === "home" ? bp : g.venue === "away" ? [bp[2], bp[1], bp[0]]
     : [(bp[0] + bp[2]) / 2, bp[1], (bp[0] + bp[2]) / 2];
@@ -21,7 +21,7 @@ function renderScorecard() {
     if (Math.max(p[0], p[2]) >= 0.55) { favGames++; if (res === fav) favWins++; }
     const called = res === fav;
     return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
-      <span class="o">${vs(g)} ${esc(g.opponent)}<small>said Cortland ${pct(p[0])}, ${esc(g.preThenSource || "")}</small></span>
+      <span class="o">${vs(g)} ${esc(g.opponent)}<small>said ${esc(persp.name)} ${pct(p[0])}, ${esc(g.preThenSource || "")}</small></span>
       <span class="r ${resCls(f)}">${resultTxt(f)}<small>${called ? "called it" : "upset"}</small></span></div>`;
   });
   const n = done.length;
@@ -49,7 +49,7 @@ function renderTested() {
     <text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${t * 100}%</text>
     <text x="${sx(t)}" y="${H - B + 16}" text-anchor="middle" fill="var(--muted)" font-size="11">${t * 100}%</text>`).join("");
   const dots = T.calibration.map((c) => `<circle cx="${sx(c.predicted).toFixed(1)}" cy="${sy(c.actual).toFixed(1)}" r="${(4 + 6 * Math.sqrt(c.n / maxN)).toFixed(1)}"
-    fill="var(--cor)" stroke="var(--panel)" stroke-width="2"><title>Odds of ${Math.round(c.predicted * 100)}% on average: it happened ${Math.round(c.actual * 100)}% of the time (${c.n} chances)</title></circle>`).join("");
+    fill="var(--accent)" stroke="var(--panel)" stroke-width="2"><title>Odds of ${Math.round(c.predicted * 100)}% on average: it happened ${Math.round(c.actual * 100)}% of the time (${c.n} chances)</title></circle>`).join("");
   const nc = T.ncaa && T.ncaa[0], first = nc && nc.dates[0];
   const seasons = T.seasons.length;
   el.innerHTML = `<div class="between"><h2>Tested on past seasons</h2><span class="meta">${T.games.toLocaleString()} games · ${seasons} season${seasons > 1 ? "s" : ""}</span></div>
@@ -74,13 +74,13 @@ function renderTested() {
 function renderRatings() {
   const el = $("#ratings");
   const R = S.ratings, opps = new Set(S.games.map((g) => g.team));
-  const rows = Object.entries(R.teams).filter(([t, r]) => r.gp >= 3 || opps.has(t) || t === "Cortland")
+  const rows = Object.entries(R.teams).filter(([t, r]) => r.gp >= 3 || opps.has(t) || isPersp(t))
     .sort((a, b) => (b[1].gf60 - b[1].ga60) - (a[1].gf60 - a[1].ga60));
   // this season's score for the one setting the published odds use (fixed in advance), never the best of several after the fact
   const bt = R.backtest, mine = bt.by_weight[R.blend_goal_weight] ?? bt.by_weight[String(R.blend_goal_weight)];
   el.innerHTML = `<div class="between"><h2>Team ratings</h2><span class="meta">${R.games} games · updated ${esc(dateTxt(R.updated, { month: "short", day: "numeric" }))}</span></div>
     <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Goals for /60</th><th scope="col">against /60</th><th scope="col">Net</th></tr></thead><tbody>
-    ${rows.map(([t, r]) => `<tr class="${t === "Cortland" ? "us" : ""}"><td>${tlink(t)}</td><td>${esc(r.record)}</td><td>${r.gf60.toFixed(2)}</td><td>${r.ga60.toFixed(2)}</td><td>${signed(+(r.gf60 - r.ga60).toFixed(2))}</td></tr>`).join("")}
+    ${rows.map(([t, r]) => `<tr class="${followClass(t)}"><td>${tlink(t)}${followMark(t)}</td><td>${esc(r.record)}</td><td>${r.gf60.toFixed(2)}</td><td>${r.ga60.toFixed(2)}</td><td>${signed(+(r.gf60 - r.ga60).toFixed(2))}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="note">How many goals each team would score and allow in a game against an average team on neutral ice, from this season's box scores and last season's results.</p>
     ${bt.validation ? `<p class="note">Tested honestly on all ${bt.validation.games} games of last season, each predicted using only the games before it: the odds gave the real result ${Math.round(Math.exp(-bt.validation.log_loss) * 100)}% on average, against ${Math.round(Math.exp(-bt.validation.no_ratings) * 100)}% with no ratings, and the favored team won in regulation ${Math.round(bt.validation.favorite_wins * 100)}% of the time (ties count as misses). ${mine != null ? `This season so far, with the same fixed settings: ${Math.round(Math.exp(-mine) * 100)}% on ${bt.games} games (no ratings: ${Math.round(Math.exp(-bt.no_ratings) * 100)}%).` : ""} (In model-speak: log loss ${bt.validation.log_loss.toFixed(3)}.)</p>` : ""}`;

@@ -137,6 +137,19 @@
     const g = feed.Game, m = (t) => ((t.Name || "") + " " + (t.Url || "")).toLowerCase().includes(team);
     return m(g.HomeTeam) ? "HomeTeam" : m(g.VisitingTeam) ? "VisitingTeam" : null;
   };
+  // Which side of a feed is this team's: the team's id, name or short code (and any aliases) against the
+  // feed team's Id (its abbreviation, like "WIL"), Name and Abbreviation, whole and case-insensitive. team is the
+  // app's perspective object, {id, name, short, aliases?}. null when neither side matches, or both do (a
+  // feed that can't say which team is which). side() above is left as it was: the goal alerts use it.
+  function sideOf(feed, team) {
+    const G = feed && feed.Game;
+    if (!G || !team) return null;
+    const norm = (v) => (v == null ? "" : String(v).trim().toLowerCase());
+    const keys = [team.id, team.name, team.short].concat(Array.isArray(team.aliases) ? team.aliases : []).map(norm).filter(Boolean);
+    const hit = (t) => !!t && [t.Id, t.Name, t.Abbreviation].some((v) => norm(v) !== "" && keys.indexOf(norm(v)) >= 0);
+    const h = hit(G.HomeTeam), v = hit(G.VisitingTeam);
+    return h && !v ? "HomeTeam" : v && !h ? "VisitingTeam" : null;
+  }
   const abbrOf = (feed, sideName) => {
     const id = feed.Game[sideName] && feed.Game[sideName].Id;
     if (id) return id;
@@ -370,6 +383,6 @@
     return { ...pre, ppf: { us: t(usTeam)[0] * t(themTeam)[1], them: t(themTeam)[0] * t(usTeam)[1] } };
   }
 
-  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, headerDir, headerElapsed, headerClock, tick, ppFrom, goalieInNet, goalieAdjust, withPP };
+  const api = { REG, DEFAULTS, prob, liveRates, poisson, walk, side, sideOf, headerDir, headerElapsed, headerClock, tick, ppFrom, goalieInNet, goalieAdjust, withPP };
   if (typeof module !== "undefined") module.exports = api; else root.RinkOdds = api;
 })(this);

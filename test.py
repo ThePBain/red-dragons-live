@@ -11,7 +11,10 @@ test or a missing suite fails, as it does before every publish)
   feed readers      python3 test_feeds.py      all four readers agree on every saved game
   clock sync        python3 test_clocksync.py  score-bug clock cleaning on synthetic games
   standings         python3 test_standings.py  standings rules against the official tables
-  NCAA projection   python3 test_ncaa.py       the NCAA projection against real results
+  NCAA projection   python3 test_ncaa.py       the NCAA projection against real results; schedule rows, playoff flags
+  team registry     python3 test_registry.py   frozen team ids, exact name matching (registry/, ids.py)
+  game records      python3 test_games.py      neutral game records, rosters, league.json, shared pregame rates
+  live folders      python3 test_livehost.py   each school's live-stats folder: the committed cache, refresh rules, never-fetch list
   site data         python3 check_site.py      the built data has the shape and sense the app expects; sizes, links
   tools             python3 test_tools.py      prediction log, publish comparison, health message
   design colors     test_design_colors.py      team-color contrast rules, under the Mac's Python 3.9
@@ -50,6 +53,9 @@ SUITES = [   # (name, command, cwd, quick?)
     ("clock sync", [PY, "test_clocksync.py"], HERE, True),
     ("standings", [PY, "test_standings.py"], HERE, True),
     ("NCAA projection", [PY, "-W", "ignore", "test_ncaa.py"], HERE, True),
+    ("team registry", [PY, "-W", "ignore", "test_registry.py"], HERE, True),
+    ("game records", [PY, "-W", "ignore", "test_games.py"], HERE, True),
+    ("live folders", [PY, "test_livehost.py"], HERE, True),
     ("site data", [PY, "check_site.py"], HERE, True),
     ("tools", [PY, "-W", "ignore", "test_tools.py"], HERE, True),
     ("design colors", [PY39, "test_design_colors.py"], HERE, True),
@@ -63,7 +69,8 @@ SUITES = [   # (name, command, cwd, quick?)
 ]
 
 
-UNITTEST = {"test_publish.py", "test_feeds.py", "test_standings.py", "test_ncaa.py", "test_tools.py", "test_screens.py", "test_tracker.py",
+UNITTEST = {"test_publish.py", "test_feeds.py", "test_standings.py", "test_ncaa.py", "test_registry.py", "test_games.py",
+            "test_tools.py", "test_screens.py", "test_tracker.py",
             "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
             "test_icons.py"}
 

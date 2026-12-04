@@ -10,6 +10,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ratings     # noqa: E402
 import standings   # noqa: E402
+import ncaa        # noqa: E402
+
+# tests read the saved schedules but never rewrite data/schedules/ (that's the build's job)
+ncaa._save_schedules = lambda *a, **k: None
 
 
 class Rules(unittest.TestCase):

@@ -45,15 +45,43 @@ def load(p, default=None):
 
 
 def us_side(feed):
-    return feedread.side_of(feed, TEAM, loose=True) or "VisitingTeam"
+    """The focus team's side of a feed ("HomeTeam" or "VisitingTeam"), by its canonical name, else by
+    the feed-name match focus.json gives; None if the feed doesn't have the team."""
+    return feedread.side_of(feed, focus.TEAM) or feedread.side_of(feed, TEAM, loose=True)
 
 
-def schedule():
-    """Cortland's schedule via the alert tracker's parser, with each game's feed folder."""
+# a schedule row whose opponent isn't known yet names its playoff round instead
+ROUND = re.compile(r"SUNYAC|NCAA")
+
+
+def playoff_flag(opponent, team, day, games=None):
+    """Is this schedule row a playoff game (overtime runs until a goal)? A row that names its round
+    is one. A real opponent's game is looked up in every school's schedule (ncaa.postseason: a school
+    marking it a playoff game, else the shape of the season), given that season's games (played +
+    remaining, ncaa.season_games). Without them (update.py's game-day check) only round names count,
+    and nothing is fetched."""
+    import ncaa
+    if ROUND.search(opponent or ""):
+        return True
+    if games is None or team not in ncaa.CONF:
+        return False
+    return bool(ncaa.postseason(focus.TEAM, team, day, games))
+
+
+def schedule(page=None, cfg=None, games=None):
+    """The focus team's schedule via the alert tracker's parser, with each game's feed folder.
+    games: this season's games (ncaa.season_games played + remaining) for the playoff flag; by default
+    the last season_games run's, if this build has made one (never a new crawl)."""
     import tracker
-    cfg = load(os.path.join(paths.TRACKER, "config.json"), {})
-    url = cfg.get("schedule_url", "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule")
-    page = netcache.cached("schedule.html", lambda: ratings.get(url))
+    if games is None:
+        import ncaa
+        if ncaa.LAST_RUN:
+            games = ncaa.LAST_RUN.get("played", []) + ncaa.LAST_RUN.get("remaining", [])
+    if page is None:
+        cfg = load(os.path.join(paths.TRACKER, "config.json"), {}) if cfg is None else cfg
+        url = cfg.get("schedule_url", "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule")
+        page = netcache.cached("schedule.html", lambda: ratings.get(url))
+    cfg = cfg or {}
     out = []
     for g in tracker.parse_schedule(page):
         opp = g["opponent"]
@@ -66,7 +94,7 @@ def schedule():
         out.append({"id": g["id"], "start": g["start"], "date": g["start"][:10], "opponent": clean,
                     "team": ratings.canon(clean), "rank": int(rank.group(1)) if rank else None,
                     "venue": g["venue"], "folder": folder, "exhibition": exhibition, "tba": g.get("tba", False), "status": g.get("status"),
-                    "playoff": bool(re.search(r"SUNYAC|NCAA", clean))})
+                    "playoff": playoff_flag(clean, ratings.canon(clean), g["start"][:10], games)})
     return out
 
 
@@ -100,16 +128,9 @@ def odds_range(R, team, home, draws=400):
 
 
 def pre_rates(R, team, home):
-    """Expected goals and shots per 60 for Cortland and the opponent."""
-    m = R["model"]
-    gm, sm = tuple(m["goals"]), tuple(m["shots"])
-    w, pct = R["blend_goal_weight"], R["shooting_pct"]
-    hf = 1.0 if home == "home" else 0.0 if home == "away" else 0.5
-    us = ratings.blended(gm, sm, pct, w, focus.TEAM, team, hf)
-    them = ratings.blended(gm, sm, pct, w, team, focus.TEAM, 1 - hf)
-    return {"us": round(us, 3), "them": round(them, 3),
-            "usShots": round(ratings.expect(sm, focus.TEAM, team, hf), 2),
-            "themShots": round(ratings.expect(sm, team, focus.TEAM, 1 - hf), 2)}
+    """Expected goals and shots per 60 for the focus team ("us") and the opponent; home is the focus
+    team's venue ("home", "away", "neutral")."""
+    return ratings.pre_rates(R, focus.TEAM, team, 1.0 if home == "home" else 0.0 if home == "away" else 0.5)
 
 
 def compact(feed):
@@ -507,6 +528,16 @@ def write_health(out_dir, season):
         print(f"  cloud minutes not checked: {e}", file=sys.stderr)
     nc = season.get("ncaa") or {}
     check("NCAA projection", bool(nc.get("table")), f"{nc.get('games_played', 0)} games in the simulation")
+    try:        # live-stats folders: builds only read data/live-folders.json; the Mac refreshes it by hand
+        import livehost
+        lf = livehost.load()
+        last = max((e.get("checked") or "" for e in lf.values()), default="")
+        fresh = bool(last) and (datetime.now().date() - datetime.strptime(last, "%Y-%m-%d").date()).days <= 45
+        check("Live-stats folders", fresh,
+              f"{sum(1 for e in lf.values() if e.get('folder'))} of {len(lf)} school sites have a folder; last checked {last or 'never'}"
+              + ("" if fresh else " (on the Mac: python3 livehost.py --refresh, then commit data/live-folders.json)"))
+    except Exception as e:
+        check("Live-stats folders", False, f"couldn't check ({e})")
     sb = load(os.path.join(out_dir, "data", "scoreboard.json"), {})
     check("D3 scoreboard", sb.get("date") == today, f"for {sb.get('date')}, {len(sb.get('games', []))} games")
     g = next((x for x in games if x.get("date") == today and not x.get("exhibition")), None)
@@ -519,6 +550,83 @@ def write_health(out_dir, season):
                    "checks": checks}, f, indent=1)
 
 
+def utc_z(iso):
+    """An ISO time with an offset as UTC ("2026-12-04T21:00:00Z"); None if it has no offset or won't read."""
+    from datetime import timezone
+    try:
+        t = datetime.fromisoformat(str(iso))
+    except ValueError:
+        return None
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if t.tzinfo else None
+
+
+def known_games(games):
+    """What the focus team's own schedule adds to the league-wide game records (teams.game_records):
+    each game's live-feed folder and exact start, and a finished one's pregame rates with where they came
+    from (pre_source: "published" when preThenSource says they went out before the game, else "rebuilt")."""
+    out = {}
+    for g in games:
+        k = (g["date"], frozenset((focus.TEAM, g["team"])))
+        then = g.get("preThen") if g.get("final") else None
+        source = None
+        if then:
+            source = "published" if str(g.get("preThenSource") or "").startswith("published") else "rebuilt"
+        out.setdefault(k, {"team": focus.TEAM, "pre_then": then, "pre_source": source,
+                           "folder": g.get("folder"), "start_utc": None if g.get("tba") else utc_z(g.get("start"))})
+    return out
+
+
+def league_data(R, goalies, pp, updated):
+    """data/league.json (docs/data-contracts.md section 4): what the whole league shares, keyed by team id.
+    season.json keeps its own copies of ratings, goalies and pp, which the goal alerts read there."""
+    import ids
+    import ncaa
+    idof = ids.by_canon()
+    m = R["model"]
+    r4 = lambda x: round(x, 4)
+
+    def coef(t):
+        return {k: [r4(m[k][2].get(t, 0.0)), r4(m[k][3].get(t, 0.0))] for k in ("goals", "shots")}
+    manual = next(u for n, u in ncaa.RULES["sources"] if "pre-championship manual" in n)
+    picks = next(u for n, u in ncaa.RULES["sources"] if "selections" in n)
+    host = next(u for n, u in ncaa.RULES["sources"] if "finals at" in n)
+    first = int(ratings.SEASON[:4])
+    return {
+        "league": ids.LEAGUE, "season": ratings.SEASON, "updated": updated,
+        "model": {"goals": {"base": r4(m["goals"][0]), "home": r4(m["goals"][1])},
+                  "shots": {"base": r4(m["shots"][0]), "home": r4(m["shots"][1])},
+                  "shooting_pct": R["shooting_pct"], "blend_goal_weight": R["blend_goal_weight"],
+                  "home_goal_factor": R.get("home_goal_factor"),
+                  "ot_minutes": 5,                     # regular season: 5 minutes, then a tie (teams.odds)
+                  "playoff_ot_until_goal": True},      # playoff overtime runs until a goal (ncaa.Season.playoff)
+        "ratings": {"updated": R.get("updated"), "games": R.get("games"), "prior_scale": R.get("prior_scale"),
+                    "teams": {idof[t]: dict(v, coef=coef(t)) for t, v in sorted(R["teams"].items()) if t in idof}},
+        "goalies": {idof[t]: v for t, v in sorted(goalies.items()) if t in idof},
+        "pp": {idof[t]: v for t, v in sorted(pp.items()) if t in idof},
+        "tournament": {
+            "kind": "ncaa", "year": first + 1, "field_size": len(ncaa.AQ_CONFERENCES) + ncaa.AT_LARGE, "byes": 3,
+            "host": idof.get(ncaa.FINALS_HOST), "automatic_bids": len(ncaa.AQ_CONFERENCES), "at_large": ncaa.AT_LARGE,
+            "rules": [
+                {"rule": "field_size", "value": len(ncaa.AQ_CONFERENCES) + ncaa.AT_LARGE, "status": "sourced", "source_url": manual,
+                 "note": "automatic bids + at-large; the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)"},
+                {"rule": "byes", "value": 3, "status": "inferred", "source_url": picks,
+                 "note": "the top 3 host quarterfinals after a bye, as the 2026 bracket did (ncaa.py RULES)"},
+                {"rule": "host", "value": idof.get(ncaa.FINALS_HOST), "status": "sourced", "source_url": host,
+                 "note": "semifinals and final; earlier rounds at the higher-ranked team"}]},
+    }
+
+
+def write_keeping_stamp(path, data):
+    """Write a JSON data file, keeping its old "updated" if nothing else changed (the version stamp
+    hashes every file: a new time alone would reload every open phone)."""
+    old = load(path, {})
+    if old and {k: v for k, v in old.items() if k != "updated"} == \
+            json.loads(json.dumps({k: v for k, v in data.items() if k != "updated"})):
+        data = dict(data, updated=old.get("updated"))
+    with open(path, "w") as f:
+        json.dump(data, f, separators=(",", ":"), sort_keys=True)
+
+
 def estimate_toi(sheets, skaters):
     """Ice time estimated from on-ice lists at goals: the share of goals a skater was on the ice
     for estimates the share of the game she plays (the standard estimate when TOI isn't published).
@@ -529,7 +637,9 @@ def estimate_toi(sheets, skaters):
         if not f:
             continue
         side = us_side(f)
-        ab = f["Game"][side].get("Id") or "COR"
+        ab = f["Game"][side].get("Id") if side else None      # the code the on-ice lists use
+        if not ab:
+            continue
         goalies = {r["Uni"] for r in f["Stats"][side]["PlayerGroups"]["Goalies"]["Values"]}
         for pl in f["Plays"]:
             if pl["Type"] != "Goal":
@@ -555,7 +665,15 @@ def build(out_dir):
     if not R:
         sys.exit("no ratings.json yet: run  python3 ratings.py crawl && python3 ratings.py fit")
     os.makedirs(os.path.join(out_dir, "data", "games"), exist_ok=True)
-    sched = schedule()
+    import ncaa as _crawl
+    _crawl.reuse_crawls()           # one read of every school's schedule for the rest of this build
+    try:            # this season's games, read now: the schedule's playoff flags use them
+        _pl, _rem = _crawl.season_games(ratings.SEASON)
+        season_all = _pl + _rem
+    except Exception as e:
+        print(f"  schedules unreadable, playoff flags from round names only: {e}", file=sys.stderr)
+        season_all = None
+    sched = schedule(games=season_all)
     sheets = feeds.all_sheets()
     all_games = ratings.unique_games(load(ratings.CACHE, {"games": {}}))
     # prediction log: the opening odds each game had on the last publish before it started
@@ -571,9 +689,7 @@ def build(out_dir):
         if g["exhibition"] or g.get("status") == "canceled":
             continue
         rec = dict(g)
-        rec["pre"] = pre_rates(R, g["team"], g["venue"]) if g["team"] in R["teams"] or True else None
-        if g["team"] in R["teams"] and not g.get("final"):
-            rec["range"] = odds_range(R, g["team"], g["venue"])
+        rec["pre"] = pre_rates(R, g["team"], g["venue"])      # also for a playoff slot (league-average opponent)
         rec["oppRating"] = R["teams"].get(g["team"])
         if not g["playoff"] or g["team"] in R["teams"]:
             if g["start"] > now_iso and g["date"] >= datetime.now().date().isoformat():
@@ -583,6 +699,9 @@ def build(out_dir):
         rec["tbd"] = g["team"] not in R["teams"] and g["playoff"]   # playoff slot, opponent not known yet
         path = sheets.get(g["date"])
         feed = load(path) if path else None
+        if feed and not us_side(feed):
+            print(f"  {os.path.basename(path)}: the team isn't in this sheet; left out", file=sys.stderr)
+            feed = None
         if feed and (feed["Game"]["HomeTeam"]["Score"] or feed["Game"]["VisitingTeam"]["Score"] or feed["Game"].get("IsComplete")):
             # scorecard: what the model would have said that morning (ratings from earlier games only),
             # or the odds actually published before the game once we have them
@@ -624,6 +743,8 @@ def build(out_dir):
                                              "saved": v.get("saved")} for n, v in tags.items()}}
             elif cm:
                 rec["video"] = {"broadcast": bid}
+        if g["team"] in R["teams"] and not rec.get("final"):     # how settled the pregame chance is: games still to play
+            rec["range"] = odds_range(R, g["team"], g["venue"])
         season["games"].append(rec)
     season["players"] = totals
     with open(pred_path, "w") as f:
@@ -641,8 +762,6 @@ def build(out_dir):
     season["pp"] = pp_factors(pbp)
     upcoming = {g["team"] for g in season["games"] if not g.get("final") and not g.get("tbd")}
     season["scouting"] = {t: st for t in sorted(upcoming) if (st := scouting.team_stats(t, pbp))}
-    import ncaa as _crawl
-    _crawl.reuse_crawls()           # one read of every school's schedule for the rest of this build
     try:
         import scoreboard
         with open(os.path.join(out_dir, "data", "scoreboard.json"), "w") as f:
@@ -668,9 +787,14 @@ def build(out_dir):
         print(f"  prediction log skipped: {e}", file=sys.stderr)
     try:
         import teams
-        teams.build(out_dir, ncaa_out=season.get("ncaa"), feeds=pbp)
+        teams.build(out_dir, ncaa_out=season.get("ncaa"), feeds=pbp, known=known_games(season["games"]))
     except Exception as e:      # team pages too
         print(f"  team pages skipped: {e}", file=sys.stderr)
+    try:
+        write_keeping_stamp(os.path.join(out_dir, "data", "league.json"),
+                            league_data(R, season["goalies"], season["pp"], season["updated"]))
+    except Exception as e:      # the league file is for new screens; season.json still has its copies
+        print(f"  league.json skipped: {e}", file=sys.stderr)
     _crawl.reuse_crawls(False)
     push = push_settings(load(os.path.join(HERE, "flags.json"), {}), load(os.path.join(HERE, "supabase.json"), {}))
     if push:

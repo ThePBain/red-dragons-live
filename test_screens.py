@@ -28,22 +28,31 @@ CHROME = next((c for c in CHROMES if c and os.path.exists(c)), None)
 
 # page -> things that must appear in the rendered page (regexes)
 PAGES = {
-    "#today": [r'id="live"[^>]*>.*?(Cortland|CORTLAND)', r"Today"],
+    "#today": [r'id="live"[^>]*>.*?(Cortland|CORTLAND)', r"Today",
+               r'data-tab="cortland"[^>]*>(?:(?!</a>).)*Cortland</a>'],   # the team tab is named for the perspective team
     "#cortland/players": [r'id="player"', r"#\d+ "],
     "#cortland/schedule": [r"<h2>Schedule</h2>", r'class="game'],
     "#standings/matters": [r"What matters for Cortland"],
     # brackets: every game box drawn (SUNYAC 2 + 2 + 1 + champion; NCAA 5 + 4 + 2 + 1 + champion), joined by lines
-    "#standings/sunyac": [r"SUNYAC race", r"Playoff bracket", r'(?:class="bk-card[^"]*".*?){6}', r'<path d="M'],
+    "#standings/sunyac": [r"SUNYAC race", r"Playoff bracket", r'(?:class="bk-card[^"]*".*?){6}', r'<path d="M',
+                          # the perspective team's row and bracket slot: its color plus a star, never color alone
+                          # (is-perspective; any other followed team is the neutral is-followed)
+                          r'<tr class="is-perspective"><td>(?:(?!</td>).)*<span class="star" aria-hidden="true">★</span><span class="sr"> \(followed team\)</span>',
+                          r'class="bk-slot[^"]*\bis-perspective"',
+                          # the bracket's star comes after the name
+                          r'class="bk-name">(?:(?!</b>).)*</span><span class="star"'],
     "#standings/ncaa": [r"NCAA tournament", r"Projected bracket", r'(?:class="bk-card[^"]*".*?){13}', r'<path d="M'],
     "#more/record": [r"Tested on past seasons", r'class="relchart"'],
     "#teams": [r'class="trow"'],
-    "#t/williams": [r"WILLIAMS|Williams", r"Players|Coming up|Results"],
+    # another team's page: its own row is the neutral is-page-team, never the perspective team's color
+    "#t/williams": [r"WILLIAMS|Williams", r"Players|Coming up|Results", r'<tr class="is-page-team"><td>Williams'],
     "#more/how": [r"How the odds work", r"scoring rate"],
     "#cortland/team": [r"Cortland team stats"],
-    "#more/ratings": [r"Team ratings"],
+    "#more/ratings": [r"Team ratings", r'<tr class="is-perspective"><td>(?:(?!</td>).)*class="star"'],
     "#score": [r'id="scorer"', r"Shot on goal", r"Your entries"],
 }
-NEVER = [r"Couldn't load", r"TypeError", r"undefined</", r">NaN<", r"NaN%"]
+NEVER = [r"Couldn't load", r"TypeError", r"undefined</", r">NaN<", r"NaN%",
+         r'<tr class="us"', r'bk-slot[^"]* us\b']   # the old catch-all class: now is-followed / is-perspective / is-selected
 
 
 # where test scripts go in the page: before the earliest script in <head> (look.js; anything that loads
@@ -172,7 +181,8 @@ class Screens(unittest.TestCase):
             self.skipTest("no finished games yet")
         g = done[-1]
         dom = self.render(f"#g-{g['date']}")
-        for m in (r"Cortland players", r'id="gameChart"[^>]*aria-label="[^"]*\d+% at the start'):
+        for m in (r"Cortland players", r'id="gameChart"[^>]*aria-label="[^"]*\d+% at the start',
+                  r'<span class="tn c-team">Cortland</span>'):     # the perspective team's side of the board
             self.assertRegex(dom, m)
         dom = self.render(f"?demo={g['date']}&speed=600#today")
         self.assertRegex(dom, r'(?s)id="live"[^>]*>.*?(Live|Final)')
@@ -290,6 +300,13 @@ class Screens(unittest.TestCase):
         self.assertFalse(got["migrated"]["legacy"], got["migrated"])
         self.assertEqual(got["oldKeysKept"], {"tab": None, "player": None})
         self.assertRegex(dom, r'id="live"')                    # Today, the default tab
+
+    def test_another_teams_page_is_not_in_the_team_color(self):
+        # #t/<id> of a team that isn't the perspective team: no is-perspective row but the perspective team's own
+        dom = self.render("#t/williams")
+        for m in re.finditer(r'<tr class="is-perspective"><td>(.*?)</td>', dom, re.S):
+            self.assertIn("Cortland", m.group(1))
+        self.assertNotRegex(dom, r'<tr class="is-perspective"><td>Williams')
 
     def test_all_teams_listed(self):
         dom = self.render("#teams")

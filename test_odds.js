@@ -144,3 +144,68 @@ console.log("ok");
   assert.ok(maj.state.pp && maj.state.pp.left === 240, JSON.stringify(maj.state.pp));
   console.log("ok check-up fixes");
 }
+
+// 8. O.sideOf: which side of a feed is the app's perspective team, by id, name or short code, exact and
+// case-insensitive, the same from home or away. New tests pass the side to walk(), not a name.
+{
+  const persp = { id: "cortland", name: "Cortland", short: "COR" };
+  const fs = require("fs");
+  const saved = ["./games/4840978.feed.json", ...fs.readdirSync("./sheets").filter((f) => f.endsWith(".json")).map((f) => "./sheets/" + f)];
+  for (const f of saved) {             // every saved game: the same side the old substring test finds
+    const feed = require(f);
+    assert.ok(O.sideOf(feed, persp), f);
+    assert.strictEqual(O.sideOf(feed, persp), O.side(feed, "cortland"), f);
+  }
+  // the same game seen from the other bench: home and visitors swapped, every play and stat line with them
+  const flip = (feed) => {
+    const sw = (t) => (t === "HomeTeam" ? "VisitingTeam" : t === "VisitingTeam" ? "HomeTeam" : t);
+    return { ...feed, Game: { ...feed.Game, HomeTeam: feed.Game.VisitingTeam, VisitingTeam: feed.Game.HomeTeam },
+      Plays: (feed.Plays || []).map((p) => (p.Player ? { ...p, Player: { ...p.Player, Team: sw(p.Player.Team) } } : p)),
+      Stats: feed.Stats ? { HomeTeam: feed.Stats.VisitingTeam, VisitingTeam: feed.Stats.HomeTeam } : feed.Stats };
+  };
+  for (const f of ["./games/4840978.feed.json", "./sheets/2026-11-24-elmira.json"]) {
+    const a = require(f), b = flip(a);
+    const sa = O.sideOf(a, persp), sb = O.sideOf(b, persp);
+    assert.ok(sa && sb && sa !== sb, `${f}: ${sa} / ${sb}`);
+    const other = (s) => (s === "HomeTeam" ? "VisitingTeam" : "HomeTeam");
+    assert.strictEqual(O.sideOf(a, { id: "x", name: a.Game[other(sa)].Name, short: null }), other(sa), f);   // the opponent, by name
+    const wa = O.walk(a, null, pre, { side: sa }), wb = O.walk(b, null, pre, { side: sb });
+    assert.deepStrictEqual([wb.state.us, wb.state.them, wb.state.shots], [wa.state.us, wa.state.them, wa.state.shots], f);
+    assert.deepStrictEqual(wb.series, wa.series, f + " series");
+    assert.deepStrictEqual(wb.abbr, wa.abbr, f + " abbr");
+  }
+  const g = (home, away) => ({ Game: { HomeTeam: home, VisitingTeam: away } });
+  const wil = { Id: "WIL", Name: "Williams" };
+  assert.strictEqual(O.sideOf(g({ Id: "COR", Name: "SUNY Cortland" }, wil), persp), "HomeTeam");      // by its code
+  assert.strictEqual(O.sideOf(g(wil, { Name: "CORTLAND" }), persp), "VisitingTeam");                  // any case
+  assert.strictEqual(O.sideOf(g(wil, { Name: " Cortland " }), persp), "VisitingTeam");                // stray spaces
+  assert.strictEqual(O.sideOf(g({ Name: "SUNY Cortland" }, wil), persp), null);                       // whole names only
+  assert.strictEqual(O.sideOf(g({ Name: "SUNY Cortland" }, wil), { ...persp, aliases: ["suny cortland"] }), "HomeTeam");
+  assert.strictEqual(O.side(g({ Name: "SUNY Cortland" }, wil), "cortland"), "HomeTeam");             // side() unchanged
+  assert.strictEqual(O.sideOf(g({ Id: "COR", Name: "Cortland" }, { Id: "COR", Name: "Corning" }), persp), null);   // both: can't tell
+  assert.strictEqual(O.sideOf(g({ Id: "", Name: "" }, wil), { id: "", name: "", short: null }), null);   // blanks match nothing
+  assert.strictEqual(O.sideOf(g(wil, wil), null), null);
+  assert.strictEqual(O.sideOf({}, persp), null);
+  assert.strictEqual(O.sideOf(null, persp), null);
+  console.log("ok sideOf");
+}
+
+// 9. setTeamColor (web/app.js): a team's colors as custom properties on an element; bad values put the theme's back.
+// app.js is browser code, so the function is read out of it and run against a stand-in element.
+{
+  const src = require("fs").readFileSync("./web/app.js", "utf8");
+  const m = /\nfunction setTeamColor\([\s\S]*?\n}\n/.exec(src);
+  assert.ok(m, "setTeamColor not found in web/app.js");
+  const setTeamColor = new Function(m[0] + "\nreturn setTeamColor;")();
+  const props = {};
+  const el = { style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } } };
+  assert.deepStrictEqual(setTeamColor(el, { text: "#1F5C99", mark: "#1F5C99", soft: "#1F5C991a", on: "#FFFFFF" }),
+    { "--team": "#1F5C99", "--team-mark": "#1F5C99", "--team-soft": "#1F5C991a", "--on-team": "#FFFFFF" });
+  assert.deepStrictEqual(props, { "--team": "#1F5C99", "--team-mark": "#1F5C99", "--team-soft": "#1F5C991a", "--on-team": "#FFFFFF" });
+  setTeamColor(el, { text: "red; background:url(x)", soft: null });      // not a color: the theme's value again
+  assert.deepStrictEqual(props, { "--team-mark": "#1F5C99", "--on-team": "#FFFFFF" });
+  setTeamColor(el, {});                                                   // nothing given: nothing changes
+  assert.deepStrictEqual(props, { "--team-mark": "#1F5C99", "--on-team": "#FFFFFF" });
+  assert.deepStrictEqual(setTeamColor(null, { text: "#000000" }), {});
+  console.log("ok setTeamColor");
+}

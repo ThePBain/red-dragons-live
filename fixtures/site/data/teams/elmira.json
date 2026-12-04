@@ -1,0 +1,460 @@
+{
+ "conf": "UCHC",
+ "conf_record": "3-0-1",
+ "conference": [
+  {
+   "pts": 12,
+   "rec": "4-0-0",
+   "slug": "nazareth",
+   "team": "Nazareth"
+  },
+  {
+   "pts": 11,
+   "rec": "4-0-0",
+   "slug": "albertus-magnus",
+   "team": "Albertus Magnus"
+  },
+  {
+   "pts": 10,
+   "rec": "3-0-1",
+   "slug": "elmira",
+   "team": "Elmira"
+  },
+  {
+   "pts": 6,
+   "rec": "2-2-0",
+   "slug": "manhattanville",
+   "team": "Manhattanville"
+  },
+  {
+   "pts": 6,
+   "rec": "2-2-0",
+   "slug": "utica",
+   "team": "Utica"
+  },
+  {
+   "pts": 1,
+   "rec": "0-4-0",
+   "slug": "hilbert",
+   "team": "Hilbert"
+  },
+  {
+   "pts": 1,
+   "rec": "0-3-1",
+   "slug": "st-john-fisher",
+   "team": "St. John Fisher"
+  },
+  {
+   "pts": 0,
+   "rec": "0-4-0",
+   "slug": "chatham",
+   "team": "Chatham"
+  }
+ ],
+ "games": [
+  {
+   "away": "elmira",
+   "date": "2026-11-20",
+   "final": {
+    "away": 2,
+    "home": 1
+   },
+   "folder": null,
+   "home": "utica",
+   "id": "2026-11-20-utica-elmira",
+   "neutral": false,
+   "playoff": false,
+   "pre": null,
+   "pre_source": null,
+   "start_utc": null
+  },
+  {
+   "away": "utica",
+   "date": "2026-11-21",
+   "final": {
+    "away": 0,
+    "home": 3
+   },
+   "folder": null,
+   "home": "elmira",
+   "id": "2026-11-21-elmira-utica",
+   "neutral": false,
+   "playoff": false,
+   "pre": null,
+   "pre_source": null,
+   "start_utc": null
+  },
+  {
+   "away": "cortland",
+   "date": "2026-11-24",
+   "final": {
+    "away": 2,
+    "home": 1
+   },
+   "folder": null,
+   "home": "elmira",
+   "id": "2026-11-24-elmira-cortland",
+   "neutral": false,
+   "playoff": false,
+   "pre": {
+    "away": 2.375,
+    "awayShots": 30.01,
+    "home": 2.412,
+    "homeShots": 29.25
+   },
+   "pre_source": "rebuilt",
+   "start_utc": "2026-11-24T17:00:00Z"
+  }
+ ],
+ "name": "Elmira",
+ "ncaa": {
+  "aq": 0.268,
+  "at_large": 0.187,
+  "bye": 0.011,
+  "champion": 0.005,
+  "field": 0.456,
+  "npi_proj": 57.95,
+  "semis": 0.068
+ },
+ "npi": 58.32,
+ "npi_rank": 13,
+ "rating": {
+  "ga60": 1.459,
+  "gf60": 3.541,
+  "gp": 9,
+  "rank": 15
+ },
+ "record": "6-2-1",
+ "results": [
+  {
+   "conf": false,
+   "date": "2026-10-30",
+   "ga": 1,
+   "gf": 4,
+   "opp": "Potsdam",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "away"
+  },
+  {
+   "conf": false,
+   "date": "2026-10-31",
+   "ga": 0,
+   "gf": 2,
+   "opp": "Canton",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "away"
+  },
+  {
+   "conf": false,
+   "date": "2026-11-10",
+   "ga": 4,
+   "gf": 1,
+   "opp": "Wilkes",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "away"
+  },
+  {
+   "conf": true,
+   "date": "2026-11-13",
+   "ga": 3,
+   "gf": 3,
+   "opp": "St. John Fisher",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "home"
+  },
+  {
+   "conf": true,
+   "date": "2026-11-14",
+   "ga": 1,
+   "gf": 6,
+   "opp": "St. John Fisher",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "away"
+  },
+  {
+   "conf": true,
+   "date": "2026-11-20",
+   "ga": 1,
+   "gf": 2,
+   "opp": "Utica",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "away"
+  },
+  {
+   "conf": true,
+   "date": "2026-11-21",
+   "ga": 0,
+   "gf": 3,
+   "opp": "Utica",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "home"
+  },
+  {
+   "conf": false,
+   "date": "2026-11-24",
+   "ga": 2,
+   "gf": 1,
+   "opp": "Cortland",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "home"
+  },
+  {
+   "conf": false,
+   "date": "2026-12-01",
+   "ga": 1,
+   "gf": 4,
+   "opp": "Wilkes",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "away"
+  }
+ ],
+ "roster": [
+  {
+   "gp": 9,
+   "name": "A. SKATER",
+   "num": "21",
+   "pos": "skater"
+  },
+  {
+   "gp": 9,
+   "name": "B. SKATER",
+   "num": "10",
+   "pos": "skater"
+  },
+  {
+   "gp": 9,
+   "name": "C. SKATER",
+   "num": "5",
+   "pos": "skater"
+  },
+  {
+   "gp": 7,
+   "name": "A. GOALIE",
+   "num": "30",
+   "pos": "goalie"
+  },
+  {
+   "gp": 2,
+   "name": "B. GOALIE",
+   "num": "31",
+   "pos": "goalie"
+  }
+ ],
+ "slug": "elmira",
+ "stats": {
+  "after_two": {
+   "lead": "5-1-0",
+   "tied": "1-0-1",
+   "trail": "0-1-0"
+  },
+  "faceoffs": {
+   "lost": 219,
+   "pct": 0.517,
+   "won": 234
+  },
+  "ga": 1.44,
+  "gf": 2.89,
+  "goalies": [
+   {
+    "ga": 10,
+    "gp": 7,
+    "name": "A. GOALIE",
+    "num": "30",
+    "saves": 152,
+    "sv": 0.938
+   },
+   {
+    "ga": 3,
+    "gp": 2,
+    "name": "B. GOALIE",
+    "num": "31",
+    "saves": 45,
+    "sv": 0.938
+   }
+  ],
+  "gp": 9,
+  "last5": [
+   {
+    "date": "2026-11-14",
+    "ga": 1,
+    "gf": 6,
+    "home": false,
+    "opp": "St. John Fisher"
+   },
+   {
+    "date": "2026-11-20",
+    "ga": 1,
+    "gf": 2,
+    "home": false,
+    "opp": "Utica"
+   },
+   {
+    "date": "2026-11-21",
+    "ga": 0,
+    "gf": 3,
+    "home": true,
+    "opp": "Utica"
+   },
+   {
+    "date": "2026-11-24",
+    "ga": 2,
+    "gf": 1,
+    "home": true,
+    "opp": "Cortland"
+   },
+   {
+    "date": "2026-12-01",
+    "ga": 1,
+    "gf": 4,
+    "home": false,
+    "opp": "Wilkes"
+   }
+  ],
+  "pk": {
+   "against": 1,
+   "opp": 26,
+   "pct": 0.962
+  },
+  "pp": {
+   "goals": 3,
+   "opp": 24,
+   "pct": 0.125
+  },
+  "record": "6-2-1",
+  "sa": 23.3,
+  "scoring_first": {
+   "against": "0-1-1",
+   "for": "5-1-0"
+  },
+  "sf": 35.4,
+  "shots_by_period": {
+   "1": 10.8,
+   "2": 12.9,
+   "3": 11.2,
+   "4": 0.6
+  },
+  "skaters": [
+   {
+    "a": 7,
+    "g": 5,
+    "gp": 9,
+    "name": "A. SKATER",
+    "num": "21",
+    "sog": 51
+   },
+   {
+    "a": 4,
+    "g": 4,
+    "gp": 9,
+    "name": "B. SKATER",
+    "num": "10",
+    "sog": 21
+   },
+   {
+    "a": 0,
+    "g": 7,
+    "gp": 9,
+    "name": "C. SKATER",
+    "num": "5",
+    "sog": 30
+   }
+  ],
+  "top": [
+   {
+    "a": 7,
+    "g": 5,
+    "gp": 9,
+    "name": "A. SKATER",
+    "num": "21",
+    "sog": 51
+   },
+   {
+    "a": 4,
+    "g": 4,
+    "gp": 9,
+    "name": "B. SKATER",
+    "num": "10",
+    "sog": 21
+   },
+   {
+    "a": 0,
+    "g": 7,
+    "gp": 9,
+    "name": "C. SKATER",
+    "num": "5",
+    "sog": 30
+   }
+  ]
+ },
+ "team": "Elmira",
+ "teams": 79,
+ "upcoming": [
+  {
+   "conf": false,
+   "date": "2026-12-05",
+   "loss": 0.072,
+   "opp": "Buffalo State",
+   "tie": 0.05,
+   "venue": "home",
+   "win": 0.878
+  },
+  {
+   "conf": false,
+   "date": "2026-12-12",
+   "loss": 0.597,
+   "opp": "Hamilton",
+   "tie": 0.118,
+   "venue": "away",
+   "win": 0.284
+  },
+  {
+   "conf": false,
+   "date": "2027-01-08",
+   "loss": 0.038,
+   "opp": "Suffolk",
+   "tie": 0.026,
+   "venue": "home",
+   "win": 0.936
+  },
+  {
+   "conf": false,
+   "date": "2027-01-09",
+   "loss": 0.153,
+   "opp": "Curry",
+   "tie": 0.102,
+   "venue": "home",
+   "win": 0.745
+  }
+ ],
+ "vs_cortland": [
+  {
+   "conf": false,
+   "date": "2026-11-24",
+   "ga": 2,
+   "gf": 1,
+   "opp": "Cortland",
+   "ot": false,
+   "post": false,
+   "so": false,
+   "venue": "home"
+  }
+ ]
+}

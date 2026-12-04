@@ -16,8 +16,15 @@ const $ = (s, el = document) => el.querySelector(s);
 // On a local preview only: ?today=YYYY-MM-DD&feed=<url> pretends it's that game day and reads that feed
 const QS = new URLSearchParams(location.search);
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const FEED = (folder) => (LOCAL && QS.get("feed")) || `https://sidearmstats.com/${folder}/whockey/game.json?detail=full`;
-let TEAM = "cortland";          // the focus team in live feeds (focus.json, via season.json)
+// A game's live-stats feed on Sidearm, the one address every screen reads. light: the small version without
+// the plays (the scoreboard's). own: the followed team's game, which ?feed=<url> stands in for on a local preview.
+const FEED = (folder, o = {}) => (o.own && LOCAL && QS.get("feed")) ||
+  `https://sidearmstats.com/${folder}/whockey/game.json${o.light ? "" : "?detail=full"}`;
+// Whose side the app takes ("us" in the odds, the team color, the team tab): {id, name, short} plus
+// team (the name the pipeline's files use for it) and feed_match (the old way to find it in a feed).
+// Built from season.json's team in boot(); later from the registry and the follows in store.js.
+let persp = null;
+let TEAM = null;                // persp.feed_match, for scoremode.js until it reads persp (set in boot)
 const POLL_LIVE = 10000, POLL_IDLE = 60000;
 // ?demo=YYYY-MM-DD replays that finished game through the live tracker (DEMO_SPEED game seconds per second)
 const DEMO = QS.get("demo"), DEMO_SPEED = Number(QS.get("speed")) || 30;
@@ -51,8 +58,10 @@ const signed = (n) => (n > 0 ? "+" + n : String(n));
 const startState = (g) => ({ period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!g.playoff });
 const pregame = (g) => O.prob(g.pre, startState(g));
 // the game's scoring rates once we know who's in net (see odds.js goalieAdjust)
-const livePre = (g, feed) => O.withPP(O.goalieAdjust(g.pre, feed, O.side(feed, TEAM), S.team || "Cortland", g.team, S.goalies),
-  S.team || "Cortland", g.team, S.pp);
+const livePre = (g, feed) => O.withPP(O.goalieAdjust(g.pre, feed, perspSide(feed), persp.team, g.team, S.goalies),
+  persp.team, g.team, S.pp);
+// a game of the perspective team's, walked through its feed from that team's side
+const walkPersp = (feed, g, more = {}) => O.walk(feed, persp.feed_match, livePre(g, feed), { side: perspSide(feed) || undefined, playoff: g.playoff, ...more });
 const pregameThen = (g) => O.prob(g.preThen || g.pre, startState(g));   // what the model said before the game
 const resultTxt = (f) => `${f.us > f.them ? "W" : f.us < f.them ? "L" : "T"} ${f.us}–${f.them}${f.ot ? " OT" : ""}`;
 const resCls = (f) => (f.us > f.them ? "res-w" : f.us < f.them ? "res-l" : "res-t");
@@ -74,7 +83,9 @@ async function boot() {
     $("#loading").textContent = "Couldn't load the season data. Check your connection, then pull down to refresh.";
     return;
   }
-  if (S.focus && S.focus.feed_match) TEAM = S.focus.feed_match;
+  persp = perspFrom(S);
+  TEAM = persp.feed_match || persp.id;
+  TABS.find((t) => t[0] === "cortland")[1] = persp.name;     // the team tab is named for the team
   ST.adoptLegacy(focusId());   // a phone that used the one-team app follows that team (once; store.js)
   player = ST.player(focusId(), S.season);
   if (!S.players[player]) player = topScorer();
@@ -113,10 +124,10 @@ function focusGame() {
 }
 
 // ---------- pages and tabs ----------
-// #today #cortland #standings #teams #more are tabs; #t/<slug> is a team page; #g-<date> a Cortland game.
+// #today #cortland #standings #teams #more are tabs; #t/<slug> is a team page; #g-<date> one of the team's games.
 const TABS = [
   ["today", "Today", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>'],
-  ["cortland", "Cortland", '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'],
+  ["cortland", "Team", '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'],
   ["standings", "Standings", '<path d="M5 20V10M12 20V4M19 20v-7"/>'],
   ["teams", "Teams", '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'],
   ["more", "More", '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'],
@@ -137,13 +148,13 @@ function route() {
 }
 
 // What each tab is for, and its sub-tabs (each tab's last sub-tab is remembered)
-const PAGES = {
-  today: ["Today", "The game, what it means for Cortland, and the rest of D3 tonight."],
-  cortland: ["Cortland", "Every player's season, the team's numbers, and the full schedule."],
-  standings: ["Standings", "Where Cortland stands in the SUNYAC and the NCAA race, and the games that will decide it."],
+const pages = () => ({
+  today: ["Today", `The game, what it means for ${persp.name}, and the rest of D3 tonight.`],
+  cortland: [persp.name, "Every player's season, the team's numbers, and the full schedule."],
+  standings: ["Standings", `Where ${persp.name} stands in the SUNYAC and the NCAA race, and the games that will decide it.`],
   teams: ["Teams", "Every Division III team and player. Search, or browse by conference."],
   more: ["More", "How accurate the odds have been, the team ratings, and how it all works."],
-};
+});
 const SUBS = {
   cortland: [["players", "Players"], ["team", "Team"], ["schedule", "Schedule"]],
   standings: [["matters", "What matters"], ["sunyac", "SUNYAC"], ["ncaa", "NCAA"]],
@@ -158,7 +169,7 @@ function pickSub(tab, sub) {
   return list[0][0];
 }
 function pageHead(tab, sub) {
-  const [title, what] = PAGES[tab];
+  const [title, what] = pages()[tab];
   const list = SUBS[tab];
   return `<div class="pagehead pg"><h2>${title}</h2><p>${what}</p></div>` +
     (list ? `<nav class="seg pg" aria-label="${title} sections">${list.map(([id, label]) =>
@@ -200,13 +211,14 @@ function pageTitle(r) {
   }
   if (r.page === "game") {
     const g = S.games.find((x) => x.date === r.date);
-    return `${g ? `Cortland ${vs(g)} ${g.opponent}, ${dateTxt(g.date, { month: "short", day: "numeric" })}` : "Game"} · ${SITE}`;
+    return `${g ? `${persp.name} ${vs(g)} ${g.opponent}, ${dateTxt(g.date, { month: "short", day: "numeric" })}` : "Game"} · ${SITE}`;
   }
   if (r.page === "live") return `Live game · ${SITE}`;
   if (r.page === "score") return `Score a game · ${SITE}`;
   if (r.page === "alerts") return `Goal alerts · ${SITE}`;
   const sub = SUBS[r.page] && (SUBS[r.page].find((s) => s[0] === r.sub) || [])[1];
-  return `${PAGES[r.page] ? PAGES[r.page][0] : "Today"}${sub ? " · " + sub : ""} · ${SITE}`;
+  const P = pages();
+  return `${P[r.page] ? P[r.page][0] : "Today"}${sub ? " · " + sub : ""} · ${SITE}`;
 }
 
 // sideways-scrolling rows (tables, the bracket, player chips) fade at the right edge while there's more there
@@ -305,6 +317,38 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-ti
 
 // ---------- links to team pages ----------
 const slugOf = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// the perspective object from season.json (see persp above); the team's id is its slug, as the registry's ids are
+function perspFrom(season) {
+  const f = season.focus || {}, team = season.team || f.team || "";
+  return { id: slugOf(team), name: team, short: f.short || null, team, feed_match: f.feed_match || null };
+}
+const isPersp = (team) => !!persp && team === persp.team;
+// which side of a feed is the perspective team's: an exact match (O.sideOf), else the old feed_match test
+// for a feed that spells it some other way without its abbreviation
+const perspSide = (feed) => O.sideOf(feed, persp) || (persp.feed_match ? O.side(feed, persp.feed_match) : null);
+// teams marked as yours in tables and brackets: the perspective team and any you follow (store.js). Never
+// by color alone: followMark() adds a star (and words for screen readers) beside the name.
+const isFollowed = (team) => isPersp(team) || (!!team && !!ST.isFollowing && ST.isFollowing(slugOf(team)));
+const followMark = (team) => (isFollowed(team) ? '<span class="star" aria-hidden="true">★</span><span class="sr"> (followed team)</span>' : "");
+// a row's or bracket slot's class: the perspective team in its own color (is-perspective, the only one that
+// uses --team); any other followed team gets a neutral emphasis (is-followed: weight and the star, no color)
+const followClass = (team) => (isPersp(team) ? "is-perspective" : isFollowed(team) ? "is-followed" : "");
+// Set a team's colors on an element and everything inside it (inline custom properties are allowed by the
+// page's CSP). text: its text color (--team), mark: bars, lines and dots (--team-mark), soft: tinted rows
+// (--team-soft), on: text on a fill of it (--on-team). Colors are #rrggbb; only soft (a tint) may also be
+// #rrggbbaa, since a see-through text, mark or on color would lose its contrast. Anything else, or null,
+// puts the theme's own value back. The game board (.hero) sets its own lifted --team, so give it its
+// own call. Returns the properties it set.
+function setTeamColor(el, c = {}) {
+  const ok = (v, key) => typeof v === "string" && (key === "soft" ? /^#[0-9a-f]{6}([0-9a-f]{2})?$/i : /^#[0-9a-f]{6}$/i).test(v);
+  const out = {};
+  if (!el || !el.style) return out;
+  for (const [key, prop] of [["text", "--team"], ["mark", "--team-mark"], ["soft", "--team-soft"], ["on", "--on-team"]]) {
+    if (!(key in c)) continue;
+    if (ok(c[key], key)) { el.style.setProperty(prop, c[key]); out[prop] = c[key]; } else el.style.removeProperty(prop);
+  }
+  return out;
+}
 // the focus team's id (its slug), and saving the player picked on its pages, per season (store.js)
 const focusId = () => slugOf(S && S.team);
 const savePlayer = (num) => ST.setPlayer(focusId(), S.season, num);

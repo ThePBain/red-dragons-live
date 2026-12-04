@@ -2,7 +2,9 @@
 """Today's Division III women's hockey games with live stats, for the site's D3 scoreboard.
 
 Sidearm's cross-school list gives every game with a live stats link; this keeps women's hockey
-games marked DIII (or involving a team in the D3 ratings), resolves each one's live feed folder,
+games marked DIII that involve a team in the league registry (ids.py: names matched exactly, so a
+Division I game a listing mislabels DIII stays out), finds each one's live feed folder (from the
+link itself, else the committed data/live-folders.json via livehost.py: no lookups during a build),
 and writes them for the phone app, which then reads each game's live feed directly.
   python3 scoreboard.py            # today (Eastern)
 """
@@ -16,27 +18,26 @@ from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import netcache  # noqa: E402
-import paths     # noqa: E402
+import ids       # noqa: E402
+import livehost  # noqa: E402
 import ratings   # noqa: E402
 
-sys.path.insert(0, paths.TRACKER)
 ET = ZoneInfo("America/New_York")
 AGG = "https://aggregation-service.sidearmsports.com/services/games.ashx?"
-# Division I women's programs: some listings label their games DIII by mistake
-D1 = ("boston college", "boston university", "brown", "clarkson", "colgate", "cornell", "dartmouth", "harvard",
-      "princeton", "quinnipiac", "rensselaer", "rpi", "st. lawrence", "st lawrence", "union", "yale", "connecticut",
-      "uconn", "holy cross", "maine", "merrimack", "new hampshire", "northeastern", "providence", "vermont",
-      "assumption", "franklin pierce", "liu", "long island", "saint anselm", "saint michael", "sacred heart",
-      "stonehill", "mercyhurst", "penn state", "rit", "robert morris", "syracuse", "lindenwood", "delaware",
-      "minnesota", "ohio state", "st. cloud", "st cloud", "st. thomas", "wisconsin", "bemidji", "post university")
 
 
-def is_d1(name):
-    n = name.lower()
-    if "wisconsin-" in n or "minnesota-morris" in n:     # UW-Superior, UW-River Falls etc. are D3
-        return False
-    return any(re.search(rf"\b{re.escape(k)}\b", n) for k in D1)
+def in_league(home, away):
+    """Is a listed game one of the league's? At least one team is in the registry, by exact name
+    (a keyword list of Division I schools used to hide Southern Maine, Connecticut College, Concordia
+    Wisconsin, Castleton and Johnson & Wales games, whose names contain a Division I school's)."""
+    return bool(ids.id_of(home) or ids.id_of(away))
+
+
+def canon(name):
+    """The pipeline's name for a listed team: the registry's, matched exactly ("SUNY Buffalo State",
+    "Castleton University"), else ratings.canon's guess (a team outside the league)."""
+    tid = ids.id_of(name)
+    return ids.canon_of(tid) if tid else ratings.canon(name)
 
 
 def teams_of(home, away):
@@ -55,22 +56,16 @@ def day_games(day):
     return json.loads(ratings.get(url)).get("data") or []
 
 
-def folder_for(link, known):
-    m = re.search(r"sidearmstats\.com/([^/?]+)/", link)
+def folder_for(link, cache):
+    """A game's live feed folder: named in the link (https://sidearmstats.com/<folder>/...), else the
+    folder data/live-folders.json holds for the school hosting the link (livehost.folder_for: read only,
+    no network; cache is livehost.load())."""
+    m = re.search(r"sidearmstats\.com/([^/?]+)/", link or "")
     if m:
         return m.group(1)
-    if "/sidearmstats/" not in link:
+    if "/sidearmstats/" not in (link or ""):
         return None
-    site = re.match(r"https?://[^/]+", link).group(0)
-    if site in known:
-        return known[site]
-    import tracker
-    try:
-        f = tracker.discover_folder(link, "whockey")
-    except Exception:
-        f = None
-    known[site] = f
-    return f
+    return livehost.folder_for(link, cache)
 
 
 def clean(name):
@@ -78,13 +73,8 @@ def clean(name):
 
 
 def pre_rates(R, us, them, hf):
-    """Expected goals and shots per 60 for `us` against `them` (hf: 1 home, 0.5 neutral)."""
-    m = R["model"]
-    gm, sm = tuple(m["goals"]), tuple(m["shots"])
-    w, pct = R["blend_goal_weight"], R["shooting_pct"]
-    return {"us": round(ratings.blended(gm, sm, pct, w, us, them, hf), 3),
-            "them": round(ratings.blended(gm, sm, pct, w, them, us, 1 - hf), 3),
-            "usShots": round(ratings.expect(sm, us, them, hf), 2), "themShots": round(ratings.expect(sm, them, us, 1 - hf), 2)}
+    """Expected goals and shots per 60 for `us` against `them` (hf: 1 home, 0.5 neutral): ratings.pre_rates."""
+    return ratings.pre_rates(R, us, them, hf)
 
 
 def tidy_time(utc, raw):
@@ -106,29 +96,30 @@ def tidy_time(utc, raw):
 
 def build(day=None):
     day = day or datetime.now(ET).date()
-    known = netcache.cached("scoreboard-folders.json", lambda: {}, max_age=10 ** 9)
+    known = livehost.load()
     out = []
     for g in day_games(day):
         if (g.get("sport") or {}).get("shortname") != "whockey":
             continue
         host, listed_away = clean((g.get("home_team") or {}).get("name")), (g.get("away_team") or {}).get("name") or ""
         away, home, site = teams_of(host, listed_away)
-        if (g.get("division") or {}).get("name") != "DIII" or is_d1(home) or is_d1(away):
+        if (g.get("division") or {}).get("name") != "DIII" or not in_league(home, away):
             continue
         link = (g.get("media") or {}).get("livestats") or ""
         folder = folder_for(link, known)
         info = g.get("date_info") or {}
-        key = (info.get("datetime_utc"), frozenset((ratings.canon(home), ratings.canon(away))))
+        key = (info.get("datetime_utc"), frozenset((canon(home), canon(away))))
         prev = next((x for x in out if x["_key"] == key), None)
         if prev:                                   # the same game listed by both schools
             if not prev["folder"] and folder:
                 prev.update(folder=folder, link=link)
             continue
         out.append({"id": g.get("id"), "start": info.get("datetime_utc"), "time": tidy_time(info.get("datetime_utc"), info.get("time")),
-                    "home": home, "away": away, "home_team": ratings.canon(home), "away_team": ratings.canon(away), "site": site, "folder": folder, "link": link, "_key": key})
-    with open(os.path.join(netcache.DIR, "scoreboard-folders.json"), "w") as f:
-        json.dump(known, f)
-    R = json.load(open(ratings.OUT))
+                    "home": home, "away": away, "home_team": canon(home), "away_team": canon(away),
+                    "home_id": ids.id_of(home), "away_id": ids.id_of(away),       # registry ids (None: not a league team)
+                    "site": site, "folder": folder, "link": link, "_key": key})
+    with open(ratings.OUT) as f:
+        R = json.load(f)
     try:
         import ncaa
         post = lambda x: ncaa.postseason(x["home_team"], x["away_team"], day.isoformat())

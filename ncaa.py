@@ -143,17 +143,76 @@ HOSTS = _hosts()
 MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 
 
+# A schedule page writes its times in its own school's time zone, without saying which (checked Dec 2026:
+# Adrian and Trine list every game with a Central-time school an hour later than their opponents' pages
+# do). Everyone else is on Eastern time.
+CENTRAL = {"Augsburg", "Bethel", "Saint Benedict", "Concordia Moorhead", "Gustavus Adolphus", "Hamline",   # MIAC (Minn.)
+           "Saint Mary's", "St. Catherine", "St. Olaf", "St. Scholastica",
+           "Aurora", "Lake Forest",                                                  # NCHA, Illinois
+           "Concordia Wisconsin", "Lawrence", "Marian", "Msoe", "St. Norbert",       # NCHA, Wisconsin
+           "Dubuque",                                                                # NCHA, Iowa
+           "Beloit", "Wisconsin-Eau Claire", "Wisconsin-River Falls", "Wisconsin-Stevens Point", "Wisconsin-Superior"}   # WIAC
+
+
+def tz_of(team):
+    """The time zone a team's own schedule page writes its times in."""
+    return "America/Chicago" if team in CENTRAL else "America/New_York"
+
+
+# the opponent cell: a ranking ("<span>#3</span>") can come before the name or its link
+_OPP = r'opponent-name[^>]*>\s*(?:<span[^>]*>[^<]*</span>\s*)*'
+# a row's link to the host's live stats: the school's /sidearmstats/whockey/ page, or sidearmstats.com/<folder>/whockey/
+_LIVE = re.compile(r'href="\s*([^"]*(?:/sidearmstats/whockey\b|sidearmstats\.com/[^/"]+/whockey\b)[^"]*)"', re.I)
+
+
+def _events(page):
+    """[(local date, startDate text, home name, away name)] from the page's JSON-LD SportsEvents."""
+    out = []
+    for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        for e in data if isinstance(data, list) else [data]:
+            if not (isinstance(e, dict) and e.get("@type") == "SportsEvent"):
+                continue
+            m = re.match(r"\d{4}-\d\d-\d\dT", str(e.get("startDate") or ""))
+            if m:
+                out.append((e["startDate"][:10], e["startDate"],
+                            (e.get("homeTeam") or {}).get("name") or "", (e.get("awayTeam") or {}).get("name") or ""))
+    return out
+
+
+def start_utc(text, tz):
+    """A JSON-LD startDate as UTC ("2026-12-04T21:00:00Z"). One without an offset is local time in
+    `tz`. None for midnight (how pages write a time still to be announced) or anything unreadable."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    try:
+        t = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        if (t.hour, t.minute) == (0, 0):
+            return None
+        t = t.replace(tzinfo=ZoneInfo(tz))
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def team_games(team, site, season):
-    """Every game on one team's schedule page: date, opponent, venue, result.
-    Parsed row by row (Sidearm has more than one schedule template)."""
+    """Every game on one team's schedule page: date, opponent, venue, result, start time (start_utc,
+    from the page's JSON-LD; None when TBA) and the row's link to the host's live stats (live).
+    Parsed row by row (Sidearm has more than one schedule template). A row with no opponent, or with
+    the team itself as the opponent (event labels), isn't a game and is left out."""
     page = schedule_page(site, season)
     first = int(season[:4])
     out = []
     labelled = bool(re.search(r'sidearm-schedule-game-conference[ "][^>]*>\s*[^<\s]', page))
+    events, used = _events(page), set()
     for seg in rows(page):
         tag = seg[:seg.find(">")]
-        opp = re.search(r'opponent-name[^>]*>\s*(?:<a[^>]*>)?\s*([^<]+)', seg)
-        link = re.search(r'opponent-name[^>]*>\s*<a[^>]*href="https?://(?:www\.)?([^"/]+)', seg)
+        opp = re.search(_OPP + r'(?:<a[^>]*>)?\s*([^<]+)', seg)
+        link = re.search(_OPP + r'<a[^>]*href="https?://(?:www\.)?([^"/]+)', seg)
         day = re.search(r'opponent-date[^>]*>\s*<span>\s*([A-Za-z]{3})\w*\.? (\d{1,2})', seg)
         if not (opp and day) or day.group(1).lower() not in MONTHS:
             continue
@@ -167,7 +226,25 @@ def team_games(team, site, season):
         score = next((s for s in spans if re.match(r"^\d+-\d+$", s)), None)
         extra = " ".join(spans)
         by_host = HOSTS.get(link.group(1).lower()) if link else None     # the opponent's own site is unambiguous
+        if not raw or (by_host or name(raw)) == team:
+            continue
+        # this row's JSON-LD event (that list isn't in page order): same day, the opponent named in it,
+        # else the day's only event; each event goes to one row (a doubleheader has two)
+        same = [i for i, e in enumerate(events) if e[0] == when and i not in used]
+        pick = next((i for i in same if (by_host or name(raw)) in (name(events[i][2]), name(events[i][3]))), None)
+        if pick is None and len(same) == 1:
+            pick = same[0]
+        if pick is not None:
+            used.add(pick)
+        clock = re.search(r'opponent-date[^>]*>\s*<span>[^<]*</span>\s*<span>([^<]*)</span>', seg)
+        tba = bool(clock and re.search(r"\bTB[AD]\b", clock.group(1), re.I))
+        live = _LIVE.search(seg)
+        live = html.unescape(live.group(1).strip()) if live else None
+        if live and not live.startswith("http"):
+            live = site.rstrip("/") + "/" + live.lstrip("/")
         rec = {"date": when, "team": team, "opp": by_host or name(raw), "venue": venue,
+               "start_utc": start_utc(events[pick][1], tz_of(team)) if pick is not None and not tba else None,
+               "live": live,
                # exhibitions, scrimmages and called-off games don't count (a postponed game reappears
                # on its new date as its own row)
                "exhibition": ratings.is_exhibition(ratings.clean(seg) + raw) or bool(re.search(r"postponed|cancell?ed", ratings.clean(seg) + raw, re.I))
@@ -226,7 +303,7 @@ def season_games(season, sites=None, verbose=False):
                 from_saved[team] = saved[team]["updated"]
         if verbose:
             print(f"  {team:24s} {sum('result' in g for g in games):2d} played, {sum('result' not in g for g in games):2d} to go")
-        for g in games:
+        for row, g in enumerate(games):
             if g["exhibition"] and g["opp"] in CONF and g["opp"] != team:
                 exhib.add((g["date"], frozenset((team, g["opp"]))))
             if g["exhibition"] or g["opp"] not in CONF or g["opp"] == team:
@@ -242,7 +319,8 @@ def season_games(season, sites=None, verbose=False):
                 continue
             home, away = (team, g["opp"]) if g["venue"] != "away" else (g["opp"], team)
             rec = {"date": g["date"], "home": home, "away": away, "neutral": g["venue"] == "neutral",
-                   "post": g["post"], "conf": g["conf"], "src": team}
+                   "post": g["post"], "conf": g["conf"], "src": team, "_rows": {team: row},
+                   "start_utc": g.get("start_utc"), "live": g.get("live")}
             if "result" in g:
                 if g["so"] or g["result"] == "T":
                     hg = ag = min(g["gf"], g["ga"])
@@ -283,11 +361,16 @@ def season_games(season, sites=None, verbose=False):
                          and ("gh" not in rec or "gh" not in m or {m["gh"], m["ga"]} == {rec["gh"], rec["ga"]})), None)
             if twin:
                 twin["_srcs"].add(rec["src"])
+                twin.setdefault("_rows", {}).update(rec.get("_rows") or {})
                 if rec.get("so_winner") and not twin.get("so_winner"):
                     twin["so_winner"] = rec["so_winner"] if twin["home"] == rec["home"] else {"home": "away", "away": "home"}[rec["so_winner"]]
                 twin["conf"] = True if True in (twin["conf"], rec["conf"]) else (
                     False if False in (twin["conf"], rec["conf"]) else None)
                 twin["post"] = bool(twin.get("post") or rec.get("post"))     # any source saying playoff
+                # start time and live-stats link: the home school's page sets them, else any page that has them
+                for k in ("start_utc", "live"):
+                    if rec.get(k) and (not twin.get(k) or rec["src"] == rec["home"]):
+                        twin[k] = rec[k]
                 if "gh" not in twin and "gh" in rec:
                     twin.update({k: rec[k] for k in ("gh", "ga", "ot", "so", "home", "away")})
                 continue
@@ -320,6 +403,9 @@ def season_games(season, sites=None, verbose=False):
         m.pop("_twinned", None)
         m.pop("_srcs", None)
         m.pop("src", None)
+        # where the home school's page lists the game (its row number, page order), None if it doesn't:
+        # orders a doubleheader whose start times aren't both known (teams.game_records ids)
+        m["home_row"] = (m.pop("_rows", None) or {}).get(m["home"])
     merged = apply_manual(merged, season)                 # your corrections win over every source
     # games no school page labels (NCAA.com's): after a conference's last labelled regular-season
     # game, a meeting of two members is its tournament; after selection Sunday, everything is NCAA
@@ -747,11 +833,11 @@ def npi(games, iters=40, init=None):
 # ---------------------------------------------------------------- conference tournaments
 
 # Standings points: (regulation win, overtime/shootout win, overtime/shootout loss, tie), whether a
-# tie after overtime goes to a shootout, and the tournament format. "verified" says what was checked
-# against a primary source; the rest is the latest secondary source (see RULES).
+# tie after overtime goes to a shootout, and the tournament format. "verified" says where each part
+# comes from, and which parts no source states (see RULES).
 CONF_RULES = {
     "SUNYAC": {"points": (2, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
-               "verified": "points and format (standings.py; checked against the official 2025-26 table)"},
+               "verified": "points and format (standings.py; checked against USCHO's 2025-26 table)"},
     "UCHC": {"points": (3, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
              "verified": "format (2026 UCHC releases: top 6, seeds 1-2 bye and host semis, final at higher seed); tiebreakers (UCHC women's tiebreakers, 2020-21, the latest published). Points aren't stated anywhere: these add up to the 2025-26 table"},
     "CNE": {"points": (3, 2, 1, None), "shootout": True, "format": "five_byes3",
@@ -858,7 +944,7 @@ class Season:
 #  regulation / regulation+OT / all wins; reg, regot, wins: those wins in all conference games.
 TIEBREAKS = {
     "MIAC": ["h2h", "reg", "regot", "wins"],             # MIAC policy book (June 2026) 7.2.1.1
-    "NESCAC": ["h2h_reg", "h2h_regot", "h2h_wins", "wins"],   # NESCAC championship manual (2025)
+    "NESCAC": ["h2h_reg", "h2h_regot", "h2h_wins", "wins"],   # not sourced: no link to the NESCAC rules is recorded (RULES)
     "NCHA": ["h2h", "reg", "regot", "wins"],             # NCHA tiebreaker criteria page
     "UCHC": ["h2h", "wins", "reg"],                      # UCHC women's tiebreakers (2020-21, latest found)
     # MAC's tie-breaking procedures (all sports): head-to-head among the tied teams, then record against
@@ -961,11 +1047,11 @@ def postseason(home, away, day, games=None):
     h, a = ratings.canon(home), ratings.canon(away)
     pair = frozenset((h, a))
     d = date.fromisoformat(day)
+    if day > selection_day(day):                  # an NCAA tournament game, whatever its schedule rows say
+        return True
     near = [g for g in games if frozenset((g["home"], g["away"])) == pair and abs((date.fromisoformat(g["date"]) - d).days) <= 1]
     if near:
         return any(g.get("post") for g in near)
-    if day > selection_day(day):
-        return True
     c = CONF.get(h)
     if c and c == CONF.get(a):
         last = max((g["date"] for g in games if g.get("conf") is True and CONF.get(g["home"]) == c), default="9999")
@@ -1202,14 +1288,17 @@ RULES = {
         "Pairings: the committee groups teams by geography (within 500 miles) and keeps conference rivals apart; "
         "the projection pairs the 5 best unseeded teams at home with the 5 lowest, as the 2026 bracket roughly did.",
         "Seeds: the top 3 in NPI. Selection uses NPI only, as the manual says.",
-        "Conference tournaments: CNE, MAC, UCHC and NCHA standings points come from a 2024-25 secondary source "
-        "(MIAC and NESCAC are from their own manuals). Tiebreakers follow the MIAC (2026), NESCAC (2025) and NCHA "
-        "rules and the UCHC's 2020 rules; SUNYAC, MAC and CNE publish none we could reach, so head-to-head then wins "
-        "is assumed.",
+        "Conference standings points: MIAC from its policy book; CNE, MAC and NCHA from their standings legends; "
+        "SUNYAC checked against USCHO's 2025-26 table. The UCHC states none (its points are the ones that add "
+        "up to the 2025-26 table), and the NESCAC publishes no women's legend for wins and overtime (a tie after "
+        "the shootout is 1.5 points each, from school reports). Tiebreakers follow the MIAC (2026), NCHA and MAC "
+        "rules and the UCHC's 2020-21 rules. The NESCAC order used (head-to-head regulation wins, then regulation "
+        "and overtime wins, then all wins) is not sourced: no link to its rules is recorded here. SUNYAC and CNE "
+        "publish none we could reach, so head-to-head then wins is assumed.",
         "WIAC, LEC and MASCAC tournaments (no automatic bid) aren't simulated; their games would move NPI a little.",
-        "Schedules come from each school's website; a few block automated reads (Curry, Suffolk, Johnson & Wales, "
-        "Endicott, Albertus Magnus, Conn. College, Concordia Moorhead, MASCAC schools), so their games come from "
-        "opponents' pages. Games between two of them are missing: about a third of CNE conference games.",
+        "Schedules come from each school's website; a few block automated reads (Curry, Suffolk, Endicott, "
+        "Albertus Magnus, Concordia Moorhead, MASCAC schools), so their games come from opponents' pages. Games "
+        "between two of them are missing: about one in seven CNE conference games.",
     ],
     "checks": [],
     "sources": [

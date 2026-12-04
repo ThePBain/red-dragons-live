@@ -11,7 +11,7 @@ const CACHE = "rdl-v2";
 // copies the app asks for replace these as you use it; offline, the saved one is used)
 const FIRST = ["./", "look.js", "store.js", "look.css", "odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js",
   "cortland.js", "teams.js", "standings.js", "more.js", "alerts.js", "manifest.json", "data/season.json", "data/teams.json",
-  "data/players.json", "favicon.svg", "icons/icon-192.png", "icons/badge-96.png", ...["barlow-400", "barlow-500", "barlow-600",
+  "data/league.json", "data/players.json", "favicon.svg", "icons/icon-192.png", "icons/badge-96.png", ...["barlow-400", "barlow-500", "barlow-600",
   "barlow-condensed-500", "barlow-condensed-600", "barlow-condensed-700", "big-shoulders-display"].map((f) => `fonts/${f}.woff2`)];
 self.addEventListener("install", (e) => {
   self.skipWaiting();

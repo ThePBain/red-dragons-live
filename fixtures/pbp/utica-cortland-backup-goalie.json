@@ -1,0 +1,449 @@
+{
+ "Game": {
+  "Type": "boxscore",
+  "Date": "1/9/2027",
+  "IsComplete": true,
+  "HasStarted": true,
+  "Period": 3,
+  "ClockSeconds": 1200,
+  "Rules": {
+   "PeriodMinutes": 20,
+   "OTMinutes": 5,
+   "ClockDirection": "Up"
+  },
+  "HomeTeam": {
+   "Id": "UTC",
+   "Name": "Utica University",
+   "Score": 1,
+   "Url": ""
+  },
+  "VisitingTeam": {
+   "Id": "COR",
+   "Name": "SUNY Cortland",
+   "Score": 2,
+   "Url": ""
+  }
+ },
+ "Stats": {
+  "HomeTeam": {
+   "PlayerGroups": {
+    "Skaters": {
+     "Title": "Skaters",
+     "Values": [
+      {
+       "Uni": "4",
+       "Name": "A. SKATERA",
+       "Position": "",
+       "Goals": "1",
+       "Assists": "0",
+       "Points": "1",
+       "ShotAttempts": "3",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "5",
+       "Name": "B. SKATERB",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "1",
+       "Points": "1",
+       "ShotAttempts": "2",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "8",
+       "Name": "C. SKATERE",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "11",
+       "Name": "D. SKATERF",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      }
+     ]
+    },
+    "Goalies": {
+     "Title": "Goalies",
+     "Values": [
+      {
+       "Uni": "1",
+       "Name": "A. GOALIEA",
+       "Position": "",
+       "Saves": "3",
+       "GoalsAllowed": "2",
+       "SavePercentage": ".600",
+       "PersonId": ""
+      }
+     ]
+    }
+   }
+  },
+  "VisitingTeam": {
+   "PlayerGroups": {
+    "Skaters": {
+     "Title": "Skaters",
+     "Values": [
+      {
+       "Uni": "7",
+       "Name": "C. SKATERC",
+       "Position": "",
+       "Goals": "1",
+       "Assists": "1",
+       "Points": "2",
+       "ShotAttempts": "4",
+       "Shots": "3",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "9",
+       "Name": ". D. SKATERD",
+       "Position": "",
+       "Goals": "1",
+       "Assists": "1",
+       "Points": "2",
+       "ShotAttempts": "2",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "12",
+       "Name": "E. SKATERG",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "21",
+       "Name": "F. SKATERH",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "35",
+       "Name": "G. GOALIEG",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "0",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      }
+     ]
+    },
+    "Goalies": {
+     "Title": "Goalies",
+     "Values": [
+      {
+       "Uni": "30",
+       "Name": "B. GOALIEB",
+       "Position": "",
+       "Saves": "2",
+       "GoalsAllowed": "1",
+       "SavePercentage": ".667",
+       "PersonId": ""
+      },
+      {
+       "Uni": "35",
+       "Name": "G. GOALIEG",
+       "Position": "",
+       "Saves": "4",
+       "GoalsAllowed": "0",
+       "SavePercentage": "1.000",
+       "PersonId": ""
+      }
+     ]
+    }
+   }
+  }
+ },
+ "Plays": [
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Goaliea,Ann at goalie for UTC.",
+   "Id": "box0",
+   "Type": "Sub",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Goalieb,Bea at goalie for COR.",
+   "Id": "box1",
+   "Type": "Sub",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Game START.",
+   "Id": "box2",
+   "Type": "Period",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Cam",
+    "LastName": "Skaterc",
+    "UniformNumber": "7",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Shot by COR Skaterc,Cam, save Goaliea,Ann.",
+   "Id": "box3",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 200,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Cam",
+    "LastName": "Skaterc",
+    "UniformNumber": "7",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Dee",
+     "LastName": "Skaterd",
+     "UniformNumber": "9",
+     "PersonId": ""
+    }
+   ],
+   "Team": null,
+   "Narrative": "Goal by COR Skaterc,Cam (EVEN STRENGTH); Assist by Skaterd,Dee; On ice for COR: 30, 7, 9, 12; On ice for UTC: 1, 4, 5, 8.",
+   "Id": "box4",
+   "Type": "Goal",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 410,
+   "Coordinate": null,
+   "Score": {
+    "HomeTeam": 0,
+    "VisitingTeam": 1
+   }
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Penalty on COR Skaterd,Dee for Tripping (2 min). Start of power play for UTC.",
+   "Id": "box5",
+   "Type": "Penalty",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 100,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Ada",
+    "LastName": "Skatera",
+    "UniformNumber": "4",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Bo",
+     "LastName": "Skaterb",
+     "UniformNumber": "5",
+     "PersonId": ""
+    }
+   ],
+   "Team": null,
+   "Narrative": "Goal by UTC Skatera,Ada (POWER-PLAY); Assist by Skaterb,Bo; On ice for UTC: 1, 4, 5, 8; On ice for COR: 30, 7, 12.",
+   "Id": "box6",
+   "Type": "Goal",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 180,
+   "Coordinate": null,
+   "Score": {
+    "HomeTeam": 1,
+    "VisitingTeam": 1
+   }
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Bo",
+    "LastName": "Skaterb",
+    "UniformNumber": "5",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Shot by UTC Skaterb,Bo, save Goalieb,Bea.",
+   "Id": "box7",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 600,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Dee",
+    "LastName": "Skaterd",
+    "UniformNumber": "9",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Cam",
+     "LastName": "Skaterc",
+     "UniformNumber": "7",
+     "PersonId": ""
+    }
+   ],
+   "Team": null,
+   "Narrative": "Goal by COR Skaterd,Dee (EVEN STRENGTH); Assist by Skaterc,Cam; On ice for COR: 30, 7, 9, 21; On ice for UTC: 1, 5, 8, 11.",
+   "Id": "box8",
+   "Type": "Goal",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 900,
+   "Coordinate": null,
+   "Score": {
+    "HomeTeam": 1,
+    "VisitingTeam": 2
+   }
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "End of game.",
+   "Id": "box9",
+   "Type": "Period",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1200,
+   "Coordinate": null,
+   "Score": null
+  }
+ ],
+ "Unmatched": [],
+ "Meta": {
+  "key": "example.invalid/boxscore/2",
+  "date": "2027-01-09",
+  "home": "Utica",
+  "away": "Cortland",
+  "note": "the sample game, with Cortland's backup goalie #35 listed as a skater and a goalie, and one name written with a leading '.'"
+ }
+}

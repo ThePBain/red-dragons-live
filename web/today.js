@@ -1,14 +1,14 @@
 "use strict";
-// The Today tab: where Cortland stands, what's next, tonight around D3, and the D3 scoreboard.
+// The Today tab: where the team stands, what's next, tonight around D3, and the D3 scoreboard.
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
-// ---------- Today: a quick look at where Cortland stands ----------
+// ---------- Today: a quick look at where the team stands ----------
 function renderSnapshot() {
   const el = $("#snapshot");
   const R = S.standings, N = S.ncaa;
-  const row = R && R.table.find((r) => r.team === "Cortland");
-  const place = R ? R.table.findIndex((r) => r.team === "Cortland") + 1 : 0;
-  const nc = N && N.table.find((r) => r.team === "Cortland");
+  const row = R && R.table.find((r) => isPersp(r.team));
+  const place = R ? R.table.findIndex((r) => isPersp(r.team)) + 1 : 0;
+  const nc = N && N.table.find((r) => isPersp(r.team));
   const p = S.players[player] || {}, pname = (S.roster[player] || "#" + player).replace(/^\w\.\s*/, "");
   const ord = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
   el.innerHTML = `<div class="tiles">
@@ -29,12 +29,12 @@ function renderUpNext() {
     ${last.length ? `<h2>Recent</h2><div class="games">${last.map(scheduleRow).join("")}</div>` : ""}`;
 }
 
-// ---------- tonight around D3: games that move Cortland's chances, followed live ----------
-// From the season simulations we know Cortland's NCAA (and SUNYAC top-2) chance after each result
+// ---------- tonight around D3: games that move the team's chances, followed live ----------
+// From the season simulations we know the team's NCAA (and SUNYAC top-2) chance after each result
 // of each game. Tonight each game's live odds weight those results, and the effects add up into
-// Cortland's chances as the night stands: base + sum over games of (live-weighted - average).
+// the team's chances as the night stands: base + sum over games of (live-weighted - average).
 let around = null, aroundTimer = null;
-const AROUND_MIN = 0.005;                // games that move Cortland's NCAA chance by at least half a point
+const AROUND_MIN = 0.005;                // games that move the team's NCAA chance by at least half a point
 
 async function startAround() {
   clearTimeout(aroundTimer);
@@ -66,7 +66,7 @@ async function pollAround() {
     const startsIn = b.start ? Date.parse(b.start) - now : 0;
     if (startsIn > 20 * 60000 && now - (around.last[b.folder] || 0) < 5 * 60000) return;   // hours away: every 5 min
     around.last[b.folder] = now;
-    try { around.feeds[b.folder] = await (await fetch(`https://sidearmstats.com/${b.folder}/whockey/game.json?detail=full`, { cache: "no-store" })).json(); }
+    try { around.feeds[b.folder] = await (await fetch(FEED(b.folder), { cache: "no-store" })).json(); }
     catch (e) { /* keep the last copy */ }
   }));
   try { renderAround(); } catch (e) { console.error(e); }
@@ -87,9 +87,9 @@ function aroundOdds(x) {
       p = O.prob(livePre(g, live.feed), st);
       label = st.final ? `Final ${st.us}–${st.them}` : `${st.us}–${st.them} · ${PER(st.period)} ${mmss(st.left)}`;
     } else p = pregame(g);
-    // p is Cortland's view; put it in home/away order
-    const cortHome = x.home === "Cortland";
-    return { p: cortHome ? p : [p[2], p[1], p[0]], label, score: "" };
+    // p is the team's view; put it in home/away order
+    const ourHome = isPersp(x.home);
+    return { p: ourHome ? p : [p[2], p[1], p[0]], label, score: "" };
   }
   const b = boardGame(x), f = b && b.folder && around.feeds[b.folder];
   const start = { period: 1, left: 1200, us: 0, them: 0, pp: null, en: { us: false, them: false }, shots: { us: 0, them: 0 }, elapsed: 0, final: false, playoff: !!(b && b.playoff) };
@@ -140,7 +140,7 @@ function renderAround() {
   el.hidden = false;
   el.innerHTML = `<div class="between"><h2>Tonight around D3</h2><span class="meta">${rows.length} game${rows.length === 1 ? " that matters" : "s that matter"}</span></div>
     <div class="tiles">
-      <div class="tile"><b>${p(field)}</b><small>Cortland's NCAA chance as tonight stands · was ${p(M.base.field)}</small></div>
+      <div class="tile"><b>${p(field)}</b><small>${esc(persp.name)}'s NCAA chance as tonight stands · was ${p(M.base.field)}</small></div>
       <div class="tile"><b>${p(top2)}</b><small>SUNYAC top-2 chance · was ${p(M.base.top2)}</small></div>
     </div>
     <div class="games">${rows.map(({ x, o, dF }) => {
@@ -156,7 +156,7 @@ function renderAround() {
             <span><b>${p(r.field)}</b><small>NCAA</small></span><span><b>${p(r.top2)}</b><small>top 2</small></span></div>`;
         }).join("")}</div></div>`;
     }).join("")}</div>
-    <p class="note">Each game's result changes Cortland's chances through the SUNYAC table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live odds of every game weight those results, so the totals move as tonight's scores do. Updates every 30 seconds; small effects (under half a point) are left out.</p>`;
+    <p class="note">Each game's result changes ${esc(persp.name)}'s chances through the SUNYAC table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live odds of every game weight those results, so the totals move as tonight's scores do. Updates every 30 seconds; small effects (under half a point) are left out.</p>`;
 }
 
 // ---------- D3 scoreboard: today's games, live from each game's feed ----------
@@ -183,7 +183,7 @@ async function pollBoard() {
   if (document.visibilityState !== "visible" || !$("#d3")) { boardTimer = setTimeout(pollBoard, 60000); return; }   // (coming back to the page reloads it)
   const feeds = {};
   await Promise.all([...new Set(board.games.map((g) => g.folder).filter(Boolean))].map(async (f) => {
-    try { feeds[f] = await (await fetch(`https://sidearmstats.com/${f}/whockey/game.json`, { cache: "no-store" })).json(); } catch (e) {}
+    try { feeds[f] = await (await fetch(FEED(f, { light: true }), { cache: "no-store" })).json(); } catch (e) {}
   }));
   for (const g of board.games) {
     const f = g.folder && feeds[g.folder], G = f && f.Game;
@@ -213,9 +213,9 @@ function renderBoard() {
     const L = g.live;
     if (!L || !L.started) return "";
     if (L.done) return `<small>Final</small>`;
-    return `<small class="c-cor">${PER(L.period)}</small>`;      // the light feed can't tell which way its clock counts
+    return `<small class="c-live">${PER(L.period)}</small>`;      // the light feed can't tell which way its clock counts
   };
-  const isUs = (g) => g.home_team === "Cortland" || g.away_team === "Cortland";
+  const isUs = (g) => isPersp(g.home_team) || isPersp(g.away_team);
   el.innerHTML = `<div class="between"><h2>D3 women's hockey today</h2><span class="meta">${board.games.length} games, live</span></div>
     <div class="games">${board.games.map((g) => `<div class="game"><span class="d">${esc(g.time || "")}</span>
       <span class="o">${tlink(g.away_team, short(g.away))}<br>${tlink(g.home_team, short(g.home))}${g.site ? `<small>at ${esc(short(g.site))}</small>` : ""}</span>

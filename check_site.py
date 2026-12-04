@@ -15,7 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # biggest a file may get before it's worth a look (bytes, uncompressed; phones get them gzipped)
 BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams.json": 60_000,
-          "index.html": 80_000}
+          "data/league.json": 80_000, "data/scoreboard.json": 60_000, "data/health.json": 30_000, "index.html": 80_000}
+# the per-team files (data/teams/<id>.json): each one, and all of them together (every build republishes them)
+TEAM_FILE_BUDGET, TEAM_FILES_BUDGET = 40_000, 2_000_000
 # every script the page loads (export_site.SCRIPTS) needs one, and only those: a new script without a
 # budget, or a budget left behind for a retired one, is a problem
 SCRIPT_BUDGET = {"look.js": 10_000, "store.js": 20_000, "odds.js": 60_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
@@ -196,6 +198,31 @@ def check(site, refs=False):
         p = os.path.join(site, rel)
         if os.path.exists(p) and os.path.getsize(p) > cap:
             P.append(f"{rel} is {os.path.getsize(p) // 1000} KB (budget {cap // 1000} KB): slow on a phone")
+    P += team_file_sizes(site)
+    P += unbudgeted_data(site)
+    return P
+
+
+def unbudgeted_data(site):
+    """Every data file published at the top of data/ has a size budget here: a new file needs one."""
+    d = os.path.join(site, "data")
+    if not os.path.isdir(d):
+        return []
+    return [f"data/{f}: published but has no size budget here (add it to BUDGET)"
+            for f in sorted(os.listdir(d)) if f.endswith(".json") and f"data/{f}" not in BUDGET]
+
+
+def team_file_sizes(site):
+    """data/teams/<id>.json: each within TEAM_FILE_BUDGET, all together within TEAM_FILES_BUDGET."""
+    d = os.path.join(site, "data", "teams")
+    if not os.path.isdir(d):
+        return []
+    sizes = {f: os.path.getsize(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".json")}
+    P = [f"data/teams/{f} is {n // 1000} KB (budget {TEAM_FILE_BUDGET // 1000} KB): slow on a phone"
+         for f, n in sorted(sizes.items()) if n > TEAM_FILE_BUDGET]
+    total = sum(sizes.values())
+    if total > TEAM_FILES_BUDGET:
+        P.append(f"data/teams/ is {total // 1000} KB in all (budget {TEAM_FILES_BUDGET // 1000} KB): every build republishes it")
     return P
 
 

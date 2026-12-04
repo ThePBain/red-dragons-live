@@ -1,5 +1,5 @@
 "use strict";
-// Games: Cortland's live card and chart, a game's own page, any D3 game followed live, and replays.
+// Games: the followed team's live card and chart, a game's own page, any D3 game followed live, and replays.
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
 // ---------- live tracker for any D3 game ----------
@@ -16,7 +16,7 @@ async function renderOtherGame(id) {
   const tick = async () => {
     if (route().page !== "live" || route().id !== id || !$("#og")) return;
     let feed = null;
-    try { feed = await (await fetch(`https://sidearmstats.com/${g.folder}/whockey/game.json?detail=full`, { cache: "no-store" })).json(); } catch (e) {}
+    try { feed = await (await fetch(FEED(g.folder), { cache: "no-store" })).json(); } catch (e) {}
     if (route().page !== "live" || route().id !== id || !$("#og")) return;     // left this game while loading
     const ok = feed && feedDate(feed) === board.date && feedHas(feed, g.home) && feedHas(feed, g.away);
     drawOther(g, ok ? feed : null, names);
@@ -38,7 +38,10 @@ function drawOther(g, feed, names) {
   if (w) st = O.headerClock(feed, st, !!g.playoff);    // the header's clock, only when it can be trusted
   const [pw, pt, pl] = pre ? O.prob(preG, st) : [null, null, null];
   const clock = !w ? (g.time || "Today") : st.final ? "Final" + (st.period >= 4 ? " · OT" : "") : `${PER(st.period)} · ${mmss(st.left)}`;
-  const side = (key, label, rec) => `<div class="side ${key === "them" ? "r" : ""}"><span class="tn ${key === "us" ? "c-cor" : "c-opp"}">${tlink(key === "us" ? g.home_team : g.away_team, label)}</span><span class="ts">${key === "us" ? (g.site ? "Neutral" : "Home") : (g.site ? "Neutral" : "Away")}</span></div>`;
+  // the team color only for the perspective team (if it plays here); else the home side is the neutral
+  // subject and the away side the opponent blue
+  const homeP = isPersp(g.home_team), awayP = isPersp(g.away_team);
+  const side = (key, label, rec) => `<div class="side ${key === "them" ? "r" : ""}"><span class="tn ${key === "us" ? (homeP ? "c-team" : "") : (awayP ? "c-team" : "c-opp")}">${tlink(key === "us" ? g.home_team : g.away_team, label)}</span><span class="ts">${key === "us" ? (g.site ? "Neutral" : "Home") : (g.site ? "Neutral" : "Away")}</span></div>`;
   const keep_ogChart = el.querySelector("#ogChart");
   el.innerHTML = `<div class="hero">
     <div class="between"><h2>${w ? (st.final ? "Final" : "Live") : "Today"}${g.site ? " · at " + esc(short(g.site)) : ""}</h2>
@@ -47,13 +50,13 @@ function drawOther(g, feed, names) {
       <div class="mid"><div class="score">${st.us}<span class="dash">–</span>${st.them}</div><div class="clk">${esc(clock)}</div></div>
       ${side("them", names.them)}</div>
     ${pre ? `<div class="probs">
-        <div class="big"><span>${pct(pw)}</span><small>${esc(names.us)} wins</small></div>
+        <div class="big${homeP ? "" : " subj"}"><span>${pct(pw)}</span><small>${esc(names.us)} wins</small></div>
         <div class="smalls">${st.final && st.us !== st.them ? "" : `<div><b>${pct(pt)}</b><small>Tie</small></div>`}
-          <div><b class="c-opp">${pct(pl)}</b><small>${esc(names.them)} wins</small></div></div>
+          <div><b class="${awayP ? "c-team" : "c-opp"}">${pct(pl)}</b><small>${esc(names.them)} wins</small></div></div>
       </div>
-      <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`
+      <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:${homeP ? "var(--team-mark)" : "var(--fg)"}"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:${awayP ? "var(--team-mark)" : "var(--opp)"}"></div></div>`
       : `<p class="note">No odds for this game: one of the teams isn't in the ratings (not a Division III women's program we track).</p>`}
-    ${w && pre ? `<canvas class="chart" id="ogChart" data-us="${esc(names.us)}" data-them="${esc(names.them)}" role="img" aria-label="${esc(names.us)} win probability through the game"></canvas>` : ""}
+    ${w && pre ? `<canvas class="chart" id="ogChart" data-us="${esc(names.us)}" data-them="${esc(names.them)}" data-roles="${homeP ? "team" : "subject"},${awayP ? "team" : "opp"}" role="img" aria-label="${esc(names.us)} win probability through the game"></canvas>` : ""}
     </div>
     ${w ? `<div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
@@ -65,7 +68,7 @@ function drawOther(g, feed, names) {
       <div class="stat"><b>${Math.round(pre.usShots)}–${Math.round(pre.themShots)}</b><small>expected shots</small></div>
       <div class="stat"><b>${esc(g.time || "–")}</b><small>start</small></div></div>
       <p class="meta">This page follows the game by itself once the official live stats start.</p>` : ""}
-    <p class="meta">${w ? "From the official live stats · refreshes every 20 seconds. " : ""}Odds are for ${esc(names.us)} (left) using the same model as Cortland's games.</p>`;
+    <p class="meta">${w ? "From the official live stats · refreshes every 20 seconds. " : ""}Odds are for ${esc(names.us)} (left) using the same model as ${esc(persp.name)}'s games.</p>`;
   { const n = el.querySelector("#ogChart"); if (keep_ogChart && n) n.replaceWith(keep_ogChart); }
   if (w && pre) drawChart($("#ogChart"), w.series.concat(st.final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, g.playoff ? 1200 : 300);
 }
@@ -78,7 +81,7 @@ async function startDemo(date) {
   const absX = (p) => (p.Period <= 3 ? (p.Period - 1) * 1200 + p.ClockSeconds : 3600 + (p.Period - 4) * 1200 + p.ClockSeconds);
   const endX = Math.max(3600, ...sheet.Plays.map(absX));
   demoGame = { ...g, final: undefined, demo: true };
-  const us = O.side(sheet, TEAM), them = us === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
+  const us = perspSide(sheet), them = us === "HomeTeam" ? "VisitingTeam" : "HomeTeam";
   const t0 = Date.now();
   const step = () => {
     const x = Math.min(endX, ((Date.now() - t0) / 1000) * DEMO_SPEED);
@@ -90,7 +93,7 @@ async function startDemo(date) {
     const feed = { ...sheet, Plays: plays, Game: { ...sheet.Game, HasStarted: true, IsComplete: done, Period: period,
       ClockSeconds: period <= 3 ? x - (period - 1) * 1200 : x - 3600,
       HomeTeam: { ...sheet.Game.HomeTeam, Score: score.HomeTeam }, VisitingTeam: { ...sheet.Game.VisitingTeam, Score: score.VisitingTeam } } };
-    const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
+    const w = walkPersp(feed, g);
     if (done) w.state.final = true;
     live = { game: demoGame, feed, walk: w, fetchedAt: Date.now(), clockWall: Date.now() };
     if (!location.hash.startsWith("#g-")) { renderLive(); if (Math.floor(x) % 60 < DEMO_SPEED / 2) renderPlayer(); }
@@ -115,17 +118,17 @@ async function tickLive() {
   if (live && live.mine) live = null;        // stopped scoring (cleared, or switched to the official stats)
   if (g && g.date === todayET() && g.folder && !g.final) {
     try {
-      const r = await fetch(FEED(g.folder), { cache: "no-store" });
+      const r = await fetch(FEED(g.folder, { own: true }), { cache: "no-store" });
       const feed = await r.json();
       if (scoringOn(g)) return tickLive();    // you started scoring while this was on its way: yours wins
-      const ok = feedDate(feed) === g.date && O.side(feed, TEAM);
+      const ok = feedDate(feed) === g.date && perspSide(feed);
       // an older cached copy (fewer plays than we've already seen) would roll the score and odds
       // back: ignore it, unless it persists 90 s (then it's a real correction by the scorer)
       const older = ok && live && live.feed && live.game === g && (feed.Plays || []).length < (live.feed.Plays || []).length;
       if (older && Date.now() - (live.olderSince || (live.olderSince = Date.now())) < 90000) {
         wait = POLL_LIVE;
       } else if (ok) {
-        const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
+        const w = walkPersp(feed, g);
         if (feed.Game.IsComplete) w.state.final = true;
         const nPlays = (feed.Plays || []).length;
         const changedAt = live && live.game === g && live.nPlays === nPlays ? live.changedAt : Date.now();
@@ -210,7 +213,7 @@ function renderLive() {
   const el = $("#live");
   if (!el) return;
   const g = focusGame();
-  if (!g) { el.innerHTML = `<p class="empty">No games scheduled yet. Cortland's games show up here as soon as the schedule is posted.</p>`; return; }
+  if (!g) { el.innerHTML = `<p class="empty">No games scheduled yet. ${esc(persp.name)}'s games show up here as soon as the schedule is posted.</p>`; return; }
   const isToday = g.date === todayET();
   const haveLive = live && live.game === g && live.walk;
   if (g.final && !haveLive) return renderFinalCard(el, g);
@@ -231,9 +234,9 @@ function renderLive() {
   // the odds and the power-play clock change every second while the clock runs: they're redrawn in place,
   // and the card is rebuilt only when the game itself changes (so taps and screen readers keep their place)
   const oddsHtml = `${probsBlock(pw, pt, pl, opp, g.playoff)}
-    ${!final ? `<div class="swing"><span>If Cortland scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
+    ${!final ? `<div class="swing"><span>If ${esc(persp.name)} scores next: <b>${pct(next("us"))}</b></span><span>If ${esc(opp)} scores next: <b>${pct(next("them"))}</b></span></div>` : ""}
     ${!final ? whyMoved(w, st, pw, opp) : ""}`;
-  const ppHtml = st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-cor" : "c-opp"}">${st.pp.team === "us" ? "Cortland" : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : "";
+  const ppHtml = st.pp && !final ? `<div class="ppline ${st.pp.team === "us" ? "c-team" : "c-opp"}">${st.pp.team === "us" ? esc(persp.name) : esc(opp)} ${st.pp.two ? "5-on-3" : "power play"} · ~${mmss(st.pp.left)} left</div>` : "";
   const sig = [g.date, st.us, st.them, st.period, final, st.pp && st.pp.team, st.pp && st.pp.two, st.en.us, st.en.them,
     w.events.length, staleFor(), live.clk && live.clk.running, est > 3, live.error || "", !!live.mine, !!(live.mine && est >= live.clk.cap - 0.5)].join("|");
   if (el.dataset.sig === sig && el.querySelector("#liveChart")) {          // same game state: clock, odds, power play
@@ -253,19 +256,19 @@ function renderLive() {
       <span class="pill ${final ? "" : "live"}">${final ? "Final" : g.demo ? "Replay" : live.mine ? "Your scoring" : "Live"}</span></div>
     ${scoreboard(g, st.us, st.them, clockTxt)}
     <div id="livePP" style="display:contents">${ppHtml}</div>
-    ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? "Cortland" : esc(opp)} goalie pulled</div>` : ""}
+    ${st.en.us || st.en.them ? `<div class="ppline">${st.en.us ? esc(persp.name) : esc(opp)} goalie pulled</div>` : ""}
     <div id="liveOdds" style="display:contents">${oddsHtml}</div>
     ${!final && live.error ? `<p class="warn">${esc(live.error)}</p>` : ""}
     ${!final && live.mine && est >= live.clk.cap - 0.5 ? `<p class="warn">No entries for a while, so the clock has stopped at its estimate. <a href="#score">Add what's happened</a> to move it on.</p>` : ""}
     ${!final && staleFor() ? `<p class="warn">No new plays from the official live stats for ${staleFor()} min. The scorer may be behind; the odds are as of the last play.</p>` : ""}
-    <canvas class="chart" id="liveChart" data-us="Cortland" data-them="${esc(opp)}" role="img" aria-label="Cortland win probability through the game"></canvas>
+    <canvas class="chart" id="liveChart" data-us="${esc(persp.name)}" data-them="${esc(opp)}" role="img" aria-label="${esc(persp.name)} win probability through the game"></canvas>
     </div>
     ${tideTurn(w, g, opp)}
     ${tip("chart", "Tip: press and drag across the chart to see the score and odds at any moment.")}
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${w.state.attempts.us}–${w.state.attempts.them}</b><small>shot attempts</small></div>
-      <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays (COR–${esc(w.abbr.them || "OPP")})</small></div>
+      <div class="stat"><b>${ppSummary(w.events)}</b><small>power plays (${esc(persp.short || w.abbr.us || "US")}–${esc(w.abbr.them || "OPP")})</small></div>
     </div>
     <ul class="log">${eventLog(w, g, true)}</ul>
     ${g.demo ? `<p class="meta"><b>Replay</b> of the ${esc(dateTxt(g.date))} game at ${DEMO_SPEED}× speed, through the same live tracker you'll see on game day. <a href="./">Back to the season</a></p>`
@@ -296,7 +299,7 @@ function whyMoved(w, st, pw, opp) {
   for (const [x, q] of w.series) if (x <= from) then = q;
   const delta = Math.round((pw - then) * 100);
   if (Math.abs(delta) < 3) return "";
-  const name = (t) => (t === "us" ? "Cortland" : opp);
+  const name = (t) => (t === "us" ? persp.name : opp);
   // exact kinds ("penalty" must not count as a pulled goalie); goals first, they move odds most
   const KINDS = { goal: 0, pp: 1, en: 2 };
   const evs = w.events.filter((e) => e.x > from && e.x <= st.elapsed && e.kind in KINDS)
@@ -327,7 +330,7 @@ function renderPregame(el, g, isToday) {
       <div class="stat"><b>${Math.round(g.pre.usShots)}–${Math.round(g.pre.themShots)}</b><small>expected shots</small></div>
       <div class="stat"><b>${rr ? esc(rr.record) : "–"}</b><small>${esc(opp)} record</small></div>
     </div>
-    ${g.range && g.range[1] - g.range[0] >= 0.08 ? `<p class="meta">The ratings are still settling, so this is an estimate: Cortland's chance is likely between ${Math.round(g.range[0] * 100)}% and ${Math.round(g.range[1] * 100)}%.</p>` : ""}
+    ${g.range && g.range[1] - g.range[0] >= 0.08 ? `<p class="meta">The ratings are still settling, so this is an estimate: ${esc(persp.name)}'s chance is likely between ${Math.round(g.range[0] * 100)}% and ${Math.round(g.range[1] * 100)}%.</p>` : ""}
     <p class="meta">${isToday ? (g.folder ? "This page follows the game by itself once the official live stats start." : "No live stats feed is known for this game's host, but you can score it yourself.") : "Opening odds from this season's results. On game day this page follows the game by itself."}</p>
     <a class="more" href="#score">Score this game yourself</a>
     ${scoutingBlock(g)}`;
@@ -373,7 +376,7 @@ function scoreboard(g, us, them, clock) {
     ? `<div class="score pre">${clock ? `${esc(hm)}<small>${esc(ap || "")}</small>` : "TBA"}</div><div class="clk">${clock ? "Puck drop" : "Time not set"}</div>`
     : `<div class="score">${us}<span class="dash">–</span>${them}</div><div class="clk">${esc(clock)}</div>`;
   return `<div class="sb">
-    <div class="side"><span class="tn c-cor">Cortland</span><span class="ts">${g.venue === "home" ? "Home" : g.venue === "away" ? "Away" : "Neutral"} · ${record()}</span></div>
+    <div class="side"><span class="tn c-team">${esc(persp.name)}</span><span class="ts">${g.venue === "home" ? "Home" : g.venue === "away" ? "Away" : "Neutral"} · ${record()}</span></div>
     <div class="mid">${mid}</div>
     <div class="side r"><span class="tn c-opp">${g.rank ? "#" + g.rank + " " : ""}${tlink(g.team || g.opponent, g.opponent)}</span><span class="ts">${rr ? esc(rr.record) : ""}</span></div>
   </div>`;
@@ -381,14 +384,14 @@ function scoreboard(g, us, them, clock) {
 
 function probsBlock(pw, pt, pl, opp, playoff) {
   return `<div class="probs">
-      <div class="big"><span>${pct(pw)}</span><small>Cortland wins</small></div>
+      <div class="big"><span>${pct(pw)}</span><small>${esc(persp.name)} wins</small></div>
       <div class="smalls">${playoff && pt < 0.0005 ? "" : `<div><b>${pct(pt)}</b><small>Tie</small></div>`}
         <div><b class="c-opp">${pct(pl)}</b><small>${esc(opp)} wins</small></div></div>
     </div>
-    <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--cor)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`;
+    <div class="bar" aria-hidden="true"><div style="width:${pw * 100}%;background:var(--team-mark)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div>`;
 }
 
-// The tide turned: the last goal that carried Cortland's chance across 50% (the one the result
+// The tide turned: the last goal that carried the team's chance across 50% (the one the result
 // rests on), or, if no goal ever did, the goal that moved it most. Only the new look shows it.
 function tideTurn(w, g, opp) {
   if (!lookNew() || !w.series.length) return "";
@@ -403,10 +406,10 @@ function tideTurn(w, g, opp) {
   const per = e.p || (e.x >= 3600 ? 4 + Math.floor((e.x - 3600) / otLen) : Math.floor(e.x / 1200) + 1);
   const within = per <= 3 ? e.x - (per - 1) * 1200 : e.x - 3600 - (per - 4) * otLen;
   const when = `with ${mmss((per <= 3 ? 1200 : otLen) - within)} left in ${per <= 3 ? "the " + PER(per) : PER(per)}`;
-  const team = e.team === "us" ? "Cortland" : opp;
+  const team = e.team === "us" ? persp.name : opp;
   const who = e.name ? `${e.name}'s goal${e.team === "us" ? "" : " for " + team}` : `${team}'s goal`;
   return `<div class="turn"><b>${crossed.length ? "The tide turned" : "The biggest swing came"} ${esc(when)}</b>
-    <span>${esc(who)} took Cortland from ${pct(turn.a)} to ${pct(turn.b)}.</span></div>`;
+    <span>${esc(who)} took ${esc(persp.name)} from ${pct(turn.a)} to ${pct(turn.b)}.</span></div>`;
 }
 
 function ppSummary(events) {
@@ -417,7 +420,10 @@ function ppSummary(events) {
 
 function eventLog(w, g, newestFirst, names) {
   const at = (x) => { let v = w.series.length ? w.series[0][1] : 0.5; for (const [t, p] of w.series) if (t <= x + 0.01) v = p; return v; };
-  const name = (t) => (names ? names[t] : t === "us" ? "Cortland" : g.opponent);
+  const name = (t) => (names ? names[t] : t === "us" ? persp.name : g.opponent);
+  // the perspective team's lines in its color; on another game's page (names given) its home side is neutral
+  const cls = (t) => (!names ? (t === "us" ? "c-team" : t === "them" ? "c-opp" : "")
+    : t === "us" ? (isPersp(g.home_team) ? "c-team" : "") : t === "them" ? (isPersp(g.away_team) ? "c-team" : "c-opp") : "");
   const rows = w.events.filter((e) => e.kind !== "penalty").map((e) => {
     const otLen = g.playoff ? 1200 : 300;
     const per = e.p || (e.x >= 3600 ? 4 + Math.floor((e.x - 3600) / otLen) : Math.floor(e.x / 1200) + 1);
@@ -425,7 +431,7 @@ function eventLog(w, g, newestFirst, names) {
     const within = per <= 3 ? e.x - (per - 1) * 1200 : e.x - 3600 - (per - 4) * otLen;
     let txt = e.kind === "goal" ? `${name(e.team)} goal${e.name ? " (" + e.name + (e.num ? " #" + e.num : "") + ")" : ""}`
       : e.kind === "pp" ? `${e.team ? name(e.team) + " power play" : "Power play"}` : e.kind === "en" ? `${name(e.team)} pulls the goalie` : e.text;
-    return `<li><span class="t">${PER(per)} ${mmss(plen - within)}</span><span class="${e.team === "us" ? "c-cor" : e.team === "them" ? "c-opp" : ""}">${esc(txt)}</span><span class="p" title="Cortland win odds after this">${pct(at(e.x))}</span></li>`;
+    return `<li><span class="t">${PER(per)} ${mmss(plen - within)}</span><span class="${cls(e.team)}">${esc(txt)}</span><span class="p" title="${esc(names ? names.us : persp.name)} win odds after this">${pct(at(e.x))}</span></li>`;
   });
   if (!rows.length) return `<li><span></span><span class="empty">Goals and power plays show up here with the odds at that moment.</span><span></span></li>`;
   return (newestFirst ? rows.reverse() : rows).join("");
@@ -435,7 +441,7 @@ function eventLog(w, g, newestFirst, names) {
 function drawChart(cv, series, events, endX, otLen = 300) {
   if (!cv) return;
   if (series && series.length) {             // what the chart shows, for screen readers
-    const ps = series.map((s) => s[1]), who = cv.dataset.us || "Cortland";
+    const ps = series.map((s) => s[1]), who = cv.dataset.us || (persp && persp.name) || "";
     cv.setAttribute("aria-label", `${who} win chance through the game: ${pct(ps[0])} at the start, ${pct(ps[ps.length - 1])} now ` +
       `(high ${pct(Math.max(...ps))}, low ${pct(Math.min(...ps))})`);
   }
@@ -444,6 +450,15 @@ function drawChart(cv, series, events, endX, otLen = 300) {
   cv.width = Math.round(W * r); cv.height = Math.round(H * r);
   const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
   const cs = getComputedStyle(cv), col = (n) => cs.getPropertyValue(n).trim();
+  // whose colors each side gets (data-roles="us,them"): "team" only for the perspective team; another game's
+  // home side is the neutral "subject", its away side the opponent. Unset: the perspective team's own game.
+  const roles = (cv.dataset.roles || "team,opp").split(",");
+  const role = (t) => (t === "us" ? roles[0] : t === "them" ? roles[1] : null);
+  const MARK = { team: "--team-mark", subject: "--fg", opp: "--opp" };
+  const mark = (t) => col(MARK[role(t)] || "--tie");
+  const water = (t) => col({ team: "--tide-us", subject: "--muted", opp: "--tide-them" }[role(t)]);
+  const usSoft = col({ team: "--team-soft", subject: "--sunk", opp: "--opp-soft" }[roles[0]]);
+  const [chipBg, chipFg] = { team: ["--team", "--on-team"], subject: ["--fg", "--panel"], opp: ["--opp", "--panel"] }[roles[0]].map(col);
   const padL = 38, padT = 16, padB = 14, T = Math.max(3600, endX || 3600);
   const X = (x) => padL + (x / T) * (W - padL - 6), Y = (p) => padT + (1 - p) * (H - padT - padB);
   g.font = "500 11px Barlow,system-ui,sans-serif"; g.textBaseline = "middle";
@@ -466,7 +481,7 @@ function drawChart(cv, series, events, endX, otLen = 300) {
     let end = e.kind === "pp" ? e.x + 120 : lastX;
     const ends = events.find((f) => f.x > e.x && (f.kind === "goal" || (e.kind === "en" && f.kind === "en")));
     if (ends && ends.x < end) end = ends.x;
-    g.globalAlpha = 0.28; g.fillStyle = col(e.team === "us" ? "--cor" : e.team === "them" ? "--opp" : "--tie");
+    g.globalAlpha = 0.28; g.fillStyle = mark(e.team);
     g.fillRect(X(e.x), padT - 6, Math.max(2, X(Math.min(end, lastX)) - X(e.x)), 4);
     g.globalAlpha = 1;
   }
@@ -475,21 +490,21 @@ function drawChart(cv, series, events, endX, otLen = 300) {
   if (col("--tide") === "on") {
     // the new look (look.css): the chance as two bodies of water, the followed team's below the
     // line and the opponent's above, with a light line where they meet and the even line on top
-    trace(); g.lineTo(X(last[0]), Y(1)); g.lineTo(X(series[0][0]), Y(1)); g.closePath(); g.fillStyle = col("--tide-them"); g.fill();
-    trace(); g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = col("--tide-us"); g.fill();
+    trace(); g.lineTo(X(last[0]), Y(1)); g.lineTo(X(series[0][0]), Y(1)); g.closePath(); g.fillStyle = water("them"); g.fill();
+    trace(); g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = water("us"); g.fill();
     trace(); g.strokeStyle = col("--tide-line"); g.lineWidth = 2.5; g.lineJoin = "round"; g.stroke();
     g.strokeStyle = col("--tide-line"); g.globalAlpha = 0.6; g.lineWidth = 1; g.setLineDash([4, 4]);
     g.beginPath(); g.moveTo(X(series[0][0]), Y(0.5)); g.lineTo(X(last[0]), Y(0.5)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   } else {
-    trace(); g.strokeStyle = col("--cor"); g.lineWidth = 2.25; g.lineJoin = "round"; g.stroke();
-    g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = col("--cor-soft"); g.fill();
+    trace(); g.strokeStyle = mark("us"); g.lineWidth = 2.25; g.lineJoin = "round"; g.stroke();
+    g.lineTo(X(last[0]), Y(0)); g.lineTo(X(series[0][0]), Y(0)); g.closePath(); g.fillStyle = usSoft; g.fill();
   }
   for (const e of events) {
     if (e.kind !== "goal") continue;
-    g.fillStyle = col(e.team === "us" ? "--cor" : "--opp"); g.strokeStyle = col("--panel"); g.lineWidth = 2;
+    g.fillStyle = mark(e.team === "us" ? "us" : "them"); g.strokeStyle = col("--panel"); g.lineWidth = 2;
     g.beginPath(); g.arc(X(e.x), H - padB + 5, 4.5, 0, 7); g.fill(); g.stroke();
   }
-  g.fillStyle = col("--cor"); g.beginPath(); g.arc(X(last[0]), Y(last[1]), 4, 0, 7); g.fill();
+  g.fillStyle = mark("us"); g.beginPath(); g.arc(X(last[0]), Y(last[1]), 4, 0, 7); g.fill();
   // remember this drawing so a finger or mouse can scrub back through the game
   cv._chart = { args: [series, events, endX], lastX: last[0], toX: (px) => ((px - padL) / (W - padL - 6)) * T };
   bindChart(cv);
@@ -508,20 +523,20 @@ function drawChart(cv, series, events, endX, otLen = 300) {
   // crosshair: a quiet line top to bottom and a ringed dot on the odds line
   g.strokeStyle = col("--muted"); g.globalAlpha = 0.55; g.lineWidth = 1;
   g.beginPath(); g.moveTo(cx, padT - 8); g.lineTo(cx, bottom); g.stroke(); g.globalAlpha = 1;
-  g.fillStyle = col("--cor"); g.strokeStyle = col("--panel"); g.lineWidth = 2.5;
+  g.fillStyle = mark("us"); g.strokeStyle = col("--panel"); g.lineWidth = 2.5;
   g.beginPath(); g.arc(cx, cy, 5.5, 0, 7); g.fill(); g.stroke();
   const pill = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
   // the value, big, with the score then underneath, in a chip beside the dot (flips left near the edge)
   const val = pct(ph);
-  const score = `${us === "Cortland" ? "COR" : us} ${goals.us}–${goals.them}${them ? " " + them : ""}`;
+  const score = `${persp && us === persp.name && persp.short ? persp.short : us} ${goals.us}–${goals.them}${them ? " " + them : ""}`;
   g.textBaseline = "middle"; g.textAlign = "left";
   g.font = "700 18px 'Barlow Condensed',Barlow,system-ui,sans-serif"; const w1 = g.measureText(val).width;
   g.font = "600 10.5px Barlow,system-ui,sans-serif"; const w2 = g.measureText(score).width;
   const vw = Math.max(w1, w2) + 16, vh = 38;
   let vx = cx + 11; if (vx + vw > W - 4) vx = cx - 11 - vw;
   const vy = Math.max(padT - 6, Math.min(bottom - vh - 14, cy - vh / 2));
-  g.fillStyle = col("--cor"); pill(vx, vy, vw, vh, 8); g.fill();
-  g.fillStyle = "#fff";
+  g.fillStyle = chipBg; pill(vx, vy, vw, vh, 8); g.fill();
+  g.fillStyle = chipFg;                                   // --on-team: text on the team color (the board sets its own)
   g.font = "700 18px 'Barlow Condensed',Barlow,system-ui,sans-serif"; g.fillText(val, vx + 8, vy + 13);
   g.globalAlpha = 0.9; g.font = "600 10.5px Barlow,system-ui,sans-serif"; g.fillText(score, vx + 8, vy + 28); g.globalAlpha = 1;
   // the moment, as a pill on the time axis
@@ -571,14 +586,14 @@ async function renderGamePage(date) {
   let feed;
   try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { if ($("#gamePanel")) $("#gamePanel").innerHTML = loadFailed("this game's stats"); return; }
   if (!$("#gamePanel") || location.hash !== `#g-${date}`) return;     // moved on while it loaded
-  const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
+  const w = walkPersp(feed, g);
   const st = w.state, [pw] = pregame(g);
   const end = Math.max(3600, st.elapsed);
   $("#gamePanel").innerHTML = `<div class="hero">
     <div class="between"><h2>${esc(dateTxt(g.date))} · ${g.venue === "home" ? "Home" : "Away"}</h2><span class="pill">${esc(g.final.source)}</span></div>
     ${scoreboard(g, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
-    <p class="meta">Opening odds: <b>Cortland ${pct(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
-    <canvas class="chart" id="gameChart" data-us="Cortland" data-them="${esc(g.opponent)}" role="img" aria-label="Cortland win probability through the game"></canvas>
+    <p class="meta">Opening odds: <b>${esc(persp.name)} ${pct(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
+    <canvas class="chart" id="gameChart" data-us="${esc(persp.name)}" data-them="${esc(g.opponent)}" role="img" aria-label="${esc(persp.name)} win probability through the game"></canvas>
     </div>
     ${tideTurn(w, g, g.opponent)}
     ${tip("chart", "Tip: press and drag across the chart to see the score and odds at any moment.")}
@@ -589,12 +604,12 @@ async function renderGamePage(date) {
     </div>
     <ul class="log">${eventLog(w, g, false)}</ul>`;
   drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
-  const side = O.side(feed, TEAM);
+  const side = w.side;
   const rows = feed.Stats[side].PlayerGroups.Skaters.Values.slice().sort((a, b) => num(b.Points) - num(a.Points) || num(b.Shots) - num(a.Shots));
   const tags = (g.video && g.video.tags) || {};
-  $("#gameLines").innerHTML = `<h2>Cortland players</h2><div class="tbl"><table>
+  $("#gameLines").innerHTML = `<h2>${esc(persp.name)} players</h2><div class="tbl"><table>
     <thead><tr><th scope="col">Player</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">Att</th><th scope="col">+/-</th><th scope="col">Blk</th><th scope="col">FO</th><th scope="col">TOI</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.Uni === player ? "us" : ""}"><td>#${esc(r.Uni)} ${esc(r.Name)}</td><td>${num(r.Goals)}</td><td>${num(r.Assists)}</td><td>${num(r.Shots)}</td><td>${num(r.ShotAttempts)}</td><td>${esc(r.PlusMinus || 0)}</td><td>${num(r.BlockShot)}</td><td>${num(r.FaceoffWon) + num(r.FaceoffLost) ? num(r.FaceoffWon) + "-" + num(r.FaceoffLost) : ""}</td><td>${tags[r.Uni] && tags[r.Uni].summary ? mmss(tags[r.Uni].summary.toi) : ""}</td></tr>`).join("")}</tbody></table></div>
+    <tbody>${rows.map((r) => `<tr class="${r.Uni === player ? "is-selected" : ""}"><td>#${esc(r.Uni)} ${esc(r.Name)}</td><td>${num(r.Goals)}</td><td>${num(r.Assists)}</td><td>${num(r.Shots)}</td><td>${num(r.ShotAttempts)}</td><td>${esc(r.PlusMinus || 0)}</td><td>${num(r.BlockShot)}</td><td>${num(r.FaceoffWon) + num(r.FaceoffLost) ? num(r.FaceoffWon) + "-" + num(r.FaceoffLost) : ""}</td><td>${tags[r.Uni] && tags[r.Uni].summary ? mmss(tags[r.Uni].summary.toi) : ""}</td></tr>`).join("")}</tbody></table></div>
     ${Object.keys(tags).length ? `<p class="note">TOI comes from shifts tagged on the replay.</p>` : ""}`;
   window.onresize = () => drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
 }

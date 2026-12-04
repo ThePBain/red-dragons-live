@@ -488,5 +488,153 @@ class MacTiebreak(unittest.TestCase):
         self.assertEqual(order[:2], ["Neumann", "Hood"])
 
 
+SCHED = os.path.join(HERE, "fixtures", "schedules")
+
+
+def fixture_rows(page_file, team, site, season):
+    """ncaa.team_games on a saved schedule page (fixtures/schedules): no network."""
+    with open(os.path.join(SCHED, page_file)) as f:
+        page = f.read()
+    saved = ncaa.schedule_page
+    ncaa.schedule_page = lambda *a, **k: page
+    try:
+        return ncaa.team_games(team, site, season)
+    finally:
+        ncaa.schedule_page = saved
+
+
+class ScheduleRows(unittest.TestCase):
+    """Start times and live-stats links from the schedule pages (fixtures/schedules: trimmed copies)."""
+
+    def test_start_times_are_utc_from_the_pages_own_zone(self):
+        rows = fixture_rows("cortland-2026-27.html", "Cortland", "https://cortlandreddragons.com", "2026-27")
+        by = {(g["date"], g["opp"]): g for g in rows}
+        self.assertEqual(by[("2026-12-04", "Utica")]["start_utc"], "2026-12-04T21:00:00Z")            # 4 PM Eastern
+        self.assertEqual(by[("2027-01-08", "Manhattanville")]["start_utc"], "2027-01-09T00:00:00Z")   # 7 PM: next day in UTC
+        self.assertEqual(by[("2027-01-08", "Manhattanville")]["date"], "2027-01-08")                  # the local date stays
+        self.assertIsNone(by[("2027-02-24", "Sunyac First Round")]["start_utc"])                      # TBA
+        self.assertEqual(ncaa.start_utc("2027-01-08T18:00:00", ncaa.tz_of("Hamline")), "2027-01-09T00:00:00Z")
+        self.assertEqual(ncaa.start_utc("2027-01-08T18:00:00", ncaa.tz_of("Adrian")), "2027-01-08T23:00:00Z")
+        self.assertEqual(ncaa.start_utc("2027-01-08T18:00:00-05:00", "America/Chicago"), "2027-01-08T23:00:00Z")
+        self.assertIsNone(ncaa.start_utc("2027-02-19T00:00:00", "America/New_York"))                 # midnight = not set
+        self.assertIsNone(ncaa.start_utc("TBA", "America/New_York"))
+        # a past season's page carries the current season's JSON-LD: its dates match no row there
+        old = fixture_rows("cortland-2025-26.html", "Cortland", "https://cortlandreddragons.com", "2025-26")
+        self.assertEqual([g for g in old if g["start_utc"]], [])
+
+    def test_live_stats_links(self):
+        rows = fixture_rows("cortland-2026-27.html", "Cortland", "https://cortlandreddragons.com", "2026-27")
+        by = {(g["date"], g["opp"]): g for g in rows}
+        self.assertEqual(by[("2026-12-04", "Utica")]["live"], "https://uticapioneers.com/sidearmstats/whockey/summary")
+        self.assertEqual(by[("2027-01-15", "Albertus Magnus")]["live"],
+                         "https://www.cortlandreddragons.com/sidearmstats/whockey/summary")
+        mid = fixture_rows("middlebury-2026-27.html", "Middlebury", "https://athletics.middlebury.edu", "2026-27")
+        by = {(g["date"], g["opp"]): g for g in mid}
+        self.assertEqual(by[("2027-01-08", "Connecticut Col")]["live"], "https://camelathletics.com/sidearmstats/whockey/")
+        self.assertTrue(all(g["start_utc"] for g in mid))
+
+    def test_ranked_opponents_are_read_and_label_rows_left_out(self):
+        # a ranking before the name ("<span>#3</span> Amherst") used to leave the opponent empty
+        mid = fixture_rows("middlebury-2026-27.html", "Middlebury", "https://athletics.middlebury.edu", "2026-27")
+        self.assertTrue(all(g["opp"] and g["opp"] != "Middlebury" for g in mid))
+        self.assertIn(("2027-02-05", "Amherst"), {(g["date"], g["opp"]) for g in mid})
+        page = ('<li class="sidearm-schedule-game home-game"><div class="sidearm-schedule-game-opponent-date"><span>Jan 9 (Sat)</span>'
+                '<span>3 p.m.</span></div><div class="sidearm-schedule-game-opponent-name"> <span>#3</span> '
+                '<a href="https://athletics.amherst.edu/">Amherst College</a> </div></li>'
+                '<li class="sidearm-schedule-game home-game"><div class="sidearm-schedule-game-opponent-date"><span>Jan 10 (Sun)</span>'
+                '</div><div class="sidearm-schedule-game-opponent-name">Colby Classic</div></li>')
+        saved = ncaa.schedule_page
+        ncaa.schedule_page = lambda *a, **k: page
+        try:
+            rows = ncaa.team_games("Colby", "https://gocolbymules.com", "2026-27")
+        finally:
+            ncaa.schedule_page = saved
+        self.assertEqual([(g["date"], g["opp"]) for g in rows], [("2027-01-09", "Amherst")])
+
+    def test_start_time_and_link_reach_the_season_games(self):
+        rows = {"Cortland": [{"date": "2099-01-15", "team": "Cortland", "opp": "Oswego", "venue": "away", "exhibition": False,
+                              "conf": True, "post": False, "start_utc": "2099-01-16T00:00:00Z", "live": None}],
+                "Oswego": [{"date": "2099-01-15", "team": "Oswego", "opp": "Cortland", "venue": "home", "exhibition": False,
+                            "conf": True, "post": False, "start_utc": "2099-01-15T23:00:00Z", "live": "https://o/sidearmstats/whockey/"}]}
+        saved = ncaa.team_games, ncaa.ncaa_results
+        ncaa.team_games = lambda team, site, season: rows.get(team, [])
+        ncaa.ncaa_results = lambda first, last, verbose=False: []
+        try:
+            _, rem = ncaa.season_games("2099-00", sites={"Cortland": "x", "Oswego": "x"})
+        finally:
+            ncaa.team_games, ncaa.ncaa_results = saved
+        self.assertEqual(len(rem), 1)
+        self.assertEqual((rem[0]["start_utc"], rem[0]["live"]), ("2099-01-15T23:00:00Z", "https://o/sidearmstats/whockey/"))   # the home page's
+
+
+class PlayoffFlag(unittest.TestCase):
+    """season.json games[].playoff: a false flag ends a playoff game as a tie in the goal alerts, a true one
+    plays overtime until a goal in a regular-season game. From ncaa.postseason now, not from round names."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.join(HERE, "alerts"))
+        import export_site
+        cls.ex = export_site
+
+    def no_crawl(self):
+        saved = ncaa.season_games
+        def boom(*a, **k):
+            raise AssertionError("the playoff flag started a schedule crawl")
+        ncaa.season_games = boom
+        self.addCleanup(setattr, ncaa, "season_games", saved)
+
+    def test_last_seasons_real_playoff_games(self):
+        # 2025-26: Cortland's three SUNYAC tournament games, listed by plain opponent names. The old rule
+        # (SUNYAC|NCAA in the opponent's text) called all three regular-season games.
+        self.no_crawl()
+        games = json.load(open(os.path.join(FIX, "2025-26.json")))
+        rows = fixture_rows("cortland-2025-26.html", "Cortland", "https://cortlandreddragons.com", "2025-26")
+        flags = {g["date"]: self.ex.playoff_flag(g["opp"], g["opp"], g["date"], games)
+                 for g in rows if not g["exhibition"] and g["opp"] in ncaa.CONF}
+        self.assertEqual(sorted(d for d, f in flags.items() if f), ["2026-02-25", "2026-02-28", "2026-03-07"])
+        self.assertGreater(len(flags), 25)
+        self.assertFalse(any(self.ex.ROUND.search(g["opp"]) for g in rows if g["date"] in ("2026-02-25", "2026-02-28", "2026-03-07")))
+
+    def test_this_season_unchanged(self):
+        # 2026-27 as of Dec 3: every game with a real opponent is regular season; the rows that name a round
+        # (opponent still unknown) are playoff games, as before
+        self.no_crawl()
+        games = json.load(open(os.path.join(SCHED, "sunyac-games-2026-27.json")))
+        with open(os.path.join(SCHED, "cortland-2026-27.html")) as f:
+            sched = self.ex.schedule(page=f.read(), cfg={}, games=games)
+        real = [g for g in sched if g["team"] in ncaa.CONF and not g["exhibition"]]
+        self.assertEqual(len(real), 25)
+        self.assertFalse(any(g["playoff"] for g in real))
+        rounds = [g for g in sched if g["team"] not in ncaa.CONF]
+        self.assertEqual(len(rounds), 7)
+        self.assertTrue(all(g["playoff"] for g in rounds))
+        self.assertEqual([g["playoff"] for g in sched], [bool(self.ex.ROUND.search(g["opponent"])) for g in sched])
+
+    def test_an_ncaa_game_without_the_tourney_class_is_a_playoff_game(self):
+        # after selection Sunday every game is an NCAA tournament game, even when the schools' rows for it
+        # (the copies within a day) lack the "tourney" class: ncaa.postseason checks the date first
+        self.no_crawl()
+        sel = ncaa.selection_day("2027-03-01")
+        self.assertEqual(sel, "2027-03-07")
+        rows = [{"date": "2027-03-13", "home": "Cortland", "away": "Middlebury", "post": False, "conf": False},
+                {"date": "2027-03-12", "home": "Cortland", "away": "Middlebury", "post": False, "conf": None}]
+        self.assertTrue(ncaa.postseason("Cortland", "Middlebury", "2027-03-13", rows))
+        self.assertTrue(self.ex.playoff_flag("Middlebury", "Middlebury", "2027-03-13", rows))
+        # on and before selection Sunday the rows still decide
+        early = [dict(r, date="2027-03-06") for r in rows[:1]]
+        self.assertFalse(ncaa.postseason("Cortland", "Middlebury", "2027-03-06", early))
+        self.assertTrue(ncaa.postseason("Cortland", "Middlebury", "2027-03-06", [dict(early[0], post=True)]))
+
+    def test_no_season_games_means_round_names_only(self):
+        self.no_crawl()
+        saved = dict(ncaa.LAST_RUN)
+        ncaa.LAST_RUN.clear()
+        self.addCleanup(ncaa.LAST_RUN.update, saved)
+        with open(os.path.join(SCHED, "cortland-2026-27.html")) as f:
+            sched = self.ex.schedule(page=f.read(), cfg={})          # update.py's game-day check: no crawl
+        self.assertEqual(sum(g["playoff"] for g in sched), 7)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

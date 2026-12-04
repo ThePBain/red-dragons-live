@@ -1,0 +1,474 @@
+{
+ "adrianbulldogs.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "adrian",
+  "status": "ok"
+ },
+ "albertusfalcons.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "arcadiaknights.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "arcadia",
+  "status": "ok"
+ },
+ "athletics.alvernia.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "alvernia",
+  "status": "ok",
+  "via": "auwolves.com"
+ },
+ "athletics.amherst.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "amherst",
+  "status": "ok"
+ },
+ "athletics.augsburg.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "augsburg",
+  "status": "ok"
+ },
+ "athletics.aurora.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "aurora",
+  "status": "ok"
+ },
+ "athletics.bethel.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "bethel",
+  "status": "ok"
+ },
+ "athletics.bowdoin.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "bowdoin",
+  "status": "ok"
+ },
+ "athletics.elmira.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "elmira",
+  "status": "ok"
+ },
+ "athletics.hamilton.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "hamilton",
+  "status": "ok"
+ },
+ "athletics.mcla.edu": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "athletics.middlebury.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "middlebury",
+  "status": "ok"
+ },
+ "athletics.nec.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "necnh",
+  "status": "ok"
+ },
+ "athletics.plymouth.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "plymouthstate",
+  "status": "ok"
+ },
+ "athletics.sjfc.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "sjfc",
+  "status": "ok",
+  "via": "sjfathletics.com"
+ },
+ "athletics.snc.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "stnorbert",
+  "status": "ok"
+ },
+ "athletics.stolaf.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "stolaf",
+  "status": "ok"
+ },
+ "athletics.une.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "une",
+  "status": "ok"
+ },
+ "athletics.uwsp.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "uwsp",
+  "status": "ok"
+ },
+ "athletics.wesleyan.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "wesleyanu",
+  "status": "ok"
+ },
+ "bantamsports.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "trinitycollegect",
+  "status": "ok"
+ },
+ "beaconsathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "umassboston",
+  "status": "ok"
+ },
+ "beloitcollegeathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "beloitc",
+  "status": "ok"
+ },
+ "blugolds.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "uweauclaire",
+  "status": "ok"
+ },
+ "buffalostateathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "buffalostate",
+  "status": "ok"
+ },
+ "camelathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "conncollege",
+  "status": "ok"
+ },
+ "castletonsports.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "castleton",
+  "status": "ok"
+ },
+ "cortlandreddragons.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "cortland",
+  "status": "ok"
+ },
+ "csssaints.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "css",
+  "status": "ok"
+ },
+ "curryathletics.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "cuwfalcons.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "concordiawis",
+  "status": "ok"
+ },
+ "ecgulls.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "ephsports.williams.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "williams",
+  "status": "ok"
+ },
+ "fsurams.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "goamcats.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "on the never-fetch list; not fetched",
+  "status": "none"
+ },
+ "gobennies.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "csb",
+  "status": "ok"
+ },
+ "gocardinalsports.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "plattsburgh",
+  "status": "ok"
+ },
+ "gochathamcougars.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "chatham",
+  "status": "ok"
+ },
+ "gocobbers.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "gocolbymules.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "colby",
+  "status": "ok",
+  "via": "colbyathletics.com"
+ },
+ "godutchmen.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "lvc",
+  "status": "ok"
+ },
+ "goforesters.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "lakeforest",
+  "status": "ok"
+ },
+ "gogusties.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "gustavus",
+  "status": "ok"
+ },
+ "gomustangsports.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "stevenson",
+  "status": "ok"
+ },
+ "gosuffolkrams.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "govaliants.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "manhattanville",
+  "status": "ok"
+ },
+ "gowilkesu.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "wilkes",
+  "status": "ok"
+ },
+ "hamlineathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "hamline",
+  "status": "ok"
+ },
+ "hilberthawks.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "hilbert",
+  "status": "ok"
+ },
+ "hoodathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "hood",
+  "status": "ok"
+ },
+ "hwsathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "hws",
+  "status": "ok"
+ },
+ "keeneowls.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "keenestate",
+  "status": "ok"
+ },
+ "kingscollegeathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "kings",
+  "status": "ok"
+ },
+ "morrisvillemustangs.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "morrisvillestate",
+  "status": "ok"
+ },
+ "msoeraiders.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "msoe",
+  "status": "ok"
+ },
+ "nazathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "nazareth",
+  "status": "ok"
+ },
+ "neumannathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "neumann",
+  "status": "ok"
+ },
+ "nicholsathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "nichols",
+  "status": "ok"
+ },
+ "norwichathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "norwichu",
+  "status": "ok"
+ },
+ "oswegolakers.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "oswego",
+  "status": "ok"
+ },
+ "potsdambears.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "potsdam",
+  "status": "ok"
+ },
+ "providence.jwuathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "jowa",
+  "status": "ok"
+ },
+ "rivierathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "rivier",
+  "status": "ok"
+ },
+ "rooathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "canton",
+  "status": "ok"
+ },
+ "sabreathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "marian",
+  "status": "ok"
+ },
+ "saintmaryssports.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "smumn",
+  "status": "ok"
+ },
+ "salemstatevikings.com": {
+  "checked": "2026-12-03",
+  "folder": null,
+  "note": "HTTP 404: no live stats page, or the site turns automated reads away",
+  "status": "none"
+ },
+ "salveathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "salveregina",
+  "status": "ok"
+ },
+ "southernmainehuskies.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "southernmaine",
+  "status": "ok"
+ },
+ "stkatesathletics.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "stkate",
+  "status": "ok"
+ },
+ "trinethunder.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "trine",
+  "status": "ok"
+ },
+ "ucpioneers.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "utica",
+  "status": "ok",
+  "via": "uticapioneers.com"
+ },
+ "udspartans.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "dubuque",
+  "status": "ok"
+ },
+ "uwrfsports.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "uwrf",
+  "status": "ok"
+ },
+ "uwsyellowjackets.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "uwsuper",
+  "status": "ok"
+ },
+ "vikings.lawrence.edu": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "lawrenceuni",
+  "status": "ok"
+ },
+ "wnegoldenbears.com": {
+  "checked": "2026-12-03",
+  "confirmed": "2026-12-03",
+  "folder": "wneu",
+  "status": "ok"
+ }
+}

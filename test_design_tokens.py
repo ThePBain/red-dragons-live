@@ -28,11 +28,11 @@ LOOK_CSS = os.path.join(HERE, "web", "look.css")
 # look.css only until the runtime team-color step derives them from each team's own colors with
 # design/colorkit.py. Each one is named so it gets deleted with that step, not forgotten.
 LOOK_TEAM_COLORS = {
-    "#C8102E": "followed team's red as the school publishes it (--cor, --hero, --tide-us)",
-    "#FF7C82": "followed team's red lifted for text in the dark theme, on tinted rows and the dark board (--cor, dark)",
-    "#FF6F78": "followed team's red lifted for text on the board (.hero --cor)",
+    "#C8102E": "followed team's red as the school publishes it (--team, --hero, --tide-us)",
+    "#FF7C82": "followed team's red lifted for text in the dark theme, on tinted rows and the dark board (--team, dark)",
+    "#FF6F78": "followed team's red lifted for text on the board (.hero --team)",
     "#D12035": "followed team's chart water in the dark theme (--tide-us, dark)",
-    "#1A0508": "text on a chip in the followed team's dark-theme red (--on-cor, dark)",
+    "#1A0508": "text on a chip in the followed team's dark-theme and board red (--on-team, dark and .hero)",
     "#3D6B70": "default opponent color, light (--opp)",
     "#86B9BC": "default opponent color, dark (--opp, dark)",
     "#9DB2B5": "default opponent's chart water, light (--tide-them)",
@@ -309,8 +309,8 @@ class LookCss(unittest.TestCase):
         return out
 
     def test_team_red_text_is_readable_where_it_sits(self):
-        # the team colors are exempt from the token list, so check their contrast here: --cor is text on the
-        # page surfaces, on its own tinted rows (--cor-soft over a surface) and on the game board
+        # the team colors are exempt from the token list, so check their contrast here: --team is text on the
+        # page surfaces, on its own tinted rows (--team-soft over a surface) and on the game board
         import colorkit
         def over(rgba, bg):
             f, a = rgba[:7], int(rgba[7:9], 16) / 255
@@ -318,18 +318,31 @@ class LookCss(unittest.TestCase):
             return "#" + "".join("%02X" % round(x * a + y * (1 - a)) for x, y in zip(fp, bp))
         for theme, sel in (("light", ':root[data-look="tide"]'), ("dark", ':root[data-look="tide"][data-theme="dark"]')):
             d, c = self.decls(sel), self.color[theme]
-            cor, soft = d["--cor"], d["--cor-soft"]
+            team, soft = d["--team"], d["--team-soft"]
             for name in ("bg", "surface", "sunken"):
                 bg = c[name]
-                self.assertGreaterEqual(colorkit.contrast(cor, bg), 4.5, f"{theme} --cor on {name}")
+                self.assertGreaterEqual(colorkit.contrast(team, bg), 4.5, f"{theme} --team on {name}")
                 if name != "sunken" or theme == "dark":   # tinted rows sit on the page and panels (and, dark, wells)
-                    self.assertGreaterEqual(colorkit.contrast(cor, over(soft, bg)), 4.5, f"{theme} --cor on its tint over {name}")
-        board_dark = re.search(r'\[data-theme="dark"\] \.hero\{[^}]*--cor:(#[0-9A-Fa-f]{6})', self.css)
-        self.assertTrue(board_dark, "no dark-board --cor override")
-        board_light = re.search(r'\.hero\{[^}]*?--cor:(#[0-9A-Fa-f]{6})', self.css).group(1)
+                    self.assertGreaterEqual(colorkit.contrast(team, over(soft, bg)), 4.5, f"{theme} --team on its tint over {name}")
+        board_dark = re.search(r'\[data-theme="dark"\] \.hero\{[^}]*--team:(#[0-9A-Fa-f]{6})', self.css)
+        self.assertTrue(board_dark, "no dark-board --team override")
+        board_light = re.search(r'\.hero\{[^}]*?--team:(#[0-9A-Fa-f]{6})', self.css).group(1)
         for name in ("board", "board-sunken"):
-            self.assertGreaterEqual(colorkit.contrast(board_light, self.color["light"][name]), 4.5, f"light board --cor on {name}")
-            self.assertGreaterEqual(colorkit.contrast(board_dark.group(1), self.color["dark"][name]), 4.5, f"dark board --cor on {name}")
+            self.assertGreaterEqual(colorkit.contrast(board_light, self.color["light"][name]), 4.5, f"light board --team on {name}")
+            self.assertGreaterEqual(colorkit.contrast(board_dark.group(1), self.color["dark"][name]), 4.5, f"dark board --team on {name}")
+
+    def test_text_on_the_board_team_color_is_readable(self):
+        # the chart's scrub chip is filled with the board's --team and lettered in --on-team: the board sets its
+        # own (the page's white would be under 3:1 on the lifted red). Large text, so 3:1.
+        import colorkit
+        light = self.decls(':root[data-look="tide"] .hero')
+        self.assertIn("--on-team", light, "the board has no --on-team of its own")
+        self.assertGreaterEqual(colorkit.contrast(light["--on-team"], light["--team"]), 3.0, "light board --on-team on --team")
+        for sel in ('@media (prefers-color-scheme:dark){:root[data-look="tide"]:not([data-theme="light"]) .hero',
+                    ':root[data-look="tide"][data-theme="dark"] .hero'):
+            dark = dict(light, **self.decls(sel))
+            with self.subTest(sel=sel):
+                self.assertGreaterEqual(colorkit.contrast(dark["--on-team"], dark["--team"]), 3.0, "dark board --on-team on --team")
 
     def test_every_hex_is_a_token_or_a_named_team_color(self):
         found = re.findall(r"#[0-9A-Fa-f]+\b", self.css)

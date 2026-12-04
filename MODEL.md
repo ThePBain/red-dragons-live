@@ -95,8 +95,8 @@ while the ratings are still settling.
   are tournament games; anything after selection Sunday (three weeks before the last Sunday of March) is NCAA.
 - NCHA **mini-games** (20 minutes, breaking a tied quarterfinal series) decide the series but aren't
   games: Lake Forest's official 2025-26 record (12-16) leaves out the mini-game it won.
-- The SUNYAC table counts only games the schools label as conference games; it matches the official
-  2025-26 points exactly.
+- The SUNYAC table counts only games the schools label as conference games; it matches USCHO's
+  2025-26 table exactly.
 
 ### Data cleaning
 - One game, once: copies from both schools and NCAA.com are merged (a day apart is the same game when

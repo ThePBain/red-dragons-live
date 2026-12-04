@@ -1,0 +1,199 @@
+{
+ "league": "d3-womens-hockey",
+ "season": "2026-27",
+ "updated": "2026-12-03T06:45",
+ "model": {
+  "goals": {
+   "base": 0.7118,
+   "home": 0.0592
+  },
+  "shots": {
+   "base": 3.2958,
+   "home": 0.023
+  },
+  "shooting_pct": 0.0843,
+  "blend_goal_weight": 0.5,
+  "home_goal_factor": 1.061,
+  "ot_minutes": 5,
+  "playoff_ot_until_goal": true
+ },
+ "ratings": {
+  "updated": "2026-12-03",
+  "games": 302,
+  "prior_scale": [
+   1.0,
+   1.0
+  ],
+  "teams": {
+   "cortland": {
+    "attack": 0.443,
+    "defence": 0.425,
+    "ga60": 1.437,
+    "gf60": 3.422,
+    "goals": [
+     30,
+     16
+    ],
+    "gp": 9,
+    "record": "6-3-0",
+    "sd": [
+     0.089,
+     0.11
+    ],
+    "coef": {
+     "goals": [
+      0.4955,
+      0.5049
+     ],
+     "shots": [
+      0.3896,
+      0.3459
+     ]
+    }
+   },
+   "plattsburgh": {
+    "attack": 0.637,
+    "defence": 0.607,
+    "ga60": 1.198,
+    "gf60": 4.158,
+    "goals": [
+     28,
+     15
+    ],
+    "gp": 8,
+    "record": "6-2-0",
+    "sd": [
+     0.092,
+     0.119
+    ],
+    "coef": {
+     "goals": [
+      0.7953,
+      0.5829
+     ],
+     "shots": [
+      0.4791,
+      0.6314
+     ]
+    }
+   },
+   "utica": {
+    "attack": 0.031,
+    "defence": 0.152,
+    "ga60": 1.888,
+    "gf60": 2.268,
+    "goals": [
+     23,
+     21
+    ],
+    "gp": 10,
+    "record": "4-6-0",
+    "sd": [
+     0.1,
+     0.101
+    ],
+    "coef": {
+     "goals": [
+      -0.0062,
+      0.1778
+     ],
+     "shots": [
+      0.0683,
+      0.1266
+     ]
+    }
+   },
+   "elmira": {
+    "attack": 0.477,
+    "defence": 0.41,
+    "ga60": 1.459,
+    "gf60": 3.541,
+    "goals": [
+     26,
+     13
+    ],
+    "gp": 9,
+    "record": "6-2-1",
+    "sd": [
+     0.094,
+     0.12
+    ],
+    "coef": {
+     "goals": [
+      0.5353,
+      0.493
+     ],
+     "shots": [
+      0.4181,
+      0.3267
+     ]
+    }
+   }
+  }
+ },
+ "goalies": {
+  "cortland": {
+   "GOALIEA": 1.019
+  },
+  "plattsburgh": {
+   "GOALIEA": 0.978,
+   "GOALIEB": 1.014
+  },
+  "utica": {
+   "GOALIEA": 1.02
+  },
+  "elmira": {
+   "GOALIEA": 1.038
+  }
+ },
+ "pp": {
+  "cortland": [
+   1.053,
+   0.883
+  ],
+  "plattsburgh": [
+   1.34,
+   0.787
+  ],
+  "utica": [
+   1.053,
+   0.788
+  ],
+  "elmira": [
+   0.901,
+   0.615
+  ]
+ },
+ "tournament": {
+  "kind": "ncaa",
+  "year": 2027,
+  "field_size": 13,
+  "byes": 3,
+  "host": "plattsburgh",
+  "automatic_bids": 7,
+  "at_large": 6,
+  "rules": [
+   {
+    "rule": "field_size",
+    "value": 13,
+    "status": "sourced",
+    "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
+    "note": "7 automatic bids + 6 at-large; 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)"
+   },
+   {
+    "rule": "byes",
+    "value": 3,
+    "status": "inferred",
+    "source_url": "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced",
+    "note": "the top 3 host quarterfinals after a bye, as the 2026 bracket did (ncaa.py RULES)"
+   },
+   {
+    "rule": "host",
+    "value": "plattsburgh",
+    "status": "sourced",
+    "source_url": "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours",
+    "note": "semifinals and final, Stafford Ice Arena; earlier rounds at the higher-ranked team"
+   }
+  ]
+ }
+}

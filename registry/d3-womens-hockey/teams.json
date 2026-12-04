@@ -1,0 +1,1357 @@
+{
+ "league": "d3-womens-hockey",
+ "sport": "whockey",
+ "season": "2026-27",
+ "teams": [
+  {
+   "id": "adrian",
+   "canon": "Adrian",
+   "name": "Adrian",
+   "short": "ADR",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://www.adrianbulldogs.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "adrian",
+    "adrian college"
+   ]
+  },
+  {
+   "id": "albertus-magnus",
+   "canon": "Albertus Magnus",
+   "name": "Albertus Magnus",
+   "short": "AMC",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://www.albertusfalcons.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "albertus magnus",
+    "albertus magnus college"
+   ]
+  },
+  {
+   "id": "alvernia",
+   "canon": "Alvernia",
+   "name": "Alvernia",
+   "short": "ALV",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://athletics.alvernia.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "alvernia",
+    "alvernia university"
+   ]
+  },
+  {
+   "id": "amherst",
+   "canon": "Amherst",
+   "name": "Amherst",
+   "short": "AMH",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://athletics.amherst.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "amherst",
+    "amherst college"
+   ]
+  },
+  {
+   "id": "anna-maria",
+   "canon": "Anna Maria",
+   "name": "Anna Maria",
+   "short": "AMC",
+   "nickname": null,
+   "conference": "MASCAC",
+   "site": "https://goamcats.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "anna maria",
+    "anna maria college"
+   ]
+  },
+  {
+   "id": "arcadia",
+   "canon": "Arcadia",
+   "name": "Arcadia",
+   "short": "ARC",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://arcadiaknights.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "arcadia",
+    "arcadia university"
+   ]
+  },
+  {
+   "id": "augsburg",
+   "canon": "Augsburg",
+   "name": "Augsburg",
+   "short": "AUG",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://athletics.augsburg.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "augsburg",
+    "augsburg college",
+    "augsburg univ",
+    "augsburg university"
+   ]
+  },
+  {
+   "id": "aurora",
+   "canon": "Aurora",
+   "name": "Aurora",
+   "short": "AUR",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://athletics.aurora.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "aurora",
+    "aurora univ",
+    "aurora university"
+   ]
+  },
+  {
+   "id": "beloit",
+   "canon": "Beloit",
+   "name": "Beloit",
+   "short": "BEL",
+   "nickname": null,
+   "conference": "WIAC",
+   "site": "https://beloitcollegeathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "beloit",
+    "beloit college"
+   ]
+  },
+  {
+   "id": "bethel",
+   "canon": "Bethel",
+   "name": "Bethel",
+   "short": "BET",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://athletics.bethel.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "bethel",
+    "bethel minn",
+    "bethel mn",
+    "bethel university",
+    "bethel university minn",
+    "bethel university mn"
+   ]
+  },
+  {
+   "id": "bowdoin",
+   "canon": "Bowdoin",
+   "name": "Bowdoin",
+   "short": "BOW",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://athletics.bowdoin.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "bowdoin",
+    "bowdoin college"
+   ]
+  },
+  {
+   "id": "buffalo-state",
+   "canon": "Buffalo State",
+   "name": "Buffalo State",
+   "short": "BSU",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://www.buffalostateathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "buffalo st",
+    "buffalo state",
+    "buffalo state college",
+    "buffalo state university",
+    "suny buffalo st",
+    "suny buffalo state",
+    "suny buffalo state university"
+   ]
+  },
+  {
+   "id": "canton",
+   "canon": "Canton",
+   "name": "Canton",
+   "short": "CAN",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://www.rooathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "canton",
+    "state university of new york at canton",
+    "suny canton"
+   ]
+  },
+  {
+   "id": "chatham",
+   "canon": "Chatham",
+   "name": "Chatham",
+   "short": "CHA",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://gochathamcougars.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "chatham",
+    "chatham university"
+   ]
+  },
+  {
+   "id": "colby",
+   "canon": "Colby",
+   "name": "Colby",
+   "short": "COL",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://gocolbymules.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "colby",
+    "colby college"
+   ]
+  },
+  {
+   "id": "concordia-moorhead",
+   "canon": "Concordia Moorhead",
+   "name": "Concordia (Minn.)",
+   "short": "CON",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://www.gocobbers.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "concordia college minn",
+    "concordia college moorhead",
+    "concordia m head",
+    "concordia mhd",
+    "concordia minn",
+    "concordia mn",
+    "concordia moorhead"
+   ]
+  },
+  {
+   "id": "concordia-wisconsin",
+   "canon": "Concordia Wisconsin",
+   "name": "Concordia (Wis.)",
+   "short": "CUW",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://www.cuwfalcons.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "concordia univ wisconsin",
+    "concordia university wis",
+    "concordia university wisconsin",
+    "concordia wi",
+    "concordia wis",
+    "concordia wisconsin",
+    "cuw"
+   ]
+  },
+  {
+   "id": "connecticut-col",
+   "canon": "Connecticut Col",
+   "name": "Connecticut College",
+   "short": "CON",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://camelathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "conn col",
+    "conn college",
+    "connecticut col",
+    "connecticut college"
+   ]
+  },
+  {
+   "id": "cortland",
+   "canon": "Cortland",
+   "name": "Cortland",
+   "short": "COR",
+   "nickname": "Red Dragons",
+   "conference": "SUNYAC",
+   "site": "https://cortlandreddragons.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "cortland",
+    "cortland st",
+    "cortland state",
+    "state university of new york at cortland",
+    "state university of new york college at cortland",
+    "suny cortland"
+   ]
+  },
+  {
+   "id": "curry",
+   "canon": "Curry",
+   "name": "Curry",
+   "short": "CUR",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://www.curryathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "curry",
+    "curry college"
+   ]
+  },
+  {
+   "id": "dubuque",
+   "canon": "Dubuque",
+   "name": "Dubuque",
+   "short": "DBQ",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://udspartans.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "dubuque",
+    "of dubuque",
+    "univ of dubuque",
+    "university dubuque",
+    "university of dubuque"
+   ]
+  },
+  {
+   "id": "elmira",
+   "canon": "Elmira",
+   "name": "Elmira",
+   "short": "ELM",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://athletics.elmira.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "elmira",
+    "elmira college"
+   ]
+  },
+  {
+   "id": "endicott",
+   "canon": "Endicott",
+   "name": "Endicott",
+   "short": "ECW",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://ecgulls.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "endicott",
+    "endicott college"
+   ]
+  },
+  {
+   "id": "framingham-st",
+   "canon": "Framingham St",
+   "name": "Framingham State",
+   "short": "FSU",
+   "nickname": null,
+   "conference": "MASCAC",
+   "site": "https://www.fsurams.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "framingham",
+    "framingham st",
+    "framingham state",
+    "framingham state university"
+   ]
+  },
+  {
+   "id": "gustavus-adolphus",
+   "canon": "Gustavus Adolphus",
+   "name": "Gustavus Adolphus",
+   "short": "GAC",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://gogusties.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "gustavus",
+    "gustavus adolphus",
+    "gustavus adolphus college"
+   ]
+  },
+  {
+   "id": "hamilton",
+   "canon": "Hamilton",
+   "name": "Hamilton",
+   "short": "HAM",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://athletics.hamilton.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "hamilton",
+    "hamilton college",
+    "hamilton college n y",
+    "hamilton college ny",
+    "hamilton ny"
+   ]
+  },
+  {
+   "id": "hamline",
+   "canon": "Hamline",
+   "name": "Hamline",
+   "short": "HAM",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://hamlineathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "hamline",
+    "hamline university"
+   ]
+  },
+  {
+   "id": "hilbert",
+   "canon": "Hilbert",
+   "name": "Hilbert",
+   "short": "HIL",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://hilberthawks.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "hilbert",
+    "hilbert college"
+   ]
+  },
+  {
+   "id": "hood",
+   "canon": "Hood",
+   "name": "Hood",
+   "short": "HCB",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://www.hoodathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "hood",
+    "hood college"
+   ]
+  },
+  {
+   "id": "jwu",
+   "canon": "Jwu",
+   "name": "Johnson & Wales",
+   "short": "JWU",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://providence.jwuathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "johnson wales",
+    "johnson wales providence",
+    "johnson wales r i",
+    "johnson wales ri",
+    "johnson wales university",
+    "johnson wales university providence",
+    "johnson wales university r i",
+    "jwu",
+    "jwu providence"
+   ]
+  },
+  {
+   "id": "keene-st",
+   "canon": "Keene St",
+   "name": "Keene State",
+   "short": "KSC",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://www.keeneowls.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "keene",
+    "keene st",
+    "keene state",
+    "keene state college"
+   ]
+  },
+  {
+   "id": "king-s",
+   "canon": "King's",
+   "name": "King's",
+   "short": "KIN",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://www.kingscollegeathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "king s",
+    "king s college",
+    "king s college pa",
+    "king s pa",
+    "kings college",
+    "kings college pa"
+   ]
+  },
+  {
+   "id": "lake-forest",
+   "canon": "Lake Forest",
+   "name": "Lake Forest",
+   "short": "LFC",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://www.goforesters.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "lake forest",
+    "lake forest college"
+   ]
+  },
+  {
+   "id": "lawrence",
+   "canon": "Lawrence",
+   "name": "Lawrence",
+   "short": "LAW",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://vikings.lawrence.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "lawrence",
+    "lawrence univ",
+    "lawrence university"
+   ]
+  },
+  {
+   "id": "lebanon-valley",
+   "canon": "Lebanon Valley",
+   "name": "Lebanon Valley",
+   "short": "LVC",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://www.godutchmen.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "lebanon valley",
+    "lebanon valley college",
+    "lvc"
+   ]
+  },
+  {
+   "id": "manhattanville",
+   "canon": "Manhattanville",
+   "name": "Manhattanville",
+   "short": "MVL",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://www.govaliants.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "manhattanville",
+    "manhattanville college",
+    "manhattanville university"
+   ]
+  },
+  {
+   "id": "marian",
+   "canon": "Marian",
+   "name": "Marian",
+   "short": "MAR",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://www.sabreathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "marian",
+    "marian univ",
+    "marian university",
+    "marian university wi",
+    "marian university wis",
+    "marian university wisconsin",
+    "marian wi",
+    "marian wis"
+   ]
+  },
+  {
+   "id": "mass-liberal-arts",
+   "canon": "Mass Liberal Arts",
+   "name": "MCLA",
+   "short": "MASS",
+   "nickname": null,
+   "conference": "MASCAC",
+   "site": "https://athletics.mcla.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "mass liberal arts",
+    "massachusetts college of liberal arts",
+    "massachusetts liberal arts",
+    "mcla"
+   ]
+  },
+  {
+   "id": "middlebury",
+   "canon": "Middlebury",
+   "name": "Middlebury",
+   "short": "MID",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://athletics.middlebury.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "middlebury",
+    "middlebury college"
+   ]
+  },
+  {
+   "id": "morrisville",
+   "canon": "Morrisville",
+   "name": "Morrisville",
+   "short": "MOR",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://morrisvillemustangs.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "morrisville",
+    "morrisville st",
+    "morrisville state",
+    "morrisville state college",
+    "suny morrisville",
+    "suny morrisville state"
+   ]
+  },
+  {
+   "id": "msoe",
+   "canon": "Msoe",
+   "name": "MSOE",
+   "short": "MSE",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://msoeraiders.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "milwaukee engineering",
+    "milwaukee school of engineering",
+    "msoe"
+   ]
+  },
+  {
+   "id": "nazareth",
+   "canon": "Nazareth",
+   "name": "Nazareth",
+   "short": "NAZ",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://www.nazathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "nazareth",
+    "nazareth college",
+    "nazareth university"
+   ]
+  },
+  {
+   "id": "neumann",
+   "canon": "Neumann",
+   "name": "Neumann",
+   "short": "NEU",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://www.neumannathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "neumann",
+    "neumann college",
+    "neumann university"
+   ]
+  },
+  {
+   "id": "new-england",
+   "canon": "New England",
+   "name": "New England (UNE)",
+   "short": "UNE",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://athletics.une.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "new england",
+    "new england une",
+    "of new england",
+    "u new england",
+    "u of new england",
+    "une",
+    "univ of new england",
+    "university of new england"
+   ]
+  },
+  {
+   "id": "new-england-college",
+   "canon": "New England College",
+   "name": "New England College",
+   "short": "NEW",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://athletics.nec.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "nec",
+    "new england col",
+    "new england college"
+   ]
+  },
+  {
+   "id": "nichols",
+   "canon": "Nichols",
+   "name": "Nichols",
+   "short": "NIC",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://www.nicholsathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "nichols",
+    "nichols college"
+   ]
+  },
+  {
+   "id": "norwich",
+   "canon": "Norwich",
+   "name": "Norwich",
+   "short": "NOR",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://www.norwichathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "norwich",
+    "norwich university"
+   ]
+  },
+  {
+   "id": "oswego",
+   "canon": "Oswego",
+   "name": "Oswego",
+   "short": "OSW",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://oswegolakers.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "oswego",
+    "oswego st",
+    "oswego state",
+    "state university of new york at oswego",
+    "suny oswego",
+    "suny oswego state"
+   ]
+  },
+  {
+   "id": "plattsburgh",
+   "canon": "Plattsburgh",
+   "name": "Plattsburgh",
+   "short": "PLA",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://gocardinalsports.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "plattsburgh",
+    "plattsburgh st",
+    "plattsburgh state",
+    "plattsburgh state university",
+    "state university of new york at plattsburgh",
+    "suny plattsburgh",
+    "suny plattsburgh state"
+   ]
+  },
+  {
+   "id": "plymouth-st",
+   "canon": "Plymouth St",
+   "name": "Plymouth State",
+   "short": "PSU",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://athletics.plymouth.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "plymouth",
+    "plymouth st",
+    "plymouth state",
+    "plymouth state university"
+   ]
+  },
+  {
+   "id": "potsdam",
+   "canon": "Potsdam",
+   "name": "Potsdam",
+   "short": "POT",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://potsdambears.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "potsdam",
+    "potsdam st",
+    "potsdam state",
+    "state university of new york at potsdam",
+    "suny potsdam"
+   ]
+  },
+  {
+   "id": "rivier",
+   "canon": "Rivier",
+   "name": "Rivier",
+   "short": "RIV",
+   "nickname": null,
+   "conference": "MASCAC",
+   "site": "https://www.rivierathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "rivier",
+    "rivier college",
+    "rivier university"
+   ]
+  },
+  {
+   "id": "saint-benedict",
+   "canon": "Saint Benedict",
+   "name": "Saint Benedict",
+   "short": "CSB",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://gobennies.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "college of saint benedict",
+    "csb",
+    "saint benedict",
+    "st benedict"
+   ]
+  },
+  {
+   "id": "saint-mary-s",
+   "canon": "Saint Mary's",
+   "name": "Saint Mary's (Minn.)",
+   "short": "SMU",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://www.saintmaryssports.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "saint mary s",
+    "saint mary s minn",
+    "saint mary s mn",
+    "saint mary s university",
+    "saint mary s university minn",
+    "saint mary s university of minnesota",
+    "smu",
+    "st mary s",
+    "st mary s minn",
+    "st mary s mn",
+    "st mary s university of minnesota"
+   ]
+  },
+  {
+   "id": "salem-st",
+   "canon": "Salem St",
+   "name": "Salem State",
+   "short": "SSU",
+   "nickname": null,
+   "conference": "MASCAC",
+   "site": "https://salemstatevikings.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "salem",
+    "salem st",
+    "salem state",
+    "salem state university"
+   ]
+  },
+  {
+   "id": "salve-regina",
+   "canon": "Salve Regina",
+   "name": "Salve Regina",
+   "short": "SRU",
+   "nickname": null,
+   "conference": "Independent",
+   "site": "https://www.salveathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "salve regina",
+    "salve regina university"
+   ]
+  },
+  {
+   "id": "southern-maine",
+   "canon": "Southern Maine",
+   "name": "Southern Maine",
+   "short": "USM",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://southernmainehuskies.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "southern maine",
+    "southern me",
+    "university of southern maine",
+    "usm"
+   ]
+  },
+  {
+   "id": "st-catherine",
+   "canon": "St. Catherine",
+   "name": "St. Catherine",
+   "short": "SCU",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://www.stkatesathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "saint catherine",
+    "saint catherine university",
+    "st catherine",
+    "st catherine university",
+    "st kate s"
+   ]
+  },
+  {
+   "id": "st-john-fisher",
+   "canon": "St. John Fisher",
+   "name": "St. John Fisher",
+   "short": "SJF",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://athletics.sjfc.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "saint john fisher",
+    "saint john fisher college",
+    "saint john fisher university",
+    "sjfc",
+    "st john fisher",
+    "st john fisher college",
+    "st john fisher university"
+   ]
+  },
+  {
+   "id": "st-norbert",
+   "canon": "St. Norbert",
+   "name": "St. Norbert",
+   "short": "SNC",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://athletics.snc.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "saint norbert",
+    "snc",
+    "st norbert",
+    "st norbert college",
+    "st norbert s college"
+   ]
+  },
+  {
+   "id": "st-olaf",
+   "canon": "St. Olaf",
+   "name": "St. Olaf",
+   "short": "STO",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://athletics.stolaf.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "saint olaf",
+    "st olaf",
+    "st olaf college"
+   ]
+  },
+  {
+   "id": "st-scholastica",
+   "canon": "St. Scholastica",
+   "name": "St. Scholastica",
+   "short": "CSS",
+   "nickname": null,
+   "conference": "MIAC",
+   "site": "https://csssaints.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "college of saint scholastica",
+    "college of st scholastica",
+    "css",
+    "saint scholastica",
+    "st scholastica"
+   ]
+  },
+  {
+   "id": "stevenson",
+   "canon": "Stevenson",
+   "name": "Stevenson",
+   "short": "STE",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://gomustangsports.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "stevenson",
+    "stevenson university"
+   ]
+  },
+  {
+   "id": "suffolk",
+   "canon": "Suffolk",
+   "name": "Suffolk",
+   "short": "SUF",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://gosuffolkrams.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "suffolk",
+    "suffolk university"
+   ]
+  },
+  {
+   "id": "trine",
+   "canon": "Trine",
+   "name": "Trine",
+   "short": "TRI",
+   "nickname": null,
+   "conference": "NCHA",
+   "site": "https://trinethunder.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "trine",
+    "trine univ",
+    "trine university"
+   ]
+  },
+  {
+   "id": "trinity",
+   "canon": "Trinity",
+   "name": "Trinity",
+   "short": "TRI",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://bantamsports.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "trinity",
+    "trinity college",
+    "trinity college conn",
+    "trinity college connecticut",
+    "trinity college ct",
+    "trinity college hartford",
+    "trinity conn",
+    "trinity ct"
+   ]
+  },
+  {
+   "id": "umass-boston",
+   "canon": "Umass Boston",
+   "name": "UMass Boston",
+   "short": "UMB",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://www.beaconsathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "mass boston",
+    "massachusetts boston",
+    "umass boston",
+    "university of massachusetts boston"
+   ]
+  },
+  {
+   "id": "utica",
+   "canon": "Utica",
+   "name": "Utica",
+   "short": "UTC",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://www.ucpioneers.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "utica",
+    "utica college",
+    "utica university"
+   ]
+  },
+  {
+   "id": "vermont-st-castleton",
+   "canon": "Vermont St Castleton",
+   "name": "Vermont State Castleton",
+   "short": "CAS",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://www.castletonsports.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "castleton",
+    "castleton state",
+    "castleton state college",
+    "castleton university",
+    "vermont castleton",
+    "vermont st castle",
+    "vermont st castleton",
+    "vermont state castle",
+    "vermont state castleton",
+    "vermont state university castleton",
+    "vtsu castleton"
+   ]
+  },
+  {
+   "id": "wesleyan",
+   "canon": "Wesleyan",
+   "name": "Wesleyan",
+   "short": "WES",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://athletics.wesleyan.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "wesleyan",
+    "wesleyan conn",
+    "wesleyan ct",
+    "wesleyan university",
+    "wesleyan university conn",
+    "wesleyan university ct"
+   ]
+  },
+  {
+   "id": "western-new-eng",
+   "canon": "Western New Eng",
+   "name": "Western New England",
+   "short": "WNE",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://wnegoldenbears.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "western new eng",
+    "western new england",
+    "western new england university",
+    "wne"
+   ]
+  },
+  {
+   "id": "wilkes",
+   "canon": "Wilkes",
+   "name": "Wilkes",
+   "short": "WIL",
+   "nickname": null,
+   "conference": "MAC",
+   "site": "https://www.gowilkesu.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "wilkes",
+    "wilkes university"
+   ]
+  },
+  {
+   "id": "william-smith",
+   "canon": "William Smith",
+   "name": "William Smith",
+   "short": "WSC",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://www.hwsathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "hobart william smith",
+    "hobart william smith colleges",
+    "hws",
+    "william smith",
+    "william smith college",
+    "william smith colleges"
+   ]
+  },
+  {
+   "id": "williams",
+   "canon": "Williams",
+   "name": "Williams",
+   "short": "WIL",
+   "nickname": null,
+   "conference": "NESCAC",
+   "site": "https://ephsports.williams.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "williams",
+    "williams college"
+   ]
+  },
+  {
+   "id": "wisconsin-eau-claire",
+   "canon": "Wisconsin-Eau Claire",
+   "name": "UW-Eau Claire",
+   "short": "WEC",
+   "nickname": null,
+   "conference": "WIAC",
+   "site": "https://blugolds.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "eau claire",
+    "university of wisconsin eau claire",
+    "uw eau claire",
+    "wis eau claire",
+    "wisconsin eau claire"
+   ]
+  },
+  {
+   "id": "wisconsin-river-falls",
+   "canon": "Wisconsin-River Falls",
+   "name": "UW-River Falls",
+   "short": "WRF",
+   "nickname": null,
+   "conference": "WIAC",
+   "site": "https://www.uwrfsports.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "river falls",
+    "university of wisconsin river falls",
+    "uw river falls",
+    "uwrf",
+    "wis river falls",
+    "wisconsin river falls"
+   ]
+  },
+  {
+   "id": "wisconsin-stevens-point",
+   "canon": "Wisconsin-Stevens Point",
+   "name": "UW-Stevens Point",
+   "short": "WSP",
+   "nickname": null,
+   "conference": "WIAC",
+   "site": "https://athletics.uwsp.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "stevens point",
+    "university of wisconsin stevens point",
+    "uw stevens point",
+    "uwsp",
+    "wis stevens point",
+    "wisconsin stevens point"
+   ]
+  },
+  {
+   "id": "wisconsin-superior",
+   "canon": "Wisconsin-Superior",
+   "name": "UW-Superior",
+   "short": "UWS",
+   "nickname": null,
+   "conference": "WIAC",
+   "site": "https://uwsyellowjackets.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "superior",
+    "university of wisconsin superior",
+    "uw superior",
+    "wis superior",
+    "wisconsin superior"
+   ]
+  },
+  {
+   "id": "worcester-st",
+   "canon": "Worcester St",
+   "name": "Worcester State",
+   "short": "WSU",
+   "nickname": null,
+   "conference": "MASCAC",
+   "site": null,
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "worcester st",
+    "worcester state",
+    "worcester state university"
+   ]
+  }
+ ]
+}

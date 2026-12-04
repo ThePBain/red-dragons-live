@@ -1,0 +1,66 @@
+{
+ "league": "d3-womens-hockey",
+ "sport": "whockey",
+ "season": "2026-27",
+ "teams": [
+  {
+   "id": "cortland",
+   "canon": "Cortland",
+   "name": "Cortland",
+   "short": "COR",
+   "nickname": "Red Dragons",
+   "conference": "SUNYAC",
+   "site": "https://cortlandreddragons.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "cortland",
+    "suny cortland"
+   ]
+  },
+  {
+   "id": "plattsburgh",
+   "canon": "Plattsburgh",
+   "name": "Plattsburgh",
+   "short": "PLA",
+   "nickname": null,
+   "conference": "SUNYAC",
+   "site": "https://gocardinalsports.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "plattsburgh",
+    "plattsburgh st.",
+    "plattsburgh state"
+   ]
+  },
+  {
+   "id": "utica",
+   "canon": "Utica",
+   "name": "Utica",
+   "short": "UTC",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://www.ucpioneers.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "utica"
+   ]
+  },
+  {
+   "id": "elmira",
+   "canon": "Elmira",
+   "name": "Elmira",
+   "short": "ELM",
+   "nickname": null,
+   "conference": "UCHC",
+   "site": "https://athletics.elmira.edu",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "elmira"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,126 @@
+{
+ "id": "sunyac",
+ "code": "SUNYAC",
+ "season": "2026-27",
+ "updated": "2026-12-03T06:45",
+ "members": [
+  "buffalo-state",
+  "canton",
+  "cortland",
+  "morrisville",
+  "oswego",
+  "plattsburgh",
+  "potsdam",
+  "william-smith"
+ ],
+ "automatic_bid": true,
+ "rules": [
+  {
+   "rule": "points",
+   "value": {
+    "reg_win": 2,
+    "ot_win": 2,
+    "ot_loss": 1,
+    "tie": 1
+   },
+   "status": "inferred",
+   "source_url": "https://www.uscho.com/standings/sunyac-women/2025-2026",
+   "note": "no published legend; every team's points add up in the 2025-26 and 2026-27 USCHO tables (standings.py)"
+  },
+  {
+   "rule": "shootout_points",
+   "value": false,
+   "status": "inferred",
+   "source_url": "https://www.uscho.com/standings/sunyac-women/2025-2026",
+   "note": "a shootout after a tied overtime doesn't change points; school reports say it can break seeding ties (standings.py)"
+  },
+  {
+   "rule": "tiebreak",
+   "value": [
+    "h2h",
+    "wins"
+   ],
+   "status": "assumed",
+   "source_url": null,
+   "note": "not published anywhere reachable; the first two steps of ECAC's order. Known to be incomplete (2025-26: Oswego and Cortland level on both, Oswego seeded 2nd)"
+  },
+  {
+   "rule": "format",
+   "value": "six_byes2_reseed",
+   "status": "sourced",
+   "source_url": "https://northcountrynow.com/stories/suny-canton-womens-hockey-team-releases-2026-27-schedule,385555",
+   "note": "top 6; 1 and 2 bye and host semifinals; 3 hosts 6, 4 hosts 5; reseeded each round (reseeding: https://www.cortlandreddragons.com/news/2026/2/24/womens-ice-hockey-sunyac-womens-hockey-tournament-preview.aspx)"
+  },
+  {
+   "rule": "playoff_teams",
+   "value": 6,
+   "status": "sourced",
+   "source_url": "https://northcountrynow.com/stories/suny-canton-womens-hockey-team-releases-2026-27-schedule,385555",
+   "note": null
+  },
+  {
+   "rule": "byes",
+   "value": 2,
+   "status": "sourced",
+   "source_url": "https://northcountrynow.com/stories/suny-canton-womens-hockey-team-releases-2026-27-schedule,385555",
+   "note": null
+  },
+  {
+   "rule": "automatic_bid",
+   "value": true,
+   "status": "sourced",
+   "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
+   "note": null
+  }
+ ],
+ "tournament": {
+  "kind": "conference",
+  "year": 2027,
+  "field_size": 6,
+  "byes": 2,
+  "host": "higher_seed",
+  "format": "six_byes2_reseed"
+ },
+ "table": [
+  {
+   "id": "plattsburgh",
+   "pts": 8,
+   "rec": "4-0-0"
+  },
+  {
+   "id": "cortland",
+   "pts": 6,
+   "rec": "3-1-0"
+  },
+  {
+   "id": "oswego",
+   "pts": 6,
+   "rec": "3-1-0"
+  },
+  {
+   "id": "potsdam",
+   "pts": 4,
+   "rec": "2-2-0"
+  },
+  {
+   "id": "canton",
+   "pts": 3,
+   "rec": "1-2-1"
+  },
+  {
+   "id": "william-smith",
+   "pts": 3,
+   "rec": "1-2-1"
+  },
+  {
+   "id": "buffalo-state",
+   "pts": 2,
+   "rec": "1-3-0"
+  },
+  {
+   "id": "morrisville",
+   "pts": 1,
+   "rec": "0-4-0"
+  }
+ ]
+}
