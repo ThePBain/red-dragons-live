@@ -1,5 +1,5 @@
 {
- "built": "2026-12-04T00:43",
+ "built": "2026-12-04T02:30",
  "season": "2026-27",
  "today_game": {
   "opponent": "Utica",
@@ -75,7 +75,7 @@
   {
    "name": "Cloud minutes",
    "ok": true,
-   "detail": "season job: 17 minutes this month over 2 runs (about 8.5 min each; free in a public repo; a warning means runs are getting slow)"
+   "detail": "season job: 26 minutes this month over 3 runs (about 8.7 min each; free in a public repo; a warning means runs are getting slow)"
   },
   {
    "name": "NCAA projection",
