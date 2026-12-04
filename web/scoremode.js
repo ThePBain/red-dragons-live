@@ -52,7 +52,7 @@ function scDraft() {
   return { id: f.dataset.id, v };             // the entry this form was typed for (not whatever opens next)
 }
 function renderScorer() {
-  $("#app").insertAdjacentHTML("beforeend", `<a class="back" href="#today">← Today</a><section class="panel" id="scorer"></section>`);
+  $("#app").insertAdjacentHTML("beforeend", `${backHome()}<section class="panel" id="scorer"></section>`);
   drawScorer();
 }
 function scorerClock() {

@@ -70,8 +70,10 @@ Everything is one public repo, ThePBain/red-dragons-live: code and data on `main
   cross-site requests), so it follows the game by itself anywhere, Mac on or off: score,
   clock, power plays, pulled goalies, shots, win/tie/loss odds, next-goal swings, chart, log.
 - **The app** (`web/app.html`; `web/app.js` holds the shared helpers, pages and tabs; each tab's
-  screens have their own file: `web/today.js`, `web/game.js`, `web/scoremode.js`, `web/cortland.js`,
-  `web/teams.js`, `web/standings.js`, `web/more.js`). Plain scripts, no build step.
+  screens have their own file: `web/today.js` (My teams and Scores), `web/game.js`, `web/scoremode.js`,
+  `web/hub.js` (every team's page, #t/<id>), `web/teams.js` (search and follow), `web/standings.js`,
+  `web/more.js`). Plain scripts, no build step. Every live feed comes through `web/livefeed.js`
+  (one fetch per school's folder however many screens show its game; tests `node test_livefeed.js`).
 - **Odds model** (`web/odds.js`, tests `node test_odds.js`): Poisson goals from team ratings;
   in-game updates from shots on goal (Bayesian), power plays / 5-on-3, late pulled goalies,
   3-on-3 OT then tie (playoffs: OT until a goal). Finished games are replayed from their

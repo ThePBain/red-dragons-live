@@ -37,7 +37,7 @@ async function saveSub(sub) {
 }
 
 function renderAlertsPage() {
-  $("#app").insertAdjacentHTML("beforeend", `<a class="back" href="#today">← Today</a><section class="panel" id="alertsp"></section>`);
+  $("#app").insertAdjacentHTML("beforeend", `${backHome()}<section class="panel" id="alertsp"></section>`);
   drawAlerts();
 }
 

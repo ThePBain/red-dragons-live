@@ -1,7 +1,8 @@
 // Screen test only (test_screens.py serves it on /storemigrate.html and /storefresh.html, never in the
 // site). Runs before every other script on the page.
 //  - storemigrate.html: a phone that used the one-team app (its rdl-tab and rdl-player saved), opening
-//    this version for the first time. ?num=<jersey> is the player it had picked.
+//    this version for the first time. ?num=<jersey> is the player it had picked. It lands on My teams
+//    (following the old app's team); with #t/<team>/players its picked player is still the one shown.
 //  - storefresh.html: a phone that has never opened the app.
 // Once the app has drawn, it writes what the phone now remembers into <pre id="storeresult"> (JSON).
 (() => {
@@ -13,7 +14,7 @@
   }
   let tries = 0;
   const report = () => {
-    const drawn = document.querySelector("#rec small") && document.querySelector("#app section");
+    const drawn = document.querySelector("#app section");
     if (!drawn && tries++ < 100) return setTimeout(report, 100);
     const St = window.Store, season = (document.querySelector("#rec small") || {}).textContent || "";
     const keys = [];

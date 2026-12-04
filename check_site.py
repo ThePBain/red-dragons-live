@@ -20,8 +20,8 @@ BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams
 TEAM_FILE_BUDGET, TEAM_FILES_BUDGET = 40_000, 2_000_000
 # every script the page loads (export_site.SCRIPTS) needs one, and only those: a new script without a
 # budget, or a budget left behind for a retired one, is a problem
-SCRIPT_BUDGET = {"look.js": 10_000, "store.js": 20_000, "odds.js": 60_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
-                 "game.js": 80_000, "scoremode.js": 30_000, "cortland.js": 30_000, "teams.js": 30_000,
+SCRIPT_BUDGET = {"look.js": 10_000, "store.js": 20_000, "odds.js": 60_000, "livefeed.js": 30_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
+                 "game.js": 80_000, "scoremode.js": 30_000, "hub.js": 40_000, "teams.js": 20_000,
                  "more.js": 30_000, "standings.js": 40_000, "alerts.js": 30_000}
 
 

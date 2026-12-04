@@ -1,6 +1,63 @@
 "use strict";
-// The Standings tab: what matters, the SUNYAC race and bracket, and the NCAA projection.
+// The Standings tab: what matters, the conference tables (the build team's conference with its race and
+// bracket), and the NCAA projection.
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
+
+// the perspective team's name as the pipeline's files spell it (null: none, or not a league team)
+function viewTeam() {
+  const v = viewId();
+  if (!v) return null;
+  if (S && v === focusId()) return persp.team;
+  const t = TEAMS && TEAMS.teams.find((x) => x.slug === v);
+  return t ? t.team : null;
+}
+
+// ---------- a conference's table: the perspective team's, or one picked from the list ----------
+// The build team's conference has the season's simulations (renderRace: the race and the playoff bracket);
+// any other shows its table from a member's team file, labelled with how sure we are of its points (hub.js
+// confTable). Full pages for every conference come later.
+async function renderConference(sub) {
+  const seq = renderSeq;
+  const el = $("#confs");
+  if (!el) return;
+  const own = S && S.focus && S.focus.conference;
+  const pick = () => (sub === "conf" ? (viewId() ? confOfTeam(viewId()) : null) : confName(sub));
+  const isOwn = (c) => !!(c && own && slugOf(c) === slugOf(own) && S.standings);
+  if (!isOwn(pick())) {
+    el.innerHTML = `<p class="empty">Loading the conferences…</p>`;
+    await teamsLoading;
+    if (seq !== renderSeq) return;
+  }
+  const conf = pick();
+  // the list to choose from: every conference with at least two teams (a table needs two)
+  const confs = TEAMS ? TEAMS.conferences.filter((c) => TEAMS.teams.filter((t) => t.conf === c).length > 1) : [];
+  const chooser = confs.length ? `<nav class="confs" aria-label="Conferences">${confs.map((c) => {
+    const on = conf && c === conf;
+    return `<a href="#standings/${slugOf(c)}"${on ? ' class="on" aria-current="page"' : ""}>${esc(c)}</a>`;
+  }).join("")}</nav>` : "";
+  if (isOwn(conf)) {
+    el.outerHTML = `<section class="panel" id="confs">${chooser}</section><section class="panel" id="race"></section>`;
+    if (!chooser) $("#confs").remove();
+    renderRace();
+    return;
+  }
+  if (!conf) {
+    el.innerHTML = TEAMS ? `<h2>Conferences</h2>${chooser}<p class="empty">Pick a conference to see its table.</p>`
+      : `<p class="empty">The conference tables aren't available right now. Pull down to try again.</p>`;
+    return;
+  }
+  const members = TEAMS.teams.filter((t) => t.conf === conf);
+  const v = viewId(), inIt = v && members.some((t) => t.slug === v) ? v : null;
+  const T = members.length ? await loadTeam(inIt || members[0].slug) : null;
+  if (seq !== renderSeq || !$("#confs")) return;
+  if (!T || !T.conference || !T.conference.length) {
+    el.innerHTML = `${chooser}${T ? `<p class="empty">No ${esc(conf)} table yet this season.</p>` : loadFailed("this table")}`;
+    return;
+  }
+  el.innerHTML = chooser;
+  el.insertAdjacentHTML("afterend", confTable(T, inIt));
+  scrollHints();
+}
 
 // ---------- conference race ----------
 function renderRace() {
@@ -23,7 +80,7 @@ function renderRace() {
 // get a lane; a first-round game sits on the lane of the slot it feeds; every later card sits midway
 // between the cards that feed it. champ: {team, num, sub} for the last box. slot: {team, seed, num, sub, win, lose}
 const BK = { w: 176, gap: 30, slot: 44, head: 44, lane: 100, bye: 50 };
-function bracketHTML(id, cols, champ, focusTeam = persp.team) {
+function bracketHTML(id, cols, champ, focusTeam = viewTeam()) {
   const { w, gap, slot: SH, head, lane, bye } = BK;
   const CH = 2 * SH + 1;
   const X = (c) => c * (w + gap);
@@ -219,12 +276,14 @@ function renderNcaa() {
     { title: "Frozen Four", sub: site ? `at ${site}` : "", cards: ff },
     { title: "Championship", sub: site ? `at ${site}` : "", cards: [fin] },
   ], { ...ch, headSub: "in this bracket" });
-  const us = row[persp.team];
+  const vt = viewTeam(), us = vt ? row[vt] : null;           // the perspective team's outlook (none: just the picture)
+  const noAQ = us && typeof CONF_NO_AQ !== "undefined" && CONF_NO_AQ.includes(us.conf);
   const list = N.table.filter((r) => r.field >= 0.01).slice(0, 18);
   el.innerHTML = `<div class="between"><h2>NCAA tournament</h2><span class="meta">13 teams, March 2027</span></div>
     ${us ? `<div class="stats3">
-      <div class="stat"><b>${p(us.field)}</b><small>${esc(persp.name)} makes the NCAA field</small></div>
-      <div class="stat"><b>${p(us.aq)} + ${p(us.at_large)}</b><small>SUNYAC title (automatic bid) + at-large bid</small></div>
+      <div class="stat"><b>${p(us.field)}</b><small>${esc(disp(us.team))} makes the NCAA field</small></div>
+      ${noAQ ? `<div class="stat"><b>${p(us.at_large)}</b><small>at-large bid (the ${esc(us.conf)} has no automatic bid)</small></div>`
+        : `<div class="stat"><b>${p(us.aq)} + ${p(us.at_large)}</b><small>${esc(us.conf)} title (automatic bid) + at-large bid</small></div>`}
       <div class="stat"><b>${p(us.semis)}</b><small>reaches the Frozen Four (at Plattsburgh)</small></div>
     </div>` : ""}
     <h2 style="margin-top:6px">Projected bracket</h2>

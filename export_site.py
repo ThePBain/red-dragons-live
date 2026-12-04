@@ -172,7 +172,7 @@ def tagged_for(date):
 
 
 # the app's scripts, in the order the page loads them (web/app.html; the service worker saves the same list)
-SCRIPTS = ["look.js", "store.js", "odds.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "cortland.js", "teams.js",
+SCRIPTS = ["look.js", "store.js", "odds.js", "livefeed.js", "scorer.js", "app.js", "today.js", "game.js", "scoremode.js", "hub.js", "teams.js",
            "standings.js", "more.js", "alerts.js"]
 
 

@@ -411,6 +411,54 @@ button.showall{min-height:40px}
   .hero .sb{gap:6px}
   .hero::before{height:110px}
 }
+
+/* following teams: the Follow toggle (a filled or open star as well as the words), and the sticky chip a
+   visitor who came by a link sees on a team or game page (above the tab bar; never covers the page's end) */
+button.followbtn{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:36px;padding:6px 12px;border-radius:99px;font-size:.84rem}
+button.followbtn[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+button.followbtn.sm{min-height:34px;padding:4px 10px;font-size:.78rem}
+.trow>a.tgo{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;color:inherit;min-height:44px}
+.followchip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:24;display:flex;gap:6px;align-items:center;
+  max-width:calc(100% - 24px);padding:6px;border-radius:99px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.followchip button.followbtn.chip{min-height:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.followchip .chipx{min-height:38px;min-width:38px;padding:0;border-radius:99px;background:transparent;border-color:transparent;color:var(--muted)}
+body.has-chip{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+.game a.r{text-decoration:none;color:inherit}
+/* no perspective team, or one whose color the app doesn't know: the team role is plain text color, never
+   another team's color (the build's team is the only one with a color) */
+:root[data-neutral]{--team:var(--fg)!important;--team-mark:var(--fg)!important;--team-soft:var(--sunk)!important;--on-team:var(--bg)!important}
+:root[data-neutral] .hero{--team:var(--fg)!important;--team-mark:var(--fg)!important;--team-soft:var(--sunk)!important;--on-team:var(--panel)!important}
+/* the team picker: a sheet from the bottom on a phone, a centered box on a wide screen (dialog.showModal) */
+dialog.picker{width:min(560px,100%);max-width:100%;max-height:min(86vh,760px);margin:auto auto 0;padding:0;border:1px solid var(--line);border-radius:16px 16px 0 0;
+  background:var(--panel);color:var(--fg);display:flex;flex-direction:column;overflow:hidden}
+dialog.picker:not([open]){display:none}
+dialog.picker::backdrop{background:rgba(0,0,0,.45)}
+@media (min-width:600px){dialog.picker{margin:auto;border-radius:16px}}
+.pk-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.pk-head h2{margin:0}
+.pk-head h2:focus{outline:none}
+.pk-body{overflow-y:auto;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+ol.pkmine{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+ol.pkmine li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);min-height:48px}
+ol.pkmine li:first-child{border-top:0}
+ol.pkmine .pkn{flex:1;min-width:0}
+.pkn b{display:block;font-weight:600}
+.pkn small{display:block;font-size:.76rem;color:var(--muted);font-weight:400}
+button.sm{min-height:34px;padding:4px 10px;font-size:.78rem}
+button.pkrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 2px;min-height:52px;font:inherit;color:inherit}
+.tlist button.pkrow:first-child{border-top:0}
+button.pkrow .pkn{flex:1;min-width:0}
+button.pkrow .fs{width:1.2em;text-align:center}
+button.pkrow .fl{font:600 .78rem var(--body);color:var(--muted)}
+button.pkrow[aria-pressed="true"] .fl{color:var(--fg)}
+#myteamsbar{justify-content:space-between}
+/* the Standings tab's conference list */
+nav.confs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+nav.confs a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;
+  font:600 .8rem var(--body);color:var(--fg);text-decoration:none;background:var(--sunk)}
+nav.confs a.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+/* Scores: a game with a team you follow (its star says so; the perspective team's name is also in its color) */
+.game.is-followed .o{font-weight:700}
 </style>
 <link rel="stylesheet" href="look.css">
 </head>
@@ -418,19 +466,20 @@ button.showall{min-height:40px}
 <div id="sr" class="sr" aria-live="polite" aria-atomic="true"></div>
 <main class="wrap" id="app">
   <header class="top">
-    <div><div class="eyebrow">Cortland women's hockey</div><h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mk-top" fill="#E8F4F2" d="M2.12 29.36 C12.08 17.5 22.04 17.55 32 29.5 C41.97 41.46 51.94 41.5 61.9 29.61 A30 30 0 0 0 2.12 29.36 Z"/><path class="mk-tide" fill="#4FCDC6" d="M2.1 34.39 C12.06 22.5 22.03 22.54 32 34.5 C41.96 46.45 51.92 46.5 61.88 34.64 A30 30 0 0 1 2.1 34.39 Z"/></svg>%BRAND_WORDMARK%</h1></div>
+    <div><div class="eyebrow"><span id="ctx"></span>women's hockey</div><h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mk-top" fill="#E8F4F2" d="M2.12 29.36 C12.08 17.5 22.04 17.55 32 29.5 C41.97 41.46 51.94 41.5 61.9 29.61 A30 30 0 0 0 2.12 29.36 Z"/><path class="mk-tide" fill="#4FCDC6" d="M2.1 34.39 C12.06 22.5 22.03 22.54 32 34.5 C41.96 46.45 51.92 46.5 61.88 34.64 A30 30 0 0 1 2.1 34.39 Z"/></svg>%BRAND_WORDMARK%</h1></div>
     <div class="hdr-r"><a class="iconbtn" id="bellbtn" href="#alerts" aria-label="Goal alerts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></a><button class="iconbtn" id="findbtn" aria-label="Search teams and players"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <div class="rec" id="rec"></div></div>
   </header>
   <p class="empty" id="loading" style="text-align:center;padding:40px 0">Loading the season…</p>
 </main>
 <script src="odds.js"></script>
+<script src="livefeed.js"></script>
 <script src="scorer.js"></script>
 <script src="app.js"></script>
 <script src="today.js"></script>
 <script src="game.js"></script>
 <script src="scoremode.js"></script>
-<script src="cortland.js"></script>
+<script src="hub.js"></script>
 <script src="teams.js"></script>
 <script src="standings.js"></script>
 <script src="more.js"></script>

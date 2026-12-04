@@ -5,6 +5,7 @@ test or a missing suite fails, as it does before every publish)
   lint              python3 lint.py            unused imports, Python 3.9 compatibility, every script parses
   leak lint         python3 lint_leaks.py      team-specific words in the app's code may only go down (leaks_baseline.json)
   odds model        node test_odds.js          live odds on real games
+  live feed         node test_livefeed.js      one fetch per folder, pace, stale copies, doubleheaders (web/livefeed.js)
   scorer mode       node test_scorer.js        typed-in entries give the same odds as the feed
   tagger math       node test_stats.js         shifts, ice time, possession, faceoffs
   storage           node test_store.js         the phone's saved state (web/store.js) and the move from the old keys
@@ -46,6 +47,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("lint", [PY, "lint.py"], HERE, True),
     ("leak lint", [PY, "lint_leaks.py"], HERE, True),
     ("odds model", [NODE, "test_odds.js"], HERE, True),
+    ("live feed", [NODE, "test_livefeed.js"], HERE, True),
     ("scorer mode", [NODE, "test_scorer.js"], HERE, True),
     ("tagger math", [NODE, "test_stats.js"], HERE, True),
     ("storage", [NODE, "test_store.js"], HERE, True),

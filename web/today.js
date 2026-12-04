@@ -1,6 +1,99 @@
 "use strict";
-// The Today tab: where the team stands, what's next, tonight around D3, and the D3 scoreboard.
+// My teams (each followed team: live, next, last; the build team's live card, where it stands and tonight
+// around D3) and Scores (every game today, live first, with the build team's live card on top when it plays).
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
+
+// ---------- My teams ----------
+// No teams yet: an invitation to follow some. Its button opens the team picker (teams.js: search, every team by
+// conference, a Follow toggle on each); on My teams it also points to today's scores.
+function followPrompt(home) {
+  return `<section class="panel" id="followprompt"><div class="between"><h2>Follow a team</h2>
+      <button type="button" class="followbtn" data-picker aria-haspopup="dialog"><span aria-hidden="true">☆</span> Choose teams</button></div>
+    <p class="meta">Your teams' games, live scores and win chances come first under My teams.</p>
+    ${home ? `<a class="more" href="#scores">Just browsing? See today's scores</a>` : ""}</section>`;
+}
+// a phone that used the one-team app now follows that team (store.js): say so once, and where to find more
+function legacyNote() {
+  const id = ST.legacyTeam && ST.legacyTeam();
+  if (!id || !ST.isFollowing(id) || seenTip("legacy")) return "";
+  return `<p class="tip pg" data-tip="legacy" role="note"><span>${esc(nameOf(id))} is in your teams. Follow more from <a href="#teams">Teams</a>.</span>
+    <button class="tipx" data-tipx="legacy" aria-label="Dismiss this note">Got it</button></p>`;
+}
+function renderHome(add) {
+  const f = ST.follows();
+  if (!f.length) { add(followPrompt(true)); return; }
+  add(legacyNote());
+  add(`<div class="row pg" id="myteamsbar"><button type="button" data-picker aria-haspopup="dialog">Edit teams</button>
+    <span class="meta">${f.length === 1 ? "" : "The first team is your main team: the app takes its side."}</span></div>`);
+  for (const id of f) {
+    if (S && id === focusId()) {
+      // the build team: its live card, where it stands, tonight's games that matter to it, what's next
+      add(`<section class="panel" id="live"></section>
+        <section class="panel" id="snapshot"></section>
+        <section class="panel" id="around" hidden></section>
+        <section class="panel" id="upnext"></section>`);
+      renderLive(); renderSnapshot(); renderUpNext(); startAround();
+      if (window.navigator.standalone || matchMedia("(display-mode: standalone)").matches)
+        $("#snapshot") && $("#snapshot").insertAdjacentHTML("afterend", tip("refresh", "Tip: pull down from the top of any page to refresh.").replace('<p class="tip"', '<p class="tip pg"'));
+    } else {
+      add(`<section class="panel teamcard" data-team="${esc(id)}"><h2>${esc(nameOf(id))}</h2><p class="empty">Loading the latest games…</p></section>`);
+      fillTeamCard(id, renderSeq);
+    }
+  }
+}
+// another followed team: its game today (live from its feed), else its next game with the win chance, and its
+// last result; from its team file
+async function fillTeamCard(id, seq) {
+  const T = await loadTeam(id);
+  await teamsLoading;
+  if (seq !== renderSeq) return;
+  const el = document.querySelector(`#app .teamcard[data-team="${CSS.escape(id)}"]`);
+  if (!el) return;
+  if (!T) { el.innerHTML = `<h2>${esc(nameOf(id))}</h2><p class="empty">Couldn't load ${esc(nameOf(id))} right now. Pull down to try again.</p>`; return; }
+  const t = todayET(), games = T.games || [];
+  const todays = games.filter((g) => g.date === t);
+  const now = todays.find((g) => !g.final) || null;          // today's game still to finish (a doubleheader: the first)
+  const next = now || games.find((g) => !g.final && g.date > t), last = [...games].reverse().find((g) => g.final);
+  const name = T.name || nameOf(id);
+  const draw = () => {
+    if (!el.isConnected) return;
+    const x = now && cardState[now.id];
+    const top = x && x.started ? scoreRow(recRow(now, x)) : next ? gameLine(T, next, id) : "";
+    const rows = top + (last ? gameLine(T, last, id) : "");
+    el.innerHTML = `<div class="between"><h2><a class="tl" href="#t/${esc(id)}">${esc(name)}</a></h2><span class="meta">${esc(T.conf)}${T.record ? " · " + esc(T.record) : ""}</span></div>
+      ${rows ? `<div class="games">${rows}</div>` : `<p class="empty">No games on the schedule yet.</p>`}
+      <a class="more" href="#t/${esc(id)}">Schedule, players and standings</a>`;
+  };
+  draw();
+  // today's game: its score from the light feed while My teams is on screen (LiveFeed shares the fetch)
+  if (!now || !LF) return;
+  if (!board) board = await getBoard();
+  if (seq !== renderSeq) return;
+  const b = board && board.date === t ? board.games.find((x) => x.home_id && x.away_id && boardRecId(x) === now.id) : null;
+  const folder = (b && b.folder) || now.folder;
+  if (!folder) return;
+  const off = LF.subscribe(folder, (s) => {
+    const x = lightScore(s, now.home, now.away);
+    if (x) cardState[now.id] = x;
+    draw();
+  }, { id: now.id + "|card", date: t, start: now.start_utc || (b && b.start) || undefined, doubleheader: todays.length > 1, full: false });
+  onLeave(off);
+}
+const cardState = {};          // today's games on My teams' cards: their score from the light feed, by game id
+
+// ---------- Scores ----------
+function renderScores(add) {
+  const f = ST.follows();
+  if (!f.length) add(followPrompt(false));
+  // the build team's game today (or a replay): its full live card first. A goal alert opens the bare address,
+  // often in a browser that has never stored anything, and must land on the game. Someone who follows other
+  // teams only gets it when it's one of theirs (it's also a row in the list below).
+  const fg = focusGame();
+  const theirs = fg && (!f.length || f.includes(focusId()) || f.includes(slugOf(fg.team || fg.opponent)));
+  if (DEMO || (fg && fg.date === todayET() && theirs)) { add(`<section class="panel" id="live"></section>`); renderLive(); }
+  add(`<section class="panel" id="d3"><p class="empty">Loading today's games…</p></section>`);
+  loadScoreboard();
+}
 
 // ---------- Today: a quick look at where the team stands ----------
 function renderSnapshot() {
@@ -14,7 +107,7 @@ function renderSnapshot() {
   el.innerHTML = `<div class="tiles">
       ${row ? `<a class="tile" href="#standings/sunyac"><b>${ord(place)}</b><small>SUNYAC now · ${row.points} pts · ${Math.round(row.top2 * 100)}% top 2</small></a>` : ""}
       ${nc ? `<a class="tile" href="#standings/ncaa"><b>${Math.round(nc.field * 100)}%</b><small>to make the NCAA field</small></a>` : ""}
-      <a class="tile" href="#cortland/players"><b>${(p.g ?? 0) + (p.a ?? 0)} pts</b><small>${esc(nameCase(pname))}: ${p.g ?? 0} goals, ${p.a ?? 0} assists</small></a>
+      <a class="tile" href="#t/${esc(focusId())}/players"><b>${(p.g ?? 0) + (p.a ?? 0)} pts</b><small>${esc(nameCase(pname))}: ${p.g ?? 0} goals, ${p.a ?? 0} assists</small></a>
     </div>`;
 }
 
@@ -24,53 +117,50 @@ function renderUpNext() {
   const fg = focusGame();
   const next = S.games.filter((g) => !g.final && g !== fg && g.date >= t).slice(0, 3);
   const last = S.games.filter((g) => g.final && g !== fg).slice(-2).reverse();
-  el.innerHTML = `<div class="between"><h2>Coming up</h2><a class="more" href="#cortland/schedule">Full schedule</a></div>
+  el.innerHTML = `<div class="between"><h2>Coming up</h2><a class="more" href="#t/${esc(focusId())}/schedule">Full schedule</a></div>
     <div class="games">${next.map(scheduleRow).join("") || `<p class="empty">No more games on the schedule this season.</p>`}</div>
     ${last.length ? `<h2>Recent</h2><div class="games">${last.map(scheduleRow).join("")}</div>` : ""}`;
 }
 
 // ---------- tonight around D3: games that move the team's chances, followed live ----------
 // From the season simulations we know the team's NCAA (and SUNYAC top-2) chance after each result
-// of each game. Tonight each game's live odds weight those results, and the effects add up into
+// of each game. Tonight each game's live win chances weight those results, and the effects add up into
 // the team's chances as the night stands: base + sum over games of (live-weighted - average).
-let around = null, aroundTimer = null;
+let around = null;
 const AROUND_MIN = 0.005;                // games that move the team's NCAA chance by at least half a point
 
 async function startAround() {
-  clearTimeout(aroundTimer);
+  const seq = renderSeq;
+  around = null;
   const M = S.ncaa && S.ncaa.what_matters;
   if (!M || !M.soon) return;
   const today = todayET();
   const games = M.soon.filter((x) => x.date === today && (x.own || x.swing >= AROUND_MIN));
   if (!games.length) return;
   if (!board) board = await getBoard();
+  if (seq !== renderSeq || !$("#around")) return;
   around = { games, feeds: {} };
-  pollAround();
+  // each game's feed through LiveFeed (shared with the scoreboard's rows), while this page is on screen
+  const offs = [];
+  for (const x of games) {
+    const b = !x.own && boardGame(x);
+    if (!b || !b.folder || !LF) continue;
+    offs.push(LF.subscribe(b.folder, (s) => { if (around) { around.feeds[b.folder] = s.feed; soon(renderAround); } },
+      { id: boardKey(b) + "|around", date: board.date, start: b.start || undefined, doubleheader: boardDH(b) }));
+  }
+  onLeave(() => { offs.forEach((off) => off()); around = null; });
+  try { renderAround(); } catch (e) { console.error(e); }
+}
+// draw once at the end of this moment, however many feeds answered in it
+const soonQ = new Set();
+function soon(fn) {
+  if (!soonQ.size) setTimeout(() => { const fs = [...soonQ]; soonQ.clear(); for (const f of fs) { try { f(); } catch (e) { console.error(e); } } }, 0);
+  soonQ.add(fn);
 }
 
 function boardGame(x) {
   return board && board.date === todayET() && board.games.find((b) => new Set([b.home_team, b.away_team]).size === 2 &&
     [b.home_team, b.away_team].includes(x.home) && [b.home_team, b.away_team].includes(x.away));
-}
-
-async function pollAround() {
-  clearTimeout(aroundTimer);
-  if (!around || !$("#around")) return;
-  if (document.visibilityState !== "visible") { aroundTimer = setTimeout(pollAround, 60000); return; }
-  around.last = around.last || {};
-  await Promise.all(around.games.filter((x) => !x.own).map(async (x) => {
-    const b = boardGame(x);
-    if (!b || !b.folder) return;
-    const f = around.feeds[b.folder], now = Date.now();
-    if (f && f.Game && f.Game.IsComplete && board && feedDate(f) === board.date) return;   // today's game is over: nothing more to fetch
-    const startsIn = b.start ? Date.parse(b.start) - now : 0;
-    if (startsIn > 20 * 60000 && now - (around.last[b.folder] || 0) < 5 * 60000) return;   // hours away: every 5 min
-    around.last[b.folder] = now;
-    try { around.feeds[b.folder] = await (await fetch(FEED(b.folder), { cache: "no-store" })).json(); }
-    catch (e) { /* keep the last copy */ }
-  }));
-  try { renderAround(); } catch (e) { console.error(e); }
-  aroundTimer = setTimeout(pollAround, 30000);
 }
 
 // [P(home wins), P(tie), P(away wins)] for one of tonight's games, live if it's on, and a label
@@ -96,8 +186,9 @@ function aroundOdds(x) {
   const homeIsBoardHome = b && b.home_team === x.home;
   if (b && b.pre) {
     let p = O.prob(b.pre, start), label = b.time ? `starts ${b.time}` : "not started", hs = 0, as_ = 0;
-    if (f && feedDate(f) === board.date && f.Game.HasStarted && feedHas(f, b.home) && feedHas(f, b.away)) {   // this game, not another at the same rink
-      const side = sameTeam(f.Game.HomeTeam.Name, b.home) ? "HomeTeam" : "VisitingTeam";
+    const way = f ? feedSides(f, b.home_id, b.away_id) : "other";          // this game, not another at the same rink
+    if (f && feedDate(f) === board.date && f.Game.HasStarted && way !== "other") {
+      const side = way === "straight" ? "HomeTeam" : "VisitingTeam";
       const w = O.walk(f, null, b.pre, { side, playoff: !!b.playoff });
       let st = w.state;
       if (f.Game.IsComplete) st.final = true;
@@ -156,14 +247,59 @@ function renderAround() {
             <span><b>${p(r.field)}</b><small>NCAA</small></span><span><b>${p(r.top2)}</b><small>top 2</small></span></div>`;
         }).join("")}</div></div>`;
     }).join("")}</div>
-    <p class="note">Each game's result changes ${esc(persp.name)}'s chances through the SUNYAC table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live odds of every game weight those results, so the totals move as tonight's scores do. Updates every 30 seconds; small effects (under half a point) are left out.</p>`;
+    <p class="note">Each game's result changes ${esc(persp.name)}'s chances through the SUNYAC table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live win chances of every game weight those results, so the totals move as tonight's scores do, with each game's live stats. Small effects (under half a point) are left out.</p>`;
 }
 
 // ---------- D3 scoreboard: today's games, live from each game's feed ----------
-let board = null, boardTimer = null;
-const words = (s) => (s || "").toLowerCase().replace(/\(.*?\)|university|college|state|suny|the|of|\./g, " ").split(/\s+/).filter((w) => w.length > 2);
-const sameTeam = (a, b) => { const A = words(a), B = words(b); return A.some((w) => B.includes(w)); };
-const feedHas = (f, name) => sameTeam(f.Game.HomeTeam.Name, name) || sameTeam(f.Game.VisitingTeam.Name, name);
+let board = null;
+// Which league team a feed's team is: its name, id or abbreviation spelled as one of ours (teams.json's names
+// and the names the app shows, the scoreboard's listed names), once both are tidied the same way (a ranking in
+// front, "University", "College", "St." for State); null when we can't say for sure, including a tidied name
+// two of our teams share. Never a guess from one shared word ("St." or "Maine" once matched the wrong game).
+const tidyName = (s) => ` ${String(s || "").toLowerCase()} `.replace(/^\s*(#\s*[\d/ ]*|no\.\s*\d+\s)/, " ").replace(/\(.*?\)/g, " ")
+  .replace(/\bstate\b|\bst\.(?=\s)/g, "st").replace(/\b(university|univ\.|college|col\.|the|of|suny)(?=\s)/g, " ")
+  .replace(/[^a-z0-9]+/g, " ").trim();
+let feedIndex = null, feedIndexOf = null;
+function feedTeamId(t) {
+  if (!t) return null;
+  const key = `${!!TEAMS}|${board ? board.date : ""}`;
+  if (feedIndexOf !== key || !feedIndex) {
+    feedIndex = new Map(); feedIndexOf = key;
+    const put = (name, id) => {
+      const k = tidyName(name);
+      if (!k || !id) return;
+      feedIndex.set(k, feedIndex.has(k) && feedIndex.get(k) !== id ? null : id);   // two teams: neither
+    };
+    for (const x of (TEAMS && TEAMS.teams) || []) { put(x.team, x.slug); put(disp(x.team), x.slug); put(x.slug, x.slug); }
+    for (const b of (board && board.games) || []) { put(b.home, b.home_id); put(b.away, b.away_id); put(b.home_team, b.home_id); put(b.away_team, b.away_id); }
+  }
+  for (const v of [t.Name, t.Id, t.Abbreviation]) { const id = feedIndex.get(tidyName(v)); if (id) return id; }
+  return null;
+}
+// Is a feed the game between home and away (ids), and which way round? "straight": the feed's home team is the
+// game's home team; "flipped": the other way; "other": the feed names a league team that isn't in this game.
+// A feed whose teams we can't name (a school that spells itself its own way) is the game: LiveFeed has checked
+// its date, and the folder is the host school's, which lists itself as home.
+function feedSides(f, home, away) {
+  const G = f && f.Game;
+  if (!G) return "other";
+  const h = feedTeamId(G.HomeTeam), v = feedTeamId(G.VisitingTeam);
+  const ours = (x) => x === home || x === away;
+  if ((h && !ours(h)) || (v && !ours(v))) return "other";
+  if (h === away || v === home) return h === home || v === away ? "straight" : "flipped";
+  return "straight";
+}
+// a game's score from its feed (the light one is enough): {home, away, period, started, done}, from the game's
+// own side; null when the feed is another game (or there's none yet). A failed fetch keeps the last feed.
+function lightScore(s, home, away) {
+  const G = s.feed && s.feed.Game;
+  if (!G) return null;
+  const way = feedSides(s.feed, home, away);
+  if (way === "other") return null;
+  const hs = +(G.HomeTeam || {}).Score || 0, vs_ = +(G.VisitingTeam || {}).Score || 0;
+  return { home: way === "straight" ? hs : vs_, away: way === "straight" ? vs_ : hs, period: G.Period,
+           started: !!G.HasStarted, done: !!G.IsComplete || s.phase === "final" };
+}
 
 // one fetch of scoreboard.json however many panels ask for it at once
 let boardLoading = null;
@@ -172,54 +308,106 @@ function getBoard() {
     .then((r) => r.json()).catch(() => { boardLoading = null; return null; }));
 }
 async function loadScoreboard() {
+  const seq = renderSeq;
   board = await getBoard();
-  if (!board) return;
-  if (!board || board.date !== todayET() || !board.games.length) return;
-  pollBoard();
+  await teamsLoading;                          // (team names for the rows and for reading the feeds)
+  if (seq !== renderSeq) return;
+  if (board && board.date === todayET() && board.games.length) watchBoard();
+  renderBoard();
 }
 
-async function pollBoard() {
-  clearTimeout(boardTimer);
-  if (document.visibilityState !== "visible" || !$("#d3")) { boardTimer = setTimeout(pollBoard, 60000); return; }   // (coming back to the page reloads it)
-  const feeds = {};
-  await Promise.all([...new Set(board.games.map((g) => g.folder).filter(Boolean))].map(async (f) => {
-    try { feeds[f] = await (await fetch(FEED(f, { light: true }), { cache: "no-store" })).json(); } catch (e) {}
-  }));
+// Every game's score from its live feed (the small version without plays), through LiveFeed while the
+// Scores page is on screen: one fetch per folder, paced by where each game is (live, soon, later, over).
+function watchBoard() {
+  if (!LF) return;
+  const offs = [];
   for (const g of board.games) {
-    const f = g.folder && feeds[g.folder], G = f && f.Game;
-    if (!G) continue;                        // fetch failed: keep the last score we had
-    if (feedDate(f) === board.date) {
-      const h = G.HomeTeam || {}, v = G.VisitingTeam || {};
-      const straight = sameTeam(h.Name, g.home) && sameTeam(v.Name, g.away), flipped = sameTeam(h.Name, g.away) && sameTeam(v.Name, g.home);
-      if (straight || flipped) {
-        const hs = +h.Score || 0, vs_ = +v.Score || 0;
-        g.live = { home: straight ? hs : vs_, away: straight ? vs_ : hs, period: G.Period, clock: G.ClockSeconds,
-                   started: G.HasStarted, done: !!G.IsComplete };
-      }
+    if (!g.folder) continue;
+    offs.push(LF.subscribe(g.folder, (s) => { const x = lightScore(s, g.home_id, g.away_id); if (x) g.live = x; soon(renderBoard); },
+      { id: boardKey(g) + "|row", date: board.date, start: g.start || undefined, doubleheader: boardDH(g), full: false }));
+  }
+  onLeave(() => offs.forEach((off) => off()));
+}
+// two of today's games in one folder: a doubleheader, told apart by start time
+const boardDH = (g) => !!g.folder && board.games.filter((x) => x.folder === g.folder).length > 1;
+
+// a scoreboard game's id: its game record's when both teams are in the league (a second game between the same
+// two teams today gets -2, as the game records do), else one from the scoreboard's own id
+function boardRecId(g) {
+  const same = board.games.filter((x) => x.home_id === g.home_id && x.away_id === g.away_id);
+  const n = same.indexOf(g);
+  return `${board.date}-${g.home_id}-${g.away_id}${n > 0 ? "-" + (n + 1) : ""}`;
+}
+const boardKey = (g) => (g.home_id && g.away_id ? boardRecId(g) : "sb-" + g.id);
+// its page: the game's address, else the old live view by the scoreboard's id (which still lands)
+const boardHref = (g) => (g.home_id && g.away_id ? `#g/${encodeURIComponent(boardRecId(g))}` : "#live/" + encodeURIComponent(g.id));
+const short = (n) => (n || "").replace(/^University of /, "").replace(/ (University|College)$/, "").replace(/ University /, " ");
+
+// Today's games as rows: the scoreboard's (every league game with a listing today), plus the build team's own
+// game from season.json when the scoreboard doesn't have it. Each: {key, href, home, away, names, start, time,
+// site, live: {home, away, period, started, done} | null}
+function todaysGames() {
+  const t = todayET(), rows = [];
+  for (const b of board && board.date === t ? board.games : []) {
+    rows.push({ key: boardKey(b), href: boardHref(b), home: b.home_id || null, away: b.away_id || null, start: b.start || null,
+      time: b.time || (b.start ? timeTxt(b.start) : ""), site: b.site ? short(b.site) : "", live: b.live || null,
+      names: { home: b.home_team ? disp(b.home_team) : short(b.home), away: b.away_team ? disp(b.away_team) : short(b.away) } });
+  }
+  for (const g of S ? S.games.filter((x) => x.date === t && !x.tbd && x.status !== "postponed" && x.status !== "canceled") : []) {
+    const rec = seasonRec(g);
+    let row = rows.find((x) => x.key === rec.id);
+    if (!row) {
+      row = { key: rec.id, href: gameHref(g), home: rec.home, away: rec.away, start: rec.start_utc, time: rec.start_utc ? timeTxt(rec.start_utc) : "",
+        site: "", live: null, names: { home: nameOf(rec.home), away: nameOf(rec.away) } };
+      rows.push(row);
+    }
+    row.href = gameHref(g);
+    // what the app already knows of it: the final, or its live card's feed (the full one), from the home side
+    const homeUs = rec.home === focusId();
+    if (g.final) row.live = { home: rec.final.home, away: rec.final.away, started: true, done: true };
+    else if (live && live.game === g && live.walk && live.feed && live.feed.Game.HasStarted) {
+      const st = live.walk.state;
+      row.live = { home: homeUs ? st.us : st.them, away: homeUs ? st.them : st.us, period: st.period, started: true, done: !!(st.final || live.final) };
     }
   }
-  if (board.date === todayET() && board.games.some((g) => g.folder && !(g.live && g.live.done))) boardTimer = setTimeout(pollBoard, 60000);
-  try { renderBoard(); } catch (e) { console.error(e); }
+  return rows;
 }
-
-const short = (n) => (n || "").replace(/^University of /, "").replace(/ (University|College)$/, "").replace(/ University /, " ");
+// one game as a row: its state or start time (Eastern), both teams (each a link to its page; the teams you
+// follow starred, the perspective team in its color as well), the score, and a link to the game's page
+const isOn = (x) => !!(x && x.started && !x.done);
+function scoreRow(x) {
+  const L = x.live, v = viewId();
+  const team = (k) => {
+    const id = x[k], name = x.names[k] || nameOf(id);
+    const label = id && teamRow(id) ? teamLink(id, name) : esc(name);
+    return `${id && id === v ? `<span class="c-team">${label}</span>` : label}${followMarkOf(id)}`;
+  };
+  const when = isOn(L) ? `<span class="c-live">Live</span>${L.period ? "<br>" + PER(L.period) : ""}` : L && L.done ? "Final" : x.time ? `${esc(x.time)} ET` : "Time TBA";
+  const mine = (x.home && (x.home === v || ST.isFollowing(x.home))) || (x.away && (x.away === v || ST.isFollowing(x.away)));
+  return `<div class="game${mine ? " is-followed" : ""}" data-game="${esc(x.key)}"><span class="d">${when}</span>
+    <span class="o">${team("away")}<br>${team("home")}${x.site ? `<small>at ${esc(x.site)}</small>` : ""}</span>
+    <span class="r">${L && L.started ? `${L.away}<br>${L.home}` : "–"}
+      <a class="watch" href="${x.href}">${isOn(L) ? "Watch" : L && L.done ? "Recap" : "Win chances"}<span class="sr"> · ${esc(x.names.away || "")} at ${esc(x.names.home || "")}</span></a></span></div>`;
+}
+// a followed team's game (a team-file record) with its light-feed score, as a row
+const recRow = (g, x) => ({ key: g.id, href: `#g/${encodeURIComponent(g.id)}`, home: g.home, away: g.away, start: g.start_utc,
+  time: g.start_utc ? timeTxt(g.start_utc) : "", site: "", live: x, names: { home: nameOf(g.home), away: nameOf(g.away) } });
 
 function renderBoard() {
   const el = $("#d3");
-  if (!el || !board) return;
-  el.hidden = !(board.games && board.games.length && board.date === todayET());   // no games today: no empty panel
-  if (el.hidden) return;
-  const status = (g) => {
-    const L = g.live;
-    if (!L || !L.started) return "";
-    if (L.done) return `<small>Final</small>`;
-    return `<small class="c-live">${PER(L.period)}</small>`;      // the light feed can't tell which way its clock counts
-  };
-  const isUs = (g) => isPersp(g.home_team) || isPersp(g.away_team);
-  el.innerHTML = `<div class="between"><h2>D3 women's hockey today</h2><span class="meta">${board.games.length} games, live</span></div>
-    <div class="games">${board.games.map((g) => `<div class="game"><span class="d">${esc(g.time || "")}</span>
-      <span class="o">${tlink(g.away_team, short(g.away))}<br>${tlink(g.home_team, short(g.home))}${g.site ? `<small>at ${esc(short(g.site))}</small>` : ""}</span>
-      <span class="r">${g.live && g.live.started ? `${g.live.away}<br>${g.live.home}` : "–"}${status(g)}
-        ${g.folder ? `<a class="watch" href="${isUs(g) ? "#today" : "#live/" + encodeURIComponent(g.id)}">${g.live && g.live.started && !g.live.done ? "Watch" : g.live && g.live.done ? "Recap" : "Odds"}</a>` : ""}</span></div>`).join("")}</div>
-    <p class="note">Every Division III women's game with live stats today, scores straight from each game's official feed. Tap Watch for live win odds, shots and goals.</p>`;
+  if (!el) return;
+  el.hidden = false;
+  const rows = todaysGames();
+  if (!rows.length) {
+    el.innerHTML = `<h2>Today</h2><p class="empty">${board || S ? "No games today." : "Today's games aren't available right now."} Every team's schedule is under <a href="#teams">Teams</a>.</p>`;
+    return;
+  }
+  // live games first, then those still to start (by start time), then the finished ones
+  const rank = (x) => (isOn(x.live) ? 0 : x.live && x.live.done ? 2 : 1);
+  const games = rows.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) ||
+    (a.x.start || "9").localeCompare(b.x.start || "9") || a.i - b.i).map((r) => r.x);
+  const nLive = games.filter((x) => isOn(x.live)).length;
+  el.innerHTML = `<div class="between"><h2>D3 women's hockey today</h2><span class="meta">${games.length} game${games.length === 1 ? "" : "s"}${nLive ? ` · ${nLive} live` : ""}</span></div>
+    <div class="games">${games.map(scoreRow).join("")}</div>
+    <p class="note">Every Division III women's game today, scores straight from each game's official feed. Times are Eastern (ET). Tap Watch for live win chances, shots and goals.</p>`;
 }

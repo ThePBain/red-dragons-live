@@ -1,0 +1,372 @@
+"use strict";
+// Each team's page, #t/<id>[/schedule|players|stats|race]: any team in the league, from data/teams/<id>.json
+// (its games as neutral records, roster, season totals, conference table, NCAA outlook). The build's own team
+// (season.json) adds what only it has, matched to its games by game id: the live card, per-game player lines,
+// replays, estimated ice time and scouting. Every section shows only when its data exists.
+// Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
+
+// ---------- where each conference's standings points come from ----------
+// From ncaa.CONF_RULES and its "verified" notes (docs/data-contracts.md, section 6); test_screens.py checks
+// these lists against ncaa.py. Sourced: a published points legend or rule book says so. No rules: ncaa.py
+// has nothing for the conference and guesses 2-2-1-1, so its table shows records only. Any other
+// conference's points are inferred: they add up in its published standings, but no legend says so.
+const CONF_POINTS_SOURCED = ["CNE", "MIAC", "MAC", "NCHA"];
+const CONF_NO_RULES = ["LEC", "MASCAC", "WIAC", "Independent"];
+// conferences whose champion gets no automatic NCAA bid (the ones not in ncaa.AQ_CONFERENCES)
+const CONF_NO_AQ = ["LEC", "MASCAC", "WIAC", "Independent"];
+
+// ---------- player (the build's team: per-game lines) ----------
+// the team's points leader (goals + assists, then goals): the default player until you pick one
+function topScorer() {
+  const nums = Object.keys(S.players || {});
+  return nums.sort((a, b) => ((S.players[b].g || 0) + (S.players[b].a || 0)) - ((S.players[a].g || 0) + (S.players[a].a || 0))
+    || (S.players[b].g || 0) - (S.players[a].g || 0))[0] || null;
+}
+function renderPlayer() {
+  const el = $("#player");
+  if (!el) return;
+  const nums = Object.keys(S.players).sort((a, b) => +a - +b);
+  if (!S.players[player]) player = topScorer() || nums[0];
+  const p = S.players[player] || {}, name = S.roster[player] || "#" + player;
+  // tagged games
+  const tagged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary);
+  const tsum = (k) => tagged.reduce((n, g) => n + (g.video.tags[player].summary[k] || 0), 0);
+  const toi = tagged.length ? tsum("toi") / tagged.length : null;
+  const est = S.est_toi && S.est_toi[player] && S.est_toi[player].goals ? S.est_toi[player] : null;
+  const poss = tagged.length ? tagged.reduce((n, g) => n + ((g.video.tags[player].summary.possession || {}).time || 0), 0) / tagged.length : null;
+  // live line
+  let liveLine = "";
+  if (live && live.walk && live.feed.Game.HasStarted) {
+    const side = perspSide(live.feed);
+    const sk = ((((live.feed.Stats || {})[side] || {}).PlayerGroups || {}).Skaters || {}).Values || [];   // (your scoring has no box score)
+    const row = sk.find((r) => r.Uni === player);
+    const done = live.walk.state.final;
+    if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${esc(row.PlusMinus || 0)}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
+  }
+  const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
+  el.innerHTML = `
+    <div class="between"><h2>Player</h2></div>
+    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" aria-selected="${n === player}" data-num="${esc(n)}" class="${n === player ? "on" : ""}">#${esc(n)} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
+    <h3>#${esc(player)} ${esc(name)}</h3>
+    ${liveLine}
+    <div class="stats3">
+      <div class="stat"><b>${p.g ?? 0}–${p.a ?? 0}</b><small>goals – assists (${p.gp ?? 0} gp)</small></div>
+      <div class="stat"><b>${p.sog ?? 0}</b><small>shots on goal · ${p.att ?? 0} att</small></div>
+      <div class="stat"><b>${signed(p.pm ?? 0)}</b><small>+/- · ${p.pim ?? 0} PIM · ${p.blk ?? 0} blk</small></div>
+      ${toi != null ? `<div class="stat"><b>${mmss(toi)}</b><small>ice time / game (${tagged.length} tagged)</small></div>`
+        : est ? `<div class="stat"><b>~${est.toi.toFixed(0)} min</b><small>est. ice time / game (±${est.se.toFixed(0)})</small></div>` : ""}
+      ${poss == null ? "" : `<div class="stat"><b>${poss.toFixed(1)}s</b><small>with the puck / game</small></div>`}
+      ${p.fow + p.fol ? `<div class="stat"><b>${Math.round((100 * p.fow) / (p.fow + p.fol))}%</b><small>faceoffs ${p.fow}-${p.fol}</small></div>` : ""}
+    </div>
+    ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in ${esc(persp.name)}'s games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
+    ${(() => {
+      // ice time and puck columns only once one of the player's games is tagged (otherwise every row is "–")
+      const tagOf = (g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary;
+      const tags = byGame.some(({ g }) => tagOf(g));
+      return `<div class="tbl"><table>
+      <thead><tr><th scope="col">Game</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">+/-</th>${tags ? `<th scope="col">TOI</th><th scope="col">Puck</th>` : ""}</tr></thead>
+      <tbody>${byGame.map(({ g, line }) => {
+        const t = tagOf(g);
+        return `<tr><td><a href="${gameHref(g)}">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))} ${vs(g)} ${esc(g.opponent)}</a></td>
+          <td>${line ? line.g : "–"}</td><td>${line ? line.a : "–"}</td><td>${line ? line.sog : "–"}</td><td>${line ? signed(line.pm) : "–"}</td>
+          ${tags ? `<td>${t ? mmss(t.toi) : "–"}</td><td>${t && t.possession ? t.possession.time.toFixed(1) + "s" : "–"}</td>` : ""}</tr>`;
+      }).join("")}</tbody></table></div>`;
+    })()}`;
+  const sel = el.querySelector(".chips .on");
+  if (sel) {                                 // the picked player's chip, centred in its row (not cut off at the edge)
+    const row = sel.parentNode, a = sel.getBoundingClientRect(), b = row.getBoundingClientRect();
+    row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }
+  el.querySelectorAll("[data-num]").forEach((b) => (b.onclick = () => {
+    player = b.dataset.num; savePlayer(player);
+    renderPlayer(); const on = el.querySelector(".chips .on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
+  }));
+}
+
+// ---------- the build team's schedule rows (season.json games; My teams uses them) ----------
+function scheduleRow(g) {
+  const t = todayET();
+  if (g.final) {
+    const pw = pregameThen(g)[0];
+    return `<a class="game" href="${gameHref(g)}"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+      <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${esc(g.opponent)}<small>win chance before the game ${pct(pw)}, ${esc(g.final.source)}</small></span>
+      <span class="r ${resCls(g.final)}">${resultTxt(g.final)}<small>replay</small></span></a>`;
+  }
+  if (g.status === "postponed") return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+    <span class="o">${vs(g)} ${esc(g.opponent)}<small>new date to be announced</small></span><span class="r">Postponed</span></div>`;
+  if (g.tbd) return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}</span>
+    <span class="o">${esc(g.opponent)}<small>opponent not set yet</small></span><span class="r">–</span></div>`;
+  const [pw, pt, pl] = pregame(g);
+  return `<div class="game"><span class="d">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))}<br>${g.tba ? "TBA" : esc(timeTxt(g.start))}</span>
+    <span class="o">${vs(g)} ${g.rank ? "#" + g.rank + " " : ""}${tlink(g.team || g.opponent, g.opponent)}<small>${g.oppRating ? esc(g.oppRating.record) : ""}${g.date === t ? " · today" : ""}</small>
+      <div class="bar thin" aria-hidden="true" style="margin-top:5px"><div style="width:${pw * 100}%;background:var(--team-mark)"></div><div style="width:${pt * 100}%;background:var(--tie)"></div><div style="width:${pl * 100}%;background:var(--opp)"></div></div></span>
+    <span class="r">${pct(pw)}<small>to win</small></span></div>`;
+}
+
+// ---------- scouting and team stats ----------
+const pctOr = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
+const formChips = (last) => last.map((x) => `<span class="pill" title="${esc(dateTxt(x.date, { month: "short", day: "numeric" }))} ${x.home ? "vs" : "at"} ${esc(disp(x.opp))}" style="${x.gf > x.ga ? "background:var(--positive);color:var(--panel)" : x.gf < x.ga ? "background:var(--negative-soft);color:var(--negative)" : ""}">${x.gf > x.ga ? "W" : x.gf < x.ga ? "L" : "T"} ${x.gf}-${x.ga}</span>`).join(" ");
+
+function scoutingBlock(g) {
+  const t = S.scouting && S.scouting[g.team];
+  if (!t) return "";
+  return `<details><summary>Scouting ${esc(g.opponent)}</summary>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <div class="row">${formChips(t.last5)}</div>
+      <div class="stats3">
+        <div class="stat"><b>${t.gf.toFixed(1)}–${t.ga.toFixed(1)}</b><small>goals for–against / game</small></div>
+        <div class="stat"><b>${Math.round(t.sf)}–${Math.round(t.sa)}</b><small>shots for–against / game</small></div>
+        <div class="stat"><b>${pctOr(t.pp.pct)} · ${pctOr(t.pk.pct)}</b><small>power play · penalty kill</small></div>
+      </div>
+      <div class="tbl"><table><thead><tr><th scope="col">Top scorers</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th></tr></thead><tbody>
+        ${t.top.slice(0, 4).map((p) => `<tr><td>#${esc(p.num)} ${esc(p.name)}</td><td>${p.g}</td><td>${p.a}</td><td>${p.sog}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${t.goalies.length ? `<p class="meta">Goalies: ${t.goalies.map((k) => `<b>#${esc(k.num)} ${esc(k.name)}</b> ${k.sv != null ? k.sv.toFixed(3) : "–"} in ${k.gp} gp`).join(" · ")}</p>` : ""}
+      <p class="note">From ${t.gp} box score${t.gp > 1 ? "s" : ""} of their season. ${knownTeam(g.team) ? `<a href="#t/${slugOf(g.team)}">Full ${esc(g.opponent)} page</a>` : ""}</p>
+    </div></details>`;
+}
+
+function teamStatsHTML(t, name) {
+  const sp = t.shots_by_period || {};
+  return `<div class="row">${formChips(t.last5)}</div>
+    <div class="stats3">
+      <div class="stat"><b>${t.gf.toFixed(1)}–${t.ga.toFixed(1)}</b><small>goals for–against / game</small></div>
+      <div class="stat"><b>${Math.round(t.sf)}–${Math.round(t.sa)}</b><small>shots for–against / game</small></div>
+      <div class="stat"><b>${pctOr(t.faceoffs.pct)}</b><small>faceoffs won</small></div>
+      <div class="stat"><b>${pctOr(t.pp.pct)}</b><small>power play (${t.pp.goals} of ${t.pp.opp})</small></div>
+      <div class="stat"><b>${pctOr(t.pk.pct)}</b><small>penalty kill (${t.pk.opp - t.pk.against} of ${t.pk.opp})</small></div>
+      <div class="stat"><b>${["1", "2", "3"].map((k) => sp[k] ?? "–").join(" · ")}</b><small>shots on goal a game in the 1st · 2nd · 3rd</small></div>
+    </div>
+    <div class="tbl"><table><thead><tr><th scope="col">When…</th><th scope="col">Record</th></tr></thead><tbody>
+      <tr><td>${esc(name)} scores first</td><td>${t.scoring_first.for}</td></tr>
+      <tr><td>Opponent scores first</td><td>${t.scoring_first.against}</td></tr>
+      <tr><td>Leading after two</td><td>${t.after_two.lead}</td></tr>
+      <tr><td>Tied after two</td><td>${t.after_two.tied}</td></tr>
+      <tr><td>Trailing after two</td><td>${t.after_two.trail}</td></tr>
+    </tbody></table></div>`;
+}
+
+// ---------- one game from a team's side (neutral game records) ----------
+// [win, tie, loss] for team id in game g, from its pregame rates (stored from the home team's side); null without them
+function winChance(g, id) {
+  const p = g.pre;
+  if (!p) return null;
+  const home = g.home === id;
+  const pre = home ? { us: p.home, them: p.away, usShots: p.homeShots, themShots: p.awayShots }
+    : { us: p.away, them: p.home, usShots: p.awayShots, themShots: p.homeShots };
+  return O.prob(pre, startState(g));
+}
+const oppOf = (g, id) => (g.home === id ? g.away : g.home);
+const whereTxt = (g, id) => (g.neutral || g.home === id ? "vs" : "at");
+// the older per-team rows (results[], upcoming[]) say what the game record doesn't yet: conference game,
+// playoffs, overtime or shootout. Matched by date and opponent.
+function gameExtra(T, g, opp) {
+  const same = (r) => r.date === g.date && slugOf(r.opp) === opp;
+  return (g.final ? (T.results || []).find(same) : (T.upcoming || []).find(same)) || null;
+}
+// a team id as its name (teams.json), and as a link to its page when there is one
+function nameOf(id) {
+  const t = TEAMS && TEAMS.teams.find((x) => x.slug === id);
+  return t ? disp(t.team) : id === focusId() ? persp.name : String(id || "").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+const linkOf = (id) => (TEAMS && TEAMS.teams.some((x) => x.slug === id) ? `<a class="tl" href="#t/${esc(id)}">${esc(nameOf(id))}</a>` : esc(nameOf(id)));
+
+function gameLine(T, g, id) {
+  const opp = oppOf(g, id), ex = gameExtra(T, g, opp), t = todayET();
+  const d = esc(dateTxt(g.date, { month: "short", day: "numeric" }));
+  const kind = ex ? (ex.post ? "playoffs" : ex.conf ? `${esc(T.conf)} game` : "non-conference") : g.playoff ? "playoffs" : "";
+  if (g.final) {
+    const home = g.home === id, gf = home ? g.final.home : g.final.away, ga = home ? g.final.away : g.final.home;
+    const pre = g.pre_source === "published" ? winChance(g, id) : null;      // only what was shown before the game
+    const sg = id === focusId() ? seasonGame(g.id) : null;
+    const small = [kind, pre ? `win chance before the game ${pct(pre[0])}` : ""].filter(Boolean).join(" · ");
+    return `<div class="game"><span class="d">${d}</span>
+      <span class="o">${whereTxt(g, id)} ${linkOf(opp)}${small ? `<small>${small}</small>` : ""}</span>
+      <a class="r ${gf > ga ? "res-w" : gf < ga ? "res-l" : "res-t"}" href="#g/${esc(g.id)}">${gf > ga ? "W" : gf < ga ? "L" : "T"} ${gf}–${ga}${ex && ex.so ? " SO" : ex && ex.ot ? " OT" : ""}<small>${sg && sg.final && sg.final.sheet ? "replay" : "details"}</small></a></div>`;
+  }
+  const p = winChance(g, id);
+  const mine = isView(id) ? "var(--team-mark)" : "var(--fg)", theirs = isView(opp) ? "var(--team-mark)" : "var(--opp)";
+  const small = [kind, g.neutral ? "neutral site" : "", g.date === t ? "today" : g.date < t ? "no result yet" : ""].filter(Boolean).join(" · ");
+  return `<div class="game"><span class="d">${d}<br>${g.start_utc ? esc(timeTxt(g.start_utc)) + " ET" : "TBA"}</span>
+    <span class="o">${whereTxt(g, id)} ${linkOf(opp)}${small ? `<small>${small}</small>` : ""}
+      ${p ? `<div class="bar thin" aria-hidden="true" style="margin-top:5px"><div style="width:${p[0] * 100}%;background:${mine}"></div><div style="width:${p[1] * 100}%;background:var(--tie)"></div><div style="width:${p[2] * 100}%;background:${theirs}"></div></div>` : ""}</span>
+    <a class="r" href="#g/${esc(g.id)}">${p ? pct(p[0]) : "–"}<small>${p ? "win chance" : "details"}</small></a></div>`;
+}
+
+// the team's game today, else its next one: a card on top of its schedule
+function nextCard(T, id) {
+  const t = todayET();
+  const g = T.games.find((x) => !x.final && x.date >= t);
+  if (!g) return "";
+  const today = g.date === t, opp = oppOf(g, id), p = winChance(g, id);
+  return `<section class="panel" id="hubnext">
+    <div class="between"><h2>${today ? "Today" : "Next game"}, ${esc(dateTxt(g.date))}</h2>${today ? `<span class="pill">Game day</span>` : ""}</div>
+    <p class="meta"><b>${whereTxt(g, id)} ${linkOf(opp)}</b> · ${g.start_utc ? esc(timeTxt(g.start_utc)) + " ET" : "time not set yet"}${g.neutral ? " · neutral site" : ""}</p>
+    ${p ? `<div class="stats3">
+      <div class="stat"><b>${pct(p[0])}</b><small>win chance, ${esc(nameOf(id))}</small></div>
+      ${g.playoff ? "" : `<div class="stat"><b>${pct(p[1])}</b><small>tie</small></div>`}
+      <div class="stat"><b>${pct(p[2])}</b><small>win chance, ${esc(nameOf(opp))}</small></div></div>` : ""}
+    <a class="more" href="#g/${esc(g.id)}">${today ? "Follow the game" : "Game page"}</a></section>`;
+}
+
+// "vs <perspective team> this season": results and the next meeting, from the perspective team's side
+function h2hLine(T, id) {
+  const v = viewId();
+  if (!v || v === id) return "";
+  const meet = (T.games || []).filter((g) => g.home === v || g.away === v);
+  if (!meet.length) return "";
+  const vn = nameOf(v), d = (s) => esc(dateTxt(s, { month: "short", day: "numeric" }));
+  const done = meet.filter((g) => g.final).map((g) => {
+    const a = g.home === v ? g.final.home : g.final.away, b = g.home === v ? g.final.away : g.final.home;
+    return `<b>${a > b ? esc(vn) + " won" : a < b ? esc(vn) + " lost" : "tied"}</b> ${a}–${b} (${d(g.date)})`;
+  });
+  const next = meet.find((g) => !g.final && g.date >= todayET());
+  return `<p class="meta" id="h2h">vs ${esc(vn)} this season: ${done.join(", ") || "no games played yet"}${next ? ` · next meeting ${d(next.date)}` : ""}</p>`;
+}
+
+// ---------- the hub ----------
+const HUB_SUBS = [["schedule", "Schedule"], ["players", "Players"], ["stats", "Stats"], ["race", "Standings"]];
+// which sections this team has data for, in order
+function hubSubs(T, id) {
+  const rich = id === focusId() && S;
+  const has = {
+    schedule: (T.games && T.games.length) || (rich && S.games.length),
+    players: (T.stats && T.stats.skaters && T.stats.skaters.length) || (T.roster && T.roster.length) || (rich && Object.keys(S.players || {}).length),
+    stats: T.stats && T.stats.gp,
+    race: (T.conference && T.conference.length) || T.ncaa || T.npi_rank,
+  };
+  return HUB_SUBS.filter(([k]) => has[k]).map(([k]) => k);
+}
+function hubHead(T, id, name) {
+  const conf = T.conf_record && T.conf !== "Independent" ? ` · ${esc(T.conf_record)} in conference` : "";
+  return `<section class="panel" id="hubhead">
+    <div class="between hubtop"><div><h2>${esc(name)}</h2>
+      <p class="meta">${esc(T.conf)}${T.record ? ` · ${esc(T.record)}` : ""}${conf}</p></div>
+      ${followBtn(id, name)}</div>
+    ${h2hLine(T, id)}
+  </section>`;
+}
+const clipRows = (rows, n) => rows.map((r, i) => (i >= n ? r.replace("<tr", '<tr class="x"').replace('<div class="game', '<div class="x game') : r)).join("");
+const moreBtn = (count, n, label) => (count > n ? `<button class="showall" data-n="${count}">Show all ${count} ${label}</button>` : "");
+
+function hubSchedule(T, id) {
+  const up = T.games.filter((g) => !g.final), done = T.games.filter((g) => g.final).reverse();
+  const upRows = up.map((g) => gameLine(T, g, id)), doneRows = done.map((g) => gameLine(T, g, id));
+  return `${id === focusId() ? `<section class="panel" id="live"></section>` : nextCard(T, id)}
+    <section class="panel" id="sched">
+    <h2>Schedule</h2>${upRows.length ? `<div class="games clip">${clipRows(upRows, 6)}</div>${moreBtn(upRows.length, 6, "games")}` : `<p class="empty">No games left on the schedule.</p>`}
+    ${doneRows.length ? `<h2>Results</h2><div class="games clip">${clipRows(doneRows, 8)}</div>${moreBtn(doneRows.length, 8, "results")}` : ""}
+    <p class="note">Win chances from the team ratings (home ice included; regular-season games can end in a tie). Tap a game for its page.</p></section>`;
+}
+
+function hubPlayers(T, id, num) {
+  const rich = id === focusId() && S && S.lines && Object.keys(S.lines).length;     // per-game lines: only this team has them
+  const st = T.stats, skaters = (st && st.skaters) || [], goalies = (st && st.goalies) || [];
+  const pageRow = isView(id) ? "is-perspective" : "is-page-team";
+  const sel = (n) => (num && n === num ? ` class="is-selected ${pageRow}"` : "");
+  const hl = num ? skaters.findIndex((s) => s.num === num) : -1, showN = Math.max(10, hl + 1);
+  let table = "";
+  if (skaters.length) {
+    const rows = skaters.map((s) => `<tr${sel(s.num)}><td>#${esc(s.num)} ${esc(nameCase(s.name))}</td><td>${s.gp}</td><td>${s.g}</td><td>${s.a}</td><td>${s.g + s.a}</td><td>${s.sog}</td></tr>`);
+    table = `<div class="tbl clip"><table><thead><tr><th scope="col">Player</th><th scope="col">GP</th><th scope="col">G</th><th scope="col">A</th><th scope="col">Pts</th><th scope="col">SOG</th></tr></thead><tbody>${clipRows(rows, showN)}</tbody></table></div>
+      ${moreBtn(rows.length, showN, "players")}
+      ${goalies.length ? `<div class="tbl"><table><thead><tr><th scope="col">Goalie</th><th scope="col">GP</th><th scope="col">Saves</th><th scope="col">GA</th><th scope="col">Sv%</th></tr></thead><tbody>
+        ${goalies.map((k) => `<tr${sel(k.num)}><td>#${esc(k.num)} ${esc(nameCase(k.name))}</td><td>${k.gp}</td><td>${k.saves}</td><td>${k.ga}</td><td>${k.sv != null ? k.sv.toFixed(3) : "–"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      <p class="note">Season totals from the box scores we have for this team (${st.gp} game${st.gp === 1 ? "" : "s"}).</p>`;
+  } else if (T.roster && T.roster.length) {
+    table = `<div class="tbl"><table><thead><tr><th scope="col">Player</th><th scope="col">Position</th><th scope="col">GP</th></tr></thead><tbody>
+      ${T.roster.map((r) => `<tr${sel(r.num)}><td>#${esc(r.num)} ${esc(nameCase(r.name))}</td><td>${r.pos === "goalie" ? "Goalie" : "Skater"}</td><td>${r.gp}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  return `${rich ? `<section class="panel" id="player"></section>` : ""}
+    ${table ? `<section class="panel" id="roster"><h2>${rich ? "Every player" : "Players"}</h2>${table}</section>` : ""}`;
+}
+
+function hubStats(T, name) {
+  const st = T.stats;
+  return `<section class="panel" id="team"><div class="between"><h2>${esc(name)} team stats</h2><span class="meta">${st.gp} box scores</span></div>${teamStatsHTML(st, name)}</section>`;
+}
+
+// the conference table, labelled with how sure we are of its points
+function confTable(T, id) {
+  if (!T.conference || !T.conference.length) return "";
+  const noRules = CONF_NO_RULES.includes(T.conf), sourced = CONF_POINTS_SOURCED.includes(T.conf);
+  const pageRow = isView(id) ? "is-perspective" : "is-page-team";
+  const rows = T.conference.map((r) => {
+    const me = (r.slug || slugOf(r.team)) === id;
+    return `<tr class="${me ? pageRow : followClass(r.team)}"><td>${me ? esc(disp(r.team)) : tlink(r.team)}${followMark(r.team)}</td><td>${esc(r.rec)}</td>${noRules ? "" : `<td>${r.pts}</td>`}</tr>`;
+  }).join("");
+  const note = noRules ? "Conference games played so far, as wins, losses and ties. The order is our estimate."
+    : sourced ? "Conference games played so far. Points use the conference's published system."
+    : "Conference games played so far. The conference doesn't publish its points system; these are the points that add up in its published standings.";
+  return `<section class="panel" id="conftable"><h2>${esc(T.conf)} table</h2>
+    ${noRules ? `<p class="meta">Points system not published, so the table shows W-L-T only.</p>` : ""}
+    <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">W-L-T</th>${noRules ? "" : `<th scope="col">Pts</th>`}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">${note}</p></section>`;
+}
+
+function hubRace(T, id) {
+  // simulated chances in whole points, never "0%" or "100%" for what can still happen
+  const p = (x) => (x == null ? "–" : x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const place = (T.conference || []).findIndex((r) => (r.slug || slugOf(r.team)) === id) + 1;
+  const noAQ = CONF_NO_AQ.includes(T.conf);
+  return `<section class="panel" id="stand"><h2>Where they stand</h2>
+      <div class="stats3">
+        <div class="stat"><b>${esc(T.record || "–")}</b><small>record${T.conf_record && T.conf !== "Independent" ? ` · ${esc(T.conf_record)} in conference` : ""}</small></div>
+        <div class="stat"><b>${T.npi_rank ? "#" + T.npi_rank : "–"}</b><small>NPI rank of ${T.teams}${T.npi ? ` (${T.npi.toFixed(1)})` : ""}</small></div>
+        ${place ? `<div class="stat"><b>#${place}</b><small>in the ${esc(T.conf)} table</small></div>` : ""}
+        <div class="stat"><b>${T.rating ? "#" + T.rating.rank : "–"}</b><small>team rating${T.rating ? ` · ${T.rating.gf60.toFixed(1)}–${T.rating.ga60.toFixed(1)} goals` : ""}</small></div>
+        ${T.ncaa ? `<div class="stat"><b>${p(T.ncaa.field)}</b><small>makes the NCAA field</small></div>
+        <div class="stat"><b>${p(T.ncaa.champion)}</b><small>wins the national title</small></div>` : ""}
+      </div>
+      ${id === focusId() && S.standings ? `<a class="more" href="#standings">The conference race and playoff bracket</a>` : ""}
+    </section>
+    ${confTable(T, id)}
+    ${T.ncaa ? `<section class="panel"><div class="between"><h2>NCAA outlook</h2><a class="more" href="#standings/ncaa">Full bracket</a></div>
+      <div class="stats3">
+        ${noAQ ? "" : `<div class="stat"><b>${p(T.ncaa.aq)}</b><small>wins the ${esc(T.conf)} (automatic bid)</small></div>`}
+        <div class="stat"><b>${p(T.ncaa.at_large)}</b><small>gets an at-large bid</small></div>
+        <div class="stat"><b>${p(T.ncaa.semis)}</b><small>reaches the national semifinals</small></div>
+      </div>
+      ${noAQ ? `<p class="note">The ${esc(T.conf)} champion doesn't get an automatic bid, so an at-large bid is the way in.</p>` : ""}</section>` : ""}`;
+}
+
+async function renderHub(id, sub, num) {
+  const seq = renderSeq, app = $("#app");
+  const mine = ST.isFollowing(id);
+  app.insertAdjacentHTML("beforeend", `<a class="back" href="${mine ? "#home" : "#teams"}">← ${mine ? "My teams" : "All teams"}</a><section class="panel" id="tp"><p class="empty">Loading the team…</p></section>`);
+  await teamsLoading;
+  const unknown = TEAMS && !TEAMS.teams.some((t) => t.slug === id);     // not a team in the league (a mistyped link)
+  const T = unknown ? null : await loadTeam(id);
+  if (seq !== renderSeq) return;              // moved on while loading (or drawn again)
+  const tp = $("#tp");
+  if (!tp) return;
+  if (unknown) { tp.innerHTML = `<p class="empty">There's no team at this address. Find it under <a href="#teams">Teams</a>.</p>`; return; }
+  if (!T) { tp.innerHTML = loadFailed("this team"); return; }
+  const name = T.name || disp(T.team) || nameOf(id);
+  const subs = hubSubs(T, id), s = subs.includes(sub) ? sub : subs[0];
+  if (s && mine) ST.set("sub:" + id, s);
+  const seg = subs.length > 1 ? `<nav class="seg pg" aria-label="${esc(name)} sections">${subs.map((k) => {
+    const label = HUB_SUBS.find((x) => x[0] === k)[1];
+    return `<a href="#t/${esc(id)}/${k}" class="${k === s ? "on" : ""}"${k === s ? ' aria-current="page"' : ""}>${label}</a>`;
+  }).join("")}</nav>` : "";
+  let body;
+  if (s === "schedule") body = T.games && T.games.length ? hubSchedule(T, id) : `<section class="panel" id="live"></section>`;
+  else if (s === "players") body = hubPlayers(T, id, num);
+  else if (s === "stats") body = hubStats(T, name);
+  else if (s === "race") body = hubRace(T, id);
+  else body = `<section class="panel"><p class="empty">No games or stats for ${esc(name)} yet this season.</p></section>`;
+  tp.outerHTML = hubHead(T, id, name) + seg + body;
+  if ($("#live")) renderLive();
+  if ($("#player")) { if (num && S.players[num]) { player = num; savePlayer(num); } renderPlayer(); }
+  document.querySelectorAll("#app .showall").forEach((b) => (b.onclick = () => {
+    const prev = b.previousElementSibling;
+    const box = prev && prev.classList.contains("clip") ? prev : b.parentNode.querySelector(".clip:not(.open)");
+    if (box) box.classList.add("open");
+    b.remove();
+  }));
+  document.title = `${name}${s ? " · " + HUB_SUBS.find((x) => x[0] === s)[1] : ""} · ${SITE}`;
+  setFollowChip([{ id, name }]);
+  requestAnimationFrame(restoreScroll);
+  if (num) { const tr = document.querySelector("#roster tr.is-selected"); tr && tr.scrollIntoView({ block: "center" }); }
+  foldNotes();
+}

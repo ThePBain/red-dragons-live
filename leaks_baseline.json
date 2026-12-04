@@ -21,7 +21,7 @@
    "odds (text)": 1
   },
   "export_site.py": {
-   "Cortland": 4,
+   "Cortland": 3,
    "SUNYAC": 1,
    "Division III/D3": 8,
    "she/her": 3,
@@ -31,26 +31,21 @@
    "Cortland": 3
   },
   "web/app.html": {
-   "Cortland": 4,
+   "Cortland": 2,
    "SUNYAC": 1,
    "women's": 1
   },
   "web/app.js": {
-   "Cortland": 8,
-   "SUNYAC": 4,
-   "Division III/D3": 3,
+   "Division III/D3": 2,
    "America/New_York": 3,
-   "odds (text)": 2
-  },
-  "web/cortland.js": {
-   "she/her": 1,
    "odds (text)": 1
   },
   "web/game.js": {
-   "Cortland": 3,
-   "Division III/D3": 4,
-   "women's": 1,
-   "odds (text)": 5
+   "Division III/D3": 2,
+   "women's": 1
+  },
+  "web/hub.js": {
+   "she/her": 1
   },
   "web/more.js": {
    "SUNYAC": 1,
@@ -73,31 +68,24 @@
    "COR": 1
   },
   "web/standings.js": {
-   "SUNYAC": 14,
+   "SUNYAC": 12,
    "Division III/D3": 1,
    "Frozen Four": 2
   },
   "web/stats.js": {
    "she/her": 3
   },
-  "web/sw.js": {
-   "Cortland": 1
-  },
   "web/tagger.js": {
    "she/her": 22
   },
   "web/teams.js": {
-   "Cortland": 4,
-   "SUNYAC": 1,
-   "Division III/D3": 3,
-   "Frozen Four": 1
+   "Division III/D3": 2
   },
   "web/today.js": {
-   "Cortland": 2,
    "SUNYAC": 5,
-   "Division III/D3": 7,
+   "Division III/D3": 6,
    "women's": 2,
-   "odds (text)": 3
+   "odds (text)": 1
   }
  }
 }
