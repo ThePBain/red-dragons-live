@@ -8681,6 +8681,22 @@
     "UW-River Falls",
     "St. Catherine"
    ]
+  },
+  "salveathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-saint-joseph/boxscore/12222": {
+   "date": "2026-12-03",
+   "home": "Saint Joseph",
+   "away": "Salve Regina",
+   "gh": 2,
+   "ga": 3,
+   "sh": 17,
+   "sa": 34,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Saint Joseph",
+    "Salve Regina"
+   ]
   }
  },
  "skip": [
