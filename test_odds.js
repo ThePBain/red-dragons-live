@@ -142,6 +142,21 @@ console.log("ok");
     { Period: 1, ClockSeconds: 160, Type: "Goal", Narrative: "Goal by COR X (POWER-PLAY)", Player: { Team: "HomeTeam" } },
   ]), "cortland", pre, { side: "HomeTeam" });
   assert.ok(maj.state.pp && maj.state.pp.left === 240, JSON.stringify(maj.state.pp));
+  // some feeds put the power play in the penalty's own play: the penalty is still a penalty, and its length
+  // still sets the power play's (a major here: 5 minutes, not the 2 a bare "Start of power play" gets)
+  const one = O.walk(synth([
+    { Period: 1, ClockSeconds: 100, Type: "Penalty", Narrative: "Penalty on WIL Smith,Ann for Checking (5 min). Start of power play for COR.", Player: { Team: "VisitingTeam", UniformNumber: "7" } },
+    { Period: 1, ClockSeconds: 160, Type: "Goal", Narrative: "Goal by COR X (POWER-PLAY)", Player: { Team: "HomeTeam" } },
+  ]), "cortland", pre, { side: "HomeTeam" });
+  assert.deepStrictEqual(one.events.filter((e) => e.kind !== "goal").map((e) => [e.kind, e.team]), [["penalty", "them"], ["pp", "us"]]);
+  assert.ok(one.state.pp && one.state.pp.left === 240, JSON.stringify(one.state.pp));
+  // a Penalty play that only ends a power play is no penalty
+  const end = O.walk(synth([
+    { Period: 1, ClockSeconds: 100, Type: "Penalty", Narrative: "Penalty on WIL Smith,Ann for Tripping (2 min). Start of power play for COR.", Player: { Team: "VisitingTeam" } },
+    { Period: 1, ClockSeconds: 150, Type: "Penalty", Narrative: "End of power play for COR." },
+  ]), "cortland", pre, { side: "HomeTeam" });
+  assert.strictEqual(end.events.filter((e) => e.kind === "penalty").length, 1);
+  assert.strictEqual(end.state.pp, null);
   console.log("ok check-up fixes");
 }
 

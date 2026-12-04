@@ -3,6 +3,7 @@
 comparison, the daily health message and the team pages' helpers.   python3 test_tools.py"""
 import json
 import math
+import re
 import os
 import shutil
 import subprocess
@@ -209,10 +210,12 @@ class PublishComparison(unittest.TestCase):
 
 
 class HealthMessage(unittest.TestCase):
-    def run_health(self, checks, today_game=None):
+    def run_health(self, checks, today_game=None, manifest=None):
         tmp = tempfile.mkdtemp()
         try:
             os.makedirs(os.path.join(tmp, "data"))
+            if manifest is not None:
+                json.dump(manifest, open(os.path.join(tmp, "manifest.json"), "w"))
             os.makedirs(os.path.join(tmp, "alerts"))
             shutil.copy(os.path.join(HERE, "cloud", "health.py"), os.path.join(tmp, "alerts", "health.py"))
             from datetime import datetime
@@ -228,9 +231,22 @@ class HealthMessage(unittest.TestCase):
         self.assertNotIn("[would send]", out)
 
     def test_says_what_broke(self):
-        out = self.run_health([{"name": "Missing scores", "ok": False, "detail": "9 games more than 2 days old with no score"}])
-        self.assertIn("[would send] Red Dragons Live needs a look", out)
+        out = self.run_health([{"name": "Missing scores", "ok": False, "detail": "9 games more than 2 days old with no score"}],
+                              manifest={"name": "Placeholder Name"})
+        self.assertIn("[would send] Placeholder Name needs a look", out)
         self.assertIn("9 games", out)
+
+    def test_names_the_app_as_the_site_does_never_an_old_name(self):
+        # the name comes from the published manifest (design/brand.json via the build); none in the code
+        with open(os.path.join(HERE, "cloud", "health.py")) as f:
+            code = f.read()
+        with open(os.path.join(HERE, "design", "brand.json")) as f:
+            b = json.load(f)
+        for name in {b["name"], b["legacy"]["name"]} | {t["name"] for t in b["targets"].values()}:
+            self.assertNotIn(name, code)
+        bad = [{"name": "Missing scores", "ok": False, "detail": "x"}]
+        self.assertIn("[would send] The app needs a look", self.run_health(bad))
+        self.assertIn("[would send] The app needs a look", self.run_health(bad, manifest={"name": "%BRAND_NAME%"}))
 
     def test_game_day_message(self):
         g = {"opponent": "Utica", "start": "2026-12-04T19:00:00-05:00", "folder": "cortland"}
@@ -606,6 +622,110 @@ class CloudGate(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(out, "tracker.py")), out)
 
 
+class HermeticGate(unittest.TestCase):
+    """test.py runs every suite with the network blocked and can run them as if on another day
+    (testenv/), so no site being down and no date can pass, fail or skip the publish gate."""
+
+    def run_in_gate(self, cmd, today=None):
+        import test
+        return subprocess.run(cmd, cwd=HERE, env=test.test_env(today), capture_output=True, text=True, timeout=60)
+
+    def test_python_suites_cannot_reach_the_network(self):
+        code = ("import urllib.request\n"
+                "try:\n urllib.request.urlopen('https://www.ncaa.com/', timeout=5); print('reached')\n"
+                "except Exception as e: print('blocked' if 'no network in tests' in str(e) else 'other: %s' % e)")
+        self.assertEqual(self.run_in_gate([sys.executable, "-c", code]).stdout.strip(), "blocked")
+
+    def test_the_gates_python_is_set_up_like_a_publishs(self):
+        # testenv/sitecustomize.py takes the name of Python's own (Homebrew's sets sys.executable and the
+        # path order), so it runs that one too: same executable, same path, network guard or not
+        code = "import sys; print(sys.executable); print(sys.path[-3:])"
+        plain = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True, timeout=60).stdout
+        self.assertEqual(self.run_in_gate([sys.executable, "-c", code]).stdout, plain)
+
+    def test_the_screens_run_on_the_frozen_site_with_no_network(self):
+        # the screen tests decide every publish: they run on a frozen copy of the data with the clock at the
+        # moment it was taken (in Chrome and in the test), and Chrome can't reach the network
+        import datetime
+        code = ("import json, os, test_screens as t; print(json.dumps([os.path.exists(os.path.join(t.SITE, 'index.html')), "
+                "os.path.realpath(os.path.join(t.SITE, 'data')), t.CLOCK, t.CHROME, t.with_clock('<head>x')]))")
+        built, data, clock, chrome, page = json.loads(self.run_in_gate([sys.executable, "-c", code], "2027-08-02").stdout)
+        self.assertEqual(data, os.path.realpath(os.path.join(HERE, "fixtures", "screens-site", "data")))
+        self.assertTrue(built, "the app isn't built for the screen tests")
+        with open(os.path.join(HERE, "fixtures", "screens-site", "frozen.json")) as f:
+            frozen = datetime.datetime.fromisoformat(json.load(f)["clock"])
+        self.assertEqual(clock, frozen.timestamp())
+        self.assertIn("F=%d" % round(clock * 1000), page)
+        self.assertLess(page.index("<script>"), page.index("x"))
+        if chrome:
+            self.assertEqual(chrome, os.path.join(HERE, "testenv", "chrome"))
+            with open(chrome) as f:
+                wrapper = f.read()
+            self.assertIn('--host-resolver-rules="MAP * ~NOTFOUND', wrapper)
+            self.assertIn("--proxy-server=", wrapper)
+            self.assertTrue(os.access(chrome, os.X_OK))
+
+    def test_the_frozen_site_has_every_state_the_screens_need(self):
+        # a frozen copy taken in a dead week would make tests skip, which fails the gate: it must hold finished
+        # games and a build-team game on its own day (the live card, alerts, Tonight panels)
+        import datetime
+        root = os.path.join(HERE, "fixtures", "screens-site")
+        with open(os.path.join(root, "frozen.json")) as f:
+            day = datetime.datetime.fromisoformat(json.load(f)["clock"]).date().isoformat()
+        with open(os.path.join(root, "data", "season.json")) as f:
+            S = json.load(f)
+        self.assertTrue([g for g in S["games"] if g.get("final")])
+        nxt = next(g for g in S["games"] if not g.get("final") and not g.get("tbd") and g.get("status") != "postponed")
+        self.assertEqual(nxt["date"], day)
+        self.assertTrue(any(g["date"] == day for g in S["ncaa"]["what_matters"]["soon"]))
+
+    def test_this_computer_is_still_reachable(self):
+        # the screen tests serve the site on 127.0.0.1
+        code = ("import socket, threading\ns = socket.socket(); s.bind(('127.0.0.1', 0)); s.listen(1)\n"
+                "c = socket.create_connection(s.getsockname(), timeout=5); print('ok'); c.close(); s.close()")
+        self.assertEqual(self.run_in_gate([sys.executable, "-c", code]).stdout.strip(), "ok")
+
+    def test_node_suites_cannot_reach_the_network(self):
+        import test
+        code = ("fetch('https://www.ncaa.com/').then(() => console.log('reached'), (e) => console.log(/no network in tests/.test(e.message) ? 'blocked' : 'other ' + e.message));"
+                "require('https').get('https://www.ncaa.com/', () => console.log('reached')).on('error', (e) => console.log(/no network/.test(e.message) ? 'blocked' : 'other ' + e.message));")
+        self.assertEqual(self.run_in_gate([test.NODE, "-e", code]).stdout.split(), ["blocked", "blocked"])
+
+    def test_a_suite_can_run_as_if_on_another_day(self):
+        import test
+        code = "import datetime, time; print(datetime.date.today(), time.strftime('%Y-%m-%d'))"
+        self.assertEqual(self.run_in_gate([sys.executable, "-c", code], "2027-02-25").stdout.split(), ["2027-02-25", "2027-02-25"])
+        js = "console.log(new Date().toISOString().slice(0, 10), new Date(Date.now()).getFullYear())"
+        out = self.run_in_gate([test.NODE, "-e", js], "2027-02-25").stdout.split()
+        self.assertIn(out[0], ("2027-02-25", "2027-02-26"))     # (in UTC: late evening is already the next day)
+        self.assertEqual(out[1], "2027")
+
+    def test_live_data_checks_are_outside_the_gate(self):
+        import test
+        gate = {cmd[-1] for _, cmd, _, _ in test.SUITES}
+        for name, cmd, _ in test.ONLINE:
+            self.assertNotIn(cmd[-1], gate, name)
+            self.assertTrue(os.path.exists(os.path.join(HERE, cmd[-1])), cmd[-1])
+
+    def test_every_test_file_is_in_the_gate(self):
+        # a new suite left out of test.SUITES never runs before a publish (screen pages, *_screen.js, are run by
+        # test_screens.py; the live-data checks are test.ONLINE)
+        import glob
+        import test
+        known = {cmd[-1] for _, cmd, _, _ in test.SUITES} | {cmd[-1] for _, cmd, _ in test.ONLINE}
+        loose = [os.path.basename(f) for f in glob.glob(os.path.join(HERE, "test_*.py")) + glob.glob(os.path.join(HERE, "test_*.js"))
+                 if os.path.basename(f) not in known and not f.endswith("_screen.js")]
+        self.assertEqual(sorted(loose), [])
+
+    def test_the_standings_suite_never_skips_on_a_date(self):
+        # the Feb 21 trap: the old test skipped once every member's last conference game had passed, and the
+        # gate counts a skip as a failure, so every publish would have stopped through the playoffs
+        for day in ("2027-02-25", "2027-08-02"):
+            r = self.run_in_gate([sys.executable, "test_standings.py", "-v"], day)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("skipped", r.stdout + r.stderr, day)
+
+
 class OpsChannel(unittest.TestCase):
     """System messages go to a private ops topic; the family topic gets only game alerts. Neither
     topic is ever published (fake topics here; the real ones are never read by the tests)."""
@@ -664,6 +784,38 @@ class OpsChannel(unittest.TestCase):
         self.assertNotIn("fake", text)
         self.assertEqual(json.loads(text).get("team_match"), "cortland")
 
+    def test_a_build_from_a_clone_keeps_the_published_followed_player(self):
+        # no alerts/config.json (a fresh clone, the next worktree): the example's settings are published, but a
+        # setting it leaves empty (focus_player) keeps the site's, or the cloud job's player alerts would stop
+        import export_site
+        import paths
+        src = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, src)
+        shutil.copy(os.path.join(HERE, "alerts", "tracker.py"), src)
+        with open(os.path.join(HERE, "alerts", "config.example.json")) as f:
+            example = json.load(f)
+        self.assertEqual(example.get("focus_player"), "")
+        with open(os.path.join(src, "config.example.json"), "w") as f:
+            json.dump(example, f)
+        for attr, v in (("TRACKER", src), ("CLOUD", False)):
+            self.addCleanup(setattr, paths, attr, getattr(paths, attr))
+            setattr(paths, attr, v)
+        out = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, out)
+        os.makedirs(os.path.join(out, "alerts"))
+        with open(os.path.join(out, "alerts", "config.json"), "w") as f:
+            json.dump({"team_match": "cortland", "focus_player": "10"}, f)
+        export_site.sync_alerts(out)
+        with open(os.path.join(out, "alerts", "config.json")) as f:
+            got = json.load(f)
+        self.assertEqual(got["focus_player"], "10")
+        self.assertEqual(got["team_match"], example["team_match"])
+        with open(os.path.join(src, "config.json"), "w") as f:          # your own settings always win
+            json.dump(dict(example, focus_player="7"), f)
+        export_site.sync_alerts(out)
+        with open(os.path.join(out, "alerts", "config.json")) as f:
+            self.assertEqual(json.load(f)["focus_player"], "7")
+
     def test_system_messages_go_to_the_ops_topic(self):
         import update
         from unittest import mock
@@ -714,6 +866,212 @@ class WebPushSwitch(unittest.TestCase):
             wf = f.read()
         for s in ("VAPID_PRIVATE_KEY", "SUPABASE_SECRET_KEY"):
             self.assertNotIn(f"secrets.{s}", wf)
+
+
+class SiteBuild(unittest.TestCase):
+    """What a build puts in the site and what makes phones reload (export_site: site_role, prune_site, stamp)."""
+
+    def setUp(self):
+        import export_site
+        self.ex = export_site
+        self.out = tempfile.mkdtemp(prefix="site-build-")
+        self.addCleanup(shutil.rmtree, self.out, ignore_errors=True)
+        export_site.publish_web(self.out)
+        for rel, text in {"data/season.json": '{"games": []}', "data/teams/cortland.json": "{}", "data/health.json": "{}",
+                          ".nojekyll": "", "alerts/tracker.py": "# tracker", "alerts/config.json": "{}",
+                          "alerts/next-game.json": "{}"}.items():
+            self.write(rel, text)
+
+    def write(self, rel, text):
+        p = os.path.join(self.out, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+
+    def build(self):
+        self.ex.prune_site(self.out)
+        v = self.ex.stamp(self.out)
+        with open(os.path.join(self.out, "index.html")) as f:
+            page = f.read()
+        return v, dict(re.findall(r'(?:src|href)="([a-z]+\.(?:js|css))\?v=([0-9a-f]+)"', page))
+
+    def test_only_the_site_is_published(self):
+        junk = ["alerts/__pycache__/tracker.cpython-314.pyc", "__pycache__/x.pyc", "cortland.js", ".DS_Store",
+                "data/.DS_Store", "alerts/state.json", "notes.txt", "icons/thumbs.db"]
+        for rel in junk:
+            self.write(rel, "x")
+        self.build()
+        files = set(self.ex.site_files(self.out))
+        for rel in junk:
+            self.assertNotIn(rel, files)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "alerts", "__pycache__")))
+        for rel in self.ex.SCRIPTS + ["index.html", "sw.js", "manifest.json", "look.css", "version.json", ".nojekyll",
+                                      "data/season.json", "data/teams/cortland.json", "data/health.json",
+                                      "alerts/tracker.py", "alerts/config.json", "alerts/next-game.json", "icons/icon-192.png"]:
+            self.assertIn(rel, files)
+        with open(os.path.join(self.out, ".gitignore")) as f:      # what the alert job compiles after the build
+            self.assertIn("__pycache__/", f.read().split("\n"))
+        with self.assertRaises(RuntimeError):                     # never pointed at the project itself
+            self.ex.prune_site(HERE)
+
+    def test_a_folder_that_isnt_a_site_is_never_emptied(self):
+        # a mistyped --out (a scratch folder, ~/Documents): nothing written, nothing removed
+        other = tempfile.mkdtemp(prefix="not-a-site-")
+        self.addCleanup(shutil.rmtree, other, ignore_errors=True)
+        mine = ["notes/essay.docx", "notes/sub/photo.jpg", "todo.txt"]
+        for rel in mine:
+            os.makedirs(os.path.dirname(os.path.join(other, rel)), exist_ok=True)
+            with open(os.path.join(other, rel), "w") as f:
+                f.write("mine")
+        with self.assertRaises(RuntimeError):
+            self.ex.publish_web(other)
+        with self.assertRaises(RuntimeError):
+            self.ex.prune_site(other)
+        self.assertEqual(self.ex.site_files(other), sorted(mine))
+        r = subprocess.run([sys.executable, os.path.join(HERE, "export_site.py"), "--web-only", "--out", other],
+                           capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("doesn't look like a built site", r.stderr)
+        self.assertEqual(self.ex.site_files(other), sorted(mine))
+        empty = os.path.join(other, "new-site")              # a folder that doesn't exist yet is fine
+        self.ex.publish_web(empty)
+        self.assertEqual(self.ex.prune_site(empty), [])
+
+    def test_a_worktrees_git_file_stays(self):
+        with open(os.path.join(self.out, ".git"), "w") as f:
+            f.write("gitdir: /somewhere/.git/worktrees/site\n")
+        self.build()
+        self.assertTrue(os.path.isfile(os.path.join(self.out, ".git")))
+
+    def test_files_phones_never_load_never_reload_them(self):
+        v, _ = self.build()
+        for rel in ["alerts/__pycache__/tracker.cpython-314.pyc", "alerts/config.json", "alerts/next-game.json",
+                    "alerts/tracker.py", "data/health.json"]:
+            self.write(rel, "changed " + rel)
+            self.assertEqual(self.build()[0], v, rel)
+
+    def test_a_data_publish_keeps_every_script_version(self):
+        v, scripts = self.build()
+        self.assertEqual(set(scripts), set(self.ex.SCRIPTS) | {"look.css"})
+        self.write("data/season.json", '{"games": [1]}')
+        v2, scripts2 = self.build()
+        self.assertNotEqual(v2, v)                     # phones still notice new data (version.json, rdl-version)
+        self.assertEqual(scripts2, scripts)            # but keep their saved code
+        with open(os.path.join(self.out, "version.json")) as f:
+            self.assertEqual(json.load(f)["v"], v2)
+        with open(os.path.join(self.out, "index.html")) as f:
+            page = f.read()
+        self.assertIn(f'<meta name="rdl-version" content="{v2}">', page)
+        self.assertIn(f'href="data/season.json?v={v2}"', page)
+
+    def test_a_script_change_changes_only_its_own_version(self):
+        v, scripts = self.build()
+        with open(os.path.join(self.out, "today.js"), "a") as f:
+            f.write("\n// changed\n")
+        v2, scripts2 = self.build()
+        self.assertNotEqual(v2, v)
+        self.assertNotEqual(scripts2["today.js"], scripts["today.js"])
+        self.assertEqual({k: x for k, x in scripts2.items() if k != "today.js"},
+                         {k: x for k, x in scripts.items() if k != "today.js"})
+        import hashlib
+        with open(os.path.join(self.out, "today.js"), "rb") as f:
+            self.assertEqual(scripts2["today.js"], hashlib.sha1(f.read()).hexdigest()[:12])
+
+
+    def test_the_site_check_catches_strays_and_stale_versions(self):
+        import check_site
+        self.build()
+        self.assertEqual(check_site.stray_files(self.out) + check_site.stale_versions(self.out), [])
+        self.write("alerts/__pycache__/tracker.cpython-314.pyc", "x")   # the alert job's, kept out by .gitignore
+        self.write("notes.txt", "x")
+        self.assertEqual(check_site.stray_files(self.out), ["notes.txt: not part of the site (export_site.site_role), but it would be published"])
+        with open(os.path.join(self.out, "app.js"), "a") as f:
+            f.write("\n")
+        self.assertEqual(len(check_site.stale_versions(self.out)), 1)
+        os.remove(os.path.join(self.out, ".gitignore"))
+        self.assertTrue(any(".gitignore" in p for p in check_site.stray_files(self.out)))
+
+
+class LeagueFile(unittest.TestCase):
+    """league.json's tournament rules link the source that says what they say (export_site.league_data)."""
+
+    def league(self, **field):
+        import export_site
+        import ncaa
+        from unittest import mock
+        with open(os.path.join(HERE, "data", "ratings.json")) as f:
+            R = json.load(f)
+        rules = dict(ncaa.field_rules(export_site.ratings.SEASON), **field)
+        with mock.patch.object(ncaa, "field_rules", lambda season: rules):
+            T = export_site.league_data(R, {}, {}, "2026-12-04T12:00")["tournament"]
+        return {r["rule"]: r for r in T["rules"]}, T
+
+    def test_the_field_size_links_this_seasons_source(self):
+        import ncaa
+        rules, T = self.league()
+        self.assertEqual(T["field_size"], len(ncaa.AQ_CONFERENCES) + ncaa.AT_LARGE)
+        self.assertEqual(rules["field_size"]["source_url"], ncaa.source_url(ncaa.AQ_SOURCE))
+        self.assertIn(f"{len(ncaa.AQ_CONFERENCES)} conference champions", rules["field_size"]["text"])
+
+    def test_selection_day_is_sourced_only_when_the_source_gives_that_day(self):
+        import ncaa
+        import ratings
+        sel = ncaa.selection_day(f"{int(ratings.SEASON[:4]) + 1}-01-01")       # this season's, as league_data works it out
+        rules, _ = self.league(selection_day=sel)
+        self.assertEqual((rules["selection_day"]["status"], rules["selection_day"]["source_url"]),
+                         ("sourced", ncaa.source_url(ncaa.AQ_SOURCE)))
+        rules, _ = self.league(selection_day="2027-03-14")
+        self.assertEqual(rules["selection_day"]["status"], "inferred")
+
+
+class PublishedSettings(unittest.TestCase):
+    def test_alert_settings_are_an_allowlist(self):
+        import export_site
+        cfg = {"team_name": "T", "team_match": "t", "sport": "whockey", "schedule_url": "https://x/s", "home_folder": "t",
+               "known_folders": {"a": "b"}, "ntfy_server": "https://ntfy.sh", "focus_player": "1",
+               "ntfy_topic": "private-1", "ntfy_ops_topic": "private-2", "new_private_key": "private-3", "phone": "private-4"}
+        out = export_site.published_alert_settings(cfg)
+        self.assertEqual(set(out), set(export_site.PUBLISHED_ALERT_KEYS))
+        self.assertNotIn("private", json.dumps(out))
+        self.assertEqual(export_site.published_alert_settings({}), {})
+
+    def test_every_published_alert_key_is_one_the_alert_job_reads(self):
+        with open(os.path.join(HERE, "alerts", "tracker.py")) as f:
+            tracker = f.read()
+        import export_site
+        for k in export_site.PUBLISHED_ALERT_KEYS:
+            self.assertRegex(tracker, r"cfg(\.get\(|\[)[\"']%s[\"']" % k, k)
+
+    def test_every_key_the_alert_job_reads_is_published(self):
+        # the other direction: a setting the tracker reads that the allowlist drops would quietly change the
+        # cloud's goal alerts (only the alert channels stay private: repository secrets in the cloud)
+        with open(os.path.join(HERE, "alerts", "tracker.py")) as f:
+            read = set(re.findall(r"cfg(?:\.get\(|\[)[\"']([a-z_]+)[\"']", f.read()))
+        import export_site
+        self.assertIn("team_match", read)
+        self.assertEqual(sorted(read - {"ntfy_topic", "ntfy_ops_topic"} - set(export_site.PUBLISHED_ALERT_KEYS)), [])
+
+    def test_season_focus_has_no_app_name(self):
+        # the app's name comes from design/brand.json; focus.json's old app_name isn't published
+        import export_site
+        import focus
+        out = export_site.published_focus({"team": "X", "app_name": "Old Name", "site": "https://x"})
+        self.assertEqual(out, {"team": "X", "site": "https://x"})
+        self.assertNotIn("app_name", export_site.published_focus())
+        self.assertNotIn("app_name", focus.ALL)            # focus.json no longer carries a name nothing reads
+        self.assertEqual({k: v for k, v in focus.ALL.items() if k != "app_name"}, export_site.published_focus())
+        with open(os.path.join(HERE, "export_site.py")) as f:
+            self.assertIn('"focus": published_focus()', f.read())
+
+    def test_no_player_tied_to_the_owner_in_tracked_files(self):
+        # the example settings and the to-do list name no player (the real one lives in the untracked config.json)
+        with open(os.path.join(HERE, "alerts", "config.example.json")) as f:
+            example = json.load(f)
+        self.assertEqual(example.get("focus_player"), "")
+        with open(os.path.join(HERE, "TODO.md")) as f:
+            todo = f.read()
+        self.assertNotRegex(todo, r"\*\*[A-Z][a-z]+ alerts\*\*")
+        self.assertNotRegex(todo, r"when she scores")
 
 
 class ServiceWorkerCaches(unittest.TestCase):

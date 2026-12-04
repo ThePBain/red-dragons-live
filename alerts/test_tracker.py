@@ -237,7 +237,10 @@ class Enrich(unittest.TestCase):
         cfg = {"team_match": "cortland", "focus_player": "7"}
         out = tracker.enrich([{"title": "Cortland goal! Cortland 1, Potsdam 1", "message": "Aneborn", "click": "https://stats"},
                               {"title": "End of 3rd: Cortland 4, Potsdam 1", "message": "Shots"}], feed, game, cfg)
-        self.assertEqual(out[0]["click"], tracker.SITE_URL)
+        # a tap opens the app on the game (#today), not the bare address: in a browser with nothing stored (an
+        # iPhone's Safari, apart from the home-screen app) that is a neutral first open with no card for this game
+        self.assertEqual(out[0]["click"], tracker.SITE_URL + "#today")
+        self.assertEqual(out[1]["click"], tracker.SITE_URL + "#today")
         self.assertEqual(out[0]["actions"][0]["url"], "https://stats")
         self.assertIn("#7 F. ANEBORN: 3G 0A", out[1]["message"])
         # the app's alerts (everyone) leave the followed player out; the rest is the same

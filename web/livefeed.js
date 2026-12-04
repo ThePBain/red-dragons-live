@@ -31,7 +31,11 @@
 //             folder's one fetch gets them, and everyone shares it. A listener wanting plays is never handed a
 //             copy without them: until a full copy comes (fetched at once) it gets its game's last full copy,
 //             or feed null with status "loading".
-//   every     ms, the slowest this listener needs news (a scoreboard row: 60000). A game is fetched at its
+//             "changes": plays, but only when they say something new (a panel weighing tonight's games): the
+//             folder polls the small feed, and fetches the full one at once when the small one shows a
+//             change (score, period, started, over), else at most once a minute (shots and penalties).
+//             Before puck drop it asks for no plays at all. Its listener is handed full copies only, as above.
+//   every     ms, the slowest this listener needs news (a scoreboard row: 15000). A game is fetched at its
 //             natural pace (below), but no faster than the quickest-wanting of its listeners: max(pace, the
 //             least `every` among them, a listener without one counting as 0). The folder fetches when its
 //             soonest game is due.
@@ -52,6 +56,7 @@
   const PACE = { live: 10 * SEC, intermission: 30 * SEC, stalled: 30 * SEC, soon: 30 * SEC, idle: 60 * SEC,
     far: 5 * MIN, error: 30 * SEC };
   const HOLD = 90 * SEC;            // a backwards copy or a different game must persist this long to count
+  const FULL_EVERY = MIN;           // a "changes" listener's plays: at least this fresh while the game is on
   const TIMEOUT = 15 * SEC;         // a request that hangs this long counts as failed
   const PERIOD_END = /period end|end of (?:the )?(?:\w+ )*period/i;
 
@@ -68,6 +73,8 @@
   const nPlays = (f) => (f.Plays ? f.Plays.length : -1);
   const scores = (f) => [+((f.Game.HomeTeam || {}).Score) || 0, +((f.Game.VisitingTeam || {}).Score) || 0];
   const sig = (f) => { const G = f.Game; return [nPlays(f), G.Period, G.ClockSeconds, scores(f).join("-"), !!G.HasStarted, !!G.IsComplete].join("|"); };
+  // what a "changes" listener needs fresh plays for: the score, the period, the start and the end
+  const turn = (f) => { const G = f.Game; return [scores(f).join("-"), G.Period, !!G.HasStarted, !!G.IsComplete].join("|"); };
 
   // The feed's local puck drop in minutes after midnight ("3:00 PM", or DateUTC, which is local time marked Z)
   function feedStartMin(f) {
@@ -134,6 +141,35 @@
     return "live";
   }
 
+  // Where a feed's clock stands, from its header and its newest play (either size of feed):
+  // {period, left, ended}, or null before the start. left: seconds to play in the period, or null when the
+  // header can't be trusted (headers count up on some feeds and down on others, whatever their rules say,
+  // and some sit at 0 between periods); ended: the period is over (the newest play is its end).
+  // Plays always count up, so the newest play in the period shows which way the header counts.
+  function clockOf(f) {
+    const G = f && f.Game;
+    if (!G || !G.HasStarted) return null;
+    const reg = +G.PeriodsRegulation || 3, P = +G.Period || 1, R = G.Rules || {};
+    const plen = (P > reg ? +R.OTMinutes || 5 : +R.PeriodMinutes || 20) * 60;
+    const last = lastPlay(f), lp = last ? +last.Period || P : null;
+    if (last && lp === P && PERIOD_END.test(last.Narrative || "")) return { period: P, left: 0, ended: true };
+    const c = G.ClockSeconds == null || G.ClockSeconds === "" ? NaN : +G.ClockSeconds;
+    const out = { period: P, left: null, ended: false };
+    if (!Number.isFinite(c) || c < 0 || c > plen) return out;
+    const at = last && lp === P && last.ClockSeconds != null && +last.ClockSeconds >= 0 ? +last.ClockSeconds : null;
+    if (at == null) {                       // nothing played in this period yet: only its start can be read
+      if (c === 0 || c === plen) out.left = plen;
+      return out;
+    }
+    const up = c >= at - 5 ? Math.abs(c - at) : Infinity, down = plen - c >= at - 5 ? Math.abs(plen - c - at) : Infinity;
+    // can't tell which way it counts (unless both ways read the same: halfway through)
+    if (c * 2 !== plen && (up === down || (Math.abs(up - down) < 60 && !(up === Infinity || down === Infinity)))) return out;
+    const played = c * 2 === plen ? c : up < down ? c : plen - c;
+    if (played - at > 300) return out;      // far ahead of the plays: a header gone wrong
+    out.left = Math.max(0, plen - played);
+    return out;
+  }
+
   function create(env) {
     env = env || {};
     const doFetch = env.fetch || ((u, o) => root.fetch(u, o));
@@ -156,9 +192,22 @@
     }
     const keyOf = (folder, o) => o.id || [folder, o.date || "", o.start || "", o.feedId || ""].join("|");
     const wantsFull = (g) => [...g.subs].some((s) => s.full);
+    const strictFull = (g) => [...g.subs].some((s) => s.full === true);      // plays on every fetch
     // a final game whose copy came from the small feed, now with a listener wanting plays: one full fetch
     const needsFull = (g) => !!(g.feed && !g.feedFull && !g.fullTried && wantsFull(g));
     const active = (F) => [...F.games.values()].filter((g) => g.subs.size && (g.phase !== "final" || needsFull(g)));
+    // should the folder's next fetch be the full feed, for this game? Always for a listener wanting plays every
+    // time; for "changes" listeners once the game is on and the small feed shows something the last full copy
+    // doesn't (or that copy is a minute old); for a final game, once (needsFull)
+    function fullDue(g, t) {
+      if (!wantsFull(g)) return false;
+      if (strictFull(g)) return true;
+      if (g.phase === "final") return needsFull(g);
+      const f = g.feed;
+      if (!f || !f.Game.HasStarted) return false;
+      if (!g.fullFeed) return true;
+      return turn(f) !== turn(g.fullFeed) || t - (g.fullAt || 0) >= FULL_EVERY;
+    }
 
     // what one listener is told (s: the listener; none for peek). A listener wanting plays never gets a light copy.
     function snapshot(F, g, s) {
@@ -191,7 +240,7 @@
     // applied to a game a listener wants plays for: it keeps its last full copy (or "loading"), and the
     // folder's next fetch, full, goes out at once (see schedule). Returns false when not applied.
     function apply(g, f, t, full) {
-      if (!full && wantsFull(g)) return false;
+      if (!full && strictFull(g)) return false;
       if (!matches(g, f)) {
         g.status = "waiting";
         // the folder has moved on to a fresh game: this one is over (doubleheader game 1). A copy of this same
@@ -213,8 +262,10 @@
         if (t - g.olderSince < HOLD) { g.status = "ok"; return true; }   // keep what we have
       }
       g.olderSince = null;
-      const s = sig(f);
-      if (s !== g.sig) { g.sig = s; g.changedAt = t; }
+      // has anything changed? Measured against the last copy of the same size ("changes" listeners get both),
+      // so a quiet game still reads as quiet and its quiet-time endings (phaseOf) still come
+      const s = sig(f), k = full ? "sig" : "sigLight";
+      if (s !== g[k]) { g[k] = s; g.changedAt = t; }
       g.feed = f; g.fetchedAt = t; g.status = "ok"; g.feedFull = !!full;
       if (full) { g.fullFeed = f; g.fullAt = t; }
       g.phase = phaseOf(f, t - g.changedAt);
@@ -249,7 +300,7 @@
       const games = active(F);
       if (!games.length) return;
       const t = now();
-      const wantFull = games.some(wantsFull);
+      const wantFull = games.some((g) => fullDue(g, t));
       let due = F.lastTry ? F.lastTry + Math.min(...games.map((g) => paceOf(g, t))) : t;
       // someone needs the plays and the last try was the small feed: now (a failed full try keeps the pace)
       if (wantFull && F.lastTry && !F.lastTryFull) due = t;
@@ -262,7 +313,7 @@
       if (F.inflight) return F.inflight;
       if (paused || !active(F).length) { schedule(F); return Promise.resolve(); }
       const t0 = now();
-      const full = active(F).some(wantsFull);
+      const full = active(F).some((g) => fullDue(g, t0));
       F.lastTry = t0; F.lastTryFull = full;
       let url = cfg.url(F.name, full);
       if (cfg.bust) url += (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + t0;
@@ -306,12 +357,12 @@
       if (!g) {
         g = { key, date: opts.date || null, start: opts.start || null, feedId: opts.feedId || null, tz: opts.tz || null,
           doubleheader: !!opts.doubleheader, subs: new Set(), feed: null, phase: null, status: "loading", error: null,
-          fetchedAt: null, checkedAt: null, sig: null, changedAt: null, olderSince: null, otherSince: null,
+          fetchedAt: null, checkedAt: null, sig: null, sigLight: null, changedAt: null, olderSince: null, otherSince: null,
           feedFull: false, fullFeed: null, fullAt: null, fullTried: false };
         F.games.set(key, g);
       }
       const every = +opts.every;
-      const s = { cb, match: typeof opts.match === "function" ? opts.match : null, full: opts.full !== false,
+      const s = { cb, match: typeof opts.match === "function" ? opts.match : null, full: opts.full === "changes" ? "changes" : opts.full !== false,
         every: Number.isFinite(every) && every > 0 ? every : 0, live: true };
       g.subs.add(s); F.subs.add(s);
       // a copy fetched moments ago for another game in this folder: use it now rather than wait
@@ -362,7 +413,7 @@
     }
     if (doc && typeof doc.addEventListener === "function") doc.addEventListener("visibilitychange", onVisibility);
 
-    const api = { subscribe, peek, refresh, configure, create, phaseOf: (f) => phaseOf(f, 0), feedDate, startOk,
+    const api = { subscribe, peek, refresh, configure, create, phaseOf: (f) => phaseOf(f, 0), feedDate, startOk, clockOf,
       PACE, isPaused: () => paused, _folders: folders };
     return api;
   }

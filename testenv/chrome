@@ -1,0 +1,7 @@
+#!/bin/sh
+# Headless Chrome for the screen tests (test_screens.py runs every Chrome through this), with no way out to
+# the network: every host name but this computer's fails to resolve, and anything that still tries (an
+# address by number, Chrome's own background calls) goes to a proxy on a closed local port. Pages served
+# by the tests' local server (127.0.0.1, localhost) load as usual. RDL_REAL_CHROME is the real browser.
+exec "$RDL_REAL_CHROME" --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1" \
+  --proxy-server="http://127.0.0.1:9" --proxy-bypass-list="localhost;127.0.0.1" "$@"

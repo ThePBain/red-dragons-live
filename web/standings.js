@@ -136,21 +136,30 @@ const raceLabels = () => confLabels(confNow(focusConf())) || `<ul class="labels"
 const teamNameOf = (id) => (teamRow(id) || {}).team || nameOf(id);
 const followClassOf = (id) => (id && id === viewId() ? "is-perspective" : id && ST.isFollowing(id) ? "is-followed" : "");
 
+// a table row's points: a total that splits a shootout whose winner isn't known yet is marked provisional ("9.5*")
+const unsettled = (r) => !!(r && Number.isInteger(r.so_unknown) && r.so_unknown > 0);
+const ptsCell = (r) => (!r || r.pts == null ? "–" : `${esc(r.pts)}${unsettled(r) ? `<span aria-hidden="true">*</span><span class="sr"> (provisional)</span>` : ""}`);
+const SPLIT_NOTE = "* Provisional: includes a shootout whose winner isn't known yet, so its points are split evenly between the two teams until it is.";
+// rows in standings order: most points first (a provisional total counts as it stands), then the given order
+const byPoints = (rows, pts) => rows.map((r, i) => [r, i]).sort((a, b) => ((pts(b[0]) ?? -1) - (pts(a[0]) ?? -1)) || a[1] - b[1]).map((x) => x[0]);
+
 // a conference page from its file: table, race and bracket (when simulated), rules
 function confPage(C, me) {
   const byPts = C.table_order === "points";
   const rows = C.table.map((r) => {
     const name = nameOf(r.id);
-    return `<tr class="${r.id === me ? "is-perspective" : followClassOf(r.id)}"><td>${r.id === me ? esc(name) : teamLink(r.id, name)}${followMarkOf(r.id)}</td><td>${esc(r.rec)}</td>${byPts ? `<td>${r.pts == null ? "–" : esc(r.pts)}</td>` : ""}</tr>`;
+    return `<tr class="${r.id === me ? "is-perspective" : followClassOf(r.id)}"><td>${r.id === me ? esc(name) : teamLink(r.id, name)}${followMarkOf(r.id)}</td><td>${esc(r.rec)}</td>${byPts ? `<td>${ptsCell(r)}</td>` : ""}</tr>`;
   }).join("");
   const pts = (C.rules || []).find((r) => r.rule === "points");
   const note = !byPts ? "Conference games played so far, as wins, losses and ties. The order is our estimate."
     : `Conference games played so far.${pts ? ` Points: ${esc(pts.text)} (${esc((RULE_STATUS[pts.status] || "Assumed").toLowerCase())}; see the rules below).` : ""}`;
+  const split = byPts && C.table.some(unsettled) ? `<p class="note" data-split>${SPLIT_NOTE}</p>` : "";
   const table = `<section class="panel" id="conftable"><h2>${esc(C.code)} table</h2>
-    ${byPts ? confLabels(C) : `<p class="meta">This conference's points system isn't recorded here, so the table shows W-L-T only.</p>`}
-    <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">W-L-T</th>${byPts ? `<th scope="col">Pts</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">${note}</p></section>`;
-  return table + (C.race && C.race.teams && C.race.teams.length ? confRace(C) : "") + (byPts ? rulesPanel(C) : "");
+    ${confLabels(C)}${byPts ? "" : `<p class="meta">This conference's points system isn't recorded here, so the table shows W-L-T only.</p>`}
+    <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">W-L-T</th>${byPts ? `<th scope="col" aria-sort="descending">Pts</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">${note}</p>${split}</section>`;
+  // every conference's rules, a record-ordered one's too (its automatic bid, its tournament format and how each is known)
+  return table + (C.race && C.race.teams && C.race.teams.length ? confRace(C) : "") + rulesPanel(C);
 }
 
 // a simulated conference race (data/conferences race) and its projected bracket from the format's template
@@ -159,14 +168,18 @@ function confRace(C) {
   const now = Object.fromEntries(C.table.map((r) => [r.id, r]));
   const byes = B && whole(B.byes) > 0 && R.teams.some((t) => t.bye != null);
   const sims = whole(R.sims).toLocaleString();
-  const rows = R.teams.map((t) => `<tr class="${followClassOf(t.id)}"><td>${teamLink(t.id, nameOf(t.id))}${followMarkOf(t.id)}</td>
-      <td>${now[t.id] && now[t.id].pts != null ? esc(now[t.id].pts) : "–"}</td><td>${whole(t.proj_points)}</td><td>${p(t.first)}</td>
+  // listed like the table: by points so far, tied teams in the table's (tiebreak) order, so both read the same
+  const ptsNow = (t) => (now[t.id] && typeof now[t.id].pts === "number" ? now[t.id].pts : null);
+  const at = Object.fromEntries(C.table.map((r, i) => [r.id, i]));
+  const listed = byPoints([...R.teams].sort((a, b) => ((at[a.id] ?? 1e9) - (at[b.id] ?? 1e9)) || (+b.proj_points || 0) - (+a.proj_points || 0)), ptsNow);
+  const rows = listed.map((t) => `<tr class="${followClassOf(t.id)}"><td>${teamLink(t.id, nameOf(t.id))}${followMarkOf(t.id)}</td>
+      <td>${ptsCell(now[t.id])}</td><td>${whole(t.proj_points)}</td><td>${p(t.first)}</td>
       ${byes ? `<td>${t.bye == null ? "–" : p(t.bye)}</td>` : ""}<td>${p(t.playoffs)}</td><td>${p(t.title)}</td></tr>`).join("");
   const title = C.automatic_bid ? "Title (NCAA bid)" : "Title";
   return `<section class="panel" id="confrace"><div class="between"><h2>${esc(C.code)} race</h2><span class="meta">${sims} simulated seasons</span></div>
-    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col">Pts</th><th scope="col">Proj.</th><th scope="col">1st</th>
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col" aria-sort="descending">Pts</th><th scope="col">Proj.</th><th scope="col">1st</th>
       ${byes ? `<th scope="col">Bye</th>` : ""}<th scope="col">Playoffs</th><th scope="col">${title}</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">"Proj." is projected points after the rest of the season is played out ${sims} times with the team ratings.${byes ? ` Bye: a top-${whole(B.byes)} finish.` : ""}${B ? ` Playoffs: one of the ${whole(B.teams)} teams in the conference tournament.` : ""} Title: wins the conference tournament${C.automatic_bid ? " and its automatic NCAA bid" : ""}. The rules these use, and how sure each is, are below.</p>
+    <p class="note">In order of points so far (tied teams in table order). "Proj." is projected points after the rest of the season is played out ${sims} times with the team ratings.${byes ? ` Bye: a top-${whole(B.byes)} finish.` : ""}${B ? ` Playoffs: one of the ${whole(B.teams)} teams in the conference tournament.` : ""} Title: wins the conference tournament${C.automatic_bid ? " and its automatic NCAA bid" : ""}. The rules these use, and how sure each is, are below.</p>${listed.some((t) => unsettled(now[t.id])) ? `<p class="note">${SPLIT_NOTE}</p>` : ""}
     ${B ? confBracket(C) : ""}</section>`;
 }
 
@@ -220,11 +233,11 @@ function renderRace() {
   const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
   el.innerHTML = `<div class="between"><h2>${esc(focusConf() || "Conference")} race</h2><span class="meta">${whole(R.games_left)} conference games left</span></div>
     ${raceLabels()}
-    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Pts</th><th scope="col">Proj.</th><th scope="col">1st</th><th scope="col">Top 2</th></tr></thead><tbody>
-    ${R.table.map((r) => `<tr class="${followClass(r.team)}"><td>${tlink(r.team)}${followMark(r.team)}</td><td>${rec(r.now)}${r.ol ? `<small> (${r.ol} OTL)</small>` : ""}</td><td>${r.points}</td>
+    <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col" aria-sort="descending">Pts</th><th scope="col">Proj.</th><th scope="col">1st</th><th scope="col">Top 2</th></tr></thead><tbody>
+    ${byPoints(R.table, (r) => (typeof r.points === "number" ? r.points : null)).map((r) => `<tr class="${followClass(r.team)}"><td>${tlink(r.team)}${followMark(r.team)}</td><td>${rec(r.now)}${r.ol ? `<small> (${r.ol} OTL)</small>` : ""}</td><td>${r.points}</td>
       <td>${Math.round(r.proj_points)}</td><td>${p(r.first)}</td><td>${p(r.top2)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note">Conference games only; "Proj." is projected points after the rest of the season is played out ${R.sims.toLocaleString()} times with the team ratings. ${R.rules ? `Points: ${esc(R.rules.points)}.` : ""}</p>
+    <p class="note">Conference games only, in order of points so far (tied teams by projected points). "Proj." is projected points after the rest of the season is played out ${R.sims.toLocaleString()} times with the team ratings. ${R.rules ? `Points: ${esc(R.rules.points)}.` : ""}</p>
     ${bracketBlock(R)}`;
 }
 
@@ -282,7 +295,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-bk]");
   if (!b) return;
   const sc = document.getElementById(b.dataset.bk);
-  if (sc) sc.scrollTo({ left: Math.max(0, +b.dataset.x - 4), behavior: "smooth" });
+  if (sc) sc.scrollTo({ left: Math.max(0, +b.dataset.x - 4), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 document.addEventListener("scroll", (e) => {
   const sc = e.target;
@@ -293,6 +306,7 @@ document.addEventListener("scroll", (e) => {
   if (sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4) on = btns.length - 1;
   btns.forEach((b, i) => b.setAttribute("aria-pressed", String(i === on)));
 }, { capture: true, passive: true });
+const npiTxt = (x) => (typeof x === "number" && isFinite(x) ? x.toFixed(1) : "–");
 const pctTxt = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
 // the likeliest team for a spot, its chance to be there, and the next likeliest ("or X 30%")
 function likeliest(teams, chance) {
@@ -500,7 +514,12 @@ async function renderNcaa() {
   // automatic bids (one per conference that has one) says
   const noAQ = !!us && (UC ? UC.automatic_bid === false : !Object.prototype.hasOwnProperty.call(B.aq || {}, us.conf));
   const indie = !!us && independent(us.conf);
-  const list = N.table.filter((r) => r.field >= 0.01).slice(0, 18);
+  // the likeliest teams, plus every team the bracket or the "first teams out" line names, so none is unexplained
+  const named = new Set([...(B.first_out || []), ...B.seeds.map((x) => x.team), ...G.flatMap((m) => [m.home, m.away])]);
+  const top = new Set(N.table.filter((r) => r.field >= 0.01).slice(0, 18).map((r) => r.team));
+  const list = N.table.filter((r) => top.has(r.team) || named.has(r.team));
+  const outs = (B.first_out || []).filter((t) => row[t]);
+  const seedTxt = B.seeds.filter((x) => typeof x.npi === "number").map((x) => `${whole(x.seed)} ${esc(disp(x.team))} ${npiTxt(x.npi)}`).join(", ");
   const dRules = Array.isArray(D.rules) ? D.rules.filter((r) => r && r.text) : [];
   el.innerHTML = `<div class="between"><h2>NCAA tournament</h2><span class="meta">${whole(fieldN)} teams${when || year ? `, ${esc([when, year || ""].filter(Boolean).join(" "))}` : ""}</span></div>
     ${us ? `<div class="stats3">
@@ -510,7 +529,7 @@ async function renderNcaa() {
       <div class="stat"><b>${p(us.semis)}</b><small>reaches the Frozen Four${site ? ` (at ${esc(site)})` : ""}</small></div>
     </div>` : ""}
     <h2 style="margin-top:6px">Projected bracket</h2>
-    <p class="bk-legend">The most likely ${fieldN}-team field, seeded by projected NPI; the top ${byesN} get byes. <b>Bold</b>: projected to advance. First teams out: ${B.first_out.map((t) => esc(disp(t))).join(", ")}.</p>
+    <p class="bk-legend">The most likely ${fieldN}-team field. Seeds come from projected NPI, each team's average NPI at the end of the simulated seasons, so they can differ from today's NPI in the table below${seedTxt ? ` (${seedTxt})` : ""}. The top ${byesN} get byes. <b>Bold</b>: projected to advance.${outs.length ? ` First teams out (in the table below): ${outs.map((t) => esc(disp(t))).join(", ")}.` : ""}</p>
     ${drawn}
     <p class="note">First round: each team's chance to win that game. Quarterfinals onward: the likeliest team in each spot and its chance to get there in this bracket ("or" names the next likeliest). The title chances in the table below come from all ${N.sims.toLocaleString()} simulated seasons, so they also count fields that differ from this one.</p>
     <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col"><abbr title="NCAA Power Index">NPI</abbr></th><th scope="col">Makes it</th><th scope="col">Auto bid</th><th scope="col">At-large</th><th scope="col">Bye</th><th scope="col">Title</th></tr></thead><tbody>

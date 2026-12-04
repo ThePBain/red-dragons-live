@@ -101,8 +101,12 @@ class Registry(unittest.TestCase):
         for name in ("Worcester Polytechnic Institute", "WPI", "Worcester", "Colby-Sawyer", "Colby-Sawyer College",
                      "Buffalo", "University at Buffalo", "Hobart", "Hobart College", "Connecticut", "UConn",
                      "University of Connecticut", "Boston College", "Boston University", "St. Lawrence", "Union College",
-                     "Rensselaer", "Concordia", "Roger Williams", "Western Connecticut State", "Saint Joseph (Conn.)"):
+                     "Rensselaer", "Concordia", "Williams College B", "Saint Joseph's (Pa.)",
+                     "St. Joseph's", "Westfield State", "Hiram Terriers"):
             self.assertIsNone(ids.id_of(name), name)
+        # Roger Williams isn't Williams, nor Western Connecticut State Western New England
+        self.assertEqual((ids.id_of("Roger Williams"), ids.id_of("Williams")), ("roger-williams", "williams"))
+        self.assertEqual((ids.id_of("WestConn"), ids.id_of("Western New England")), ("westconn", "western-new-eng"))
         self.assertNotEqual(ids.id_of("Worcester State"), ids.id_of("WPI"))
         self.assertNotEqual(ids.id_of("Colby"), ids.id_of("Colby-Sawyer"))
 
@@ -114,6 +118,24 @@ class Registry(unittest.TestCase):
         self.assertEqual(ids.id_of("New England College"), "new-england-college")
         self.assertIsNone(ids.id_of(""))
         self.assertIsNone(ids.id_of(None))
+
+    def test_the_2026_27_programs(self):
+        # varsity from 2026-27 (ncaa.CONFERENCES says where each comes from): every scoreboard name NCAA.com
+        # uses for them is a team with a page, in the conference its schedule marks
+        for name, want, conf in [("Hiram", "hiram", "Independent"), ("Roger Williams", "roger-williams", "CNE"),
+                                 ("Saint Joseph (CT)", "saint-joseph", "MASCAC"), ("University of Saint Joseph", "saint-joseph", "MASCAC"),
+                                 ("WestConn", "westconn", "LEC"), ("Western Conn. St.", "westconn", "LEC"),
+                                 ("Western Connecticut", "westconn", "LEC")]:        # Keene State's schedule
+            self.assertEqual(ids.id_of(name), want, name)
+            self.assertEqual(ncaa.ratings.canon(name), ids.entry(want)["canon"], name)
+            self.assertEqual(ids.entry(want)["conference"], conf, name)
+            self.assertIn(ids.entry(want)["canon"], ncaa.TEAMS)
+        self.assertEqual(ncaa.KNOWN_OUTSIDE, {"Westfield St."})
+        with open(os.path.join(HERE, "data", "ncaa-days.json")) as f:
+            days = json.load(f)
+        names = {x for k, v in days.items() if "2026-08-01" <= k <= "2026-12-04" and isinstance(v, dict) for r in v["games"] for x in (r["h"], r["a"])}
+        unmatched = sorted(n for n in names if ncaa.ratings.canon(n) not in ncaa.CONF and n not in ncaa.KNOWN_OUTSIDE)
+        self.assertEqual(unmatched, [], "NCAA.com names to Dec 4, 2026 that aren't teams here (later ones: the health check)")
 
     def test_slugs_come_from_the_registry(self):
         import teams

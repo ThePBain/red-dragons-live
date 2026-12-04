@@ -119,6 +119,8 @@ ALIASES = {
 
 # the rest of Division III (names as schedule pages and box scores write them)
 ALIASES.update({
+    # Western Connecticut State (varsity from 2026-27): NCAA.com writes "WestConn", Keene State "Western Connecticut"
+    "westconn": "Westconn", "western connecticut": "Westconn", "western conn st": "Westconn", "western connecticut st": "Westconn", "wcsu": "Westconn",
     "johnson wales": "Jwu", "johnson and wales": "Jwu", "jwu": "Jwu", "johnson wales providence": "Jwu",
     "western new england": "Western New Eng", "wne": "Western New Eng", "western new eng": "Western New Eng",
     "connecticut": "Connecticut Col", "conn": "Connecticut Col", "conn col": "Connecticut Col",

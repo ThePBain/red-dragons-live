@@ -23,6 +23,8 @@ function oldAppPhone() {
 }
 // no perspective team yet (none followed): no team color from the first paint (renderHeader keeps this up)
 if (!(ST.persp && ST.persp()) && !oldAppPhone()) document.documentElement.setAttribute("data-neutral", "");
+// a link with teams in it brought an appearance too (store.js, after look.js had drawn the page): show it now
+if (ST.imported && ST.imported.theme && window.RinkLook) window.RinkLook.applyTheme(ST.imported.theme);
 // the league's division, named in this one place: spelled out where a sentence names it (the Teams and Scores
 // lines), and short in the header and headings (the short form is made from the long one, so they can't disagree)
 const DIVISION_NAME = "Division III ";
@@ -111,7 +113,7 @@ const appParts = () => [
   typeof renderHub === "function", typeof topScorer === "function", typeof nameOf === "function", typeof renderPlayer === "function",   // hub.js
   typeof renderTeamList === "function", typeof openPicker === "function",              // teams.js
   typeof renderConference === "function", typeof renderMatters === "function", typeof renderNcaa === "function",   // standings.js
-  typeof renderScorecard === "function", typeof modelNote === "function",              // more.js
+  typeof renderScorecard === "function", typeof modelNote === "function", typeof renderSettings === "function",   // more.js
   typeof pushReady === "function", typeof renderAlertsPage === "function",             // alerts.js
 ].every(Boolean);
 // say so, and load the page again once this visit (rdl-tried-boot: a raw sessionStorage key, like rdl-tried-v).
@@ -143,23 +145,27 @@ async function boot() {
   ST.adoptLegacy(focusId());   // a phone that used the one-team app follows that team (once; store.js)
   player = ST.player(focusId(), S.season);
   if (!S.players[player]) player = topScorer();
+  // a link with teams in it (#import=…): only teams in the league stay followed (a typo, or a link cut off in a
+  // message, never becomes a team), checked before the first screen is drawn (teams.json is already on its way)
+  const teamsP = teamsLoading;
+  if (ST.imported && (ST.imported.added || []).length) { TEAMS = await teamsP; dropUnknownImports(); }
   // the build team's games get their league-wide ids (links to #g/<id>); until then they link by date
   focusLoading = loadTeam(focusId()).then((T) => { mapSeasonIds(T); return T; });
   render();
   try { sessionStorage.removeItem("rdl-tried-boot"); } catch (e) {}     // it started: a later miss may try again
   offlineNote();
-  teamsLoading.then((t) => { TEAMS = t; teamsLoading = null; render(); });   // links and search appear
+  movedNote();
+  teamsP.then((t) => { TEAMS = t; teamsLoading = null; render(); importedNote(); });   // links and search appear
   focusLoading.then(() => { if (route().page !== "teams") render(); });      // (not while someone is typing a search)
   window.addEventListener("hashchange", render);
-  if (pushReady()) $("#bellbtn").hidden = false;          // goal alerts from the app (alerts.js)
   $("#findbtn").onclick = () => {
     try { sessionStorage.setItem("rdl-focus-search", "1"); } catch (e) {}
     if (location.hash === "#teams") { const q = $("#tq"); q && q.focus(); } else location.hash = "#teams";
   };
   if (DEMO) startDemo(DEMO); else tickLive();
-  // save the next opponent's page on the phone while there's signal (rinks often have little)
-  { const g = focusGame(), t = g && (g.team || g.opponent);
-    if (t && knownTeam(t)) fetch(`data/teams/${slugOf(t)}.json?v=${(document.querySelector('meta[name="rdl-version"]') || {}).content || ""}`).catch(() => {}); }
+  // a phone that follows the build team: save its next opponent's page while there's signal (rinks often have little)
+  { const g = ST.isFollowing(focusId()) ? focusGame() : null, t = g && (g.team || g.opponent);
+    if (t) teamsP.then(() => { if (knownTeam(t)) loadTeam(slugOf(t)); }); }
   // the clock and win chances run on between feed updates: redraw live boards every second
   setInterval(() => { if (document.visibilityState === "visible") { if (live && live.walk) renderLive(); redrawGame();
     if (typeof syncFocusSub === "function") syncFocusSub(); } }, 1000);   // a live card drawn late still gets its feed
@@ -193,7 +199,8 @@ const TABS = [
   ["home", "My teams", '<path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.5l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>'],
   ["scores", "Scores", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>'],
   ["standings", "Standings", '<path d="M5 20V10M12 20V4M19 20v-7"/>'],
-  ["teams", "Teams", '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'],
+  // (a pennant, not a magnifier: searching is the header's button)
+  ["teams", "Teams", '<path d="M6 21V3.5"/><path d="M6 4.5l13 4.5-13 4.5"/>'],
   ["more", "More", '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'],
 ];
 // first open: My teams for anyone who follows a team, else today's scores
@@ -221,7 +228,9 @@ let lastTab = null;          // the tab shown last this visit (null: none yet, u
 const OLD_SUB = { team: "stats" };          // the old team tab's sections, by their new names
 
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
+  // (a link cut off inside a %-escape can't be decoded: read it as it is, so it still lands on a page)
+  let h = location.hash.slice(1);
+  try { h = decodeURIComponent(h); } catch (e) { /* kept as written */ }
   // an old address: swap it for today's in place (no new history entry) and read that instead
   const canon = (to) => {
     try { history.replaceState(history.state, "", `${location.pathname}${location.search}#${to}`); } catch (e) { return { page: defaultTab(), tab: defaultTab() }; }
@@ -234,12 +243,14 @@ function route() {
   if (h === "score") return { page: "score", tab: here };
   if (h === "alerts") return { page: "alerts", tab: here };
   if (h === "today") return canon(todayTab());                 // the old front page (and goal-alert taps: sw.js)
+  if (h.startsWith("import=")) return canon(defaultTab());      // a link with teams in it (store.js brought them in)
   const parts = h.split("/");
   if (parts[0] === "t" && parts[1]) {
     const [, slug, sub, num] = parts;
     if (sub && /^\d+$/.test(sub)) return canon(`t/${slug}/players/${sub}`);   // an old player link: #t/<id>/<jersey>
     if (sub && OLD_SUB[sub]) return canon(`t/${slug}/${OLD_SUB[sub]}`);
-    return { page: "team", slug, sub: pickHubSub(slug, sub), num: num || null, tab: ST.isFollowing(slug) ? "home" : "teams" };
+    // the tab it was opened from stays lit; reached by a link, My teams for a team you follow, else Teams
+    return { page: "team", slug, sub: pickHubSub(slug, sub), num: num || null, tab: lastTab || (ST.isFollowing(slug) ? "home" : "teams") };
   }
   if (S && parts[0] && parts[0] === focusId()) return canon(["t", ...parts].join("/"));   // the one-team app's team tab
   const [top, sub] = parts;
@@ -261,21 +272,22 @@ const pages = () => ({
   scores: ["Scores", "Every game today, live games first."],
   standings: ["Standings", viewId() ? `Where ${nameOf(viewId())} stands in its conference and the NCAA race.` : "Each conference's table and the NCAA tournament picture."],
   teams: ["Teams", `Every ${DIVISION_NAME}team and player. Search, browse by conference, and follow your teams.`],
-  more: ["More", "How accurate the win chances have been, the team ratings, and how it all works."],
+  more: ["More", "How accurate the win chances have been, the team ratings, how it all works, and your settings."],
 });
 const SUBS = {
-  more: [["record", "Model record"], ["ratings", "Ratings"], ["how", "How it works"]],
+  more: [["record", "Accuracy"], ["ratings", "Ratings"], ["how", "About"], ["settings", "Settings"]],
 };
 // Standings: What matters (the perspective team's: season.json's for the build team, data/matters/<id>.json for any
-// other; with no team, the build team's, when an address asks for it), a conference ("conf": the perspective
-// team's, else a list to choose from; or one by its id, like the old #standings/<conference>), and the NCAA picture
-const hasMatters = () => !!(viewId() || (S && S.ncaa && S.ncaa.what_matters));
+// other; following nobody, an address that asks for it gets a team picker, never one team's page), a conference
+// ("conf": the perspective team's, else a list to choose from; or one by its id, like the old
+// #standings/<conference>), and the NCAA picture
+const hasMatters = () => !!viewId();
 const confName = (slug) => (TEAMS && TEAMS.conferences.find((c) => slugOf(c) === slug)) ||
   (S && S.focus && S.focus.conference && slugOf(S.focus.conference) === slug ? S.focus.conference : null);
 const confOfTeam = (id) => { const t = TEAMS && id && TEAMS.teams.find((x) => x.slug === id); return t ? t.conf : S && id === focusId() && S.focus ? S.focus.conference || null : null; };
 function standingsSubs(cur) {
   const v = viewId(), list = [];
-  if (hasMatters() && (v || cur === "matters")) list.push(["matters", "What matters"]);
+  if (v || cur === "matters") list.push(["matters", "What matters"]);
   const named = cur && !["conf", "matters", "ncaa"].includes(cur) ? confName(cur) || cur.toUpperCase() : null;
   list.push(named ? [cur, named] : ["conf", (v && confOfTeam(v)) || "Conferences"]);
   list.push(["ncaa", "NCAA"]);
@@ -286,9 +298,9 @@ function pickSub(tab, sub) {
   if (tab === "standings") {
     const ok = (x) => typeof x === "string" && (x === "matters" ? hasMatters() : x === "ncaa" || x === "conf" ||
       (/^[a-z][a-z0-9-]*$/.test(x) && (!TEAMS || !!confName(x))));        // a conference (checked once the list is here)
-    if (ok(sub)) return sub;
+    if (ok(sub) || sub === "matters") return sub;           // (What matters by address, following nobody: a picker)
     const s = ST.get("sub:" + tab, null), v = viewId();
-    if (ok(s) && (s !== "matters" || v)) return s;          // a saved What matters: the perspective team's
+    if (ok(s)) return s;                                    // a saved What matters: the perspective team's
     // first visit: What matters for the build team (as it always was), the conference table for any other team
     return v && v === focusId() && S && S.ncaa && S.ncaa.what_matters ? "matters" : v ? "conf" : "ncaa";
   }
@@ -361,6 +373,7 @@ function scrollHints() {
 }
 let hintQueued = false;
 new MutationObserver(() => {                 // sections render at different times (live, team pages): check after each
+  syncBackLinks();                           // (at once: a back link a page renames never shows the wrong place)
   if (hintQueued) return;
   hintQueued = true;
   requestAnimationFrame(() => { hintQueued = false; scrollHints(); });
@@ -378,8 +391,19 @@ function focusPage(tries = 0) {
 let lastPage = null;
 // each page keeps its scroll position: back from a team or game page lands where you were
 const scrolls = {};
-let pendingScroll = 0;
-function restoreScroll() { if (pendingScroll != null) window.scrollTo(0, pendingScroll); }
+// The place to scroll back to on the page just drawn. Pages that load their content later (team pages, standings)
+// aren't tall enough for it at first: it's tried again as they grow (restoreScroll, which they also call once
+// drawn), for up to about 3 seconds, and dropped as soon as you scroll or touch the page yourself.
+let pendingScroll = null, scrollTries = 0;
+function restoreScroll() {
+  if (pendingScroll == null) return;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  window.scrollTo(0, Math.min(pendingScroll, Math.max(0, max)));
+  if (max >= pendingScroll - 1 || ++scrollTries > 30) pendingScroll = null;          // there, or given up
+  else setTimeout(restoreScroll, 100);
+}
+function wantScroll(y) { pendingScroll = y; scrollTries = 0; requestAnimationFrame(restoreScroll); }
+for (const ev of ["wheel", "touchstart", "keydown"]) window.addEventListener(ev, () => { pendingScroll = null; }, { passive: true });
 // every render() counts up; a page that loads something checks it's still the page on screen when it arrives
 let renderSeq = 0;
 // did this visit start on a team or game page (a shared link, an old bookmark, a goal alert)? Then those
@@ -398,16 +422,18 @@ function render() {
   renderHeader();
   const app = $("#app");
   const r = route();
+  trackHistory(r);
   if (linkVisit == null) linkVisit = r.page === "team" || r.page === "game";
   navBar(r.tab);
+  // where you were on the page you're leaving, read before its sections go (the page is short after that)
+  const leftAt = window.scrollY;
   app.querySelectorAll("section, .back, #loading, .pg").forEach((el) => el.remove());
   if (r.page !== "team" && r.page !== "game") setFollowChip([]);
   const key = location.hash || "#";
   document.title = pageTitle(r);
   if (key !== lastPage) {                              // remember where you were on the page you left
-    if (lastPage != null) { scrolls[lastPage] = window.scrollY; requestAnimationFrame(() => focusPage()); }
-    pendingScroll = scrolls[key] || 0;
-    requestAnimationFrame(restoreScroll);
+    if (lastPage != null) { scrolls[lastPage] = leftAt; requestAnimationFrame(() => focusPage()); }
+    wantScroll(scrolls[key] || 0);
   }
   lastPage = key;
   if (TABS.some((t) => t[0] === r.page)) { lastTab = r.page; ST.set("tab", r.page); }
@@ -421,9 +447,10 @@ function render() {
   if (r.sub) ST.set("sub:" + r.page, r.sub);
   add(pageHead(r.page, r.sub));
   if (r.page === "home") renderHome(add);
-  else if (r.page === "scores") renderScores(add);
+  else if (r.page === "scores") renderFirstScores(add);
   else if (r.page === "standings") {
-    if (r.sub === "matters") { add(`<section class="panel" id="matters"></section>`); renderMatters(); }
+    if (r.sub === "matters" && !viewId()) add(mattersPrompt());
+    else if (r.sub === "matters") { add(`<section class="panel" id="matters"></section>`); renderMatters(); }
     else if (r.sub === "ncaa") { add(`<section class="panel" id="ncaa"></section>`); renderNcaa(); }
     else { add(`<section class="panel" id="confs"></section>`); renderConference(r.sub); }
   } else if (r.page === "teams") {
@@ -432,10 +459,77 @@ function render() {
   } else {
     if (r.sub === "record") { add(`<section class="panel" id="scorecard"></section><section class="panel" id="tested"></section>`); renderScorecard(); renderTested(); }
     else if (r.sub === "ratings") { add(`<section class="panel" id="ratings"></section>`); renderRatings(); }
+    else if (r.sub === "settings") { add(`<section class="panel nofold" id="settings"></section>`); renderSettings(); }
     else add(`<section class="panel nofold"><h2>How the win chances work</h2>${modelNote()}</section>`);
     add(`<p class="meta pg" id="updated" style="text-align:center">Stats updated ${esc(etStamp(S.updated))}</p>`);
   }
   foldNotes();
+}
+
+// Scores. Following nobody (a first open): the invitation to follow a team, then today's games straight away,
+// every game an ordinary row (the build team's too: no big card for one team). The build team's live card on
+// top stays for a phone that follows it or today's opponent, and for the old front page's address (#today:
+// a goal-alert tap; todayTab), which today.js's renderScores draws.
+function renderFirstScores(add) {
+  if (ST.follows().length || fromToday() || DEMO) { renderScores(add); return; }
+  // following nobody: everything Scores draws but that card (its game stays a row in today's list)
+  renderScores((html) => add(String(html).replace(/<section[^>]*\bid="live"[^>]*>\s*<\/section>/g, "")));
+}
+// What matters by address, following nobody: which team's? A picker, never one team's page by default
+function mattersPrompt() {
+  return `<section class="panel" id="mattersprompt"><div class="between"><h2>What matters</h2>
+      <button type="button" class="followbtn" data-picker aria-haspopup="dialog"><span aria-hidden="true">☆</span> Choose teams</button></div>
+    <p class="meta">Pick a team to see which games move its chances of making the NCAA tournament and of a good conference finish.</p>
+    <a class="more" href="#standings/ncaa">Or see the whole NCAA picture</a></section>`;
+}
+
+// ---------- going back ----------
+// Every page this visit is one entry in the browser's history; its state remembers how many in-app pages
+// came before it (depth), the name of the page before (from) and how many entries back that page is (hops).
+// A page's own sections (a team's Schedule, Players, Stats; a tab's section links) are entries of the same
+// page: they keep its "from" and add a hop, so Back leaves the page in one tap, named for where it goes. A back
+// link ("a.back") goes back through that history when there is an app page behind it, so Back lands where you
+// were, scrolled as you left it; on a page opened cold (a shared link, a bookmark, a goal alert) it follows
+// its own address.
+let navDepth = 0, navFrom = null, navHops = 1, navLabel = null, navKey = null, navStarted = false;
+// which page an address is, whatever section of it is showing
+const pageKey = (r) => (r.page === "team" ? "t/" + r.slug : r.page === "game" ? "g/" + (r.id || r.date) : r.page === "live" ? "live/" + r.id : r.page);
+function trackHistory(r) {
+  const st = history.state && typeof history.state === "object" ? history.state : null;
+  const key = pageKey(r);
+  if (st && typeof st.rdlDepth === "number") {
+    navDepth = st.rdlDepth; navFrom = typeof st.rdlFrom === "string" ? st.rdlFrom : null;
+    navHops = Number.isInteger(st.rdlHops) && st.rdlHops > 0 ? st.rdlHops : 1;
+  } else {
+    if (navStarted && key === navKey) navHops = navFrom ? navHops + 1 : 1;       // another section of the same page
+    else { navFrom = navStarted ? navLabel : null; navHops = 1; }
+    navDepth = navStarted ? navDepth + 1 : 0;
+    try { history.replaceState(Object.assign({}, st || {}, { rdlDepth: navDepth, rdlFrom: navFrom, rdlHops: navHops }), ""); } catch (e) {}
+  }
+  navStarted = true;
+  navKey = key;
+  navLabel = pageLabel(r);
+}
+// a page's short name, for the back link on the page after it
+function pageLabel(r) {
+  if (r.page === "team") return nameOf(r.slug);
+  if (r.page === "game" || r.page === "live") return "Game";
+  if (r.page === "score") return "Score a game";
+  if (r.page === "alerts") return "Goal alerts";
+  const P = pages();
+  return P[r.page] ? P[r.page][0] : "Back";
+}
+// a back link: to the page before when it was in the app, else to href (named label)
+const backLink = (href, label) => `<a class="back" href="${esc(href)}">← ${esc(navDepth > 0 && navFrom ? navFrom : label)}</a>`;
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a.back");
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (navDepth > 0 && navFrom) { e.preventDefault(); history.go(-Math.min(navHops, navDepth)); }
+});
+// back links drawn by any page, now or once it loads (a game page names its own): say where Back really goes
+function syncBackLinks() {
+  if (!(navDepth > 0 && navFrom)) return;
+  for (const a of document.querySelectorAll("#app a.back")) { const t = `← ${navFrom}`; if (a.textContent !== t) a.textContent = t; }
 }
 
 // ---------- the header: whose app this is right now ----------
@@ -448,6 +542,10 @@ function renderHeader() {
   const t = id && TEAMS && TEAMS.teams.find((x) => x.slug === id);
   if (rec) rec.innerHTML = !id ? "" : id === focusId() ? `${record()}<small>${esc(S.season)}</small>` : t ? `${esc(t.record)}<small>${esc(S.season)}</small>` : "";
   document.documentElement.toggleAttribute("data-neutral", id !== focusId());
+  // the bell: goal alerts from the app (alerts.js), for a phone that follows a team that has them (More >
+  // Settings always leads to the alerts page)
+  const bell = $("#bellbtn");
+  if (bell) bell.hidden = !(typeof pushReady === "function" && pushReady() && typeof alertsFor === "function" && !!alertsFor());
 }
 
 // ---------- screen readers ----------
@@ -518,12 +616,13 @@ const nameCase = (s) => (s && s === s.toUpperCase() ? s.toLowerCase().replace(/(
 // ---------- team files and game ids ----------
 // data/teams/<id>.json, fetched once per visit (a failed fetch is forgotten, so a retry can work)
 const teamCache = {};
+const teamNow = {};          // the team files already here (hub.js scoutingBlock reads how much of a season they cover)
 function loadTeam(id) {
   if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) return Promise.resolve(null);
   if (!teamCache[id]) {
     const V = (document.querySelector('meta[name="rdl-version"]') || {}).content || "";
     teamCache[id] = fetch(`data/teams/${id}.json?v=${V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      .then((T) => { if (!T) delete teamCache[id]; return T; });
+      .then((T) => { if (!T) delete teamCache[id]; else teamNow[id] = T; return T; });
   }
   return teamCache[id];
 }
@@ -646,7 +745,7 @@ document.addEventListener("click", (e) => {
 });
 // the way back to the front page, where a game or the scorer was opened from
 const homeHref = () => (ST.follows().length ? "#home" : "#scores");
-const backHome = () => `<a class="back" href="${homeHref()}">← ${ST.follows().length ? "My teams" : "Scores"}</a>`;
+const backHome = () => backLink(homeHref(), ST.follows().length ? "My teams" : "Scores");
 
 // ---------- stay current: reload when a new version is published ----------
 // The Mac publishes changes within a minute or two; GitHub serves them within a few more.
@@ -664,8 +763,11 @@ async function checkVersion() {
       if (tried === v) return;                       // already tried this version once this visit
       const q = new URLSearchParams(location.search); q.set("v", v);
       const go = () => location.replace(`${location.pathname}?${q}${location.hash}`);
-      // during a game or while you're scoring, a reload would lose your place: offer it instead
-      const busy = location.hash === "#score" || (live && live.walk && live.feed && live.feed.Game.HasStarted && !live.walk.state.final) || gameIsLive();
+      // during a game or while you're scoring, a reload would lose your place: offer it instead. A game is on
+      // when the build team's live card is following one, a game page shows one, or any team this phone follows
+      // is playing now
+      const busy = location.hash === "#score" || (live && live.walk && live.feed && live.feed.Game.HasStarted && !live.walk.state.final) ||
+        (typeof gameIsLive === "function" && gameIsLive()) || await followedGameOn();
       if (busy) {
         try { sessionStorage.removeItem("rdl-tried-v"); } catch (e) {}
         if (!$("#updbar")) {
@@ -678,6 +780,33 @@ async function checkVersion() {
   } catch (e) { /* offline: try again later */ }
 }
 setInterval(checkVersion, 120000);
+// Is a game of a team this phone follows on right now? From today's scoreboard (every league game today; after
+// midnight the file can still be the day before's, holding today's list as its "next"), or, without it, the
+// followed teams' own files: a game counts as on from 10 minutes before its start until it's final or its feed
+// says it's over (where a page has read the feed), or 4 hours after the start. It errs toward "on": a held
+// reload only means a tap on "New version ready".
+const ON_BEFORE = 10 * 60e3, ON_FOR = 4 * 3600e3;
+function onNow(start, seen, now = Date.now()) {
+  if (seen && seen.started) return !seen.done;
+  const t = Date.parse(start || "");
+  return Number.isFinite(t) && now >= t - ON_BEFORE && now < t + ON_FOR;
+}
+async function followedGameOn() {
+  const f = ST.follows ? ST.follows() : [];
+  if (!f.length) return false;
+  const t = todayET(), mine = (a, b) => f.includes(a) || f.includes(b);
+  const b = typeof getBoard === "function" ? await getBoard().catch(() => null) : null;
+  const seenOf = (id) => (typeof cardState === "object" && cardState && cardState[id]) || null;
+  const part = b ? [b, b.prev, b.next].find((p) => p && p.date === t && Array.isArray(p.games)) : null;
+  if (part) {
+    return part.games.some((g) => mine(g.home_id, g.away_id) && !g.final && onNow(g.start, g.live || seenOf(g.rec || `${part.date}-${g.home_id}-${g.away_id}`)));
+  }
+  for (const id of f) {                     // no scoreboard today: each followed team's file (fetched once a visit)
+    const T = await loadTeam(id);
+    if (((T && T.games) || []).some((g) => g.date === t && !g.final && onNow(g.start_utc, seenOf(g.id)))) return true;
+  }
+  return false;
+}
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   checkVersion();             // (live feeds catch up by themselves: LiveFeed fetches what's overdue)
@@ -703,6 +832,55 @@ document.addEventListener("visibilitychange", () => {
     y0 = null;
   }, { passive: true });
 })();
+
+// ---------- the address move (decision 0004) ----------
+// The build for the old address names the new one in <meta name="moved-to" content="https://…/">. Its pages
+// then say so, with a link that carries this phone's teams, player picks and appearance (store.js
+// exportCode), so the new address opens with them already followed (store.js brings them in, once).
+function movedTo() {
+  const m = document.querySelector('meta[name="moved-to"]'), u = m && String(m.content || "").trim();
+  if (!u || !/^https:\/\/[^\s"'<>#]+$/.test(u)) return null;
+  try { const x = new URL(u); return x.origin === location.origin && x.pathname === location.pathname ? null : x.href; } catch (e) { return null; }
+}
+const handoffHref = (base) => `${base}#import=${encodeURIComponent(ST.exportCode ? ST.exportCode() : "1")}`;
+function movedNote() {
+  const to = movedTo();
+  if (!to || $("#moved")) return;
+  $("header.top").insertAdjacentHTML("afterend", `<p class="tip" id="moved" role="note"><span>This app has a new address.
+    <a id="movedgo" href="${esc(handoffHref(to))}">Open it there</a>: your teams come with you. Then add it to your home screen again.</span></p>`);
+  // the code is made at the tap, so a team followed after the page drew still comes along
+  $("#movedgo").addEventListener("click", (e) => { e.currentTarget.href = handoffHref(to); });
+}
+// the teams a link brought in that aren't teams in the league (a mistyped or cut-off id): unfollowed again, and
+// counted for the note. Without teams.json there's no telling, so they stay.
+function dropUnknownImports() {
+  const got = ST.imported;
+  if (!got || !Array.isArray(got.added) || !TEAMS || !Array.isArray(TEAMS.teams)) return;
+  const known = new Set(TEAMS.teams.map((t) => t.slug));
+  if (S) known.add(focusId());
+  const keep = [], drop = [];
+  got.added.forEach((id) => (known.has(id) ? keep : drop).push(id));
+  drop.forEach((id) => ST.unfollow(id));
+  got.added = keep;
+  got.unknown = (got.unknown || 0) + drop.length;
+}
+// a link with teams in it (#import=…) was opened: say what came, once (store.js already brought them in). A link
+// with no teams (a phone that followed none) says nothing.
+function importedNote() {
+  const got = ST.imported;
+  if (!got || $("#importnote")) return;
+  dropUnknownImports();
+  ST.imported = null;
+  if (got.theme && window.RinkLook) window.RinkLook.applyTheme(got.theme);
+  const names = (got.added || []).map(nameOf), lost = got.unknown || 0;
+  if (!got.asked && !lost) return;
+  const missing = lost ? ` ${lost === 1 ? "One team in the link wasn't" : `${lost} teams in the link weren't`} found; the link may have been cut short.` : "";
+  const text = (names.length ? `Added from your link: ${names.join(", ")}.` : lost ? "Nothing was added from your link." : "Your link's teams were already here.") + missing;
+  $("header.top").insertAdjacentHTML("afterend", `<p class="tip" id="importnote" role="status"><span>${esc(text)}</span>
+    <button class="tipx" aria-label="Dismiss this note">Got it</button></p>`);
+  $("#importnote .tipx").onclick = () => { const n = $("#importnote"); if (n) n.remove(); };
+  announce(text);
+}
 
 // keep a copy on the phone for instant opening and weak signal at the rink (see sw.js)
 if ("serviceWorker" in navigator && !LOCAL) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -1,0 +1,3617 @@
+{
+"about": "Frozen inputs to the SUNYAC standings for test_standings.py (refresh: python3 test_standings_live.py --freeze). Members' games only.",
+"boxscores": {
+"games": {
+"buffalostateathletics.com/sports/womens-ice-hockey/stats/2026-27/cortland/boxscore/11966": {
+"away": "Buffalo State",
+"date": "2026-11-21",
+"ga": 2,
+"gh": 3,
+"home": "Cortland",
+"names": [
+"Cortland",
+"Buffalo St."
+],
+"neutral": false,
+"ot": false,
+"sa": 25,
+"sh": 39,
+"so": false
+},
+"buffalostateathletics.com/sports/womens-ice-hockey/stats/2026-27/oswego-state/boxscore/11964": {
+"away": "Oswego",
+"date": "2026-11-14",
+"ga": 8,
+"gh": 2,
+"home": "Buffalo State",
+"names": [
+"Buffalo St.",
+"Oswego St."
+],
+"neutral": false,
+"ot": false,
+"sa": 36,
+"sh": 15,
+"so": false
+},
+"buffalostateathletics.com/sports/womens-ice-hockey/stats/2026-27/suny-canton/boxscore/11963": {
+"away": "Canton",
+"date": "2026-11-13",
+"ga": 5,
+"gh": 1,
+"home": "Buffalo State",
+"names": [
+"Buffalo St.",
+"SUNY Canton"
+],
+"neutral": false,
+"ot": false,
+"sa": 35,
+"sh": 18,
+"so": false
+},
+"buffalostateathletics.com/sports/womens-ice-hockey/stats/2026-27/suny-morrisville/boxscore/11965": {
+"away": "Buffalo State",
+"date": "2026-11-20",
+"ga": 3,
+"gh": 2,
+"home": "Morrisville",
+"names": [
+"SUNY Morrisville",
+"Buffalo St."
+],
+"neutral": false,
+"ot": true,
+"sa": 40,
+"sh": 22,
+"so": false
+},
+"cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-13-10-plattsburgh/boxscore/12163": {
+"away": "Cortland",
+"date": "2026-11-14",
+"ga": 3,
+"gh": 4,
+"home": "Plattsburgh",
+"names": [
+"Plattsburgh State",
+"Cortland"
+],
+"neutral": false,
+"ot": false,
+"sa": 19,
+"sh": 32,
+"so": false
+},
+"cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/buffalo-st-/boxscore/12165": {
+"away": "Buffalo State",
+"date": "2026-11-21",
+"ga": 2,
+"gh": 3,
+"home": "Cortland",
+"names": [
+"Cortland",
+"Buffalo St."
+],
+"neutral": false,
+"ot": false,
+"sa": 25,
+"sh": 39,
+"so": false
+},
+"cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/potsdam/boxscore/12162": {
+"away": "Cortland",
+"date": "2026-11-13",
+"ga": 2,
+"gh": 0,
+"home": "Potsdam",
+"names": [
+"SUNY Potsdam",
+"SUNY Cortland"
+],
+"neutral": false,
+"ot": false,
+"sa": 40,
+"sh": 18,
+"so": false
+},
+"cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/william-smith/boxscore/12164": {
+"away": "William Smith",
+"date": "2026-11-20",
+"ga": 1,
+"gh": 5,
+"home": "Cortland",
+"names": [
+"Cortland",
+"William Smith"
+],
+"neutral": false,
+"ot": false,
+"sa": 21,
+"sh": 41,
+"so": false
+},
+"gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/cortland/boxscore/19166": {
+"away": "Cortland",
+"date": "2026-11-14",
+"ga": 3,
+"gh": 4,
+"home": "Plattsburgh",
+"names": [
+"Plattsburgh State",
+"Cortland"
+],
+"neutral": false,
+"ot": false,
+"sa": 19,
+"sh": 32,
+"so": false
+},
+"gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/oswego-state/boxscore/19168": {
+"away": "Plattsburgh",
+"date": "2026-11-21",
+"ga": 4,
+"gh": 2,
+"home": "Oswego",
+"names": [
+"Oswego St.",
+"Plattsburgh St."
+],
+"neutral": false,
+"ot": false,
+"sa": 20,
+"sh": 28,
+"so": false
+},
+"gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/suny-canton/boxscore/19167": {
+"away": "Plattsburgh",
+"date": "2026-11-20",
+"ga": 3,
+"gh": 1,
+"home": "Canton",
+"names": [
+"SUNY Canton",
+"Plattsburgh St."
+],
+"neutral": false,
+"ot": false,
+"sa": 44,
+"sh": 21,
+"so": false
+},
+"gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/suny-morrisville/boxscore/19165": {
+"away": "Morrisville",
+"date": "2026-11-13",
+"ga": 0,
+"gh": 5,
+"home": "Plattsburgh",
+"names": [
+"Plattsburgh State",
+"Morrisville"
+],
+"neutral": false,
+"ot": false,
+"sa": 10,
+"sh": 43,
+"so": false
+},
+"hwsathletics.com/sports/womens-ice-hockey/stats/2026-27/cortland/boxscore/32365": {
+"away": "William Smith",
+"date": "2026-11-20",
+"ga": 1,
+"gh": 5,
+"home": "Cortland",
+"names": [
+"Cortland",
+"William Smith"
+],
+"neutral": false,
+"ot": false,
+"sa": 21,
+"sh": 41,
+"so": false
+},
+"hwsathletics.com/sports/womens-ice-hockey/stats/2026-27/oswego-state/boxscore/32363": {
+"away": "Oswego",
+"date": "2026-11-13",
+"ga": 3,
+"gh": 2,
+"home": "William Smith",
+"names": [
+"William Smith",
+"Oswego St."
+],
+"neutral": false,
+"ot": false,
+"sa": 31,
+"sh": 19,
+"so": false
+},
+"hwsathletics.com/sports/womens-ice-hockey/stats/2026-27/suny-canton/boxscore/32364": {
+"away": "Canton",
+"date": "2026-11-14",
+"ga": 1,
+"gh": 1,
+"home": "William Smith",
+"names": [
+"William Smith",
+"SUNY Canton"
+],
+"neutral": false,
+"ot": true,
+"sa": 25,
+"sh": 37,
+"so": false
+},
+"hwsathletics.com/sports/womens-ice-hockey/stats/2026-27/suny-morrisville/boxscore/32366": {
+"away": "William Smith",
+"date": "2026-11-21",
+"ga": 2,
+"gh": 1,
+"home": "Morrisville",
+"names": [
+"SUNY Morrisville",
+"William Smith"
+],
+"neutral": false,
+"ot": false,
+"sa": 49,
+"sh": 19,
+"so": false
+},
+"morrisvillemustangs.com/sports/womens-ice-hockey/stats/2026-27/buffalo-state/boxscore/4525": {
+"away": "Buffalo State",
+"date": "2026-11-20",
+"ga": 3,
+"gh": 2,
+"home": "Morrisville",
+"names": [
+"SUNY Morrisville",
+"Buffalo St."
+],
+"neutral": false,
+"ot": true,
+"sa": 40,
+"sh": 22,
+"so": false
+},
+"morrisvillemustangs.com/sports/womens-ice-hockey/stats/2026-27/plattsburgh-state/boxscore/4523": {
+"away": "Morrisville",
+"date": "2026-11-13",
+"ga": 0,
+"gh": 5,
+"home": "Plattsburgh",
+"names": [
+"Plattsburgh State",
+"Morrisville"
+],
+"neutral": false,
+"ot": false,
+"sa": 10,
+"sh": 43,
+"so": false
+},
+"morrisvillemustangs.com/sports/womens-ice-hockey/stats/2026-27/suny-potsdam/boxscore/4524": {
+"away": "Morrisville",
+"date": "2026-11-14",
+"ga": 1,
+"gh": 4,
+"home": "Potsdam",
+"names": [
+"SUNY Potsdam",
+"SUNY Morrisville"
+],
+"neutral": false,
+"ot": false,
+"sa": 27,
+"sh": 39,
+"so": false
+},
+"morrisvillemustangs.com/sports/womens-ice-hockey/stats/2026-27/william-smith-college/boxscore/4526": {
+"away": "William Smith",
+"date": "2026-11-21",
+"ga": 2,
+"gh": 1,
+"home": "Morrisville",
+"names": [
+"SUNY Morrisville",
+"William Smith"
+],
+"neutral": false,
+"ot": false,
+"sa": 49,
+"sh": 19,
+"so": false
+},
+"oswegolakers.com/sports/womens-ice-hockey/stats/2026-27/buffalo-state/boxscore/23356": {
+"away": "Oswego",
+"date": "2026-11-14",
+"ga": 8,
+"gh": 2,
+"home": "Buffalo State",
+"names": [
+"Buffalo St.",
+"Oswego St."
+],
+"neutral": false,
+"ot": false,
+"sa": 36,
+"sh": 15,
+"so": false
+},
+"oswegolakers.com/sports/womens-ice-hockey/stats/2026-27/plattsburgh/boxscore/23358": {
+"away": "Plattsburgh",
+"date": "2026-11-21",
+"ga": 4,
+"gh": 2,
+"home": "Oswego",
+"names": [
+"Oswego St.",
+"Plattsburgh St."
+],
+"neutral": false,
+"ot": false,
+"sa": 20,
+"sh": 28,
+"so": false
+},
+"oswegolakers.com/sports/womens-ice-hockey/stats/2026-27/potsdam/boxscore/23357": {
+"away": "Potsdam",
+"date": "2026-11-20",
+"ga": 1,
+"gh": 4,
+"home": "Oswego",
+"names": [
+"Oswego St.",
+"SUNY Potsdam"
+],
+"neutral": false,
+"ot": false,
+"sa": 20,
+"sh": 28,
+"so": false
+},
+"oswegolakers.com/sports/womens-ice-hockey/stats/2026-27/william-smith/boxscore/23355": {
+"away": "Oswego",
+"date": "2026-11-13",
+"ga": 3,
+"gh": 2,
+"home": "William Smith",
+"names": [
+"William Smith",
+"Oswego St."
+],
+"neutral": false,
+"ot": false,
+"sa": 31,
+"sh": 19,
+"so": false
+},
+"potsdambears.com/sports/womens-ice-hockey/stats/2026-27/canton/boxscore/14071": {
+"away": "Potsdam",
+"date": "2026-11-21",
+"ga": 1,
+"gh": 0,
+"home": "Canton",
+"names": [
+"SUNY Canton",
+"SUNY Potsdam"
+],
+"neutral": false,
+"ot": false,
+"sa": 22,
+"sh": 37,
+"so": false
+},
+"potsdambears.com/sports/womens-ice-hockey/stats/2026-27/cortland/boxscore/14068": {
+"away": "Cortland",
+"date": "2026-11-13",
+"ga": 2,
+"gh": 0,
+"home": "Potsdam",
+"names": [
+"SUNY Potsdam",
+"SUNY Cortland"
+],
+"neutral": false,
+"ot": false,
+"sa": 40,
+"sh": 18,
+"so": false
+},
+"potsdambears.com/sports/womens-ice-hockey/stats/2026-27/morrisville/boxscore/14069": {
+"away": "Morrisville",
+"date": "2026-11-14",
+"ga": 1,
+"gh": 4,
+"home": "Potsdam",
+"names": [
+"SUNY Potsdam",
+"SUNY Morrisville"
+],
+"neutral": false,
+"ot": false,
+"sa": 27,
+"sh": 39,
+"so": false
+},
+"potsdambears.com/sports/womens-ice-hockey/stats/2026-27/oswego/boxscore/14070": {
+"away": "Potsdam",
+"date": "2026-11-20",
+"ga": 1,
+"gh": 4,
+"home": "Oswego",
+"names": [
+"Oswego St.",
+"SUNY Potsdam"
+],
+"neutral": false,
+"ot": false,
+"sa": 20,
+"sh": 28,
+"so": false
+},
+"rooathletics.com/sports/womens-ice-hockey/stats/2026-27/-13-11-plattsburgh/boxscore/12699": {
+"away": "Plattsburgh",
+"date": "2026-11-20",
+"ga": 3,
+"gh": 1,
+"home": "Canton",
+"names": [
+"SUNY Canton",
+"# 13/11 Plattsburgh State"
+],
+"neutral": false,
+"ot": false,
+"sa": 44,
+"sh": 21,
+"shots_retried": true,
+"so": false
+},
+"rooathletics.com/sports/womens-ice-hockey/stats/2026-27/buffalo-state/boxscore/12697": {
+"away": "Canton",
+"date": "2026-11-13",
+"ga": 5,
+"gh": 1,
+"home": "Buffalo State",
+"names": [
+"Buffalo St.",
+"SUNY Canton"
+],
+"neutral": false,
+"ot": false,
+"sa": 35,
+"sh": 18,
+"so": false
+},
+"rooathletics.com/sports/womens-ice-hockey/stats/2026-27/potsdam/boxscore/12700": {
+"away": "Potsdam",
+"date": "2026-11-21",
+"ga": 1,
+"gh": 0,
+"home": "Canton",
+"names": [
+"SUNY Canton",
+"SUNY Potsdam"
+],
+"neutral": false,
+"ot": false,
+"sa": 22,
+"sh": 37,
+"so": false
+},
+"rooathletics.com/sports/womens-ice-hockey/stats/2026-27/william-smith/boxscore/12698": {
+"away": "Canton",
+"date": "2026-11-14",
+"ga": 1,
+"gh": 1,
+"home": "William Smith",
+"names": [
+"William Smith",
+"SUNY Canton"
+],
+"neutral": false,
+"ot": true,
+"sa": 25,
+"sh": 37,
+"so": false
+}
+}
+},
+"schedules": {
+"Buffalo State": [
+{
+"date": "2026-10-24",
+"id": "11959",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2026-10-24T14:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-28",
+"id": "11960",
+"opponent": "Hilbert College",
+"opponent_url": "http://hilberthawks.com",
+"start": "2026-10-28T19:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-06",
+"id": "11961",
+"opponent": "Hiram College",
+"opponent_url": "http://www.hiramterriers.com/",
+"start": "2026-11-06T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-07",
+"id": "11962",
+"opponent": "Hiram College",
+"opponent_url": "http://www.hiramterriers.com/",
+"start": "2026-11-07T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-13",
+"id": "11963",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-14",
+"id": "11964",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2026-11-14T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-20",
+"id": "11965",
+"opponent": "SUNY Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-21",
+"id": "11966",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-24",
+"id": "11967",
+"opponent": "Hilbert College",
+"opponent_url": "http://hilberthawks.com",
+"start": "2026-11-24T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-05",
+"id": "11968",
+"opponent": "Elmira College",
+"opponent_url": "http://athletics.elmira.edu",
+"start": "2026-12-05T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-11",
+"id": "11969",
+"opponent": "King's College (Pa.)",
+"opponent_url": "http://www.kingscollegeathletics.com/",
+"start": "2026-12-11T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-12",
+"id": "11970",
+"opponent": "King's College (Pa.)",
+"opponent_url": "http://www.kingscollegeathletics.com/",
+"start": "2026-12-12T12:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-06",
+"id": "11971",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2027-01-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-08",
+"id": "11972",
+"opponent": "Chatham University",
+"opponent_url": "http://gochathamcougars.com/",
+"start": "2027-01-08T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-09",
+"id": "11973",
+"opponent": "Hilbert College",
+"opponent_url": "http://hilberthawks.com",
+"start": "2027-01-09T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-12",
+"id": "11974",
+"opponent": "Chatham University",
+"opponent_url": "http://gochathamcougars.com/",
+"start": "2027-01-12T18:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-15",
+"id": "11975",
+"opponent": "Nazareth University",
+"opponent_url": "http://www.nazathletics.com/",
+"start": "2027-01-15T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-22",
+"id": "11976",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-23",
+"id": "11977",
+"opponent": "Plattsburgh State",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-01-23T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-29",
+"id": "11978",
+"opponent": "William Smith College",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-01-29T14:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-30",
+"id": "11979",
+"opponent": "William Smith College",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-05",
+"id": "11980",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-06",
+"id": "11981",
+"opponent": "SUNY Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-02-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-12",
+"id": "11982",
+"opponent": "Plattsburgh State",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-13",
+"id": "11983",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-02-13T13:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-19",
+"id": "11984",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-20",
+"id": "11985",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-24",
+"id": "11986",
+"opponent": "SUNYAC Tournament",
+"opponent_url": "http://www.sunyacsports.com/landing/index",
+"start": "2027-02-24T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+}
+],
+"Canton": [
+{
+"date": "2026-10-23",
+"id": "12691",
+"opponent": "Potsdam (Exhibition)",
+"opponent_url": "http://potsdambears.com/",
+"start": "2026-10-23T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-24",
+"id": "12692",
+"opponent": "#11/10 Plattsburgh (Exhibition)",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2026-10-24T16:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-30",
+"id": "12693",
+"opponent": "#3/2 Nazareth",
+"opponent_url": "http://www.nazathletics.com/",
+"start": "2026-10-30T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-31",
+"id": "12694",
+"opponent": "#13/14 Elmira",
+"opponent_url": "http://athletics.elmira.edu",
+"start": "2026-10-31T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-06",
+"id": "12695",
+"opponent": "MCLA",
+"opponent_url": "http://athletics.mcla.edu",
+"start": "2026-11-06T17:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-07",
+"id": "12696",
+"opponent": "MCLA",
+"opponent_url": "http://athletics.mcla.edu",
+"start": "2026-11-07T17:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-13",
+"id": "12697",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-14",
+"id": "12698",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2026-11-14T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-20",
+"id": "12699",
+"opponent": "#13/11 Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-21",
+"id": "12700",
+"opponent": "Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-24",
+"id": "12701",
+"opponent": "Utica",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2026-11-24T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-12-04",
+"id": "12702",
+"opponent": "St. John Fisher",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2026-12-04T13:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-05",
+"id": "12703",
+"opponent": "St. John Fisher",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2026-12-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-02",
+"id": "12704",
+"opponent": "Alvernia",
+"opponent_url": "http://athletics.alvernia.edu/",
+"start": "2027-01-02T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-03",
+"id": "12705",
+"opponent": "Alvernia",
+"opponent_url": "http://athletics.alvernia.edu/",
+"start": "2027-01-03T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-06",
+"id": "12752",
+"opponent": "Utica",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2027-01-06T13:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-12",
+"id": "12707",
+"opponent": "RV/RV Hamilton",
+"opponent_url": "http://athletics.hamilton.edu/",
+"start": "2027-01-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-22",
+"id": "12708",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-23",
+"id": "12709",
+"opponent": "#15/RV Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-01-23T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-29",
+"id": "12710",
+"opponent": "Oswego",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-01-29T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-30",
+"id": "12711",
+"opponent": "Oswego",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-05",
+"id": "12712",
+"opponent": "Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-06",
+"id": "12713",
+"opponent": "#10/10 Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-02-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-12",
+"id": "12714",
+"opponent": "#15/RV Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-13",
+"id": "12715",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-02-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-19",
+"id": "12716",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-20",
+"id": "12717",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-24",
+"id": "12718",
+"opponent": "SUNYAC First Round",
+"opponent_url": "https://sunyacsports.com/landing/index",
+"start": "2027-02-24T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+},
+{
+"date": "2027-02-27",
+"id": "12719",
+"opponent": "SUNYAC Semifinal",
+"opponent_url": "https://sunyacsports.com/landing/index",
+"start": "2027-02-27T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+},
+{
+"date": "2027-03-06",
+"id": "12720",
+"opponent": "SUNYAC Championship",
+"opponent_url": "https://sunyacsports.com/landing/index",
+"start": "2027-03-06T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+}
+],
+"Cortland": [
+{
+"date": "2026-10-17",
+"id": "12156",
+"opponent": "Nazareth (Exhibition)",
+"opponent_url": "http://www.nazathletics.com/",
+"start": "2026-10-17T13:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-23",
+"id": "12157",
+"opponent": "St. John Fisher (Exhibition)",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2026-10-23T17:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-30",
+"id": "12158",
+"opponent": "Alvernia",
+"opponent_url": "http://athletics.alvernia.edu/",
+"start": "2026-10-30T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-31",
+"id": "12159",
+"opponent": "Alvernia",
+"opponent_url": "http://athletics.alvernia.edu/",
+"start": "2026-10-31T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-07",
+"id": "12160",
+"opponent": "#4/3 Nazareth",
+"opponent_url": "http://www.nazathletics.com/",
+"start": "2026-11-07T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-13",
+"id": "12162",
+"opponent": "Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-14",
+"id": "12163",
+"opponent": "#13/10 Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2026-11-14T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-20",
+"id": "12164",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-21",
+"id": "12165",
+"opponent": "Buffalo St.",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-24",
+"id": "12166",
+"opponent": "#15/13 Elmira",
+"opponent_url": "http://athletics.elmira.edu",
+"start": "2026-11-24T12:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-01",
+"id": "12167",
+"opponent": "#4/7 Williams",
+"opponent_url": "http://ephsports.williams.edu/landing/index",
+"start": "2026-12-01T18:30:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-04",
+"id": "12168",
+"opponent": "Utica",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2026-12-04T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-08",
+"id": "12169",
+"opponent": "Manhattanville",
+"opponent_url": "http://www.govaliants.com/",
+"start": "2027-01-08T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-09",
+"id": "12170",
+"opponent": "Manhattanville",
+"opponent_url": "http://www.govaliants.com/",
+"start": "2027-01-09T14:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-15",
+"id": "12171",
+"opponent": "Albertus Magnus",
+"opponent_url": "http://www.albertusfalcons.com",
+"start": "2027-01-15T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-16",
+"id": "12172",
+"opponent": "Albertus Magnus",
+"opponent_url": "http://www.albertusfalcons.com",
+"start": "2027-01-16T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-22",
+"id": "12173",
+"opponent": "Oswego",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-23",
+"id": "12174",
+"opponent": "Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-01-23T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-29",
+"id": "12175",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-01-29T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-30",
+"id": "12176",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-05",
+"id": "12177",
+"opponent": "Buffalo St.",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-06",
+"id": "12178",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-02-06T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-12",
+"id": "12179",
+"opponent": "Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-13",
+"id": "12180",
+"opponent": "Oswego",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-02-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-16",
+"id": "12181",
+"opponent": "Hamilton",
+"opponent_url": "http://athletics.hamilton.edu/",
+"start": "2027-02-16T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-19",
+"id": "12182",
+"opponent": "#10/10 Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-20",
+"id": "12161",
+"opponent": "Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-24",
+"id": "12183",
+"opponent": "SUNYAC First Round",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-02-24T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "away"
+},
+{
+"date": "2027-02-27",
+"id": "12184",
+"opponent": "SUNYAC Semifinals",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-02-27T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "away"
+},
+{
+"date": "2027-03-06",
+"id": "12185",
+"opponent": "SUNYAC Finals",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-03-06T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "away"
+},
+{
+"date": "2027-03-13",
+"id": "12186",
+"opponent": "NCAA Div. III First Round",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-13T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "away"
+},
+{
+"date": "2027-03-20",
+"id": "12187",
+"opponent": "NCAA Div. III Quarterfinals",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-20T00:00:00-04:00",
+"status": null,
+"tba": true,
+"venue": "away"
+},
+{
+"date": "2027-03-26",
+"id": "12188",
+"opponent": "NCAA Div. III Semifinals",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-26T00:00:00-04:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+},
+{
+"date": "2027-03-28",
+"id": "12189",
+"opponent": "NCAA Div. III Finals",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-28T00:00:00-04:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+}
+],
+"Morrisville": [
+{
+"date": "2026-10-17",
+"id": "4652",
+"opponent": "King's College (Pa.)",
+"opponent_url": "http://www.kingscollegeathletics.com/",
+"start": "2026-10-17T18:45:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-30",
+"id": "4519",
+"opponent": "Trine University",
+"opponent_url": "https://trinethunder.com/",
+"start": "2026-10-30T19:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-31",
+"id": "4520",
+"opponent": "Trine University",
+"opponent_url": "https://trinethunder.com/",
+"start": "2026-10-31T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-06",
+"id": "4521",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2026-11-06T18:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-07",
+"id": "4522",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2026-11-07T12:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-13",
+"id": "4523",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-14",
+"id": "4524",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2026-11-14T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-20",
+"id": "4525",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-21",
+"id": "4526",
+"opponent": "William Smith College",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-24",
+"id": "4527",
+"opponent": "Hamilton College",
+"opponent_url": "http://athletics.hamilton.edu/",
+"start": "2026-11-24T12:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-12-04",
+"id": "4528",
+"opponent": "Hiram College",
+"opponent_url": "http://www.hiramterriers.com/",
+"start": "2026-12-04T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-12-05",
+"id": "4529",
+"opponent": "Hiram College",
+"opponent_url": "http://www.hiramterriers.com/",
+"start": "2026-12-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-02",
+"id": "4655",
+"opponent": "Colby College vs. Arcadia",
+"opponent_url": "",
+"start": "2027-01-02T14:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "neutral"
+},
+{
+"date": "2027-01-02",
+"id": "4530",
+"opponent": "Adrian College",
+"opponent_url": "http://www.adrianbulldogs.com",
+"start": "2027-01-02T18:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-03",
+"id": "4531",
+"opponent": "Colby College / Arcadia University",
+"opponent_url": "http:/www.morrisvillemustangs.com",
+"start": "2027-01-03T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-12",
+"id": "4532",
+"opponent": "Nazareth University",
+"opponent_url": "http://www.nazathletics.com/",
+"start": "2027-01-12T13:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-16",
+"id": "4533",
+"opponent": "Massachusetts College of Liberal Arts",
+"opponent_url": "http://athletics.mcla.edu",
+"start": "2027-01-16T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-22",
+"id": "4534",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-23",
+"id": "4535",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-01-23T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-29",
+"id": "4537",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-01-29T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-30",
+"id": "4536",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-05",
+"id": "4538",
+"opponent": "William Smith College",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-06",
+"id": "4540",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-02-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-12",
+"id": "4541",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-13",
+"id": "4539",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-02-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-19",
+"id": "4542",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-20",
+"id": "4543",
+"opponent": "Plattsburgh State",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+}
+],
+"Oswego": [
+{
+"date": "2026-10-17",
+"id": "23349",
+"opponent": "Beijing Swift",
+"opponent_url": "",
+"start": "2026-10-17T00:00:00-04:00",
+"status": null,
+"tba": true,
+"venue": "home"
+},
+{
+"date": "2026-10-24",
+"id": "23350",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-10-24T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-30",
+"id": "23351",
+"opponent": "Arcadia",
+"opponent_url": "http://arcadiaknights.com/",
+"start": "2026-10-30T18:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-31",
+"id": "23352",
+"opponent": "Arcadia",
+"opponent_url": "http://arcadiaknights.com/",
+"start": "2026-10-31T13:40:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-06",
+"id": "23353",
+"opponent": "Utica",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2026-11-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-07",
+"id": "23354",
+"opponent": "Utica",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2026-11-07T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-13",
+"id": "23355",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-14",
+"id": "23356",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2026-11-14T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-20",
+"id": "23357",
+"opponent": "Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-21",
+"id": "23358",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-01",
+"id": "23359",
+"opponent": "Williams",
+"opponent_url": "http://ephsports.williams.edu/landing/index",
+"start": "2027-01-01T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-02",
+"id": "23360",
+"opponent": "Williams",
+"opponent_url": "http://ephsports.williams.edu/landing/index",
+"start": "2027-01-02T14:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-05",
+"id": "23361",
+"opponent": "Amherst",
+"opponent_url": "http://athletics.amherst.edu/",
+"start": "2027-01-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-08",
+"id": "23362",
+"opponent": "Western New England",
+"opponent_url": "http://wnegoldenbears.com",
+"start": "2027-01-08T17:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-14",
+"id": "23363",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2027-01-14T11:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-16",
+"id": "23364",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2027-01-16T13:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-22",
+"id": "23365",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-23",
+"id": "23366",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-01-23T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-29",
+"id": "23367",
+"opponent": "Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-01-29T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-30",
+"id": "23368",
+"opponent": "Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-05",
+"id": "23369",
+"opponent": "Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-06",
+"id": "23370",
+"opponent": "Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-02-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-09",
+"id": "23371",
+"opponent": "Hamilton",
+"opponent_url": "http://athletics.hamilton.edu/",
+"start": "2027-02-09T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-12",
+"id": "23372",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-13",
+"id": "23373",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-02-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-19",
+"id": "23374",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-20",
+"id": "23375",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-24",
+"id": "23376",
+"opponent": "SUNYAC First Round",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-02-24T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "home"
+},
+{
+"date": "2027-02-27",
+"id": "23377",
+"opponent": "SUNYAC Semifinals",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-02-27T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "home"
+},
+{
+"date": "2027-03-06",
+"id": "23378",
+"opponent": "SUNYAC Finals",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-03-06T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "home"
+},
+{
+"date": "2027-03-13",
+"id": "23379",
+"opponent": "NCAA First Round",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-13T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "home"
+},
+{
+"date": "2027-03-20",
+"id": "23380",
+"opponent": "NCAA Quarterfinal",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-20T00:00:00-04:00",
+"status": null,
+"tba": true,
+"venue": "home"
+},
+{
+"date": "2027-03-26",
+"id": "23381",
+"opponent": "NCAA Semifinals",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-26T00:00:00-04:00",
+"status": null,
+"tba": true,
+"venue": "home"
+},
+{
+"date": "2027-03-28",
+"id": "23382",
+"opponent": "NCAA Championship",
+"opponent_url": "http://www.ncaa.com/",
+"start": "2027-03-28T00:00:00-04:00",
+"status": null,
+"tba": true,
+"venue": "home"
+}
+],
+"Plattsburgh": [
+{
+"date": "2026-10-17",
+"id": "19161",
+"opponent": "Vermont State University Castleton",
+"opponent_url": "http://www.castletonsports.com/",
+"start": "2026-10-17T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-24",
+"id": "19162",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2026-10-24T16:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-31",
+"id": "19163",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-10-31T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-07",
+"id": "19164",
+"opponent": "Worcester State University",
+"opponent_url": "http://wsulancers.com",
+"start": "2026-11-07T17:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-13",
+"id": "19165",
+"opponent": "SUNY Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-14",
+"id": "19166",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2026-11-14T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-20",
+"id": "19167",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-21",
+"id": "19168",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-28",
+"id": "19243",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-11-28T18:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "neutral"
+},
+{
+"date": "2026-11-29",
+"id": "19244",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-11-29T17:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-04",
+"id": "19170",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-12-04T18:30:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-06",
+"id": "19169",
+"opponent": "University of New England",
+"opponent_url": "http://athletics.une.edu/",
+"start": "2026-12-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-03",
+"id": "19236",
+"opponent": "Wilkes University",
+"opponent_url": "http://www.gowilkesu.com/",
+"start": "2027-01-03T18:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "neutral"
+},
+{
+"date": "2027-01-04",
+"id": "19245",
+"opponent": "Norwich or Trinity",
+"opponent_url": "https://norwichathletics.com/index.aspx",
+"start": "2027-01-04T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "neutral"
+},
+{
+"date": "2027-01-09",
+"id": "19171",
+"opponent": "Trinity College (Conn.)",
+"opponent_url": "https://bantamsports.com/",
+"start": "2027-01-09T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-16",
+"id": "19172",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-01-16T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-19",
+"id": "19181",
+"opponent": "Middlebury College",
+"opponent_url": "http://athletics.middlebury.edu",
+"start": "2027-01-19T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-22",
+"id": "19173",
+"opponent": "William Smith College",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-23",
+"id": "19174",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-01-23T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-29",
+"id": "19175",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-01-29T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-30",
+"id": "19176",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-05",
+"id": "19177",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-06",
+"id": "19178",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-02-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-12",
+"id": "19179",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-13",
+"id": "19180",
+"opponent": "William Smith College",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-02-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-19",
+"id": "19182",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-20",
+"id": "19183",
+"opponent": "SUNY Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+}
+],
+"Potsdam": [
+{
+"date": "2026-10-20",
+"id": "14397",
+"opponent": "Beijing Hockey Association (EXH)",
+"opponent_url": "http://bjhockey.org/",
+"start": "2026-10-20T19:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-23",
+"id": "14396",
+"opponent": "Canton (EXH)",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2026-10-23T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-30",
+"id": "14064",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-10-30T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-31",
+"id": "14065",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-10-31T15:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-06",
+"id": "14066",
+"opponent": "Saint Joseph",
+"opponent_url": "http://www.usjbluejays.com",
+"start": "2026-11-06T18:15:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-07",
+"id": "14067",
+"opponent": "Saint Joseph",
+"opponent_url": "http://www.usjbluejays.com",
+"start": "2026-11-07T15:40:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-13",
+"id": "14068",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-14",
+"id": "14069",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2026-11-14T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-20",
+"id": "14070",
+"opponent": "Oswego",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-21",
+"id": "14071",
+"opponent": "Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-04",
+"id": "14072",
+"opponent": "Chatham",
+"opponent_url": "http://gochathamcougars.com/",
+"start": "2026-12-04T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-05",
+"id": "14073",
+"opponent": "Chatham",
+"opponent_url": "http://gochathamcougars.com/",
+"start": "2026-12-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-02",
+"id": "14074",
+"opponent": "Worcester State",
+"opponent_url": "http://www.skidmoreathletics.com/",
+"start": "2027-01-02T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "neutral"
+},
+{
+"date": "2027-01-03",
+"id": "14075",
+"opponent": "TBA",
+"opponent_url": "http://www.skidmoreathletics.com/",
+"start": "2027-01-03T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "neutral"
+},
+{
+"date": "2027-01-05",
+"id": "14076",
+"opponent": "Middlebury",
+"opponent_url": "http://athletics.middlebury.edu",
+"start": "2027-01-05T17:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-12",
+"id": "14077",
+"opponent": "Utica",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2027-01-12T17:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-16",
+"id": "14078",
+"opponent": "Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-01-16T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-22",
+"id": "14079",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-23",
+"id": "14080",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-01-23T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-29",
+"id": "14081",
+"opponent": "Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-01-29T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-30",
+"id": "14082",
+"opponent": "Plattsburgh",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-05",
+"id": "14083",
+"opponent": "Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-06",
+"id": "14084",
+"opponent": "Oswego",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-02-06T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-12",
+"id": "14085",
+"opponent": "William Smith",
+"opponent_url": "http://www.hwsathletics.com/",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-13",
+"id": "14086",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-02-13T13:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-19",
+"id": "14087",
+"opponent": "Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-20",
+"id": "14088",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-24",
+"id": "14089",
+"opponent": "SUNYAC First Round",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-02-24T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+},
+{
+"date": "2027-02-27",
+"id": "14090",
+"opponent": "SUNYAC Semifinals",
+"opponent_url": "www.sunyacsports.com",
+"start": "2027-02-27T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+},
+{
+"date": "2027-03-06",
+"id": "14091",
+"opponent": "SUNYAC Championship",
+"opponent_url": "http://sunyacsports.com/",
+"start": "2027-03-06T00:00:00-05:00",
+"status": null,
+"tba": true,
+"venue": "neutral"
+}
+],
+"William Smith": [
+{
+"date": "2026-10-17",
+"id": "32652",
+"opponent": "Wilkes University (exhibition)",
+"opponent_url": "http://www.gowilkesu.com/",
+"start": "2026-10-17T15:30:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-24",
+"id": "32653",
+"opponent": "King's College (Pa.) (exhibition)",
+"opponent_url": "http://www.kingscollegeathletics.com/",
+"start": "2026-10-24T19:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-10-30",
+"id": "32359",
+"opponent": "Utica University",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2026-10-30T16:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-10-31",
+"id": "32360",
+"opponent": "Utica University",
+"opponent_url": "http://www.ucpioneers.com",
+"start": "2026-10-31T16:00:00-04:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-05",
+"id": "32361",
+"opponent": "Chatham University",
+"opponent_url": "http://gochathamcougars.com/",
+"start": "2026-11-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-06",
+"id": "32362",
+"opponent": "Chatham University",
+"opponent_url": "http://gochathamcougars.com/",
+"start": "2026-11-06T12:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-13",
+"id": "32363",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2026-11-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-14",
+"id": "32364",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2026-11-14T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2026-11-20",
+"id": "32365",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2026-11-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-11-21",
+"id": "32366",
+"opponent": "SUNY Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2026-11-21T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2026-12-05",
+"id": "32367",
+"opponent": "",
+"opponent_url": "",
+"start": "2026-12-05T14:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-08",
+"id": "32368",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2027-01-08T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-09",
+"id": "32369",
+"opponent": "St. John Fisher University",
+"opponent_url": "http://athletics.sjfc.edu/",
+"start": "2027-01-09T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-12",
+"id": "32370",
+"opponent": "Hilbert College",
+"opponent_url": "http://hilberthawks.com",
+"start": "2027-01-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-15",
+"id": "32371",
+"opponent": "Elmira College",
+"opponent_url": "http://athletics.elmira.edu",
+"start": "2027-01-15T14:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-16",
+"id": "32372",
+"opponent": "Elmira College",
+"opponent_url": "http://athletics.elmira.edu",
+"start": "2027-01-16T19:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-19",
+"id": "32373",
+"opponent": "Hamilton College",
+"opponent_url": "http://athletics.hamilton.edu/",
+"start": "2027-01-19T18:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-01-22",
+"id": "32374",
+"opponent": "Plattsburgh State",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-01-22T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-23",
+"id": "32375",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-01-23T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-29",
+"id": "32376",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-01-29T14:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-01-30",
+"id": "32377",
+"opponent": "Buffalo State",
+"opponent_url": "http://www.buffalostateathletics.com",
+"start": "2027-01-30T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-05",
+"id": "32378",
+"opponent": "SUNY Morrisville",
+"opponent_url": "https://morrisvillemustangs.com/",
+"start": "2027-02-05T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-06",
+"id": "32379",
+"opponent": "Cortland",
+"opponent_url": "http://www.cortlandreddragons.com/",
+"start": "2027-02-06T16:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "home"
+},
+{
+"date": "2027-02-12",
+"id": "32380",
+"opponent": "SUNY Potsdam",
+"opponent_url": "http://potsdambears.com/",
+"start": "2027-02-12T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-13",
+"id": "32381",
+"opponent": "Plattsburgh State",
+"opponent_url": "http://gocardinalsports.com/",
+"start": "2027-02-13T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-19",
+"id": "32382",
+"opponent": "SUNY Canton",
+"opponent_url": "http://www.rooathletics.com",
+"start": "2027-02-19T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+},
+{
+"date": "2027-02-20",
+"id": "32383",
+"opponent": "Oswego State",
+"opponent_url": "http://oswegolakers.com/",
+"start": "2027-02-20T15:00:00-05:00",
+"status": null,
+"tba": false,
+"venue": "away"
+}
+]
+},
+"season": "2026-27",
+"season_games": {
+"played": [
+{
+"away": "Canton",
+"conf": true,
+"date": "2026-11-13",
+"ga": 5,
+"gh": 1,
+"home": "Buffalo State",
+"home_row": 4,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-13T20:00:00Z"
+},
+{
+"away": "Cortland",
+"conf": true,
+"date": "2026-11-13",
+"ga": 2,
+"gh": 0,
+"home": "Potsdam",
+"home_row": 6,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-13T20:00:00Z"
+},
+{
+"away": "Morrisville",
+"conf": true,
+"date": "2026-11-13",
+"ga": 0,
+"gh": 5,
+"home": "Plattsburgh",
+"home_row": 4,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-13T20:00:00Z"
+},
+{
+"away": "Oswego",
+"conf": true,
+"date": "2026-11-13",
+"ga": 3,
+"gh": 2,
+"home": "William Smith",
+"home_row": 6,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-13T20:00:00Z"
+},
+{
+"away": "Oswego",
+"conf": true,
+"date": "2026-11-14",
+"ga": 8,
+"gh": 2,
+"home": "Buffalo State",
+"home_row": 5,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-14T20:00:00Z"
+},
+{
+"away": "Canton",
+"conf": true,
+"date": "2026-11-14",
+"ga": 1,
+"gh": 1,
+"home": "William Smith",
+"home_row": 7,
+"live": null,
+"neutral": false,
+"ot": true,
+"post": false,
+"so": false,
+"start_utc": "2026-11-14T21:00:00Z"
+},
+{
+"away": "Cortland",
+"conf": true,
+"date": "2026-11-14",
+"ga": 3,
+"gh": 4,
+"home": "Plattsburgh",
+"home_row": 5,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-14T20:00:00Z"
+},
+{
+"away": "Morrisville",
+"conf": true,
+"date": "2026-11-14",
+"ga": 1,
+"gh": 4,
+"home": "Potsdam",
+"home_row": 7,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-14T21:00:00Z"
+},
+{
+"away": "Buffalo State",
+"conf": true,
+"date": "2026-11-20",
+"ga": 3,
+"gh": 2,
+"home": "Morrisville",
+"home_row": 7,
+"live": null,
+"neutral": false,
+"ot": true,
+"post": false,
+"so": false,
+"start_utc": "2026-11-20T20:00:00Z"
+},
+{
+"away": "Plattsburgh",
+"conf": true,
+"date": "2026-11-20",
+"ga": 3,
+"gh": 1,
+"home": "Canton",
+"home_row": 8,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-20T20:00:00Z"
+},
+{
+"away": "William Smith",
+"conf": true,
+"date": "2026-11-20",
+"ga": 1,
+"gh": 5,
+"home": "Cortland",
+"home_row": 7,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-20T20:00:00Z"
+},
+{
+"away": "Potsdam",
+"conf": true,
+"date": "2026-11-20",
+"ga": 1,
+"gh": 4,
+"home": "Oswego",
+"home_row": 8,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-20T20:00:00Z"
+},
+{
+"away": "Buffalo State",
+"conf": true,
+"date": "2026-11-21",
+"ga": 2,
+"gh": 3,
+"home": "Cortland",
+"home_row": 8,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-21T20:00:00Z"
+},
+{
+"away": "Potsdam",
+"conf": true,
+"date": "2026-11-21",
+"ga": 1,
+"gh": 0,
+"home": "Canton",
+"home_row": 9,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-21T20:00:00Z"
+},
+{
+"away": "William Smith",
+"conf": true,
+"date": "2026-11-21",
+"ga": 2,
+"gh": 1,
+"home": "Morrisville",
+"home_row": 8,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-21T20:00:00Z"
+},
+{
+"away": "Plattsburgh",
+"conf": true,
+"date": "2026-11-21",
+"ga": 4,
+"gh": 2,
+"home": "Oswego",
+"home_row": 9,
+"live": null,
+"neutral": false,
+"ot": false,
+"post": false,
+"so": false,
+"start_utc": "2026-11-21T20:00:00Z"
+}
+],
+"remaining": [
+{
+"away": "Potsdam",
+"conf": false,
+"date": "2027-01-16",
+"home": "Plattsburgh",
+"home_row": 15,
+"live": "http://gocardinalsports.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-16T20:00:00Z"
+},
+{
+"away": "Potsdam",
+"conf": true,
+"date": "2027-01-22",
+"home": "Buffalo State",
+"home_row": 17,
+"live": "https://buffalostateathletics.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-22T20:00:00Z"
+},
+{
+"away": "Canton",
+"conf": true,
+"date": "2027-01-22",
+"home": "Morrisville",
+"home_row": 17,
+"live": "https://morrisvillemustangs.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-22T20:00:00Z"
+},
+{
+"away": "Oswego",
+"conf": true,
+"date": "2027-01-22",
+"home": "Cortland",
+"home_row": 16,
+"live": "https://www.cortlandreddragons.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-22T20:00:00Z"
+},
+{
+"away": "Plattsburgh",
+"conf": true,
+"date": "2027-01-22",
+"home": "William Smith",
+"home_row": 17,
+"live": "http://hwsathletics.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-22T20:00:00Z"
+},
+{
+"away": "Plattsburgh",
+"conf": true,
+"date": "2027-01-23",
+"home": "Buffalo State",
+"home_row": 18,
+"live": "https://buffalostateathletics.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-23T20:00:00Z"
+},
+{
+"away": "Canton",
+"conf": true,
+"date": "2027-01-23",
+"home": "Cortland",
+"home_row": 17,
+"live": "https://www.cortlandreddragons.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-23T20:00:00Z"
+},
+{
+"away": "Oswego",
+"conf": true,
+"date": "2027-01-23",
+"home": "Morrisville",
+"home_row": 18,
+"live": "https://morrisvillemustangs.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-23T20:00:00Z"
+},
+{
+"away": "Potsdam",
+"conf": true,
+"date": "2027-01-23",
+"home": "William Smith",
+"home_row": 18,
+"live": "http://hwsathletics.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-23T21:00:00Z"
+},
+{
+"away": "Buffalo State",
+"conf": true,
+"date": "2027-01-29",
+"home": "William Smith",
+"home_row": 19,
+"live": "http://hwsathletics.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-29T19:00:00Z"
+},
+{
+"away": "Oswego",
+"conf": true,
+"date": "2027-01-29",
+"home": "Canton",
+"home_row": 19,
+"live": "https://rooathletics.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-29T20:00:00Z"
+},
+{
+"away": "Morrisville",
+"conf": true,
+"date": "2027-01-29",
+"home": "Cortland",
+"home_row": 18,
+"live": "https://www.cortlandreddragons.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-29T20:00:00Z"
+},
+{
+"away": "Plattsburgh",
+"conf": true,
+"date": "2027-01-29",
+"home": "Potsdam",
+"home_row": 19,
+"live": "https://potsdambears.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-29T20:00:00Z"
+},
+{
+"away": "William Smith",
+"conf": true,
+"date": "2027-01-30",
+"home": "Buffalo State",
+"home_row": 20,
+"live": "https://buffalostateathletics.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-30T20:00:00Z"
+},
+{
+"away": "Canton",
+"conf": true,
+"date": "2027-01-30",
+"home": "Oswego",
+"home_row": 19,
+"live": "https://oswegolakers.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-30T20:00:00Z"
+},
+{
+"away": "Cortland",
+"conf": true,
+"date": "2027-01-30",
+"home": "Morrisville",
+"home_row": 20,
+"live": "https://morrisvillemustangs.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-30T20:00:00Z"
+},
+{
+"away": "Potsdam",
+"conf": true,
+"date": "2027-01-30",
+"home": "Plattsburgh",
+"home_row": 20,
+"live": "http://gocardinalsports.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-01-30T20:00:00Z"
+},
+{
+"away": "Cortland",
+"conf": true,
+"date": "2027-02-05",
+"home": "Buffalo State",
+"home_row": 21,
+"live": "https://buffalostateathletics.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-05T20:00:00Z"
+},
+{
+"away": "Canton",
+"conf": true,
+"date": "2027-02-05",
+"home": "Potsdam",
+"home_row": 21,
+"live": "https://potsdambears.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-05T20:00:00Z"
+},
+{
+"away": "Morrisville",
+"conf": true,
+"date": "2027-02-05",
+"home": "William Smith",
+"home_row": 21,
+"live": "http://hwsathletics.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-05T20:00:00Z"
+},
+{
+"away": "Oswego",
+"conf": true,
+"date": "2027-02-05",
+"home": "Plattsburgh",
+"home_row": 21,
+"live": "http://gocardinalsports.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-05T20:00:00Z"
+},
+{
+"away": "Morrisville",
+"conf": true,
+"date": "2027-02-06",
+"home": "Buffalo State",
+"home_row": 22,
+"live": "https://buffalostateathletics.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-06T20:00:00Z"
+},
+{
+"away": "Canton",
+"conf": true,
+"date": "2027-02-06",
+"home": "Plattsburgh",
+"home_row": 22,
+"live": "http://gocardinalsports.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-06T20:00:00Z"
+},
+{
+"away": "Cortland",
+"conf": true,
+"date": "2027-02-06",
+"home": "William Smith",
+"home_row": 22,
+"live": "http://hwsathletics.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-06T21:00:00Z"
+},
+{
+"away": "Oswego",
+"conf": true,
+"date": "2027-02-06",
+"home": "Potsdam",
+"home_row": 22,
+"live": "https://potsdambears.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-06T20:00:00Z"
+},
+{
+"away": "Buffalo State",
+"conf": true,
+"date": "2027-02-12",
+"home": "Plattsburgh",
+"home_row": 23,
+"live": "http://gocardinalsports.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-12T20:00:00Z"
+},
+{
+"away": "Cortland",
+"conf": true,
+"date": "2027-02-12",
+"home": "Canton",
+"home_row": 23,
+"live": "https://rooathletics.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-12T20:00:00Z"
+},
+{
+"away": "Morrisville",
+"conf": true,
+"date": "2027-02-12",
+"home": "Oswego",
+"home_row": 23,
+"live": "https://oswegolakers.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-12T20:00:00Z"
+},
+{
+"away": "William Smith",
+"conf": true,
+"date": "2027-02-12",
+"home": "Potsdam",
+"home_row": 23,
+"live": "https://potsdambears.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-12T20:00:00Z"
+},
+{
+"away": "Buffalo State",
+"conf": true,
+"date": "2027-02-13",
+"home": "Potsdam",
+"home_row": 24,
+"live": "https://potsdambears.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-13T18:00:00Z"
+},
+{
+"away": "Morrisville",
+"conf": true,
+"date": "2027-02-13",
+"home": "Canton",
+"home_row": 24,
+"live": "https://rooathletics.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-13T20:00:00Z"
+},
+{
+"away": "Cortland",
+"conf": true,
+"date": "2027-02-13",
+"home": "Oswego",
+"home_row": 24,
+"live": "https://oswegolakers.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-13T20:00:00Z"
+},
+{
+"away": "William Smith",
+"conf": true,
+"date": "2027-02-13",
+"home": "Plattsburgh",
+"home_row": 24,
+"live": "http://gocardinalsports.com/sidearmstats/whockey",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-13T20:00:00Z"
+},
+{
+"away": "Buffalo State",
+"conf": true,
+"date": "2027-02-19",
+"home": "Oswego",
+"home_row": 25,
+"live": "https://oswegolakers.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-19T20:00:00Z"
+},
+{
+"away": "William Smith",
+"conf": true,
+"date": "2027-02-19",
+"home": "Canton",
+"home_row": 25,
+"live": "https://rooathletics.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-19T20:00:00Z"
+},
+{
+"away": "Plattsburgh",
+"conf": true,
+"date": "2027-02-19",
+"home": "Cortland",
+"home_row": 25,
+"live": "https://www.cortlandreddragons.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-19T20:00:00Z"
+},
+{
+"away": "Potsdam",
+"conf": true,
+"date": "2027-02-19",
+"home": "Morrisville",
+"home_row": 25,
+"live": "https://morrisvillemustangs.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-19T20:00:00Z"
+},
+{
+"away": "Buffalo State",
+"conf": true,
+"date": "2027-02-20",
+"home": "Canton",
+"home_row": 26,
+"live": "https://rooathletics.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-20T20:00:00Z"
+},
+{
+"away": "Potsdam",
+"conf": true,
+"date": "2027-02-20",
+"home": "Cortland",
+"home_row": 26,
+"live": "https://www.cortlandreddragons.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-20T20:00:00Z"
+},
+{
+"away": "Plattsburgh",
+"conf": true,
+"date": "2027-02-20",
+"home": "Morrisville",
+"home_row": 26,
+"live": "https://morrisvillemustangs.com/sidearmstats/whockey/",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-20T20:00:00Z"
+},
+{
+"away": "William Smith",
+"conf": true,
+"date": "2027-02-20",
+"home": "Oswego",
+"home_row": 26,
+"live": "https://oswegolakers.com/sidearmstats/whockey/summary",
+"neutral": false,
+"post": false,
+"start_utc": "2027-02-20T20:00:00Z"
+}
+]
+},
+"sites": {
+"Buffalo State": "https://www.buffalostateathletics.com",
+"Canton": "https://www.rooathletics.com",
+"Cortland": "https://cortlandreddragons.com",
+"Morrisville": "https://morrisvillemustangs.com",
+"Oswego": "https://oswegolakers.com",
+"Plattsburgh": "https://gocardinalsports.com",
+"Potsdam": "https://potsdambears.com",
+"William Smith": "https://www.hwsathletics.com"
+},
+"today": "2026-12-04"
+}

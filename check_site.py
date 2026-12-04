@@ -15,7 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # biggest a file may get before it's worth a look (bytes, uncompressed; phones get them gzipped)
 BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams.json": 60_000,
-          "data/league.json": 80_000, "data/scoreboard.json": 60_000, "data/health.json": 30_000, "index.html": 80_000}
+          "data/league.json": 80_000, "data/health.json": 30_000, "index.html": 80_000,
+          # three days of games now (yesterday's and tomorrow's lists beside today's, "prev"/"next"), and games
+          # from the schools' schedules as well as Sidearm's list: a busy Saturday's three lists fit in 90 KB
+          "data/scoreboard.json": 90_000}
 # the per-team files (data/teams/<id>.json): each one, and all of them together (every build republishes them)
 TEAM_FILE_BUDGET, TEAM_FILES_BUDGET = 40_000, 2_000_000
 # the other folders of one file per team or conference: (each, all together)
@@ -225,12 +228,47 @@ def check(site, refs=False):
     if refs:
         P += missing_refs(site)
         P += missing_precache(site)
+        P += stray_files(site)
+        P += stale_versions(site)
     for rel, cap in list(BUDGET.items()) + [(s, SCRIPT_BUDGET[s]) for s in scripts if s in SCRIPT_BUDGET]:
         p = os.path.join(site, rel)
         if os.path.exists(p) and os.path.getsize(p) > cap:
             P.append(f"{rel} is {os.path.getsize(p) // 1000} KB (budget {cap // 1000} KB): slow on a phone")
     P += team_file_sizes(site)
     P += unbudgeted_data(site)
+    return P
+
+
+def stray_files(site):
+    """Files in the built site that aren't part of it (export_site.site_role) and that its .gitignore
+    doesn't keep out: they would be published, and a change to one could reload phones for nothing."""
+    import fnmatch
+    sys.dont_write_bytecode = True
+    import export_site
+    ignore = [ln.strip().rstrip("/") for ln in export_site.SITE_GITIGNORE.splitlines() if ln.strip() and not ln.startswith("#")]
+    P = []
+    if not os.path.exists(os.path.join(site, ".gitignore")):
+        P.append(".gitignore: missing (export_site.py writes it; it keeps compiled Python out of the site)")
+    for rel in export_site.site_files(site):
+        if export_site.site_role(rel) is None and not any(fnmatch.fnmatch(part, pat) for part in rel.split("/") for pat in ignore):
+            P.append(f"{rel}: not part of the site (export_site.site_role), but it would be published")
+    return P
+
+
+def stale_versions(site):
+    """Every script and the style load with ?v=<a hash of that file>: one that doesn't match its file
+    would keep phones on an old copy (or make them download an unchanged one again)."""
+    import export_site
+    try:
+        with open(os.path.join(site, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        return []
+    P = []
+    for name, v in re.findall(r'(?:src|href)="([a-z]+\.(?:js|css))(?:\?v=([0-9a-f]*))?"', page):
+        p = os.path.join(site, name)
+        if os.path.exists(p) and v != export_site.file_version(p):
+            P.append(f"index.html loads {name}?v={v or '(none)'}, but the file's version is {export_site.file_version(p)}")
     return P
 
 

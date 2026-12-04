@@ -1,5 +1,6 @@
 {
   "note": "The product's name and wording live only here, so a name change is one edit. Public by design. brand.py reads it for every build (export_site.py), and the build stops if the target's name is missing: it never falls back to the top-level \"name\" or to a name written in code. The name the published site shows is targets.legacy.name (\"legacy\" = the build for the current address, legacy.url), set deliberately at publish time. It is not cleared for trademark use: don't announce it (docs/decisions/0001-name.md).",
+  "publish_note": "A full build (every publish) refuses an uncleared name. It goes ahead only when status starts with \"cleared\" (a professional trademark clearance), when the owner sets targets.<target>.approved_by_owner to true, or when the target keeps the site's current name (legacy.name). Previews (export_site.py --web-only) build with any name. targets.<target>.moved_to: when the app moves, the new https address; the build for the old address then tells phones where it went.",
   "status": "working name: not cleared for trademark use, don't announce",
   "name": "Tidesway",
   "short_name": "Tidesway",
@@ -8,7 +9,8 @@
   "description": "Live scores, win chances, standings and alerts for the teams you follow. Free and independent.",
   "independence": "Not affiliated with any school, conference or the NCAA.",
   "targets": {
-    "legacy": {"name": "Tidesway", "short_name": "Tidesway", "apple_title": "Tidesway", "wordmark": "tidesway"}
+    "legacy": {"name": "Tidesway", "short_name": "Tidesway", "apple_title": "Tidesway", "wordmark": "tidesway",
+               "approved_by_owner": false}
   },
   "domains": {"planned": ["tidesway.app", "tidesway.com"], "registered": []},
   "legacy": {"name": "Red Dragons Live", "url": "https://thepbain.github.io/red-dragons-live/"}

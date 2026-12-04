@@ -10,6 +10,9 @@
   manifest        id / start_url / scope stay "./" and the icon list is kept
   no literals     web/app.html, every web/*.js, web/manifest.json and export_site.py spell out no name;
                   the app reads its name from the page (<meta name="application-name">)
+  publish safety  a build that will be published stops while brand.json's status says the name isn't
+                  cleared, unless the owner approved that target (targets.<t>.approved_by_owner: true) or the
+                  target keeps the site's current public name (legacy.name); previews (--web-only) still build
 """
 import json
 import os
@@ -204,6 +207,29 @@ class FailsClosed(Repo):
         self.assert_refuses("index.html")
 
 
+class Moved(Repo):
+    """When the app moves (targets.<t>.moved_to), the build for the old address names the new one in
+    <meta name="moved-to">, which web/app.js reads to show the move note and the link that brings the teams."""
+
+    def test_no_move_no_meta(self):
+        export_site.publish_web(self.out, root=self.root)
+        self.assertNotIn('name="moved-to"', self.built("index.html"))
+
+    def test_the_new_address_is_stamped(self):
+        self.edit_brand(lambda b: b["targets"]["legacy"].update(moved_to="https://new.example/app/"))
+        export_site.publish_web(self.out, root=self.root)
+        page = self.built("index.html")
+        self.assertEqual(page.count('<meta name="moved-to" content="https://new.example/app/">'), 1)
+        self.assertLess(page.index('name="moved-to"'), page.index("<script"))
+
+    def test_a_bad_address_stops_the_build(self):
+        for bad in ("http://new.example/", "new.example", 'https://x.example/"><script>', 7):
+            self.edit_brand(lambda b, v=bad: b["targets"]["legacy"].update(moved_to=v))
+            with self.assertRaises(brand.BrandError, msg=repr(bad)):
+                export_site.publish_web(self.out, root=self.root)
+            self.assertFalse(os.path.exists(self.out))
+
+
 class NoLiterals(unittest.TestCase):
     def test_no_name_spelled_out(self):
         names = known_names() + ["Tidesway", "Red Dragons Live"]
@@ -236,6 +262,101 @@ class NoLiterals(unittest.TestCase):
         b = brand.load()
         for k in brand.TARGET_FIELDS + brand.SHARED_FIELDS:
             self.assertTrue(b[k].strip(), k)
+
+
+class PublishSafety(Repo):
+    """The owner decides the name at publish: an uncleared name builds for a preview, never for a publish."""
+
+    def assert_publish_refused(self):
+        with self.assertRaises(brand.BrandError) as cm:
+            export_site.publish_web(self.out, root=self.root, publish=True)
+        self.assertFalse(os.path.exists(self.out), "wrote files before refusing")
+        self.assertIn("isn't cleared", str(cm.exception))
+        self.assertIn("approved_by_owner", str(cm.exception))
+
+    def test_uncleared_and_unapproved_is_refused(self):
+        self.edit_brand(lambda b: (b.update(status="working name: not cleared"), b["targets"]["legacy"].pop("approved_by_owner", None)))
+        self.assert_publish_refused()
+        for v in (False, "true", 1, "yes"):           # only a real true approves
+            self.edit_brand(lambda b, v=v: b["targets"]["legacy"].update(approved_by_owner=v))
+            self.assert_publish_refused()
+
+    def test_no_status_is_not_cleared(self):
+        self.edit_brand(lambda b: b.pop("status", None))
+        self.assert_publish_refused()
+
+    def test_a_preview_still_builds(self):
+        self.edit_brand(lambda b: b.update(status="working name: not cleared"))
+        export_site.publish_web(self.out, root=self.root)
+        self.assertTrue(os.path.exists(os.path.join(self.out, "index.html")))
+
+    def test_the_owners_approval_for_that_target_publishes(self):
+        def fn(b):
+            b["status"] = "working name: not cleared"
+            b["targets"]["legacy"]["approved_by_owner"] = True
+            b["targets"]["other"] = dict(b["targets"]["legacy"], approved_by_owner=False)
+        self.edit_brand(fn)
+        export_site.publish_web(self.out, root=self.root, publish=True)
+        self.assertTrue(os.path.exists(os.path.join(self.out, "index.html")))
+        with self.assertRaises(brand.BrandError):     # approval is per target
+            brand.load("other", root=self.root, publish=True)
+
+    def test_the_sites_current_name_publishes_while_a_new_one_waits(self):
+        # the refusal's own remedy: put the target back on the name the site already publishes (legacy.name;
+        # its shorter home-screen form too) and a publish goes ahead, uncleared new name or not
+        self.edit_brand(lambda b: (b.update(status="working name: not cleared"), b["targets"]["legacy"].pop("approved_by_owner", None)))
+        with self.assertRaises(brand.BrandError) as cm:
+            brand.load(root=self.root, publish=True)
+        old = repo_brand()["legacy"]["name"]
+        self.assertIn(f'"{old}"', str(cm.exception))
+        short = old.rsplit(" ", 1)[0]
+        self.edit_brand(lambda b: b["targets"]["legacy"].update(name=old, short_name=short, apple_title=short, wordmark=old.lower()))
+        export_site.publish_web(self.out, root=self.root, publish=True)
+        self.assertIn(f"<title>{old}</title>", self.built("index.html"))
+        # a third name nobody cleared is still refused, and so is a mix with the new one
+        for edit in ({"name": NEW}, {"short_name": repo_brand()["name"]}):
+            self.edit_brand(lambda b, e=edit: b["targets"]["legacy"].update(
+                dict(name=old, short_name=short, apple_title=short, wordmark=old.lower()) | e))
+            with self.assertRaises(brand.BrandError):
+                brand.load(root=self.root, publish=True)
+
+    def test_a_cleared_name_publishes(self):
+        self.edit_brand(lambda b: b.update(status="cleared: written opinion on file"))
+        export_site.publish_web(self.out, root=self.root, publish=True)
+        self.assertTrue(os.path.exists(os.path.join(self.out, "index.html")))
+
+    def test_the_full_build_asks_before_anything_else(self):
+        # export_site.build (every publish runs it) checks the name first, before reading ratings or the network
+        from unittest import mock
+        calls = []
+
+        def refuse(*a, **k):
+            calls.append(k)
+            raise brand.BrandError("refused")
+        with mock.patch.object(export_site.brand, "load", refuse), \
+                mock.patch.object(export_site, "load", side_effect=AssertionError("read data before the name check")):
+            with self.assertRaises(brand.BrandError):
+                export_site.build(self.out)
+        self.assertEqual(calls, [{"publish": True}])
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_the_repo_as_it_stands(self):
+        # today's design/brand.json: a publish build refuses unless the name is cleared or approved, and the
+        # command line says why in plain words without touching the network
+        b = repo_brand()
+        target = brand.default_target()
+        if brand.publish_problem(b, target) is None:
+            self.assertTrue(brand.load(publish=True)["name"])
+            return
+        tmp = tempfile.mkdtemp(prefix="brand-publish-")
+        try:
+            r = subprocess.run([sys.executable, os.path.join(HERE, "export_site.py"), "--out", tmp],
+                               cwd=HERE, capture_output=True, text=True, timeout=120)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("isn't cleared for public use", r.stderr)
+            self.assertEqual(os.listdir(tmp), [])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class WebOnly(unittest.TestCase):

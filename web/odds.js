@@ -242,6 +242,11 @@
     return st;
   }
 
+  // a power play's start or end in a play's text; a Penalty play that is only that (some feeds log the power
+  // play's lines, and "penalty complete", as Penalty plays)
+  const PP_RE = /(Start|End) (?:of )?power play for (\w+)/, PP_ALL = /(Start|End) (?:of )?power play for (\w+)/g;
+  const PP_ONLY = /^\s*(?:(?:Start|End) (?:of )?power play\b|.*penalty complete)/i;
+
   // Walk the play-by-play to a state at elapsed game second `upTo` (Infinity = latest).
   // Returns {state, events: [{x, kind, team, text}], series: [[x, pUs]]} when pre is given.
   function walk(feed, team, pre, opts = {}) {
@@ -275,6 +280,22 @@
     const mark = (x) => { if (pre) series.push([x, prob(pre, st)[0]]); };
     if (pre) series.push([0, prob(pre, st)[0]]);
     const whoA = (ab) => (ab === A.us ? "us" : ab === A.them ? "them" : null);
+    // a power play starting or ending (a line of its own, or the end of a penalty's play)
+    const ppPlay = (nar, x) => {
+      for (const m of nar.matchAll(PP_ALL)) {
+        const t = whoA(m[2]);
+        if (!t) continue;
+        if (m[1] === "Start") {
+          const L = lastPen && x - lastPen.x <= 5 ? lastPen : null;    // its penalty, if the feed said how long
+          st.ppStack.push(L && L.major ? { team: t, left: 300, minor: false }
+            : L && L.dbl ? { team: t, left: 240, minor: true, dbl: true } : { team: t, left: 120, minor: true });
+        }
+        else if (ppGoal && ppGoal.team === t && x - ppGoal.x <= 10) ppGoal = null;   // already ended by the goal
+        else { const i = st.ppStack.findIndex((q) => q.team === t); if (i >= 0) st.ppStack.splice(i, 1); }
+      }
+      setPP();
+      if (/Start (?:of )?power play for/.test(nar)) events.push({ p: st.period, x, kind: "pp", team: st.pp ? st.pp.team : null, text: nar });
+    };
     for (const p of feed.Plays || []) {
       // a shootout (logged as Goal plays at clock -1) decides standings only: the game ended tied
       // (in the regular season anything after the one overtime is the shootout, however it's logged)
@@ -311,24 +332,16 @@
         const t = who || (p.Team === us ? "us" : "them");
         st.attempts[t]++;
         if (/save /.test(nar)) { st.shots[t]++; shotLog.push([x, t]); }
-      } else if (/(Start|End) (?:of )?power play for (\w+)/.test(nar)) {
-        for (const m of nar.matchAll(/(Start|End) (?:of )?power play for (\w+)/g)) {
-          const t = whoA(m[2]);
-          if (!t) continue;
-          if (m[1] === "Start") {
-            const L = lastPen && x - lastPen.x <= 5 ? lastPen : null;    // its penalty, if the feed said how long
-            st.ppStack.push(L && L.major ? { team: t, left: 300, minor: false }
-              : L && L.dbl ? { team: t, left: 240, minor: true, dbl: true } : { team: t, left: 120, minor: true });
-          }
-          else if (ppGoal && ppGoal.team === t && x - ppGoal.x <= 10) ppGoal = null;   // already ended by the goal
-          else { const i = st.ppStack.findIndex((q) => q.team === t); if (i >= 0) st.ppStack.splice(i, 1); }
-        }
-        setPP();
-        if (/Start/.test(nar)) events.push({ p: st.period, x, kind: "pp", team: st.pp ? st.pp.team : null, text: nar });
-      } else if (p.Type === "Penalty") {
+      } else if (p.Type === "Penalty" && !PP_ONLY.test(nar)) {
+        // a penalty; some feeds put the power play it gives in the same play ("Penalty on ... for Tripping
+        // (2 min). Start of power play for UTC."): the penalty first, so the power play knows its length
         events.push({ p: st.period, x, kind: "penalty", team: who, text: nar, num: pl.UniformNumber });
-        const mins = +((/(\d+)\s*min/i.exec(nar) || [])[1] || 0);
-        lastPen = { x, major: mins === 5 || /\bmajor\b/i.test(nar), dbl: mins === 4 || /double minor/i.test(nar) };
+        const what = nar.split(/\.\s+(?:Start|End) (?:of )?power play/i)[0];
+        const mins = +((/(\d+)\s*min/i.exec(what) || [])[1] || 0);
+        lastPen = { x, major: mins === 5 || /\bmajor\b/i.test(what), dbl: mins === 4 || /double minor/i.test(what) };
+        if (PP_RE.test(nar)) ppPlay(nar, x);
+      } else if (PP_RE.test(nar)) {
+        ppPlay(nar, x);
       } else if (/EMPTY NET at goalie for (\w+)/.test(nar)) {
         const t = whoA(/EMPTY NET at goalie for (\w+)/.exec(nar)[1]);
         // late and not ahead = extra attacker; anything else is a delayed-penalty pull (seconds long)

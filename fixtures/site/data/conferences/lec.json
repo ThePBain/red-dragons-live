@@ -1,10 +1,11 @@
 {
- "automatic_bid": false,
+ "automatic_bid": true,
  "bracket": null,
  "code": "LEC",
  "id": "lec",
  "labels": [
-  "rules not recorded"
+  "points not recorded",
+  "format inferred"
  ],
  "members": [
   "keene-st",
@@ -19,7 +20,7 @@
  "race_source": null,
  "rules": [
   {
-   "note": "no points system, tiebreaker or tournament format is recorded for this conference",
+   "note": "no points system or tiebreaker is recorded for this conference; the simulations seed its tournament this way too",
    "rule": "order",
    "source": null,
    "source_url": null,
@@ -29,16 +30,52 @@
    "value": "record"
   },
   {
-   "note": "the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)",
-   "rule": "automatic_bid",
-   "source": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
-   "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
+   "note": "format checked against the 2026 LEC tournament, its first (littleeast.com, Feb. 26 and Mar. 1, 2026): 6 teams; 3 hosted 6 and 4 hosted 5; 1 hosted 4 and 2 hosted 3 in the semifinals; 1 hosted the final",
+   "rule": "format",
+   "source": "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx",
+   "source_url": "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx",
    "sources": [
-    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"
+    "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx"
+   ],
+   "status": "inferred",
+   "text": "The top 6 make the tournament and seeds 1 and 2 get byes. 3 hosts 6 and 4 hosts 5; then 1 hosts the lowest seed left and 2 the other. The final is at the higher seed.",
+   "value": "six_byes2_reseed"
+  },
+  {
+   "note": "format checked against the 2026 LEC tournament, its first (littleeast.com, Feb. 26 and Mar. 1, 2026): 6 teams; 3 hosted 6 and 4 hosted 5; 1 hosted 4 and 2 hosted 3 in the semifinals; 1 hosted the final",
+   "rule": "playoff_teams",
+   "source": "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx",
+   "source_url": "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx",
+   "sources": [
+    "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx"
+   ],
+   "status": "inferred",
+   "text": "6 teams make the tournament",
+   "value": 6
+  },
+  {
+   "note": "format checked against the 2026 LEC tournament, its first (littleeast.com, Feb. 26 and Mar. 1, 2026): 6 teams; 3 hosted 6 and 4 hosted 5; 1 hosted 4 and 2 hosted 3 in the semifinals; 1 hosted the final",
+   "rule": "byes",
+   "source": "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx",
+   "source_url": "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx",
+   "sources": [
+    "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx"
+   ],
+   "status": "inferred",
+   "text": "2 first-round byes",
+   "value": 2
+  },
+  {
+   "note": "the NCAA's minutes of its Sept. 16, 2026 call with the coaches: 9 automatic bids (the Little East and MASCAC are new this season) and 4 at-large (the 2026-27 manual isn't out yet)",
+   "rule": "automatic_bid",
+   "source": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf",
+   "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf",
+   "sources": [
+    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf"
    ],
    "status": "sourced",
-   "text": "No automatic NCAA bid: its teams can only get in at large",
-   "value": false
+   "text": "The tournament champion gets an automatic NCAA bid",
+   "value": true
   }
  ],
  "season": "2026-27",

@@ -194,7 +194,8 @@ function showGame(id, scroll) {
   if (recap) $("copy").onclick = async () => {
     try { await navigator.clipboard.writeText(recap); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Select & copy"; }
   };
-  if (scroll) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  // (no glide for anyone who has asked the phone to reduce motion: a scroll started here ignores the CSS rule)
+  if (scroll) el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 }
 
 function recapText(g) {

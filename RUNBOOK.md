@@ -1,4 +1,4 @@
-# Red Dragons Live: runbook
+# Runbook
 
 What runs where, and what to do when something looks wrong. Nothing here contains a secret value.
 
@@ -108,6 +108,13 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   a scheduled game. `sh`/`sa` = home/away shots on goal, for games whose box score only a site we don't
   read has (PrestoSports schools): copy them from the box score in a browser; alone they keep the
   sources' score. Same game = the same two teams within a day. Delete an entry once a source has it right.
+- **Points with a "\*" (provisional):** in a conference that plays a shootout after a tie, a tied game
+  whose shootout winner no source gives yet has its shootout points split between the two teams for
+  now, and their points show a "\*" ("provisional") with a note under the table. It clears by itself
+  once the schools' schedule notes name the winner and are read again. To settle one now, add the
+  game to `data/manual.json` with the tie and its winner, e.g.
+  `{"date": "2027-01-16", "home": "Suffolk", "away": "Roger Williams", "gh": 2, "ga": 2, "so": true, "so_winner": "home"}`
+  (`"so_winner"` is `"home"` or `"away"`).
 - Names NCAA.com uses for programs that aren't NCAA-eligible go in `ncaa.KNOWN_OUTSIDE` (e.g. "WestConn").
 
 **Health messages**
@@ -123,9 +130,40 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 **Phone shows an old version**
 - Close the app completely and reopen it. If it still looks old, pull down from the top to refresh.
 
+**Every publish stops with "the name ... isn't cleared for public use"**
+- A full build (every publish, Mac and cloud) refuses to put an uncleared name on the public site.
+  Merging the `next` branch, whose `design/brand.json` carries the working name, stops all publishing
+  until one of these is done in `design/brand.json`:
+  - the name is cleared (a professional trademark clearance): `status` starts with "cleared";
+  - you approve publishing it anyway: `targets.legacy.approved_by_owner` set to `true`;
+  - or the site keeps its current name for now: set `targets.legacy` `name`, `short_name`,
+    `apple_title` and `wordmark` to "Red Dragons Live" (`legacy.name`), which publishes as before.
+- `python3 brand.py` prints the name a build would use and whether a publish is allowed. Previews
+  (`export_site.py --web-only`) build with any name.
+
+**Moving the app to a new address (decision 0004)**
+- When the new address is live, set `targets.legacy.moved_to` in `design/brand.json` to it (the full
+  `https://` address) and publish the old site. Its pages then say "This app has a new address" with a
+  link that carries the phone's teams, player picks and appearance (`#import=<code>`, see
+  docs/data-contracts.md section 8), so the new address opens with them already followed. Anything but
+  a plain `https://` address stops the build.
+- Anyone can do the same by hand: More > Settings has the appearance choice (same as the phone, light or
+  dark), the teams followed, a link that brings those teams to another phone or browser ("On another
+  phone": copy or share it), and the way to goal alerts. Opening such a link twice changes nothing.
+
 ## Routine checks
 - `python3 test.py`: everything (lint, math, feeds, site data, screens, alerts, publishing). Before every
   publish `test.py --quick --strict` runs, where a skipped test or a missing suite also blocks the publish.
+  The gate runs offline: every suite has the network blocked (`testenv/`), and the screens run on a frozen
+  copy of the site's data (`fixtures/screens-site/`) with the clock fixed at the moment it was taken, so a
+  school's site being down, the season ending or a team's winter break can't fail or skip a test.
+  - `python3 test.py --today 2027-02-25`: the same as if it were that day (proves no test depends on the date).
+  - `python3 test.py --online`: also runs the optional checks of today's real data, with the network on.
+    Their result is shown, never counted.
+  - `RDL_TEST_SITE=site python3 test_screens.py`: the screens on today's real built site (not part of the gate).
+  - New data the screens should cover (a new field in the site's files): after a full build on a game day,
+    `python3 test_screens.py --freeze` takes a new frozen copy; then run `python3 test_screens.py`: nothing
+    may skip, and `test_tools.py` checks the copy holds a game on its own day.
 - `python3 test_publish.py`: publishing, retries, rollback and hold, syncing after a merge, and what the
   backup adds, all against a fake GitHub in a temp folder (never the real repo).
 - Every publish logs the odds that moved 10+ points (`update.log`, "change:" lines); big moves with no new games usually mean a bug.

@@ -141,6 +141,9 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(
 canvas.chart{width:100%;height:160px;display:block;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .wrapup{padding:2px 2px 16px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+/* four numbers: two rows of two on a phone, one row of four when there's room (never three and one left over) */
+.stats3:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:520px){.stats3:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
 .stat{background:var(--sunk);border-radius:8px;padding:8px 10px;min-width:0}
 .stat b{display:block;font:700 1.35rem/1.1 var(--display);font-variant-numeric:tabular-nums}
 .stat small{font-size:.72rem;color:var(--muted)}
@@ -153,7 +156,9 @@ canvas.chart{width:100%;height:160px;display:block;touch-action:pan-y;-webkit-us
 .log li.none{display:block}
 html{touch-action:manipulation}
 #updbar{white-space:nowrap;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:25;background:var(--fg);color:var(--bg);border:0;border-radius:99px;padding:10px 16px;font:600 .9rem var(--body);box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.log .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.log .t{color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.25}
+.log .t small{display:block;font-size:.76rem;white-space:nowrap}   /* "8:53 left": the time left in the period */
+.log li>span:nth-child(2) small{display:block;font-size:.78rem;color:var(--muted);margin-top:1px}   /* assists, infraction and length */
 .log .p{font-variant-numeric:tabular-nums;font-weight:600}
 .games{display:flex;flex-direction:column}
 .game{display:grid;grid-template-columns:4.4em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
@@ -337,6 +342,34 @@ nav.seg a.on{background:var(--panel);color:var(--accent);box-shadow:0 1px 0 var(
 .hero .probs{border-top-color:var(--line)}
 .hero .big span{color:var(--team);font-size:4.6rem}
 .big.subj span,.hero .big.subj span{color:var(--fg)}   /* another game's home side: neutral, not the team color */
+.big.subj.opp span,.hero .big.subj.opp span{color:var(--opp)}   /* its away side, when it leads: the opponent's ink */
+/* a finished game's headline: the winner's name, not a 100% and a 0% */
+.probs.res{flex-wrap:wrap}
+.probs.res .big{flex:1 1 auto;min-width:0}
+.probs.res .big span{font-size:2.6rem;line-height:1;overflow-wrap:break-word;hyphens:manual}
+.probs.res .smalls{max-width:50%}
+.probs.res .smalls small{white-space:normal}
+@media (max-width:420px){.probs.res{flex-direction:column;align-items:flex-start;gap:8px}.probs.res .smalls{max-width:none;text-align:left}}
+/* no perspective team in the game: both teams' chances at one size, in the scoreboard's order (never one side's
+   underdog number as the headline), the tie between them */
+.probs.even{align-items:flex-end}
+.probs.even .big{flex:1 1 0;min-width:0}
+.probs.even .big small{white-space:normal;overflow-wrap:anywhere}
+.probs.even .big.tie{flex:0 0 auto;align-items:center;text-align:center}
+.probs.even .big:last-child{align-items:flex-end;text-align:right}
+.probs.even .big span,.hero .probs.even .big span{font-size:2.8rem}
+.probs.even .big.tie span,.hero .probs.even .big.tie span{font-size:1.9rem;color:var(--fg)}
+/* whose chance a chart's line and a play list's numbers are, on a page that takes no team's side */
+.cap{margin:0;font-size:.78rem;color:var(--muted)}
+.cap.r{text-align:right}
+/* a game page's own parts beyond the board: no plays to show (and why), the teams' meetings, their pages */
+.nopbp{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:12px;background:var(--sunk);font-size:.88rem}
+.nopbp b{font-weight:600}
+.nopbp span{color:var(--muted);line-height:1.45}
+.meet{display:flex;flex-direction:column;gap:6px}
+.meet h3{font-size:1.1rem}
+.meet .game[aria-current="page"] .o{font-weight:700}
+.teamlinks{column-gap:16px;row-gap:0}
 .hero .bar{height:12px;border-radius:6px;background:rgba(255,255,255,.08)}
 .hero .pill{background:rgba(255,255,255,.1);color:#fff}
 .hero .pill.live{background:#B80F2A;color:#fff}
@@ -350,7 +383,7 @@ nav.seg a.on{background:var(--panel);color:var(--accent);box-shadow:0 1px 0 var(
 nav.tabs a.on{color:var(--accent);background:var(--accent-soft)}
 nav.tabs a{margin:4px 2px}
 /* long explanations fold away */
-details.how{border-top:1px solid var(--line);padding-top:10px}
+details.how{border-top:1px solid var(--line);padding-top:0}
 details.how summary{font:600 .86rem var(--body);color:var(--muted);list-style:none;cursor:pointer}
 details.how summary::-webkit-details-marker{display:none}
 details.how summary::before{content:"+ ";color:var(--accent);font-weight:700}
@@ -366,7 +399,8 @@ details.how .note{margin-top:8px}
   .wrap{max-width:1120px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:18px;row-gap:14px;align-items:start}
   .wrap>header.top,.wrap>.pg,.wrap>.back,.wrap>#loading,.wrap>#offline,.wrap>p.meta{grid-column:1/-1}
   .wrap>#live{grid-row:span 4}
-  .wrap>section.panel:only-of-type{grid-column:1/-1;justify-self:center;width:min(100%,820px)}
+  .wrap>section.panel:only-of-type,.wrap>#gamePanel,.wrap>#live.solo{grid-column:1/-1;justify-self:center;width:min(100%,820px)}
+  .wrap>#gamePanel.with-lines{grid-column:auto;justify-self:stretch;width:auto}
   .wrap>nav.seg{grid-column:1/-1;justify-self:start;min-width:420px}
 }
 /* iPhone's Text Size setting: zoom is off, so text follows the phone's setting instead (sizes are in rem) */
@@ -389,30 +423,44 @@ button:disabled{opacity:.45;cursor:default}
 .scok{min-height:1.3em;margin:6px 0 0;font-size:.86rem;font-weight:600;color:var(--good)}
 button.sce{min-height:32px;padding:4px 10px;font-size:.78rem}
 .scold{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-/* feel like an app on a phone: no zoom, no text selection or long-press menus, no grey tap flash,
-   no rubber-band bounce; taps answered with a pressed state */
+/* feel like an app on a phone: no double-tap zoom, no grey tap flash, no rubber-band bounce; taps answered
+   with a pressed state. Text stays selectable (iOS Speak Selection reads what you select, and scores and names
+   can be copied); only the controls, where a long press would select a label instead of pressing it, and the
+   chart (pressed and dragged to scrub) turn selection and the long-press menu off */
 html{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior-y:none}
+body{overscroll-behavior-y:none}
+button,nav.tabs,nav.seg,nav.confs,.chips,.bk-nav,.followchip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;font-size:16px}
 img,canvas,a{-webkit-user-drag:none}
 .trow:active,a.game:active,.tile:active,nav.seg a:active,a.more:active,.chips button:active,details.how summary:active{opacity:.6}
 nav.tabs a:active{background:var(--accent-soft)}
 .ptr{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:30;
   background:var(--fg);color:var(--bg);font:600 .82rem var(--body);padding:7px 14px;border-radius:99px;opacity:0;transition:opacity .15s;pointer-events:none}
-/* comfortable tap targets (44px is the usual minimum) */
-.chips button{min-height:40px;padding:6px 12px}
-nav.seg a{min-height:40px;display:flex;align-items:center;justify-content:center}
+/* comfortable tap targets: 44px is the minimum (Apple's guideline, WCAG 2.5.5) for everything you press */
+button,select{min-height:44px}
+.chips button{min-height:44px;padding:6px 12px}
+nav.seg a{min-height:44px;display:flex;align-items:center;justify-content:center}
 a.more{display:inline-flex;align-items:center;min-height:44px}
-a.watch{padding:6px 0}
+a.watch{display:flex;align-items:center;min-height:44px;padding:0;margin-top:0}
 button.showall{min-height:44px}
-.back{display:inline-flex;align-items:center;min-height:40px}
+button.sce{min-height:44px}
+.bk-nav button{min-height:44px}
+details summary{padding:11px 0;min-height:44px}    /* a one-line summary: 44px tall, its marker kept */
+a.game{min-height:48px}
+.back{display:inline-flex;align-items:center;min-height:44px}
+/* team names in text (short words): the invisible tap area around each reaches 44px tall */
+a.tl::after{inset:-13px 0}
+/* ...but in a table's rows (30 px apart) it stays inside its own row: a tap there never opens the next row's team */
+td a.tl::after,th a.tl::after{inset:-5px -3px}
 /* phone held sideways: keep the column readable and the tab bar slim */
 @media (orientation:landscape) and (max-height:500px){
-  nav.tabs a{min-height:40px;flex-direction:row;gap:6px}
+  nav.tabs a{min-height:44px;flex-direction:row;gap:6px}
   nav.tabs a svg{width:19px;height:19px}
   body{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
   /* short screen: a compact header and game card, so the win chance shows above the tab bar */
-  .wrap{gap:10px}
+  .wrap{gap:8px}
+  body{padding-top:calc(env(safe-area-inset-top,0px) + 6px)}
+  .hero{padding-top:12px;gap:8px}
   .eyebrow,.pagehead p{display:none}
   h1{font-size:1.3rem}
   .pagehead h2{font-size:1.5rem}
@@ -421,6 +469,22 @@ button.showall{min-height:44px}
   .hero .tn{font-size:1.05rem}
   .hero .sb{gap:6px}
   .hero::before{height:110px}
+  .back{min-height:44px}
+}
+/* sideways, on a card wide enough (a game's own page): the score and the win chance side by side, both above the
+   tab bar. Measured on the card, not the screen (a card in a half-width column keeps the stacked layout) */
+#gamePanel,#live{container-type:inline-size}
+@media (orientation:landscape) and (max-height:500px){@container (min-width:560px){
+  .hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:24px;row-gap:8px;align-items:center}
+  .hero>*,.hero>#livePP>*,.hero>#liveOdds>*{grid-column:1/-1}
+  .hero>.sb{grid-column:1;grid-row:2}
+  .hero>.probs,.hero>#liveOdds>.probs{grid-column:2;grid-row:2;border-top:0;padding-top:0;border-left:1px solid var(--line);padding-left:20px}
+}}
+/* the narrowest phones (320 px): the header's record on one line, a team page's four sections all showing */
+@media (max-width:360px){
+  .rec{font-size:1.15rem;white-space:nowrap}
+  nav.seg a{padding:9px 8px;font-size:.84rem;flex:1 1 auto}
+  .tiles{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
 }
 
 /* following teams: the Follow toggle (a filled or open star as well as the words), and the sticky chip a
@@ -430,12 +494,26 @@ button.followbtn{display:inline-flex;align-items:center;gap:4px;flex:none;min-he
 button.followbtn[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
 button.followbtn.sm{min-height:44px;padding:4px 10px;font-size:.78rem}
 .trow>a.tgo{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;color:inherit;min-height:44px}
-.followchip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:24;display:flex;gap:6px;align-items:center;
-  max-width:calc(100% - 24px);padding:6px;border-radius:99px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18)}
-.followchip button.followbtn.chip{min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.followchip .chipx{min-height:44px;min-width:44px;padding:0;border-radius:99px;background:transparent;border-color:transparent;color:var(--muted)}
-body.has-chip{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
-.game a.r{text-decoration:none;color:inherit}
+.followchip{position:fixed;left:12px;right:12px;margin:0 auto;width:max-content;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:24;display:flex;gap:6px;align-items:center;
+  max-width:calc(100% - 24px);padding:6px;border-radius:99px;flex-wrap:nowrap;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+/* always one line (it floats over the page, so it stays small): a long name shortens with "…" */
+.followchip button.followbtn.chip{min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.followchip button.followbtn.chip>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:pre}
+.followchip .chipx{flex:none;min-height:44px;min-width:44px;padding:0;border-radius:99px;background:transparent;border-color:transparent;color:var(--muted)}
+/* two teams on a phone: one "Follow" before both names instead of one in each button (screen readers still hear
+   "Follow <team>" on each) */
+@media (max-width:440px){
+  .followchip:has(.chip+.chip)::before{content:"Follow";flex:none;padding-left:8px;font:600 .84rem var(--body);color:var(--muted)}
+  .followchip:has(.chip+.chip) .chip .fl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .followchip:has(.chip+.chip) button.followbtn.chip{padding:6px 10px;min-width:6.5em}   /* (a short name never shrinks to "…") */
+}
+body.has-chip{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}   /* the page's end never sits under the chip */
+/* a phone on its side: too short for a floating chip, so it joins the end of the page instead of covering the score card */
+@media (orientation:landscape) and (max-height:500px){
+  .followchip{position:relative;left:auto;right:auto;bottom:auto;margin:14px auto 0;width:max-content;box-shadow:none}
+  body.has-chip{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+}
+.game a.r{text-decoration:none;color:inherit;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;min-height:44px}
 /* no perspective team, or one whose color the app doesn't know: the team role is plain text color, never
    another team's color (the build's team is the only one with a color) */
 :root[data-neutral]{--team:var(--fg)!important;--team-mark:var(--fg)!important;--team-soft:var(--sunk)!important;--on-team:var(--bg)!important}
@@ -468,7 +546,7 @@ button.pkrow[aria-pressed="true"] .fl{color:var(--fg)}
 #myteamsbar button{min-height:44px}
 /* the Standings tab's conference list */
 nav.confs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
-nav.confs a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;
+nav.confs a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;
   font:600 .8rem var(--body);color:var(--fg);text-decoration:none;background:var(--sunk)}
 nav.confs a.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 /* Scores: a game with a team you follow (its star says so; the perspective team's name is also in its color) */

@@ -317,7 +317,7 @@ class League(unittest.TestCase):
     def test_league_data(self):
         import export_site
         import ids
-        goalies = {"Cortland": {"GOALIEA": 1.019}, "Hiram": {"X": 1.1}}
+        goalies = {"Cortland": {"GOALIEA": 1.019}, "Example Tech": {"X": 1.1}}
         pp = {"Cortland": [1.05, 0.88], "Utica": [1.0, 0.9]}
         L = export_site.league_data(R, goalies, pp, "2026-12-03T06:45")
         self.assertEqual((L["league"], L["season"]), ("d3-womens-hockey", ratings.SEASON))

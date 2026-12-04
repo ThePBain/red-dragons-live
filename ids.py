@@ -145,6 +145,11 @@ EXTRA_ALIASES = {
             "Johnson & Wales (RI)", "Johnson & Wales University (R.I.)"],
     "St. Catherine": ["Saint Catherine University"],
     "St. Scholastica": ["College of Saint Scholastica"],
+    # varsity from 2026-27
+    "Westconn": ["Western Connecticut State University", "Western Conn. St.", "WestConn", "Western Connecticut"],
+    "Saint Joseph": ["Saint Joseph (CT)", "Saint Joseph (Conn.)", "University of Saint Joseph", "University of Saint Joseph (Conn.)"],
+    "Roger Williams": ["Roger Williams University"],
+    "Hiram": ["Hiram College"],
 }
 # raw names that aren't one team: neutral-site pairings, event labels, game notes
 _NOT_A_NAME = re.compile(r"\bvs\b|\bor\b|/|\[|\bexh|exhibition|scrimmage|round|semifinal|quarterfinal|final|championship|"

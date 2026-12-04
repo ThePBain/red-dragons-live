@@ -1,4 +1,9 @@
-# Red Dragons Live: notes for Claude
+# Notes for Claude
+
+The project is a phone web app for following college hockey live (scores, win-chance charts, standings,
+NCAA projections, goal alerts) for any team. It started as "Red Dragons Live" for SUNY Cortland women's
+hockey and is being made general: nothing should be specific to one team, division, gender or sport, and
+Cortland's family must keep working exactly as before. The name comes only from design/brand.json.
 
 Explain changes in plain language and show me the diff before publishing. Don't make changes I
 haven't asked for.

@@ -1,8 +1,9 @@
 "use strict";
 // Each team's page, #t/<id>[/schedule|players|stats|race]: any team in the league, from data/teams/<id>.json
-// (its games as neutral records, roster, season totals, conference table, NCAA outlook). The build's own team
-// (season.json) adds what only it has, matched to its games by game id: the live card, per-game player lines,
-// replays, estimated ice time and scouting. Every section shows only when its data exists.
+// (its games as neutral records, roster, season totals and each player's line in every box score, conference
+// table, NCAA outlook, and the next opponent's scouting card from that team's own file). The build's own team
+// (season.json) adds what only it has, matched to its games by game id: the live card, its player card's live
+// line, replays and ice time. Every section shows only when its data exists.
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
 // How each conference's points and automatic bid are known comes from its data/conferences/<id>.json (rules with
@@ -27,12 +28,12 @@ function renderPlayer() {
   if (!S.players[player]) player = topScorer() || nums[0];
   const pick = linkedPlayer && S.players[linkedPlayer] ? linkedPlayer : player;      // the one shown
   const p = S.players[pick] || {}, name = S.roster[pick] || "#" + pick;
-  // tagged games
-  const tagged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[pick] && g.video.tags[pick].summary);
-  const tsum = (k) => tagged.reduce((n, g) => n + (g.video.tags[pick].summary[k] || 0), 0);
-  const toi = tagged.length ? tsum("toi") / tagged.length : null;
+  // logged games
+  const logged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[pick] && g.video.tags[pick].summary);
+  const tsum = (k) => logged.reduce((n, g) => n + (g.video.tags[pick].summary[k] || 0), 0);
+  const toi = logged.length ? tsum("toi") / logged.length : null;
   const est = S.est_toi && S.est_toi[pick] && S.est_toi[pick].goals ? S.est_toi[pick] : null;
-  const poss = tagged.length ? tagged.reduce((n, g) => n + ((g.video.tags[pick].summary.possession || {}).time || 0), 0) / tagged.length : null;
+  const poss = logged.length ? logged.reduce((n, g) => n + ((g.video.tags[pick].summary.possession || {}).time || 0), 0) / logged.length : null;
   // live line
   let liveLine = "";
   if (live && live.walk && live.feed.Game.HasStarted) {
@@ -52,14 +53,14 @@ function renderPlayer() {
       <div class="stat"><b>${p.g ?? 0}–${p.a ?? 0}</b><small>goals – assists (${p.gp ?? 0} gp)</small></div>
       <div class="stat"><b>${p.sog ?? 0}</b><small>shots on goal · ${p.att ?? 0} att</small></div>
       <div class="stat"><b>${signed(p.pm ?? 0)}</b><small>+/- · ${p.pim ?? 0} PIM · ${p.blk ?? 0} blk</small></div>
-      ${toi != null ? `<div class="stat"><b>${mmss(toi)}</b><small>ice time / game (${tagged.length} tagged)</small></div>`
+      ${toi != null ? `<div class="stat"><b>${mmss(toi)}</b><small>ice time / game (from ${logged.length} game${logged.length === 1 ? "" : "s"} logged shift by shift)</small></div>`
         : est ? `<div class="stat"><b>~${est.toi.toFixed(0)} min</b><small>est. ice time / game (±${est.se.toFixed(0)})</small></div>` : ""}
       ${poss == null ? "" : `<div class="stat"><b>${poss.toFixed(1)}s</b><small>with the puck / game</small></div>`}
       ${p.fow + p.fol ? `<div class="stat"><b>${Math.round((100 * p.fow) / (p.fow + p.fol))}%</b><small>faceoffs ${p.fow}-${p.fol}</small></div>` : ""}
     </div>
-    ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in ${esc(persp.name)}'s games, and the share of goals a player is on the ice for tracks the share of the game spent on the ice. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
+    ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in ${esc(persp.name)}'s games, and the share of goals a player is on the ice for tracks the share of the game spent on the ice. Rough with this few goals; exact ice time comes only from games whose video has been logged shift by shift.</p>` : ""}
     ${(() => {
-      // ice time and puck columns only once one of the player's games is tagged (otherwise every row is "–")
+      // ice time and puck columns only once one of the player's games is logged (otherwise every row is "–")
       const tagOf = (g) => g.video && g.video.tags && g.video.tags[pick] && g.video.tags[pick].summary;
       const tags = byGame.some(({ g }) => tagOf(g));
       return `<div class="tbl"><table>
@@ -111,7 +112,13 @@ const formChips = (last) => last.map((x) => `<span class="pill" title="${esc(dat
 function scoutingBlock(g) {
   const t = S.scouting && S.scouting[g.team];
   if (!t) return "";
-  return `<details><summary>Scouting ${esc(g.opponent)}</summary>
+  const c = coverTxt(teamNow[slugOf(g.team)]);        // how much of their season that is, once their file is here
+  return scoutDetails(t, g.opponent, c ? `From ${c}' box scores.` : `From ${t.gp} box score${t.gp > 1 ? "s" : ""} of their season.`, knownTeam(g.team) ? slugOf(g.team) : null);
+}
+// A scouting card: form, rates, top scorers and goalies (the fields season.json's scouting and every team file's
+// stats share), what it's from (cover) and a link to the team's page (its id, or null)
+function scoutDetails(t, oppName, cover, oppId) {
+  return `<details><summary>Scouting ${esc(oppName)}</summary>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
       <div class="row">${formChips(t.last5)}</div>
       <div class="stats3">
@@ -120,11 +127,29 @@ function scoutingBlock(g) {
         <div class="stat"><b>${pctOr(t.pp.pct)} · ${pctOr(t.pk.pct)}</b><small>power play · penalty kill</small></div>
       </div>
       <div class="tbl"><table><thead><tr><th scope="col">Top scorers</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th></tr></thead><tbody>
-        ${t.top.slice(0, 4).map((p) => `<tr><td>#${esc(p.num)} ${esc(p.name)}</td><td>${p.g}</td><td>${p.a}</td><td>${p.sog}</td></tr>`).join("")}
+        ${t.top.slice(0, 4).map((p) => `<tr><td>#${esc(p.num)} ${esc(nameCase(p.name))}</td><td>${p.g}</td><td>${p.a}</td><td>${p.sog}</td></tr>`).join("")}
       </tbody></table></div>
-      ${t.goalies.length ? `<p class="meta">Goalies: ${t.goalies.map((k) => `<b>#${esc(k.num)} ${esc(k.name)}</b> ${k.sv != null ? k.sv.toFixed(3) : "–"} in ${k.gp} gp`).join(" · ")}</p>` : ""}
-      <p class="note">From ${t.gp} box score${t.gp > 1 ? "s" : ""} of their season. ${knownTeam(g.team) ? `<a href="#t/${slugOf(g.team)}">Full ${esc(g.opponent)} page</a>` : ""}</p>
+      ${t.goalies.length ? `<p class="meta">Goalies: ${t.goalies.map((k) => `<b>#${esc(k.num)} ${esc(nameCase(k.name))}</b> ${k.sv != null ? k.sv.toFixed(3) : "–"} in ${k.gp} gp`).join(" · ")}</p>` : ""}
+      <p class="note">${esc(cover)} ${oppId ? `<a href="#t/${esc(oppId)}">Full ${esc(oppName)} page</a>` : ""}</p>
     </div></details>`;
+}
+// "from 2 of 6 games" (box_scores: {have, games}); null for a file without it
+const coverTxt = (T) => (T && T.box_scores && whole(T.box_scores.games) ? `${whole(T.box_scores.have)} of ${whole(T.box_scores.games)} games` : null);
+// any matchup's scouting card, from the opponent's own team file (its stats), or "" without one
+function scoutOf(O, oppId) {
+  const t = O && O.stats;
+  if (!t || !t.gp || !Array.isArray(t.last5) || !Array.isArray(t.top) || !t.pp || !t.pk) return "";
+  const c = coverTxt(O);
+  return scoutDetails({ ...t, goalies: t.goalies || [] }, O.name || nameOf(oppId), c ? `From ${c}' box scores.` : `From ${t.gp} box score${t.gp > 1 ? "s" : ""}.`, oppId);
+}
+// the team page's next game: its opponent's scouting card below the game's card, once that team's file is here
+async function hubScout(T, id, seq) {
+  const g = hubNextGame(T), el = $("#hubscout");
+  if (!g || !el) return;
+  const opp = oppOf(g, id), O = await loadTeam(opp);
+  if (seq !== renderSeq || !el.isConnected) return;
+  const html = scoutOf(O, opp);
+  if (html) { el.innerHTML = html; el.hidden = false; }
 }
 
 function teamStatsHTML(t, name) {
@@ -197,8 +222,10 @@ function gameLine(T, g, id) {
 // the team's game today, else its next one: a card on top of its schedule. Once today's game is on (its feed, as
 // the team page, Scores or My teams last read it), the card says so, with the score, instead of the pregame odds.
 const hubNextGame = (T) => { const t = todayET(); return T.games.find((x) => !x.final && x.date >= t) || null; };
+// today's scoreboard game for a game record (the file can be dated the day before after midnight: today.js boardPart)
+const hubBoardGame = (g) => { const P = boardPart(todayET()); return P ? P.games.find((x) => x.home_id && x.away_id && boardRecId(x) === g.id) || null : null; };
 function hubLiveOf(g) {
-  const b = board && board.date === todayET() ? board.games.find((x) => x.home_id && x.away_id && boardRecId(x) === g.id) : null;
+  const b = hubBoardGame(g);
   const folder = (b && b.folder) || g.folder;
   const seen = [cardState[g.id], b && b.live];
   if (LF && folder) for (const k of [g.id + "|hub", g.id, g.id + "|card", g.id + "|row"]) {
@@ -238,7 +265,7 @@ async function watchHubNext(T, id, seq) {
   if (!g || g.date !== t || !LF) return;
   if (!board) board = await getBoard();
   if (seq !== renderSeq) return;
-  const b = board && board.date === t ? board.games.find((x) => x.home_id && x.away_id && boardRecId(x) === g.id) : null;
+  const b = hubBoardGame(g);
   const folder = (b && b.folder) || g.folder;
   if (!folder) return;
   let shown = nextCard(T, id);
@@ -301,15 +328,83 @@ const moreBtn = (count, n, label) => (count > n ? `<button class="showall" data-
 function hubSchedule(T, id) {
   const up = T.games.filter((g) => !g.final), done = T.games.filter((g) => g.final).reverse();
   const upRows = up.map((g) => gameLine(T, g, id)), doneRows = done.map((g) => gameLine(T, g, id));
-  return `${id === focusId() ? `<section class="panel" id="live"></section>` : nextCard(T, id)}
+  const name = T.name || nameOf(id);
+  // a school that doesn't publish live stats: its home games have no live score here (its away games may)
+  const noLive = T.live_stats === false ? `<p class="meta" id="nolive">${esc(name)}'s home games have no live score here: the school doesn't publish live stats, so those games show only the final score.</p>` : "";
+  return `${id === focusId() ? `<section class="panel" id="live"></section>` : nextCard(T, id) + (hubNextGame(T) ? `<section class="panel" id="hubscout" hidden></section>` : "")}
     <section class="panel" id="sched">
-    <h2>Schedule</h2>${upRows.length ? `<div class="games clip">${clipRows(upRows, 6)}</div>${moreBtn(upRows.length, 6, "games")}` : `<p class="empty">No games left on the schedule.</p>`}
+    <h2>Schedule</h2>${noLive}${upRows.length ? `<div class="games clip">${clipRows(upRows, 6)}</div>${moreBtn(upRows.length, 6, "games")}` : `<p class="empty">No games left on the schedule.</p>`}
     ${doneRows.length ? `<h2>Results</h2><div class="games clip">${clipRows(doneRows, 8)}</div>${moreBtn(doneRows.length, 8, "results")}` : ""}
     <p class="note">Win chances from the team ratings (home ice included; regular-season games can end in a tie). Tap a game for its page.</p></section>`;
 }
 
+// ---------- any team's player card: season totals and a game log from the team file's lines ----------
+// lines (data-contracts §3): per box score, "goals assists shots +/-" for a skater, "saves goals-against" for a
+// goalie ("" didn't play; "0" played, every number 0); box score i is games[lines.games[i]] (null: a game
+// against a team outside the league). The key is the player's number, or the name without one.
+const lineKey = (r) => (r.num ? String(r.num) : String(r.name || ""));
+function playerLines(T, key, goalie) {
+  const L = T.lines;
+  if (!L || !Array.isArray(L.games)) return [];
+  const raw = ((goalie ? L.goalies : L.skaters) || {})[key];
+  const cells = typeof raw === "string" ? raw.split(",") : [];
+  return L.games.map((gi, i) => ({ g: Number.isInteger(gi) ? (T.games || [])[gi] || null : null,
+    n: cells[i] ? cells[i].split(" ").map(num) : null })).filter((x) => x.n);
+}
+// the players with a card: skaters, then goalies, each {key, num, name, goalie, row}
+function cardPlayers(T) {
+  const st = T.stats || {};
+  return [...(st.skaters || []).map((r) => ({ row: r, goalie: false })), ...(st.goalies || []).map((r) => ({ row: r, goalie: true }))]
+    .map((x) => ({ ...x, key: lineKey(x.row), num: x.row.num ? String(x.row.num) : "", name: nameCase(x.row.name) }))
+    .filter((x) => x.key && playerLines(T, x.key, x.goalie).length);
+}
+let linkedTeamPlayer = null;        // as linkedPlayer, for any other team's card
+function teamPlayerCard(T, id) {
+  const el = $("#pcard");
+  if (!el) return;
+  const all = cardPlayers(T);
+  if (!all.length) { el.remove(); return; }
+  const saved = S ? ST.player(id, S.season) : null;
+  const find = (k) => (k ? all.find((x) => x.key === k) : null);
+  const p = find(linkedTeamPlayer) || find(saved) || all[0];
+  const lines = playerLines(T, p.key, p.goalie);
+  const gameCell = ({ g }) => (g ? `<a href="#g/${esc(g.id)}">${esc(dateTxt(g.date, { month: "short", day: "numeric" }))} ${whereTxt(g, id)} ${esc(nameOf(oppOf(g, id)))}</a>` : "A game outside the league");
+  const sum = (k) => lines.reduce((n, x) => n + (x.n[k] || 0), 0);
+  let stats, table;
+  if (p.goalie) {
+    const sv = sum(0), ga = sum(1);
+    stats = `<div class="stat"><b>${sv + ga ? (sv / (sv + ga)).toFixed(3) : "–"}</b><small>save percentage (${lines.length} gp)</small></div>
+      <div class="stat"><b>${sv}</b><small>saves</small></div><div class="stat"><b>${ga}</b><small>goals against</small></div>`;
+    table = `<thead><tr><th scope="col">Game</th><th scope="col">Saves</th><th scope="col">GA</th><th scope="col">Sv%</th></tr></thead>
+      <tbody>${lines.map((x) => `<tr><td>${gameCell(x)}</td><td>${x.n[0] || 0}</td><td>${x.n[1] || 0}</td><td>${(x.n[0] || 0) + (x.n[1] || 0) ? ((x.n[0] || 0) / ((x.n[0] || 0) + (x.n[1] || 0))).toFixed(3) : "–"}</td></tr>`).join("")}</tbody>`;
+  } else {
+    stats = `<div class="stat"><b>${sum(0)}–${sum(1)}</b><small>goals – assists (${lines.length} gp)</small></div>
+      <div class="stat"><b>${sum(2)}</b><small>shots on goal</small></div><div class="stat"><b>${signed(sum(3))}</b><small>+/-</small></div>`;
+    table = `<thead><tr><th scope="col">Game</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">+/-</th></tr></thead>
+      <tbody>${lines.map((x) => `<tr><td>${gameCell(x)}</td><td>${x.n[0] || 0}</td><td>${x.n[1] || 0}</td><td>${x.n[2] || 0}</td><td>${signed(x.n[3] || 0)}</td></tr>`).join("")}</tbody>`;
+  }
+  const label = (x) => `${x.num ? "#" + x.num + " " : ""}${x.name.replace(/^\w\.\s*/, "")}${x.goalie ? " (G)" : ""}`;
+  el.innerHTML = `<div class="between"><h2>Player</h2></div>
+    <div class="chips" role="tablist" aria-label="Pick a player">${all.map((x) => `<button role="tab" aria-selected="${x === p}" data-pkey="${esc(x.key)}" class="${x === p ? "on" : ""}">${esc(label(x))}</button>`).join("")}</div>
+    <h3>${p.num ? "#" + esc(p.num) + " " : ""}${esc(p.name)}${p.goalie ? " · goalie" : ""}</h3>
+    <div class="stats3">${stats}</div>
+    <div class="tbl"><table>${table}</table></div>
+    <p class="note">Game by game from the box scores we have for ${esc(T.name || nameOf(id))}${coverTxt(T) ? ` (${coverTxt(T)})` : ""}.</p>`;
+  const sel = el.querySelector(".chips .on");
+  if (sel) { const row = sel.parentNode, a = sel.getBoundingClientRect(), b = row.getBoundingClientRect(); row.scrollLeft += a.left - b.left - (b.width - a.width) / 2; }
+  el.querySelectorAll("[data-pkey]").forEach((b) => (b.onclick = () => {
+    linkedTeamPlayer = null;
+    if (S) ST.setPlayer(id, S.season, b.dataset.pkey);
+    if (/^#t\/[^/]+\/players\/[^/]+$/.test(location.hash))
+      try { history.replaceState(history.state, "", location.hash.replace(/\/[^/]+$/, "")); } catch (e) {}
+    teamPlayerCard(T, id);
+    const on = el.querySelector(".chips .on"); on && on.focus({ preventScroll: true });
+  }));
+}
+
 function hubPlayers(T, id, num) {
-  const rich = id === focusId() && S && S.lines && Object.keys(S.lines).length;     // per-game lines: only this team has them
+  const rich = id === focusId() && S && S.lines && Object.keys(S.lines).length;     // the build team: season.json's card (live line, ice time)
+  const card = !rich && cardPlayers(T).length;                                       // any other team: its file's lines
   const st = T.stats, skaters = (st && st.skaters) || [], goalies = (st && st.goalies) || [];
   const pageRow = isView(id) ? "is-perspective" : "is-page-team";
   const sel = (n) => (num && n === num ? ` class="is-selected ${pageRow}"` : "");
@@ -321,18 +416,19 @@ function hubPlayers(T, id, num) {
       ${moreBtn(rows.length, showN, "players")}
       ${goalies.length ? `<div class="tbl"><table><thead><tr><th scope="col">Goalie</th><th scope="col">GP</th><th scope="col">Saves</th><th scope="col">GA</th><th scope="col">Sv%</th></tr></thead><tbody>
         ${goalies.map((k) => `<tr${sel(k.num)}><td>#${esc(k.num)} ${esc(nameCase(k.name))}</td><td>${k.gp}</td><td>${k.saves}</td><td>${k.ga}</td><td>${k.sv != null ? k.sv.toFixed(3) : "–"}</td></tr>`).join("")}</tbody></table></div>` : ""}
-      <p class="note">Season totals from the box scores we have for this team (${st.gp} game${st.gp === 1 ? "" : "s"}).</p>`;
+      <p class="note">Season totals from the box scores we have for this team (${coverTxt(T) || `${st.gp} game${st.gp === 1 ? "" : "s"}`}).</p>`;
   } else if (T.roster && T.roster.length) {
     table = `<div class="tbl"><table><thead><tr><th scope="col">Player</th><th scope="col">Position</th><th scope="col">GP</th></tr></thead><tbody>
       ${T.roster.map((r) => `<tr${sel(r.num)}><td>#${esc(r.num)} ${esc(nameCase(r.name))}</td><td>${r.pos === "goalie" ? "Goalie" : "Skater"}</td><td>${r.gp}</td></tr>`).join("")}</tbody></table></div>`;
   }
-  return `${rich ? `<section class="panel" id="player"></section>` : ""}
-    ${table ? `<section class="panel" id="roster"><h2>${rich ? "Every player" : "Players"}</h2>${table}</section>` : ""}`;
+  return `${rich ? `<section class="panel" id="player"></section>` : card ? `<section class="panel" id="pcard"></section>` : ""}
+    ${table ? `<section class="panel" id="roster"><h2>${rich || card ? "Every player" : "Players"}</h2>${table}</section>` : ""}`;
 }
 
 function hubStats(T, name) {
   const st = T.stats;
-  return `<section class="panel" id="team"><div class="between"><h2>${esc(name)} team stats</h2><span class="meta">${st.gp} box scores</span></div>${teamStatsHTML(st, name)}</section>`;
+  const c = coverTxt(T);
+  return `<section class="panel" id="team"><div class="between"><h2>${esc(name)} team stats</h2><span class="meta">${c ? `box scores for ${c}` : `${st.gp} box scores`}</span></div>${teamStatsHTML(st, name)}</section>`;
 }
 
 // the conference table, labelled with how sure we are of its points (C: the conference's file, or null)
@@ -346,14 +442,17 @@ function confTable(T, id, C) {
   const pageRow = isView(id) ? "is-perspective" : "is-page-team";
   const rows = T.conference.map((r) => {
     const me = (r.slug || slugOf(r.team)) === id;
-    return `<tr class="${me ? pageRow : followClass(r.team)}"><td>${me ? esc(disp(r.team)) : tlink(r.team)}${followMark(r.team)}</td><td>${esc(r.rec)}</td>${noRules ? "" : `<td>${r.pts == null ? "–" : esc(r.pts)}</td>`}</tr>`;
+    // a total that splits a shootout whose winner isn't known yet is provisional: "9.5*" (standings.js ptsCell)
+    const pts = typeof ptsCell === "function" ? ptsCell(r) : r.pts == null ? "–" : esc(r.pts);
+    return `<tr class="${me ? pageRow : followClass(r.team)}"><td>${me ? esc(disp(r.team)) : tlink(r.team)}${followMark(r.team)}</td><td>${esc(r.rec)}</td>${noRules ? "" : `<td>${pts}</td>`}</tr>`;
   }).join("");
+  const split = !noRules && typeof unsettled === "function" && T.conference.some(unsettled) ? `<p class="note" data-split>${esc(SPLIT_NOTE)}</p>` : "";
   const note = noRules ? "Conference games played so far, as wins, losses and ties. The order is our estimate."
     : `Conference games played so far.${how ? " " + how : ""}`;
   return `<section class="panel" id="conftable"><h2>${esc(T.conf)} table</h2>
     ${noRules ? `<p class="meta">This conference's points system isn't recorded here, so the table shows W-L-T only.</p>` : C && typeof confLabels === "function" ? confLabels(C) : ""}
     <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">W-L-T</th>${noRules ? "" : `<th scope="col">Pts</th>`}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">${note}</p>
+    <p class="note">${note}</p>${split}
     ${C && !noRules ? `<a class="more" href="#standings/${esc(slugOf(C.code || T.conf))}">The ${esc(T.conf)}'s rules and how each is known</a>` : ""}</section>`;
 }
 
@@ -389,7 +488,8 @@ function hubRace(T, id, C) {
 async function renderHub(id, sub, num) {
   const seq = renderSeq, app = $("#app");
   const mine = ST.isFollowing(id);
-  app.insertAdjacentHTML("beforeend", `<a class="back" href="${mine ? "#home" : "#teams"}">← ${mine ? "My teams" : "All teams"}</a><section class="panel" id="tp"><p class="empty">Loading the team…</p></section>`);
+  // Back: the page you came from; opened cold, My teams for a team you follow, else every team
+  app.insertAdjacentHTML("beforeend", `${backLink(mine ? "#home" : "#teams", mine ? "My teams" : "All teams")}<section class="panel" id="tp"><p class="empty">Loading the team…</p></section>`);
   await teamsLoading;
   const unknown = TEAMS && !TEAMS.teams.some((t) => t.slug === id);     // not a team in the league (a mistyped link)
   const T = unknown ? null : await loadTeam(id);
@@ -416,6 +516,8 @@ async function renderHub(id, sub, num) {
   else body = `<section class="panel"><p class="empty">No games or stats for ${esc(name)} yet this season.</p></section>`;
   tp.outerHTML = hubHead(T, id, name) + seg + body;
   if ($("#hubnext")) watchHubNext(T, id, seq);
+  if ($("#hubscout")) hubScout(T, id, seq);
+  if ($("#pcard")) { linkedTeamPlayer = num || null; teamPlayerCard(T, id); }
   if ($("#live")) renderLive();
   if ($("#player")) { linkedPlayer = num && S.players[num] ? num : null; renderPlayer(); }
   document.querySelectorAll("#app .showall").forEach((b) => (b.onclick = () => {
@@ -425,7 +527,8 @@ async function renderHub(id, sub, num) {
     b.remove();
   }));
   document.title = `${name}${s ? " · " + HUB_SUBS.find((x) => x[0] === s)[1] : ""} · ${SITE}`;
-  setFollowChip([{ id, name }]);
+  // one Follow control on a team page: its own button at the top (no floating chip over the page)
+  setFollowChip([]);
   requestAnimationFrame(restoreScroll);
   if (num) { const tr = document.querySelector("#roster tr.is-selected"); tr && tr.scrollIntoView({ block: "center" }); }
   foldNotes();

@@ -23,7 +23,7 @@ for "spreading the odds out" until the third said no).
 | Live odds, 2024-25 (20,265 moments, 667 games, never used for tuning) | `node tools/evaluate_live.js 2024-25` | 0.489 (score and clock only: 0.490; range -0.0013 to 0.0037) |
 | Live odds, 2026-27 so far (8,103 moments, 267 games) | `node tools/evaluate_live.js 2026-27` | 0.469 (score and clock only: 0.473; range -0.0003 to 0.0089) |
 | Published odds at puck drop (overtime included), all three seasons (1,716 games) | the same three runs | 0.635 vs league-average odds 0.887: better on every season, 95% ranges far from zero |
-| NCAA field odds, 2025-26 from Dec 1 / Jan 5 / Feb 1 / Feb 22 | `python3 tools/evaluate_ncaa.py 2025-26` | Brier 0.062 / 0.069 / 0.054 / 0.049 (today's NPI order: 0.091 / 0.132 / 0.091 / 0.091; everyone equal: 0.138); 9-10 of the real 13 among the 13 likeliest each time |
+| NCAA field odds, 2025-26 from Dec 1 / Jan 5 / Feb 1 / Feb 22 (79 teams that played) | `python3 tools/evaluate_ncaa.py 2025-26` | Brier 0.062 / 0.066 / 0.046 / 0.040, mean 0.053 (today's NPI order: 0.111 / 0.111 / 0.091 / 0.071; everyone equal: 0.138); 10 / 9 / 11 / 11 of the real 13 among the 13 likeliest. Was 0.059 mean and 9-10 of 13 before the 39 missing games were added (Dec 4, 2026, below) |
 | Season tables, rating uncertainty (`spread`) | `python3 tools/evaluate_season.py 2025-26` | spread 0 (ratings as fitted) still best for 1st place; its 80% points ranges held 82% (Dec 2 rerun) |
 | Real track record (odds logged before games) | `python3 predlog.py` | started Dec 1, 2026 |
 
@@ -137,6 +137,43 @@ while the ratings are still settling.
   so every power play is credited.
 - At the August 1 turnover, last season's box scores move to `data/boxscores-<season>.json`.
 
+## The NCAA at-large miss was missing games (Dec 4, 2026)
+
+The 2025-26 backtest picked Middlebury instead of Williams for the last at-large place. The selection
+logic wasn't the cause: after the automatic bids it takes at-large teams purely by NPI, shootouts
+counting as ties, as the 2025-26 manual says. The frozen game file (data/ncaa-fixtures/2025-26.json)
+lacked 39 games that the schools' own pages show, among them Colby's 2-1 overtime win at Middlebury on
+Mar. 7, the Middlebury-Williams series and several conference finals. They are in
+fixtures/ncaa/2025-26-added.json, and `ncaa.past_games` adds them for the backtest and `ncaa.check`.
+
+- With every game, the NPI at selection time picks all 6 real at-large teams, but only just: Williams
+  59.41, Middlebury 59.37, UW-Eau Claire 59.34. The NCAA page's "Checked" line is worked out from
+  `ncaa.check()` at each build, so it can't drift from this again.
+- Today's crawl of the 2025-26 school pages (`python3 ncaa.py --check 2025-26 --crawl`) has 37 games
+  fewer than the two files together: sites that block automated reads, which NCAA.com's scoreboard
+  fills only during the current season. From it, UW-Eau Claire takes Williams' place.
+- In the backtest, Williams' field chance at the Feb. 22 cut goes from 0.23 to 0.49, and the 13
+  likeliest teams at Feb. 1 and Feb. 22 hold 11 of the real field instead of 10.
+
+### Rating uncertainty in the NCAA simulations (`ncaa_spread`): kept at 0
+
+`ratings.SETTINGS["ncaa_spread"]` (falling back to the season tables' "spread") moves each simulated
+season's team strengths away from the fitted ratings by that many standard errors. Backtest on 2025-26,
+four cut dates, 3,000 simulations each (Dec 4, 2026):
+
+| Games | Spread | Mean Brier | Mean log loss | Williams' chance at Dec 1 | Saint Benedict's at Dec 1 |
+|---|---|---|---|---|---|
+| frozen file | 0 | 0.0587 | 0.200 | 0.085 | 0.013 |
+| frozen file | 0.5 / 1 / 1.5 / 2 | 0.0583 / 0.0586 / 0.0587 / 0.0593 | 0.195 to 0.197 | up to 0.142 | up to 0.035 |
+| all games | 0 | 0.0534 | 0.188 | 0.060 | 0.011 |
+| all games | 0.5 / 1 / 1.5 / 2 | 0.0538 / 0.0536 / 0.0541 / 0.0541 | 0.188 / 0.184 / 0.184 / 0.182 | up to 0.138 | up to 0.047 |
+
+The tool's own rerun (`--spread 1`, 1,000 simulations) agrees: Brier 0.0536 against 0.0534 at 0, log
+loss 0.185 against 0.187. Decision: **0 stands**. Adding the missing games helped far more than any
+spread; the spread made Brier flat or slightly worse and log loss slightly better, on one season
+only, which the rule above doesn't accept. 2024-25 can't be tested this way yet: its field was 12 teams
+with 8 automatic bids. Re-test when a second season of complete games is in.
+
 ## Tried and rejected
 
 (Dec 2026 note: the first runs of `tools/try_ideas.py` reused last season's ratings between ideas
@@ -146,6 +183,7 @@ from the clean rerun on all three seasons.)
 | Idea | Result | When |
 |---|---|---|
 | Rating uncertainty in season simulations | didn't predict final standings better (5 dates last season) | Nov 2026 |
+| Rating uncertainty in the NCAA simulations (`ncaa_spread` 0.5 to 2) | Brier flat or worse, log loss slightly better, one season only (table above) | Dec 2026 |
 | Separate tie rate by conference | no gain out of sample | Nov 2026 |
 | Roster turnover (shrink last season by returning scoring) | no gain | Nov 2026 |
 | Refitting live tie / pace settings | the two seasons disagreed | Nov 2026 |

@@ -5,7 +5,16 @@
 Serves site/ on a local port, loads each page with Chrome's --dump-dom after the scripts have run,
 and looks for what must be on it. Skips (passes, with a note) when Chrome isn't installed.
 
-RDL_TEST_SITE=<dir> serves another built site instead of site/ (a frozen fixture, say).
+Hermetic and timeless (the gate runs this before every publish): the pages are the app's files built
+now from web/ (export_site.publish_web) with a frozen copy of the site's data (fixtures/screens-site/data,
+taken on a game day), and every page's clock, and this test's own, reads the moment that copy was taken
+(fixtures/screens-site/frozen.json). So the season ending, a team's winter break or tonight's game being
+over can never make a test skip or change its answer, and Chrome can't reach the network either
+(testenv/chrome). Tests that need a game in some state find it in the frozen data.
+  RDL_TEST_SITE=<dir>              serves another built site as it is (its own data, the real clock):
+                                   RDL_TEST_SITE=site python3 test_screens.py checks today's real data on screen
+  python3 test_screens.py --freeze  takes a new frozen copy from site/data, the clock set to now (do it on a
+                                   game day, right after a full build, then run the suite: nothing may skip)
 
 A few test-only pages (scortest/pushtest/oldtab/storemigrate/storefresh.html) are the real index.html with one test script
 injected at a marker. If the marker isn't in the page (a renamed script, a reworded tag), building the
@@ -22,10 +31,74 @@ import threading
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE = os.path.abspath(os.environ.get("RDL_TEST_SITE") or os.path.join(HERE, "site"))
+FROZEN = os.path.join(HERE, "fixtures", "screens-site")       # data/ and frozen.json {"clock": ISO time}
+
+
+def freeze(src=os.path.join(HERE, "site", "data"), clock=None):
+    """A new frozen copy of the site's data for these tests, its clock now (or clock, an ISO time)."""
+    import datetime
+    import json
+    clock = clock or datetime.datetime.now().astimezone().isoformat(timespec="minutes")
+    with open(os.path.join(src, "season.json")) as f:
+        built = json.load(f).get("updated")
+    shutil.rmtree(os.path.join(FROZEN, "data"), ignore_errors=True)
+    shutil.copytree(src, os.path.join(FROZEN, "data"), ignore=shutil.ignore_patterns(".*", "health.json"))
+    with open(os.path.join(FROZEN, "frozen.json"), "w") as f:
+        json.dump({"clock": clock, "data_built": built,
+                   "note": "test_screens.py's frozen site: its pages and the tests read this moment as now "
+                           "(python3 test_screens.py --freeze takes a new copy)"}, f, indent=1)
+        f.write("\n")
+
+
+def _frozen_site():
+    """(a folder with the app built now from web/ and the frozen data, the frozen moment in epoch seconds).
+    The folder goes when the tests end."""
+    import atexit
+    import datetime
+    import json
+    import sys
+    import tempfile
+    import warnings
+    with open(os.path.join(FROZEN, "frozen.json")) as f:
+        clock = datetime.datetime.fromisoformat(json.load(f)["clock"]).timestamp()
+    sys.path.insert(0, HERE)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        import export_site
+    root = tempfile.mkdtemp(prefix="screens-site-")
+    atexit.register(shutil.rmtree, root, True)
+    export_site.publish_web(root)
+    os.symlink(os.path.join(FROZEN, "data"), os.path.join(root, "data"))
+    export_site.stamp(root)
+    return root, clock
+
+
+if os.environ.get("RDL_TEST_SITE"):
+    SITE, CLOCK = os.path.abspath(os.environ["RDL_TEST_SITE"]), None
+elif "--freeze" in __import__("sys").argv:
+    SITE, CLOCK = os.path.join(HERE, "site"), None
+else:
+    SITE, CLOCK = _frozen_site()
+
+# the script every page served here runs first: Date reads the frozen moment, and runs on from there
+CLOCK_SCRIPT = ("" if CLOCK is None else
+                "<script>(()=>{const R=Date,F=%d,S=R.now();function D(...a){if(!new.target)return new R(D.now()).toString();"
+                "return a.length?new R(...a):new R(D.now())}D.prototype=R.prototype;D.now=()=>F+(R.now()-S);D.UTC=R.UTC;"
+                "D.parse=R.parse;self.Date=D})()</script>" % round(CLOCK * 1000))
+
+
+def with_clock(page):
+    """A page as it's served here: the clock script first thing in <head> (none on another site)."""
+    return page.replace("<head>", "<head>" + CLOCK_SCRIPT, 1) if CLOCK_SCRIPT else page
+
+
 CHROMES = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome") or "",
            shutil.which("chromium") or "", shutil.which("chromium-browser") or ""]
-CHROME = next((c for c in CHROMES if c and os.path.exists(c)), None)
+REAL_CHROME = next((c for c in CHROMES if c and os.path.exists(c)), None)
+# every Chrome these tests start goes through testenv/chrome, which gives it no network (only this computer)
+CHROME = os.path.join(HERE, "testenv", "chrome") if REAL_CHROME else None
+if REAL_CHROME:
+    os.environ["RDL_REAL_CHROME"] = REAL_CHROME
 
 def _ncaa_cards(site=SITE):
     """How many game boxes the NCAA bracket draws, from the projection itself: its first-round games, its
@@ -52,7 +125,9 @@ PAGES = {
     "#t/cortland/players": [r'id="player"', r"#\d+ ", r'id="roster"'],
     "#t/cortland/schedule": [r"<h2>Schedule</h2>", r'class="game', r'id="live"', r'href="#g/\d{4}-\d\d-\d\d-'],
     "#t/cortland/stats": [r"Cortland team stats"],
-    "#standings/matters": [r"What matters for Cortland"],
+    # following nobody, What matters by address asks which team (never one team's page by default)
+    "#standings/matters": [r'id="mattersprompt"', r"data-picker"],
+    "routes.html?f=cortland#standings/matters": [r"What matters for Cortland"],
     # brackets: every game box drawn (SUNYAC 2 + 2 + 1 + champion; NCAA 5 + 4 + 2 + 1 + champion), joined by lines
     "routes.html?f=cortland#standings/sunyac": [
         r"SUNYAC race", r"Playoff bracket", r'(?:class="bk-card[^"]*".*?){6}', r'<path d="M',
@@ -71,9 +146,9 @@ PAGES = {
     "routes.html?f=williams#more/ratings": [r"Williams's net goals per 60, \d+(?:st|nd|rd|th) of \d+ teams",
                                             r'<tr class="is-perspective"><td>(?:(?!</td>).)*>Williams</a>'],
     "#teams": [r'class="trow"', r'data-follow="williams"[^>]*aria-pressed="false"'],
-    # another team's page: a Follow button, its schedule, and (reached by a link) the sticky follow chip
+    # another team's page: one Follow button (no floating chip on a team page), its schedule
     "#t/williams": [r"<h2>Williams</h2>", r"<h2>Schedule</h2>", r'id="hubhead".*?data-follow="williams"[^>]*aria-pressed="false"',
-                    r'id="followchip"', r'href="#g/'],
+                    r'href="#g/'],
     # its own row in tables is the neutral is-page-team, never the perspective team's color
     "#t/williams/race": [r"NESCAC table", r'<tr class="is-page-team"><td>Williams', r"<th scope=\"col\">Pts</th>"],
     "#more/how": [r"How the win chances work", r"scoring rate"],
@@ -236,7 +311,7 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         path = self.path.split("?")[0].split("#")[0]
         _Quiet.hits[path] = _Quiet.hits.get(path, 0) + 1
         if path == "/nohub.html":                   # the app without hub.js
-            body = page_without("hub.js").encode()
+            body = with_clock(page_without("hub.js")).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", str(len(body)))
@@ -266,9 +341,12 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
             return
         if path in TEST_PAGES:
             try:
-                body, kind = page_with_test(path).encode(), "text/html"
+                body, kind = with_clock(page_with_test(path)).encode(), "text/html"
             except ValueError as e:                   # TestPages says why; Chrome just gets an error page
                 return self.send_error(500, str(e))
+        elif path in ("/", "/index.html") and CLOCK_SCRIPT:     # the app itself, on the frozen clock
+            with open(os.path.join(self.directory, "index.html")) as f:
+                body, kind = with_clock(f.read()).encode(), "text/html"
         elif path.lstrip("/") in TEST_SCRIPTS:
             with open(os.path.join(HERE, path.lstrip("/")), "rb") as f:
                 body, kind = f.read(), "text/javascript"
@@ -354,6 +432,12 @@ class TeamNamesFromData(unittest.TestCase):
 class Screens(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if CLOCK is not None and not getattr(Screens, "_clock_set", False):   # these tests' own clock reads the
+            import sys                                                        # pages' frozen moment too
+            sys.path.insert(0, os.path.join(HERE, "testenv"))
+            import fakeclock
+            fakeclock.fake_now(CLOCK)
+            Screens._clock_set = True
         handler = functools.partial(_Quiet, directory=SITE)
         cls.httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
         cls.port = cls.httpd.server_address[1]
@@ -455,13 +539,22 @@ class Screens(unittest.TestCase):
         self.assertIn("Goal alerts", dom)
         if not live:
             self.assertRegex(dom, r'id="bellbtn"[^>]*hidden')
-            self.assertIn("switched on yet", dom)
-        dom = self.render("pushtest.html#alerts")
+            self.assertIn("Goal alerts from the app aren't available yet", dom)
+        # (alerts exist for the build team's games only: a phone that follows it gets the bell and the button;
+        # a profile keeps the follow between the two pages)
+        import tempfile
+        with tempfile.TemporaryDirectory() as prof:
+            self.render("routes.html?f=cortland#alerts", profile=prof)
+            dom = self.render("pushtest.html#alerts", profile=prof)
         self.assertNotRegex(dom, r'id="bellbtn"[^>]*hidden')
         self.assertRegex(dom, r"Turn on goal alerts|Notifications are blocked|can't receive alerts")
-        self.assertNotIn("switched on yet", dom)
+        self.assertNotIn("aren't available yet", dom)
         for n in NEVER:
             self.assertNotRegex(dom, n)
+        # following nobody: nothing to turn on, and no bell
+        dom = self.render("pushtest.html#alerts")
+        self.assertRegex(dom, r'id="bellbtn"[^>]*hidden')
+        self.assertNotIn("Turn on goal alerts", dom)
 
     def test_more_and_alerts_follow_the_perspective(self):
         # More (more.js): no "odds" left in what people read; following nobody, the build team's games graded one
@@ -479,26 +572,37 @@ class Screens(unittest.TestCase):
             dom = self.render(page)
             if "williams" not in page:
                 self.assertIn("said Cortland", dom, page)
-                self.assertRegex(dom, r"favourites \(55%\+\) that won", page)
+                self.assertRegex(dom, r"favorites \(55%\+\) that won", page)
             if TR.get("games") and TR["games"] < 20:
                 self.assertRegex(dom, r"(?i)too few games logged yet", page)
                 self.assertNotIn("favorites that won, all teams", dom, page)
                 self.assertNotIn("league games logged before they were played", dom, page)
         self.assertNotIn("net goals per 60", self.render("#more/ratings"))
-        # Goal alerts (alerts.js): the build team's section, named from the data, for every viewer (the family's
-        # way in is unchanged); another team's follower reads that its alerts aren't available yet
-        dom = self.render("routes.html?f=williams#alerts")
-        self.assertIn("Alerts for Williams games aren't available yet", dom)
-        self.assertNotRegex(dom, r"<h3[^>]*>Cortland</h3>")     # one heading (Goal alerts), not the team's again
-        self.assertIn("every Cortland goal", dom)
-        if not live:
-            self.assertIn("switched on yet", dom)
-        dom = self.render("routes.html?f=cortland#alerts")
-        self.assertNotIn("aren't available yet", dom)
-        self.assertIn("every Cortland goal", dom)
-        dom = self.render("#alerts")
-        self.assertIn("sent only for Cortland games", dom)
-        self.assertNotIn("aren't available yet", dom)
+        # Goal alerts (alerts.js): one status line, the same as More > Settings. As published (no push key) it says
+        # only that alerts from the app aren't available yet, whoever's phone it is; with a key (pushtest's
+        # stand-in), the build team's follower reads that its games have them, another team's follower that its
+        # don't yet, and nobody has one team put in front of them
+        alertsp = lambda dom: (re.search(r'id="alertsp"[^>]*>(.*?)</section>', dom, re.S) or [None, ""])[1]
+        status = lambda dom: html.unescape((re.search(r'id="alertstatus"[^>]*>(.*?)</p>', dom, re.S) or [None, ""])[1])
+        settings = lambda dom: html.unescape((re.search(r'<h3>Goal alerts</h3>\s*<p class="meta">(.*?)</p>', dom, re.S) or [None, ""])[1])
+        for f in ("williams", "cortland", ""):
+            dom = self.render(f"routes.html?f={f}#alerts")
+            self.assertNotRegex(dom, r"<h3[^>]*>Cortland</h3>")     # one heading (Goal alerts), not the team's again
+            if not live:
+                self.assertEqual(status(dom), "Goal alerts from the app aren't available yet. This page will offer them once they are.", f)
+                self.assertNotIn("Cortland", alertsp(dom), f)
+                self.assertNotIn("Alerts are sent for", dom, f)
+            self.assertEqual(settings(self.render(f"routes.html?f={f}#more/settings")), status(dom), f"{f}: Settings and the alerts page disagree")
+        import tempfile
+        for f, want in (("williams", "Not available yet for Williams games."), ("cortland", "Available for Cortland games."),
+                        ("cortland,williams", "Available for Cortland games. Not yet for Williams games."),
+                        ("", "Not available for most teams yet.")):
+            with tempfile.TemporaryDirectory() as prof:
+                self.render(f"routes.html?f={f}#alerts", profile=prof)
+                dom = self.render("pushtest.html#alerts", profile=prof)
+            self.assertTrue(status(dom).startswith(want), (f, status(dom)))
+            if "cortland" not in f:
+                self.assertNotIn("Cortland", alertsp(dom), f)
         for n in NEVER:
             self.assertNotRegex(dom, n)
 
@@ -513,7 +617,7 @@ class Screens(unittest.TestCase):
         for page in ("#today", "#standings/matters", "#t/cortland/players", "?look=new#today"):
             dom = self.render(page)
             self.assertRegex(dom, r'<html[^>]*data-look="tide"', page)
-            self.assertRegex(dom, r'id="(d3|player)"|What matters for Cortland', page)
+            self.assertRegex(dom, r'id="(d3|player|mattersprompt)"|What matters for Cortland', page)
             for n in NEVER:
                 self.assertNotRegex(dom, n, page)
 
@@ -617,7 +721,8 @@ class Screens(unittest.TestCase):
             (f"routes.html#{team}/schedule", rf"^#t/{team}/schedule$", "Schedule"),
             (f"routes.html#{team}/team", rf"^#t/{team}/stats$", f"{S['team']} team stats"),
             ("routes.html#standings/sunyac", r"^#standings/sunyac$", "SUNYAC race"),
-            ("routes.html#t/williams/5", r"^#t/williams/players/5$", "Players"),   # an old player link
+            ("routes.html#t/williams/5", r"^#t/williams/players/5$", "Every player"),   # an old player link (any
+                                                  # team with box scores has a player card, then every player)
             (f"routes.html#live/{live_id}", r"^#(live|g)/", None),        # today's game: its #g address when it has one
         ]
         if done:
@@ -649,13 +754,16 @@ class Screens(unittest.TestCase):
         self.assertEqual(got["errors"], [])
         got, dom = self.route_result("routes.html#t/williams/players")
         self.assertRegex(dom, r'id="roster".*?<td>#\d+ ')
-        self.assertTrue(got["chip"], "a visitor by link sees the follow chip")
+        self.assertFalse(got["chip"], "a team page has one Follow control, its own button (no floating chip)")
         self.assertEqual(got["errors"], [])
-        # following from the sticky chip: the chip goes and focus moves to the page's own Follow button (not <body>)
-        got, dom = self.route_result("routes.html?click=chip#t/williams")
-        self.assertEqual(got["clicked"], {"id": "williams", "focusAfter": "hubhead:williams"})
-        self.assertEqual(got["follows"], ["williams"])
-        self.assertFalse(got["chip"])
+        # following from the sticky chip on a game page reached by a link: focus stays in the chip (not <body>)
+        import json
+        with open(os.path.join(SITE, "data", "teams", "williams.json")) as f:
+            wg = next(g for g in json.load(f)["games"] if g.get("final"))
+        got, dom = self.route_result(f"routes.html?click=chip#g/{wg['id']}")
+        self.assertIn(got["clicked"]["id"], (wg["home"], wg["away"]))
+        self.assertNotIn(got["clicked"]["focusAfter"], (None, "BODY"))
+        self.assertEqual(got["follows"], [got["clicked"]["id"]])
         self.assertEqual(got["errors"], [])
         # head-to-head against the perspective team, from the game records
         got, dom = self.route_result("routes.html?f=cortland#t/williams")
@@ -672,12 +780,24 @@ class Screens(unittest.TestCase):
         if not nxt:
             self.skipTest("no game left on the schedule")
         day = nxt["date"]
-        got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{day}")
+        # a push tap (sw.js) opens #today: the build team's live card at the top of the first screen
+        got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{day}#today")
         self.assertEqual(got["tab"], "scores")
         self.assertIsNotNone(got["liveTop"], "no live card on the first screen")
         self.assertLess(got["liveTop"], 844 - 250, "the live card starts below the first screen")
         self.assertRegex(got["liveText"] or "", r"^Live, ")
         self.assertIn(S["team"].upper(), (got["liveText"] or "").upper())
+        self.assertEqual(got["errors"], [])
+        # the bare address in a browser with nothing stored is any visitor's first open: today's games, the build
+        # team's game one row among them, no big card for one team. Goal-alert taps don't land here: ntfy's click
+        # and Web Push both open #today (alerts/tracker.py enrich, sw.js; test_tracker.py checks the click)
+        feed = f"testfeed.json%3Fdate%3D{day}"
+        got, dom = self.route_result(f"routes.html?today={day}&board=testboard.json%3Fdate%3D{day}&feedall={feed}")
+        self.assertEqual(got["tab"], "scores")
+        self.assertIsNone(got["liveTop"])
+        self.assertTrue(got["prompt"])
+        team = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", S["team"].lower()))
+        self.assertTrue(any(team in r["key"] for r in got["rows"]), got["rows"])
         self.assertEqual(got["errors"], [])
 
     def test_a_feed_from_another_day_is_not_tonights_game(self):
@@ -692,12 +812,13 @@ class Screens(unittest.TestCase):
         if not nxt:
             self.skipTest("no game left on the schedule")
         day = nxt["date"]
-        got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{day}")
+        # (#today: the build team's card, as a goal-alert tap opens it; a first open lists the game as a row instead)
+        got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{day}#today")
         self.assertRegex(got["liveText"] or "", r"^Live, ", "the same feed dated today is the live game")
         self.assertRegex(got["liveText"] or "", r"2nd · \d+:\d\d", "the feed's clock is on the card")
         for other in (datetime.date.fromisoformat(day) - datetime.timedelta(days=1),
                       datetime.date.fromisoformat(day) + datetime.timedelta(days=1)):
-            got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{other.isoformat()}")
+            got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{other.isoformat()}#today")
             self.assertNotRegex(got["liveText"] or "", r"^Live, ", f"a feed dated {other} shown as tonight's live game")
             self.assertNotRegex(got["liveText"] or "", r"2nd · \d+:\d\d", f"the {other} feed's clock is on the card")
             self.assertEqual(got["errors"], [])
@@ -1026,12 +1147,14 @@ class Screens(unittest.TestCase):
         self.assertEqual((pts["shown"], pts["status"], pts["link"]), ("No source recorded", "unsourced", None))
         self.assertFalse(any(r["shown"] == "Sourced" and not r["link"] for r in got["rules"]))
         self.assertEqual(got["errors"], [])
-        # no published rules: the table only (records, no points), no rules list, no race
+        # no published points system: records only (no points), no race, said plainly; its rules (how it's ordered,
+        # its automatic bid, its tournament format) still listed with how each is known
         got, dom = self.route_result("routes.html#standings/lec")
         self.assertIn("LEC table", got["h2"])
         self.assertRegex(dom, r"points system isn't recorded here")
         self.assertNotRegex(dom, r'id="conftable".*?<th scope="col">Pts</th>')
-        self.assertEqual(got["rules"], [])
+        with open(os.path.join(SITE, "data", "conferences", "lec.json")) as f:
+            self.assertEqual([r["rule"] for r in got["rules"]], [r["rule"] for r in json.load(f)["rules"] if r.get("text")])
         self.assertNotIn("LEC race", got["h2"])
         self.assertEqual(got["errors"], [])
         # the build team's conference keeps its own race and bracket and its own "Rules used, and where they come
@@ -1299,6 +1422,1211 @@ class Screens(unittest.TestCase):
         dom = self.render("#teams")
         self.assertGreaterEqual(dom.count('class="trow"'), 70)
 
+    # ---- scores ----
+    # Scores and the Tonight panels (today.js), on test_scores_screen.js's page (/scorestest.html, registered here).
+    def _scores(self, page):
+        """What test_scores_screen.js saw on page (a "scorestest.html..." address), and the page itself."""
+        import json
+        TEST_PAGES.setdefault("/scorestest.html", (FIRST_SCRIPT, "test_scores_screen.js"))
+        TEST_SCRIPTS.add("test_scores_screen.js")
+        dom = self.render(page)
+        m = re.search(r'<pre id="scoresresult">(.*?)</pre>', dom, re.S)
+        self.assertTrue(m, f"{page}: the scores test didn't finish")
+        return json.loads(html.unescape(m.group(1))), dom
+
+    @staticmethod
+    def _as_data(obj):
+        """A scoreboard made up for a test, as test_scores_screen.js's boardjson= takes it."""
+        import base64
+        import json
+        from urllib.parse import quote
+        return quote(base64.b64encode(json.dumps(obj).encode()).decode(), safe="")
+
+    def _two_game_days(self):
+        """Two days in a row with 3 or more league games each in the team files (the first, the second), or skip."""
+        import datetime
+        import glob
+        import json
+        days = {}
+        for path in glob.glob(os.path.join(SITE, "data", "teams", "*.json")):
+            with open(path) as f:
+                for g in json.load(f).get("games") or []:
+                    days.setdefault(g["date"], set()).add(g["id"])
+        for d in sorted(days):
+            n = (datetime.date.fromisoformat(d) + datetime.timedelta(days=1)).isoformat()
+            if len(days[d]) >= 3 and len(days.get(n, ())) >= 3:
+                return d, n
+        self.skipTest("no two game days in a row in the team files")
+
+    def test_scores_say_when_the_scoreboard_didnt_load(self):
+        # scoreboard.json didn't come: never "No games today", but a true message and a Try again that fetches it
+        # again (and then lists every game)
+        import json
+        d, _ = self._two_game_days()
+        board = json.loads(test_board(d))
+        got, dom = self._scores(f"scorestest.html?f=&today={d}&fail=1&board=testboard.json%3Fdate%3D{d}&feedall=nofeed.json&act=retry#scores")
+        self.assertIn("Today's full scoreboard isn't available right now.", got["first"]["d3"])
+        self.assertNotIn("No games", got["first"]["d3"])
+        self.assertTrue(got["first"]["retry"])
+        self.assertTrue(got["acted"])
+        self.assertGreaterEqual(got["boardAsks"], 2, "Try again fetched the scoreboard again")
+        self.assertEqual(len(got["after"]["rows"]), len(board["games"]), got["after"]["d3"][:300])
+        self.assertFalse(got["after"]["retry"])
+        self.assertEqual(got["focus"], "H2", "after Try again, focus is on the list's heading, not lost")
+        self.assertEqual(got["errors"], [])
+
+    def test_scores_without_a_scoreboard_show_the_followed_teams_games(self):
+        # no scoreboard: what the app knows is the followed teams' games, not only the build team's
+        import json
+        d, _ = self._two_game_days()
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", json.load(f)["team"].lower()))
+        g = next(g for g in json.loads(test_board(d))["games"] if focus not in (g["home_id"], g["away_id"]))
+        got, dom = self._scores(f"scorestest.html?f={g['home_id']}&today={d}&fail=1&feedall=nofeed.json#scores")
+        self.assertIn("Here's what this app already knows.", got["first"]["d3"])
+        self.assertIn(f"{d}-{g['home_id']}-{g['away_id']}", [r["key"] for r in got["first"]["rows"]], got["first"]["d3"][:300])
+        self.assertEqual(got["errors"], [])
+
+    def test_scores_from_another_day_say_so(self):
+        # a scoreboard built for another day (an old copy): not "No games today" either
+        import datetime
+        d, _ = self._two_game_days()
+        old = (datetime.date.fromisoformat(d) - datetime.timedelta(days=6)).isoformat()
+        got, dom = self._scores(f"scorestest.html?f=&today={d}&board=testboard.json%3Fdate%3D{old}&feedall=nofeed.json#scores")
+        self.assertIn("Today's games haven't loaded yet.", got["first"]["d3"])
+        self.assertNotIn("No games", got["first"]["d3"])
+        self.assertTrue(got["first"]["retry"])
+        self.assertEqual(got["errors"], [])
+
+    def test_scores_overnight_keep_last_nights_finals(self):
+        # after midnight, before the next build: today's games from the scoreboard's next day, and a Yesterday
+        # switch with last night's finals
+        import json
+        d, n = self._two_game_days()
+        last = json.loads(test_board(d))["games"]
+        for i, g in enumerate(last):
+            g["final"] = {"home": 3, "away": i % 3}
+        # one the schedule has no score for yet (a team outside the league, say), and no live stats
+        last[-1].update(final=None, folder=None, link="https://example.edu/box.xml")
+        board = {"date": d, "games": last, "listing": True, "next": dict(json.loads(test_board(n)), listing=True)}
+        page = f"scorestest.html?f=&today={n}&boardjson={self._as_data(board)}&feedall=nofeed.json"
+        got, dom = self._scores(page + "&act=yesterday#scores")
+        first, after = got["first"], got["after"]
+        self.assertEqual(len(first["rows"]), len(board["next"]["games"]), first["d3"][:300])
+        self.assertIn("today", first["h2"])
+        self.assertEqual(first["days"], [["prev", "false", "button"], ["today", "true", "button"]])
+        self.assertTrue(got["acted"])
+        self.assertIn("yesterday", after["h2"])
+        self.assertEqual(len(after["rows"]), len(last))
+        rows = {r["key"]: r for r in after["rows"]}
+        gone = rows.pop(f"{d}-{last[-1]['home_id']}-{last[-1]['away_id']}")
+        self.assertTrue(all(r["when"] == "Final" and r["button"].startswith("Recap") for r in rows.values()), after["rows"][:3])
+        # played yesterday, no score yet: never drawn as still to start (no start time, no live stats note)
+        self.assertEqual((gone["when"], gone["nofeed"]), ("No score yet", None))
+        self.assertTrue(gone["button"].startswith("Game page"), gone)
+        self.assertEqual(after["days"], [["prev", "true", "button"], ["today", "false", "button"]])
+        self.assertEqual(got["focus"], "prev", "focus stays on the switch")
+        self.assertEqual(got["errors"], [])
+
+    def test_scores_rows_without_live_stats_say_so(self):
+        # every game is listed, those whose school runs no live stats we can read saying so (with the school's
+        # own live stats page when the scoreboard has one); the note names the buttons the rows have
+        import json
+        d, _ = self._two_game_days()
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", json.load(f)["team"].lower()))
+        board = json.loads(test_board(d))
+        a, b = [g for g in board["games"] if focus not in (g["home_id"], g["away_id"])][:2]   # (the build team's: its own folder)
+        a.update(folder=None, link="", listed=False)
+        b.update(folder=None, link="https://example.edu/live", listed=True)
+        got, dom = self._scores(f"scorestest.html?f=&today={d}&boardjson={self._as_data(board)}&feedall=nofeed.json#scores")
+        rows = {r["key"]: r for r in got["first"]["rows"]}
+        self.assertEqual(len(rows), len(board["games"]))
+        key = lambda g: f"{d}-{g['home_id']}-{g['away_id']}"
+        self.assertEqual(rows[key(a)]["nofeed"], "No live stats for this game: the score comes with the final.")
+        self.assertEqual(rows[key(b)]["school"], "https://example.edu/live")
+        self.assertEqual(rows[key(b)]["nofeed"], "No live score here. Live stats on the school's site (opens another site)")
+        with_feed = {key(g) for g in board["games"] if g["folder"]}
+        self.assertTrue(with_feed and all(rows[k]["nofeed"] is None for k in with_feed), "a game with live stats says nothing")
+        self.assertIn("Every Division III women's game today", got["first"]["note"])
+        self.assertIn("Watch while it's on, Win chances before it starts, Recap once it's over", got["first"]["note"])
+        self.assertNotIn("Tap Watch for", dom)
+        self.assertEqual(got["errors"], [])
+
+    def test_scores_live_rows_show_the_clock(self):
+        # a live row says where the clock stands, from the game's feed (the test feed: 2nd period, 10:00 played)
+        import json
+        S, nxt, team, opp = self._next_game()
+        day = nxt["date"]
+        if len(json.loads(test_board(day))["games"]) < 2:
+            self.skipTest("too few games that day")
+        got, dom = self._scores(f"scorestest.html?f={opp}&today={day}&board=testboard.json%3Fdate%3D{day}&feedall=testfeed.json%3Fdate%3D{day}#scores")
+        live = [r for r in got["first"]["rows"] if r["when"].startswith("Live")]
+        self.assertTrue(live, got["first"]["rows"][:2])
+        self.assertEqual(live[0]["when"], "Live 2nd · 10:00 left")
+        self.assertEqual(got["errors"], [])
+
+    def test_scores_read_a_game_the_board_names_one_team_of(self):
+        # Sidearm spells a team its own way, so the board has no id for it: the game's own feed (naming both teams)
+        # is still that game, and its row follows it (it once read as another game and stayed "7:00 PM ET")
+        import json
+        from urllib.parse import quote
+        d, _ = self._two_game_days()
+        board = json.loads(test_board(d))
+        g = next(g for g in board["games"] if g["folder"])
+        feed = quote(f"testfeed.json?date={d}&home={g['home_team']}&away={g['away_team']}", safe="")
+        g.update(away="Some Other Spelling", away_team=None, away_id=None)
+        got, dom = self._scores(f"scorestest.html?f=&today={d}&boardjson={self._as_data(board)}&feedall={feed}#scores")
+        row = next(r for r in got["first"]["rows"] if r["key"] == f"sb-{g['id']}")
+        self.assertEqual(row["when"], "Live 2nd · 10:00 left", row)
+        self.assertEqual(got["errors"], [])
+
+    def _around_games(self, M, day, keys):
+        """today.js's aroundGames: the games a Tonight panel shows (its own and clear ones, none whose every result
+        shows the same chances; the biggest one or two others, small, beside an own game alone)."""
+        def shown(v):
+            return "–" if v is None else ">99" if v >= 0.995 else "<1" if 0 < v < 0.005 else str(int(v * 100 + 0.5))
+        flat = lambda x: all(len({shown(r.get(k)) for r in x["if"]}) <= 1 for k in keys)
+        ok = lambda x: x["date"] == day and x.get("if") and not flat(x)
+        main = [x for x in M["soon"] if ok(x) and (x["own"] or (x.get("clear") and x["swing"] >= 0.005))]
+        if not main or any(not x["own"] for x in main):
+            return main, []
+
+        def one_way(x):          # some chance the tie leaves between the two wins', and the wins differ
+            for k in keys:
+                v = {r["result"]: r.get(k) for r in x["if"]}
+                h, a, t = v.get(x["home"]), v.get(x["away"]), v.get("tie")
+                if h is not None and a is not None and shown(h) != shown(a) and (t is None or (t - h) * (t - a) <= 0):
+                    return True
+            return False
+        extra = sorted((x for x in M["soon"] if ok(x) and not x["own"] and x not in main and x["swing"] >= 0.02
+                        and x.get("sure") is not False and one_way(x)), key=lambda x: -x["swing"])[:2]
+        return main, extra
+
+    def test_tonight_panels_leave_out_what_changes_nothing(self):
+        # a followed team's panel: a game whose every result shows the same chances isn't shown (a panel of 0%
+        # rows), and its own game alone brings the one or two biggest others, marked Smaller effect
+        import glob
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", json.load(f)["team"].lower()))
+        flat_team = small_team = None
+        for path in sorted(glob.glob(os.path.join(SITE, "data", "matters", "*.json"))):
+            with open(path) as f:
+                M = json.load(f)
+            if M["team"] == focus:
+                continue
+            keys = ["field", "bye"] if M.get("byes") and M["base"].get("bye") is not None else ["field"]
+            for day in sorted({x["date"] for x in M["soon"] if x["own"]}):
+                main, extra = self._around_games(M, day, keys)
+                if not flat_team and not main and not extra:
+                    flat_team = (M["team"], day)
+                if not small_team and main and extra:
+                    small_team = (M["team"], day, len(main), len(extra))
+        if not (flat_team or small_team):
+            self.skipTest("no team plays a game that changes nothing, or plays alone, in the next days")
+        if flat_team:
+            t, day = flat_team
+            got, dom = self._scores(f"scorestest.html?f={t}&today={day}&board=testboard.json%3Fdate%3D{day}&feedall=nofeed.json#home")
+            A = [a for a in got["others"] if a["team"] == t]
+            self.assertTrue(A and A[0]["hidden"], A)
+            self.assertEqual(got["errors"], [])
+        if small_team:
+            t, day, n, m = small_team
+            got, dom = self._scores(f"scorestest.html?f={t}&today={day}&board=testboard.json%3Fdate%3D{day}&feedall=nofeed.json#home")
+            A = [a for a in got["others"] if a["team"] == t]
+            self.assertTrue(A and not A[0]["hidden"], A)
+            self.assertEqual((A[0]["games"], A[0]["small"]), (n + m, m))
+            self.assertIn(f"{n} game{' that matters' if n == 1 else 's that matter'} · {m} smaller", A[0]["text"])
+            self.assertIn("Smaller effect", A[0]["text"])
+            self.assertIn("except those marked Smaller effect, which aren't added in", A[0]["text"])
+            self.assertEqual(got["errors"], [])
+
+    def test_the_build_teams_panel_agrees_with_its_snapshot(self):
+        # My teams for the build team: the Tonight panel's "was" is the number the snapshot tile shows, and the
+        # tile counts a player's points in words that agree with the numbers ("1 assist", not "1 assists")
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", S["team"].lower()))
+        M = (S.get("ncaa") or {}).get("what_matters") or {}
+        day = next((x["date"] for x in M.get("soon") or [] if x["own"] and self._around_games(M, x["date"], ["field", "top2"])[0]), None)
+        one = next((n for n, p in S["players"].items() if (p.get("g") or 0) + (p.get("a") or 0) == 1), None)
+        if not day or not one:
+            self.skipTest("no game of the build team's in the next days, or no player with one point")
+        page = f"scorestest.html?f={focus}&seed=player:{focus}:{S['season']}={one}&today={day}&board=testboard.json%3Fdate%3D{day}&feedall=nofeed.json#home"
+        got, dom = self._scores(page)
+        self.assertRegex(got["snapshot"], r"\b1 pt\b")
+        self.assertRegex(got["snapshot"], r": (0 goals, 1 assist|1 goal, 0 assists)\b")
+        self.assertTrue(got["around"] and not got["around"]["hidden"], got["around"])
+        tile = re.search(r"(<1|>99|\d+)% to make the NCAA field", got["snapshot"])
+        was = re.search(r"NCAA chance as tonight stands · was (<1|>99|\d+)%", got["around"]["text"])
+        self.assertTrue(tile and was, (got["snapshot"], got["around"]["text"][:300]))
+        self.assertEqual(tile.group(1), was.group(1))
+        self.assertEqual(got["errors"], [])
+
+    def test_tonight_smaller_effects_are_real_ones(self):
+        # beside a team's own game alone, "Smaller effect" games are only ones that move its chances one way by 2
+        # points or more: never a game whose tie alone changes anything (33/30/33), nor a 1-point wobble
+        import glob
+        import json
+        old = lambda M, day: sorted((x for x in M["soon"] if x["date"] == day and x.get("if") and not x["own"] and x["swing"] >= 0.01),
+                                    key=lambda x: -x["swing"])[:2]
+        for path in sorted(glob.glob(os.path.join(SITE, "data", "matters", "*.json"))):
+            with open(path) as f:
+                M = json.load(f)
+            keys = ["field", "bye"] if M.get("byes") and M["base"].get("bye") is not None else ["field"]
+            for day in sorted({x["date"] for x in M["soon"] if x["own"]}):
+                main, extra = self._around_games(M, day, keys)
+                if main and len(extra) < len(old(M, day)) and all(x["own"] for x in main):
+                    got, dom = self._scores(f"scorestest.html?f={M['team']}&today={day}&board=testboard.json%3Fdate%3D{day}&feedall=nofeed.json#home")
+                    A = [a for a in got["others"] if a["team"] == M["team"]]
+                    self.assertTrue(A, got["others"])
+                    self.assertEqual(A[0]["small"], len(extra), (M["team"], day, A[0]["text"][:400]))
+                    self.assertEqual(got["errors"], [])
+                    return
+        self.skipTest("no panel in the next days where noise would have been shown")
+
+    def test_tonight_panels_share_one_explainer(self):
+        # two followed teams with a panel each: one short explainer, under the first panel only
+        import glob
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", json.load(f)["team"].lower()))
+        by_day = {}
+        for path in sorted(glob.glob(os.path.join(SITE, "data", "matters", "*.json"))):
+            with open(path) as f:
+                M = json.load(f)
+            if M["team"] == focus:
+                continue
+            keys = ["field", "bye"] if M.get("byes") and M["base"].get("bye") is not None else ["field"]
+            for day in sorted({x["date"] for x in M["soon"]}):
+                if self._around_games(M, day, keys)[0]:
+                    by_day.setdefault(day, []).append(M["team"])
+        day, teams = next(((d, t) for d, t in sorted(by_day.items()) if len(t) >= 2), (None, None))
+        if not day:
+            self.skipTest("no day with two teams' panels")
+        got, dom = self._scores(f"scorestest.html?f={teams[0]},{teams[1]}&today={day}&board=testboard.json%3Fdate%3D{day}&feedall=nofeed.json#home")
+        shown = [a for a in got["others"] if not a["hidden"]]
+        self.assertGreaterEqual(len(shown), 2, got["others"])
+        self.assertEqual(dom.count('class="note aroundnote"'), 1)
+        self.assertIn("Each result moves", shown[0]["text"])
+        self.assertIn("and the totals follow tonight's live scores", shown[0]["text"])
+        self.assertNotIn("Each result moves", shown[1]["text"])
+        self.assertEqual(got["errors"], [])
+
+    def test_my_teams_full_layout_only_for_the_main_team(self):
+        # the build team followed second: a team card like any other followed team, not its snapshot and live card
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", json.load(f)["team"].lower()))
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            other = next(t["slug"] for t in json.load(f)["teams"] if t["slug"] != focus)
+        got, dom = self._scores(f"scorestest.html?f={other},{focus}&feedall=nofeed.json#home")
+        self.assertNotIn('id="snapshot"', dom)
+        self.assertIn(f'class="panel teamcard" data-team="{focus}"', dom)
+        got, dom = self._scores(f"scorestest.html?f={focus},{other}&feedall=nofeed.json#home")
+        self.assertIn('id="snapshot"', dom)
+        self.assertEqual(got["errors"], [])
+
+    # ---- data ----
+    def _site_copy(self, edit):
+        """A copy of the built site with some data files changed by edit(root), served on its own port for the
+        rest of the test. Returns a render function for that copy (same arguments as render)."""
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        root = os.path.join(tmp, "site")
+        shutil.copytree(SITE, root)
+        edit(root)
+        httpd = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=root))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        port = httpd.server_address[1]
+
+        def render(page):
+            r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+                                "--virtual-time-budget=8000", "--window-size=390,844", "--dump-dom",
+                                f"http://localhost:{port}/{page}"], capture_output=True, text=True, timeout=60)
+            return r.stdout
+        return render
+
+    @staticmethod
+    def _rows(dom, section):
+        """[[cell text, ...], ...] of the first table in the section with this id."""
+        import html as _h
+        m = re.search(r'id="%s".*?<tbody>(.*?)</tbody>' % section, dom, re.S)
+        if not m:
+            return []
+        txt = lambda c: _h.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+        return [[txt(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)] for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", dom[m.start(1):m.end(1)], re.S)]
+
+    def test_points_with_an_unknown_shootout_are_marked_provisional(self):
+        # a conference table (and its race) never prints split shootout points as fact: "9.5*" and a note; a total
+        # with no unknown shootout has no mark. The race lists teams by points so far, like the table.
+        import json
+
+        def edit(root):
+            p = os.path.join(root, "data", "conferences", "cne.json")
+            with open(p) as f:
+                C = json.load(f)
+            C["table"][0]["pts"], C["table"][0]["so_unknown"] = 9.5, 1
+            C["table"][1]["pts"], C["table"][1]["so_unknown"] = 8.5, 1
+            for r in C["table"][2:]:                                     # only these two are provisional, whatever the data
+                r.pop("so_unknown", None)
+            # rows 3 and 4 tied on points, the lower one projected higher: the race keeps the table's order for them
+            C["table"][3]["pts"] = C["table"][2]["pts"] = min(C["table"][2]["pts"], 8)
+            tied = C["table"][3]["id"]
+            if C.get("race") and C["race"].get("teams"):
+                C["race"]["teams"] = C["race"]["teams"][::-1]          # projected order differs from points order
+                for t in C["race"]["teams"]:
+                    if t["id"] == tied:
+                        t["proj_points"] = 99
+            with open(p, "w") as f:
+                json.dump(C, f)
+        render = self._site_copy(edit)
+        dom = render("routes.html#standings/cne")
+        rows = self._rows(dom, "conftable")
+        self.assertTrue(rows, "no CNE table")
+        self.assertEqual(rows[0][2], "9.5* (provisional)")
+        self.assertEqual(rows[1][2], "8.5* (provisional)")
+        self.assertTrue(all("*" not in r[2] for r in rows[2:]), rows)
+        self.assertIn("isn't known yet, so its points are split evenly", dom)
+        race = self._rows(dom, "confrace")
+        if race:
+            pts = [float(r[1].split("*")[0]) for r in race if r[1] not in ("–", "")]
+            self.assertEqual(pts, sorted(pts, reverse=True), race)
+            self.assertIn("In order of points so far (tied teams in table order)", dom)
+            names = [r[0] for r in race]
+            self.assertLess(names.index(rows[2][0]), names.index(rows[3][0]), (rows[2][0], rows[3][0], names))
+
+    def test_record_only_conferences_show_their_rules(self):
+        # the Little East keeps no points system, but its title is an NCAA automatic bid from 2026-27 and its
+        # tournament format is worked out from its first tournament: the page says both, with how each is known
+        # and its sources (the conference file as the next build writes it: fixtures/site)
+        import shutil as _sh
+
+        def edit(root):
+            _sh.copy(os.path.join(HERE, "fixtures", "site", "data", "conferences", "lec.json"),
+                     os.path.join(root, "data", "conferences", "lec.json"))
+        render = self._site_copy(edit)
+        dom = render("routes.html#standings/lec")
+        self.assertIn("LEC table", dom)
+        self.assertIn("points system isn't recorded here", dom)
+        self.assertRegex(dom, r'<li class="pill">Points not recorded</li>\s*<li class="pill">Format inferred</li>')
+        self.assertIn("LEC rules", dom)
+        self.assertRegex(dom, r'(?s)data-rule="automatic_bid" data-status="sourced">.*?automatic NCAA bid.*?'
+                              r'href="https://ncaaorg\.s3\.amazonaws\.com/[^"]*2026-27D3WIH_CoachConnectReport\.pdf"')
+        self.assertRegex(dom, r'(?s)data-rule="format" data-status="inferred">.*?href="https://littleeast\.com/')
+        self.assertNotIn("LEC race", dom)
+
+    def test_the_build_teams_race_is_in_points_order(self):
+        # the SUNYAC race (season.json standings, sorted by projection) is listed by points so far
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        own = ((S.get("focus") or {}).get("conference") or "").lower()
+        if not (own and S.get("standings")):
+            self.skipTest("no build-team race in the site")
+        dom = self.render(f"routes.html?f=cortland&waitfor=%23race%20.labels%20.pill#standings/{own}")
+        rows = self._rows(dom, "race")
+        pts = [int(r[2]) for r in rows]
+        self.assertEqual(len(rows), len(S["standings"]["table"]))
+        self.assertEqual(pts, sorted(pts, reverse=True), rows)
+        self.assertIn("in order of points so far", dom)
+
+    def test_ncaa_first_teams_out_are_in_the_table(self):
+        # every team the bracket's "first teams out" line names has a row in the table under it, and the seeding
+        # says it comes from projected NPI (each seed's given in the legend)
+        import json
+
+        def edit(root):
+            p = os.path.join(root, "data", "season.json")
+            with open(p) as f:
+                S = json.load(f)
+            N = S["ncaa"]
+            low = [r["team"] for r in N["table"] if r["field"] < 0.01][-2:]      # two long shots, far down the table
+            N["bracket"]["first_out"] = N["bracket"]["first_out"][:2] + low
+            with open(p, "w") as f:
+                json.dump(S, f)
+            self._low = low
+        render = self._site_copy(edit)
+        dom = render("routes.html#standings/ncaa")
+        m = re.search(r"First teams out \(in the table below\): ([^<]*)\.</p>", dom)
+        self.assertTrue(m, "no first-teams-out line")
+        named = [x.strip() for x in m.group(1).split(",")]
+        self.assertEqual(len(named), 4)
+        rows = self._rows(dom, "ncaa")
+        shown = [re.sub(r"\s+[A-Z]{2,}$", "", r[0]).strip() for r in rows]
+        for t in named:
+            self.assertTrue(any(s.startswith(t) for s in shown), (t, shown))
+        self.assertIn("Seeds come from projected NPI", dom)
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            top = json.load(f)["ncaa"]["bracket"]["seeds"][0]
+        self.assertRegex(dom, r"\(1 [^,<]+ %.1f," % top["npi"])                # the top seed with its projected NPI
+
+    # ---- neutral ----
+    # First open, team neutrality, going back, many teams and the address move, appearance, update reloads (app.js,
+    # hub.js, teams.js, more.js, alerts.js, store.js, look.js), on test_neutral_screen.js's page (/neutraltest.html).
+    def _neutral(self, page, size=(390, 844), budget=8000, profile=None, frame=None):
+        """What test_neutral_screen.js saw on page (a "neutraltest.html..." address), and the page itself.
+        frame=(w, h): the page in a frame that size (headless Chrome's window is never narrower than 500 px)."""
+        import json
+        TEST_PAGES.setdefault("/neutraltest.html", (FIRST_SCRIPT, "test_neutral_screen.js"))
+        TEST_SCRIPTS.add("test_neutral_screen.js")
+        keep = [f"--user-data-dir={profile}"] if profile else []
+        if frame:                  # the page in a frame that size, inside the same address (test_neutral_screen.js)
+            page = page.replace("neutraltest.html?", f"neutraltest.html?frame={frame[0]}x{frame[1]}&", 1)
+            size = (max(600, frame[0] + 20), frame[1] + 200)
+        url = f"http://localhost:{self.port}/{page}"
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", *keep,
+                            f"--virtual-time-budget={budget}", f"--window-size={size[0]},{size[1]}", "--dump-dom",
+                            url], capture_output=True, text=True, timeout=180)
+        m = re.search(r'<pre id="neutralresult">(.*?)</pre>', r.stdout, re.S)
+        self.assertTrue(m, f"{page}: the neutral test didn't finish")
+        return json.loads(html.unescape(m.group(1))), r.stdout
+
+    def _build(self):
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        return S, re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", S["team"].lower()))
+
+    def test_neutral_first_open_is_todays_list_not_one_teams_card(self):
+        # a phone that follows nobody, on a day the build team plays: the Follow prompt, then straight away the
+        # list of today's games with the build team's game as an ordinary row (no big card for one team), and
+        # the first row on the first screen of a 375-px phone
+        S, team = self._build()
+        nxt = next((g for g in S["games"] if not g.get("final") and not g.get("tbd") and g.get("status") != "postponed"), None)
+        if not nxt:
+            self.skipTest("no game left on the schedule")
+        day = nxt["date"]
+        got, dom = self._neutral(f"neutraltest.html?f=&today={day}&board=testboard.json%3Fdate%3D{day}&act=layout", frame=(375, 667))
+        self.assertEqual(got["errors"], [])
+        self.assertEqual((got["vw"], got["vh"]), (375, 667))
+        self.assertIsNone(got["live"], "a first open shows no big card for the build team's game")
+        self.assertEqual(got["order"][:2], ["followprompt", "d3"], got["order"])
+        self.assertLess(got["prompt"], got["list"])
+        self.assertIsNotNone(got["rowBottom"], "no games listed")
+        self.assertLessEqual(got["rowBottom"], got["vh"] - 64, "the first game row isn't on the first screen (above the tab bar)")
+        got2, dom = self._neutral(f"neutraltest.html?f=&today={day}&board=testboard.json%3Fdate%3D{day}&act=layout")
+        self.assertNotIn('id="live"', dom)
+        self.assertRegex(dom, rf'data-game="{day}-[a-z0-9-]*{team}')        # its game: a row like any other
+        # the old front page's address (a goal-alert tap) still opens on the build team's card
+        got, dom = self._neutral(f"neutraltest.html?f=&today={day}&board=testboard.json%3Fdate%3D{day}&act=layout#today", frame=(375, 667))
+        self.assertIsNotNone(got["live"])
+        self.assertEqual(got["errors"], [])
+
+    def test_neutral_what_matters_by_address_asks_which_team(self):
+        # following nobody, #standings/matters (an old link, a saved page) never opens on one team's page
+        got, dom = self.route_result("routes.html#standings/matters")
+        self.assertNotIn("What matters for", dom)
+        self.assertRegex(dom, r'(?s)id="mattersprompt".*?data-picker')
+        self.assertEqual(got["tab"], "standings")
+        self.assertEqual(got["errors"], [])
+        # a saved What matters, following nobody: the general NCAA picture
+        got, dom = self.route_result("routes.html?seed=sub:standings=matters#standings")
+        self.assertNotIn("What matters for", dom)
+        self.assertIn("NCAA tournament", dom)
+        # following a team: its own What matters, as before
+        got, dom = self.route_result("routes.html?f=williams#standings/matters")
+        self.assertNotIn('id="mattersprompt"', dom)
+        self.assertEqual(got["errors"], [])
+
+    def test_neutral_back_goes_back_and_keeps_the_tab(self):
+        import json
+        # Standings, then a team's page: Standings stays lit, Back says Standings and goes back (no new entry)
+        got, dom = self._neutral("neutraltest.html?f=&act=nav:%23standings,%23t/williams")
+        self.assertEqual(got["steps"][1]["tab"], "standings", got["steps"])
+        self.assertEqual(got["steps"][1]["back"]["text"], "← Standings", got)
+        self.assertEqual(got["landed"], "#standings")
+        self.assertEqual(got["grew"], 2, "Back added a history entry instead of going back")
+        self.assertEqual(got["errors"], [])
+        # Standings, then a game: the same (the game page draws its own back link)
+        with open(os.path.join(SITE, "data", "teams", "williams.json")) as f:
+            wg = next(g for g in json.load(f)["games"] if g.get("final"))
+        got, dom = self._neutral(f"neutraltest.html?f=&act=nav:%23standings,%23g/{wg['id']}")
+        self.assertEqual(got["steps"][1]["tab"], "standings", got["steps"])
+        self.assertEqual(got["steps"][1]["back"]["text"], "← Standings", got)
+        self.assertEqual(got["landed"], "#standings")
+        self.assertEqual(got["errors"], [])
+        # a team page opened cold (a shared link): its own address, Teams lit
+        got, dom = self.route_result("routes.html#t/williams")
+        self.assertRegex(dom, r'<a class="back" href="#teams">← All teams</a>')
+        self.assertEqual(got["tab"], "teams")
+        # the header's search is the only magnifier: the Teams tab has its own icon
+        self.assertNotRegex(dom, r'data-tab="teams"><svg[^>]*><circle cx="11" cy="11" r="6.5"')
+
+    def test_neutral_appearance_setting(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as prof:
+            got, dom = self._neutral("neutraltest.html?f=&act=theme:dark", profile=prof)
+            self.assertTrue(got["found"])
+            self.assertIsNone(got["before"]["attr"])
+            self.assertEqual(got["after"]["attr"], "dark")
+            self.assertEqual(got["after"]["metas"], ["#114148", "#114148"], "the phone's top bar follows the choice")
+            dark_bg = got["after"]["bg"]
+            self.assertEqual(got["checked"], ["dark"])
+            self.assertEqual(got["stored"], '"dark"')
+            self.assertTrue(got["alertsLink"], "Settings leads to the alerts page")
+            self.assertEqual(got["errors"], [])
+            # the next visit is dark before anything draws (look.js, in <head>)
+            dom = self.render("#scores", profile=prof)
+            self.assertRegex(dom, r'<html[^>]*data-theme="dark"')
+            self.assertRegex(dom, r'<meta name="theme-color" content="#114148" media="\(prefers-color-scheme: light\)"')
+            # light, then the phone's own setting again
+            got, dom = self._neutral("neutraltest.html?act=theme:light", profile=prof)
+            self.assertEqual((got["after"]["attr"], got["after"]["metas"]), ("light", ["#0B3B40", "#0B3B40"]))
+            self.assertNotEqual(got["after"]["bg"], dark_bg, "the page looks the same in light and dark")
+            got, dom = self._neutral("neutraltest.html?act=theme:system", profile=prof)
+            self.assertEqual((got["after"]["attr"], got["after"]["metas"], got["stored"]), (None, ["#0B3B40", "#114148"], '"system"'))
+            self.assertEqual(got["errors"], [])
+            # a chosen "Same as this phone" stays, whatever appearance a link with teams brings
+            got, dom = self._neutral("neutraltest.html?act=none#import=1;f=williams;t=dark", profile=prof)
+            self.assertNotRegex(dom, r'<html[^>]*data-theme=')
+            self.assertEqual(got["follows"], ["williams"])
+
+    def test_neutral_a_link_brings_teams_once(self):
+        # the address move's handoff (and moving to another phone): #import=<code> follows the teams in it and the
+        # player picked, once; a phone that follows teams already keeps them first
+        import tempfile
+        S, team = self._build()
+        num = sorted(S["players"], key=lambda n: (len(n), n))[-1]
+        code = f"1;f=williams,{team};p={team}:{S['season']}:{num}"
+        with tempfile.TemporaryDirectory() as prof:
+            got, dom = self._neutral(f"neutraltest.html?f=norwich#import={code}", profile=prof)
+            self.assertEqual(got["hash"], "#home")
+            self.assertEqual(got["follows"], ["norwich", "williams", team])
+            self.assertEqual(got["note"], f"Added from your link: Williams, {S['team']}.")
+            self.assertEqual(got["errors"], [])
+            # once: opened again after unfollowing Williams, it stays unfollowed
+            got, dom = self._neutral(f"neutraltest.html?f=norwich,{team}#import={code}", profile=prof)
+            self.assertEqual(got["follows"], ["norwich", team])
+            self.assertEqual(got["note"], "")
+            # the player came along: the team's players page shows that pick
+            dom = self.render(f"#t/{team}/players", profile=prof)
+            self.assertRegex(dom, rf'aria-selected="true" data-num="{num}"')
+        # the old address's banner links to the new one with this phone's teams in it
+        got, dom = self._neutral(f"neutraltest.html?f={team},williams&moved=https%3A%2F%2Fexample.org%2Fnew%2F&act=moved")
+        self.assertIsNotNone(got["moved"])
+        self.assertIn("This app has a new address", got["moved"]["text"])
+        self.assertTrue(got["moved"]["href"].startswith(f"https://example.org/new/#import=1%3Bf%3D{team}%2Cwilliams"), got["moved"]["href"])
+        self.assertEqual(got["errors"], [])
+
+    def test_neutral_an_update_waits_for_any_followed_teams_game(self):
+        # a new version while a game of a team this phone follows is on: the page offers the update instead of
+        # reloading (any followed team, not only the build team); with no followed game on, it reloads
+        import base64
+        import datetime
+        import json
+        from urllib.parse import quote
+        S, team = self._build()
+        # a day the build team doesn't play (its own live card can't be what holds the reload); the game's start is
+        # half an hour ago by the real clock, which the update check reads
+        days = {g["date"] for g in S["games"]}
+        day = next(d for d in (str(datetime.date(2026, 12, 1) + datetime.timedelta(n)) for n in range(400)) if d not in days)
+        start = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        board = {"date": day, "games": [{"id": 1, "start": start, "time": "", "home": "Williams", "away": "Middlebury", "home_team": "Williams",
+                                         "away_team": "Middlebury", "home_id": "williams", "away_id": "middlebury", "folder": None}]}
+        b = quote("data:application/json;base64," + base64.b64encode(json.dumps(board).encode()).decode(), safe="")
+        page = f"neutraltest.html?today={day}&board={b}&newv=next-version&wait=125000"
+        got, dom = self._neutral(page + "&f=williams#scores", budget=450000)
+        from urllib.parse import parse_qs
+        v = lambda got: parse_qs(got["search"].lstrip("?")).get("v")
+        self.assertTrue(got["updbar"], "no 'New version ready' offer")
+        self.assertIsNone(v(got), "it reloaded during the followed team's game")
+        self.assertEqual(got["errors"], [])
+        got, dom = self._neutral(page + "&f=norwich#scores", budget=450000)
+        self.assertEqual(v(got), ["next-version"], "with no followed game on, the new version loads by itself")
+        # the same game already final on the scoreboard holds nothing; and after midnight the scoreboard can be dated
+        # the day before, with today's games as its "next" list: the game there still holds the reload
+        enc = lambda B: quote("data:application/json;base64," + base64.b64encode(json.dumps(B).encode()).decode(), safe="")
+        done = json.loads(json.dumps(board))
+        done["games"][0]["final"] = {"home": 3, "away": 1}
+        got, dom = self._neutral(f"neutraltest.html?today={day}&board={enc(done)}&newv=next-version&wait=125000&f=williams#scores", budget=450000)
+        self.assertEqual(v(got), ["next-version"], "a finished game held the update")
+        prev = str(datetime.date.fromisoformat(day) - datetime.timedelta(days=1))
+        got, dom = self._neutral(f"neutraltest.html?today={day}&board={enc({'date': prev, 'games': [], 'next': board})}&newv=next-version&wait=125000&f=williams#scores", budget=450000)
+        self.assertTrue(got["updbar"], "today's game in the scoreboard's next list didn't hold the update")
+        self.assertIsNone(v(got))
+
+    def test_neutral_team_picker_is_a_to_z_and_says_what_the_app_is(self):
+        import json
+        got, dom = self._neutral("neutraltest.html?f=&act=picker#scores")
+        self.assertRegex(got["what"], r"follows Division III women's hockey: live scores")
+        self.assertEqual(got["names"], sorted(got["names"], key=str.lower), "the picker isn't A to Z")
+        self.assertTrue(all(re.fullmatch(r"[A-Z]", g) for g in got["groups"]), got["groups"])
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            T = json.load(f)
+        self.assertEqual(len(got["names"]), len(T["teams"]))
+        names = T.get("conference_names") or {}
+        if names:          # spelled out where the data has them
+            self.assertTrue(any(v in c for c in got["confs"] for v in names.values()))
+        self.assertEqual(got["errors"], [])
+
+    def test_neutral_model_record_says_what_it_covers(self):
+        S, team = self._build()
+        if not any(g.get("final") and g.get("preThen") for g in S["games"]):
+            self.skipTest("no graded games yet")
+        # following nobody: every team's record first; the one team graded game by game is folded and named as such
+        dom = self.render("#more/record")
+        sc = re.search(r'id="scorecard"[^>]*>(.*?)</section>', dom, re.S).group(1)
+        self.assertRegex(sc, r"all teams")
+        self.assertRegex(sc, rf"<details[^>]*><summary>One team graded game by game: {S['team']}, \d+ games?</summary>")
+        self.assertLess(sc.index("Every team's games count here"), sc.index("<details"))
+        # its own phone: its games first, as always
+        dom = self.render(f"routes.html?f={team}#more/record")
+        sc = re.search(r'id="scorecard"[^>]*>(.*?)</section>', dom, re.S).group(1)
+        self.assertNotIn("One team graded game by game", sc)
+        self.assertRegex(sc, rf"{S['team']} · \d+ games?")
+
+    def test_neutral_more_sections_fit_a_small_phone(self):
+        # More's section links (Accuracy, Ratings, About, Settings) all show on a 320- and a 375-px phone: Settings
+        # (the way to Appearance and to the alerts page) is never scrolled out of sight
+        for w in (320, 375):
+            got, dom = self._neutral("neutraltest.html?act=segs#more/settings", frame=(w, 700))
+            self.assertTrue(got["segs"] and got["segs"]["fits"], (w, got["segs"]))
+            self.assertEqual([x[0] for x in got["segs"]["items"]][-1], "Settings")
+
+    def test_neutral_no_developer_words_in_my_copy(self):
+        # what people read in these files: no tools or places only the builder knows, US spelling
+        for js in ("app.js", "hub.js", "teams.js", "more.js", "alerts.js"):
+            with open(os.path.join(HERE, "web", js)) as f:
+                src = "\n".join(l for l in f.read().splitlines() if not l.lstrip().startswith("//"))
+            for bad in (r"\bthe Mac\b", r"\bfavourite", r"\bcolour", r"\bbehaviour", r"\bcentre\b", r"\btagged\b"):
+                self.assertNotRegex(src, bad, f"{js}: {bad}")
+
+    def _neutral_copy(self, edit):
+        """A copy of the built site with some data files changed by edit(root), on its own port: (port, root)."""
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        root = os.path.join(tmp, "site")
+        shutil.copytree(SITE, root)
+        edit(root)
+        httpd = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=root))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        return httpd.server_address[1], root
+
+    def test_neutral_back_leaves_a_team_page_in_one_tap_and_keeps_your_place(self):
+        # a team's own sections are one page: Back from any of them names the page before it and goes there
+        got, dom = self._neutral("neutraltest.html?f=&act=nav:%23standings,%23t/williams,%23t/williams/players,%23t/williams/stats")
+        self.assertEqual([s["back"]["text"] for s in got["steps"][1:]], ["← Standings"] * 3, got["steps"])
+        self.assertEqual(got["landed"], "#standings", got)
+        self.assertEqual(got["grew"], 4, "Back added a history entry instead of going back")
+        self.assertEqual(got["errors"], [])
+        # Back lands where you were on the page you left (a long list, scrolled well down)
+        got, dom = self._neutral("neutraltest.html?f=&scroll=900&act=nav:%23teams,%23t/williams")
+        self.assertGreater(got["scrolledTo"], 600, got)
+        self.assertEqual(got["landed"], "#teams")
+        self.assertLessEqual(abs(got["scrollBack"] - got["scrolledTo"]), 4, got)
+        self.assertEqual(got["errors"], [])
+
+    def test_neutral_a_link_with_unknown_or_cut_off_teams(self):
+        # a team id that isn't in the league (a typo, a link cut short in a message) is never followed, never
+        # becomes the main team, and the note says so
+        got, dom = self._neutral("neutraltest.html?f=#import=1;f=notateam,williams")
+        self.assertEqual(got["follows"], ["williams"])
+        self.assertEqual(got["note"], "Added from your link: Williams. One team in the link wasn't found; the link may have been cut short.")
+        self.assertRegex(dom, r'id="ctx">Williams · ')
+        self.assertEqual(got["errors"], [])
+        got, dom = self._neutral("neutraltest.html?f=#import=1;f=willi")
+        self.assertEqual(got["follows"], [])
+        self.assertEqual(got["note"], "Nothing was added from your link. One team in the link wasn't found; the link may have been cut short.")
+        # cut off inside a %-escape: the page still opens (My teams), with the teams named before the cut
+        got, dom = self._neutral("neutraltest.html?f=#import=1%3Bf%3Dwilliams%2Cmiddlebury%3Bt%3Dda%2")
+        self.assertEqual(got["errors"], [])
+        self.assertEqual(got["hash"], "#home")
+        self.assertEqual(got["follows"], ["williams", "middlebury"])
+        self.assertNotIn("Loading the season", dom)
+        # a link with no teams in it (from a phone that followed none): no note at all
+        got, dom = self._neutral("neutraltest.html?f=#import=1")
+        self.assertEqual((got["note"], got["follows"]), ("", []))
+        # Settings shows the link to copy or share; a tap on this phone would change nothing
+        dom = self.render("routes.html?f=williams#more/settings")
+        self.assertRegex(dom, r'<p class="meta" id="teamlink"[^>]*>http://localhost:\d+/routes\.html#import=1%3Bf%3Dwilliams</p>')
+        self.assertNotRegex(dom, r'<a[^>]*id="teamlink"')
+        self.assertRegex(dom, r'<div class="row"><button type="button" class="followbtn" data-picker')
+
+    def test_neutral_any_teams_player_card_scouting_and_coverage(self):
+        import json
+        with open(os.path.join(SITE, "data", "teams", "williams.json")) as f:
+            W = json.load(f)
+        if not W.get("lines") or not (W.get("stats") or {}).get("skaters"):
+            self.skipTest("no player lines in the site")
+        # any team's player: season totals and a game log from its file's lines (not only the build team's)
+        top = W["stats"]["skaters"][0]
+        dom = self.render("routes.html#t/williams/players")
+        card = re.search(r'id="pcard"[^>]*>(.*?)</section>', dom, re.S)
+        self.assertTrue(card, "no player card on another team's page")
+        self.assertIn(f"#{top['num']} {top['name'].title()}", html.unescape(card.group(1)))
+        rows = self._neutral_rows(card.group(1))
+        self.assertEqual(len(rows), top["gp"])
+        self.assertEqual([sum(int(r[k]) for r in rows) for k in (1, 2, 3)], [top["g"], top["a"], top["sog"]])
+        self.assertRegex(card.group(1), r'<a href="#g/\d{4}-\d\d-\d\d-')
+        goalie = W["stats"]["goalies"][0]
+        dom = self.render(f"routes.html#t/williams/players/{goalie['num']}")
+        card = re.search(r'id="pcard"[^>]*>(.*?)</section>', dom, re.S).group(1)
+        rows = self._neutral_rows(card)
+        self.assertEqual((sum(int(r[1]) for r in rows), sum(int(r[2]) for r in rows)), (goalie["saves"], goalie["ga"]))
+        # how much of the season the box scores cover: "N of M games"
+        bs = W["box_scores"]
+        self.assertRegex(self.render("routes.html#t/williams/stats"), rf"box scores for {bs['have']} of {bs['games']} games")
+        # the next game's opponent scouted from its own file, for any matchup
+        nxt = next((g for g in W["games"] if not g.get("final")), None)
+        if nxt:
+            opp = nxt["away"] if nxt["home"] == "williams" else nxt["home"]
+            with open(os.path.join(SITE, "data", "teams", f"{opp}.json")) as f:
+                O = json.load(f)
+            if (O.get("stats") or {}).get("gp"):
+                dom = self.render(f"routes.html?today={nxt['date']}#t/williams/schedule")
+                sc = re.search(r'id="hubscout"[^>]*>(.*?)</section>', dom, re.S)
+                self.assertTrue(sc, "no scouting card for the next opponent")
+                self.assertIn(f"Scouting {O['name']}", html.unescape(sc.group(1)))
+                self.assertIn(f"From {O['box_scores']['have']} of {O['box_scores']['games']} games' box scores.", html.unescape(sc.group(1)))
+                self.assertNotRegex(sc.group(1), r"#\d+ [A-Z]\. [A-Z]{3,}", "names in capitals")
+        # a school without live stats says so on its schedule
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            dark = [t["slug"] for t in json.load(f)["teams"] if t.get("live_stats") is False]
+        if dark:
+            self.assertIn("home games have no live score here", html.unescape(self.render(f"routes.html#t/{dark[0]}/schedule")))
+        self.assertNotIn('id="nolive"', self.render("routes.html#t/williams/schedule"))
+
+    @staticmethod
+    def _neutral_rows(section):
+        txt = lambda c: html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+        body = re.search(r"<tbody>(.*?)</tbody>", section, re.S)
+        return [[txt(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)] for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", body.group(1) if body else "", re.S)]
+
+    def test_neutral_a_team_pages_table_marks_provisional_points(self):
+        # a team page's conference table, like the conference's own page: points that split a shootout whose winner
+        # isn't known yet are marked "9.5*" with the note, never printed as the sourced total
+        import json
+        pick = {}
+
+        def edit(root):
+            for path in sorted(os.listdir(os.path.join(root, "data", "teams"))):
+                p = os.path.join(root, "data", "teams", path)
+                with open(p) as f:
+                    T = json.load(f)
+                rows = T.get("conference") or []
+                if len(rows) >= 3 and all(isinstance(r.get("pts"), (int, float)) for r in rows):
+                    rows[0]["pts"], rows[0]["so_unknown"] = rows[0]["pts"] + 0.5, 1
+                    with open(p, "w") as f:
+                        json.dump(T, f)
+                    pick["id"] = T["slug"]
+                    return
+        port, root = self._neutral_copy(edit)
+        if not pick:
+            self.skipTest("no team with a points table")
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--virtual-time-budget=8000",
+                            "--window-size=390,844", "--dump-dom", f"http://localhost:{port}/#t/{pick['id']}/race"],
+                           capture_output=True, text=True, timeout=60)
+        table = re.search(r'id="conftable"[^>]*>(.*?)</section>', r.stdout, re.S)
+        self.assertTrue(table, "no conference table")
+        rows = self._neutral_rows(table.group(1))
+        self.assertTrue(rows[0][2].endswith("* (provisional)"), rows)
+        self.assertTrue(all("*" not in x[2] for x in rows[1:]), rows)
+        self.assertIn("isn't known yet, so its points are split evenly", table.group(1))
+
+    def test_neutral_a_team_pages_game_today_after_midnight(self):
+        # after midnight the scoreboard file can still be the day before's, with today's games as its "next" list:
+        # a team page's game-day card still finds today's game there (its live-stats folder) and shows it live
+        import base64
+        import json
+        from urllib.parse import quote
+        with open(os.path.join(SITE, "data", "teams", "williams.json")) as f:
+            g = next((x for x in json.load(f)["games"] if not x.get("final") and x["home"] == "williams"), None)
+        if not g:
+            self.skipTest("no home game left")
+        day = g["date"]
+
+        def edit(root):                    # the team file doesn't know the game's folder: only the scoreboard does
+            p = os.path.join(root, "data", "teams", "williams.json")
+            with open(p) as f:
+                T = json.load(f)
+            for x in T["games"]:
+                if x["id"] == g["id"]:
+                    x["folder"] = None
+            with open(p, "w") as f:
+                json.dump(T, f)
+        port, root = self._neutral_copy(edit)
+        today = json.loads(test_board(day, root))
+        for b in today["games"]:
+            if b["home_id"] == "williams":
+                b["folder"] = "testfolder"
+        prev = (__import__("datetime").date.fromisoformat(day) - __import__("datetime").timedelta(days=1)).isoformat()
+        board = {"date": prev, "games": [], "next": today}
+        bq = quote("data:application/json;base64," + base64.b64encode(json.dumps(board).encode()).decode(), safe="")
+        with open(os.path.join(root, "data", "teams.json")) as f:
+            names = {t["slug"]: t["team"] for t in json.load(f)["teams"]}
+        feed = quote(f"testfeed.json?date={day}&home={names[g['home']]}&away={names[g['away']]}", safe="")
+        page = f"neutraltest.html?f=&today={day}&board={bq}&feedurl={feed}&wait=3000#t/williams/schedule"
+        TEST_PAGES.setdefault("/neutraltest.html", (FIRST_SCRIPT, "test_neutral_screen.js"))
+        TEST_SCRIPTS.add("test_neutral_screen.js")
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--virtual-time-budget=15000",
+                            "--window-size=390,844", "--dump-dom", f"http://localhost:{port}/{page}"],
+                           capture_output=True, text=True, timeout=120)
+        card = re.search(r'id="hubnext"[^>]*>(.*?)</section>', r.stdout, re.S)
+        self.assertTrue(card, "no game-day card")
+        self.assertIn("Live now", card.group(1))
+        m = re.search(r'<pre id="neutralresult">(.*?)</pre>', r.stdout, re.S)
+        self.assertEqual(json.loads(html.unescape(m.group(1)))["errors"], [])
+
+
+    # ---- game ----
+    # A game's page (game.js, scoremode.js) and the board's layout (app.html, look.css), on test_game_screen.js's
+    # page (/gametest.html). Its own server adds a feed that moves on between fetches (gamefeed.json) and a frame
+    # page that shows the app at a phone's width below Chrome's smallest window (gameframe.html).
+    @classmethod
+    def _game_server(cls):
+        if getattr(cls, "_gport", None):
+            return cls._gport
+        import json
+        from urllib.parse import parse_qs, urlparse
+        TEST_PAGES.setdefault("/gametest.html", (FIRST_SCRIPT, "test_game_screen.js"))
+        TEST_SCRIPTS.add("test_game_screen.js")
+        asked = {}
+
+        class Game(_Quiet):
+            def do_GET(self):
+                path, q = self.path.split("?")[0], parse_qs(urlparse(self.path).query)
+                one = lambda k, d=None: (q.get(k) or [d])[0]
+                if path == "/gamefeed.json":
+                    # the test feed (live_feed); &early=N: its first N answers stop at the end of the 1st period
+                    # (a goal and a new period come in after); &final=1: the game is over
+                    f = json.loads(live_feed(one("date"), one("home"), one("away")))
+                    k = one("key", "")
+                    asked[k] = asked.get(k, 0) + 1
+                    if asked[k] <= int(one("fail", "0")):          # &fail=N: its first N answers are a 404
+                        self.send_response(404)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    if asked[k] <= int(one("early", "0")):
+                        f["Plays"] = [p for p in f["Plays"] if p.get("Period", 1) <= 1]
+                        f["Game"].update(Period=1, ClockSeconds=1150)
+                    if one("final"):
+                        f["Game"].update(IsComplete=True, Period=3, ClockSeconds=1200)
+                    sc = {"HomeTeam": 0, "VisitingTeam": 0}
+                    for p in f["Plays"]:
+                        if p.get("Type") == "Goal":
+                            sc[(p.get("Player") or {}).get("Team") or "HomeTeam"] += 1
+                    for side in sc:
+                        f["Game"][side]["Score"] = sc[side]
+                    body, kind = json.dumps(f).encode(), "application/json"
+                elif path == "/gameframe.html":   # the app in a frame of the given size (a 320 px phone)
+                    body = ("<!doctype html><body style='margin:0'><iframe id=f style='border:0;display:block' width='%s' height='%s'></iframe><script>"
+                            "const f=document.getElementById('f');f.src=new URLSearchParams(location.search).get('u');"
+                            "const t=setInterval(()=>{try{const r=f.contentDocument.getElementById('gameresult');if(r){clearInterval(t);"
+                            "const p=document.createElement('pre');p.id='gameresult';p.textContent=r.textContent;document.body.appendChild(p)}}catch(e){}},100)"
+                            "</script>" % (int(one("w", "320")), int(one("h", "700")))).encode()
+                    kind = "text/html"
+                else:
+                    return super().do_GET()
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Game, directory=SITE))
+        httpd.daemon_threads = True
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        cls._gport = httpd.server_address[1]
+        return cls._gport
+
+    @staticmethod
+    def _game_focus():
+        """season.json and the build team's id."""
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        return S, re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", S["team"].lower()))
+
+    def _game(self, page, size=(390, 844), budget=8000):
+        """What test_game_screen.js saw on page (a "gametest.html..." or "gameframe.html..." address)."""
+        import json
+        port = self._game_server()
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+                            f"--virtual-time-budget={budget}", f"--window-size={size[0]},{size[1]}", "--dump-dom",
+                            f"http://localhost:{port}/{page}"], capture_output=True, text=True, timeout=180)
+        m = re.search(r'<pre id="gameresult"[^>]*>(.*?)</pre>', r.stdout, re.S)
+        self.assertTrue(m, f"{page}: the game test didn't finish")
+        return json.loads(html.unescape(m.group(1)))
+
+    def _two_other_teams_game(self, favored_away=False):
+        """An upcoming game of two other teams with win chances and a live-stats folder (the away team the favorite
+        if asked), its teams' names as the feed and the app give them."""
+        import glob
+        import json
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            TJ = json.load(f)
+        names = {t["slug"]: t["team"] for t in TJ["teams"]}
+        shown = {k: (TJ.get("display") or {}).get(v, v) for k, v in names.items()}
+        S, focus = self._game_focus()
+        for path in sorted(glob.glob(os.path.join(SITE, "data", "teams", "*.json"))):
+            with open(path) as f:
+                T = json.load(f)
+            for g in T.get("games") or []:
+                p = g.get("pre")
+                if (g["home"] == T["slug"] and focus not in (g["home"], g["away"]) and not g.get("final") and p and g.get("folder")
+                        and g["away"] in names and (not favored_away or p["away"] > p["home"] + 0.3)):
+                    return g, names, shown
+        self.skipTest("no upcoming game of two other teams with win chances")
+
+    def _feed_q(self, g, names, **extra):
+        from urllib.parse import quote, urlencode
+        q = urlencode({"date": g["date"], "home": names[g["home"]], "away": names[g["away"]], **extra})
+        return quote("gamefeed.json?" + q, safe="")
+
+    def test_game_rows_show_penalties_assists_and_time_left(self):
+        # another team's live game: each goal with its assists and strength, each penalty with the player, the
+        # infraction and its length (with the power play it gave), every time said as time left in the period
+        g, names, shown = self._two_other_teams_game()
+        got = self._game(f"gametest.html?f=&today={g['date']}&feedall={self._feed_q(g, names)}#g/{g['id']}")
+        self.assertEqual(got["errors"], [])
+        self.assertRegex(got["clock"] or "", r"^2nd · ~?\d+:\d\d left$")
+        pen = next((r for r in got["rows"] if " penalty: " in r["what"]), None)
+        self.assertTrue(pen, f"no penalty row: {got['rows']}")
+        self.assertRegex(pen["what"], r"penalty: Dee Skaterd")          # "Penalty on COR Skaterd,Dee for Tripping (2 min)"
+        self.assertRegex(pen["sub"], r"^Tripping · 2 min")
+        goal = next(r for r in got["rows"] if r["what"].startswith(f"{shown[g['home']]} goal"))
+        self.assertIn("Ada Skatera #4", goal["what"])
+        self.assertEqual(goal["sub"], "Power-play goal · Assist: Bo Skaterb")
+        self.assertTrue(all(re.match(r"^(1st|2nd|3rd|OT|\d+OT) \d+:\d\d left$", r["t"]) for r in got["rows"]), got["rows"])
+        # the build team's finished game, on a phone following nobody: the real box score's penalties and names
+        S, team = self._game_focus()
+        done = [x for x in S["games"] if x.get("final")]
+        if done:
+            got = self._game(f"gametest.html?f=#g-{done[-1]['date']}")
+            self.assertEqual(got["errors"], [])
+            import json
+            with open(os.path.join(SITE, done[-1]["final"]["sheet"])) as f:
+                sheet = json.load(f)
+            if any(p.get("Type") == "Penalty" for p in sheet.get("Plays", [])):
+                self.assertTrue(any(" penalty" in r["what"] for r in got["rows"]), got["rows"])
+            self.assertTrue(got["players"])
+            self.assertFalse([p for p in got["players"] if re.search(r"[A-Z]{3,}", p)], "box-score names in capitals")
+        # a penalty on the bench (the feeds name the player "TEAM") and the feeds' run-together infraction codes
+        # ("TOOMANYPLAYERSONICE"), on a real final of the build team's: "Bench", and the infraction in words
+        import json
+        for x in done:
+            with open(os.path.join(SITE, x["final"]["sheet"])) as f:
+                plays = json.load(f).get("Plays", [])
+            if any(p.get("Type") == "Penalty" and ((p.get("Player") or {}).get("FirstName") or "").upper() == "TEAM" for p in plays):
+                got = self._game(f"gametest.html?f=#g-{x['date']}")
+                self.assertEqual(got["errors"], [])
+                pens = [r for r in got["rows"] if " penalty" in r["what"]]
+                self.assertTrue(any(r["what"].replace(r["sub"] or "", "").strip().endswith("penalty: Bench") for r in pens), pens)
+                self.assertFalse([r for r in pens if re.search(r"\bTeam\b|[A-Za-z]{16,}|Toomany|Delaying|Crosscheck|Bodycheck", r["what"] + " " + (r["sub"] or ""))], pens)
+                if any("TOOMANYPLAYERSONICE" in (p.get("Narrative") or "") for p in plays):
+                    self.assertTrue(any((r["sub"] or "").startswith("Too many players on the ice") for r in pens), pens)
+                break
+
+    def test_game_headline_shows_both_chances_then_the_winner(self):
+        # a neutral phone: both teams' chances at one size in the scoreboard's order (never one side's "8% Utica wins"
+        # as the headline); the chart and the play list say whose chance they show. Once it's over, the headline is
+        # who won, never a 0% and a 100%
+        g, names, shown = self._two_other_teams_game(favored_away=True)
+        got = self._game(f"gametest.html?f=#g/{g['id']}")
+        self.assertEqual(got["errors"], [])
+        ev = got["even"]
+        self.assertEqual([re.sub(r"^\d+% ", "", e["text"]) for e in ev], [f"{shown[g['home']]} wins", f"{shown[g['away']]} wins"], got["even"])
+        self.assertEqual(ev[0]["size"], ev[1]["size"])
+        got = self._game(f"gametest.html?f=&today={g['date']}&feedall={self._feed_q(g, names)}#g/{g['id']}")
+        self.assertEqual(got["errors"], [])
+        self.assertEqual(len(got["even"]), 2)
+        home = re.escape(shown[g["home"]])
+        self.assertTrue(any(re.match(rf"The line shows {home}'s chance to win", c) for c in got["caps"]), got["caps"])
+        self.assertTrue(any(re.match(rf"The number after each play is {home}'s chance to win", c) for c in got["caps"]), got["caps"])
+        got = self._game(f"gametest.html?f=&today={g['date']}&feedall={self._feed_q(g, names, final=1)}#g/{g['id']}")
+        self.assertEqual(got["errors"], [])
+        self.assertNotRegex(got["headline"] or "", r"^0%|^100%")
+        self.assertRegex(got["headline"] or "", r"^(Tie \d+–\d+|.+ won \d+–\d+)")
+        # the build team's own phone: its own chance leads, as it always has (no captions: it's its team's page)
+        S, team = self._game_focus()
+        nxt = next((x for x in S["games"] if not x.get("final") and x.get("pre") and not x.get("tbd")), None)
+        if nxt:
+            import datetime
+            day = (datetime.date.fromisoformat(nxt["date"]) - datetime.timedelta(days=1)).isoformat()
+            got = self._game(f"gametest.html?f={team}&today={day}&feedall=nofeed.json#g-{nxt['date']}")
+            self.assertEqual(got["even"], [])
+            self.assertRegex(got["headline"] or "", rf"^\d+% {re.escape(S['team'])} wins$")
+            self.assertEqual(got["caps"], [])
+
+    def test_game_changes_are_announced(self):
+        # the open game's goal and new period, said through the live region (with the score), once they come in;
+        # nothing is said for what was already there when the page opened
+        g, names, shown = self._two_other_teams_game()
+        got = self._game(f"gametest.html?f=&today={g['date']}&until=under%20way&feedall={self._feed_q(g, names, early=2, key='a')}#g/{g['id']}",
+                         budget=60000)
+        self.assertEqual(got["errors"], [])
+        said = " | ".join(got["said"])
+        self.assertRegex(said, rf"{re.escape(shown[g['home']])} goal, scored by Ada Skatera\. The 2nd period is under way\. "
+                               rf"{re.escape(shown[g['home']])} 1, {re.escape(shown[g['away']])} 1\.")
+        self.assertNotIn("Cam Skaterc", said)                 # the 1st period's goal was on the page from the start
+        # the followed team's own live card says the same
+        S, team = self._game_focus()
+        nxt = next((x for x in S["games"] if not x.get("final") and not x.get("tbd") and x.get("status") != "postponed"), None)
+        if nxt:
+            from urllib.parse import quote
+            feed = quote(f"gamefeed.json?date={nxt['date']}&early=2&key=b", safe="")
+            got = self._game(f"gametest.html?f={team}&today={nxt['date']}&until=under%20way&feed={feed}#home", budget=60000)
+            self.assertRegex(" | ".join(got["said"]), r"goal, scored by .*The 2nd period is under way\. .*\d+%")
+
+    def test_game_without_plays_says_what_it_has(self):
+        # another team's game from weeks ago (its plays are gone from the live stats): not a lone card over blank
+        # space, but what this page has and why, the two teams' meetings and their pages
+        import glob
+        import json
+        S, focus = self._game_focus()
+        for path in sorted(glob.glob(os.path.join(SITE, "data", "teams", "*.json"))):
+            with open(path) as f:
+                T = json.load(f)
+            meets = {}
+            for x in T.get("games") or []:
+                meets.setdefault(tuple(sorted((x["home"], x["away"]))), []).append(x)
+            pick = next((v for k, v in meets.items() if focus not in k and len(v) > 1 and v[0].get("final") and v[0]["home"] == T["slug"]), None)
+            if pick:
+                break
+        else:
+            self.skipTest("no two teams that meet twice")
+        g = pick[0]
+        got = self._game(f"gametest.html?f=&today=2027-03-31#g/{g['id']}")
+        self.assertEqual(got["errors"], [])
+        self.assertRegex(got["nopbp"] or "", r"^The final score, from the official results ?The official live stats keep a game's plays for only a few days")
+        self.assertNotIn("Final score from the official results.", got["panelText"])     # (said once, in the note)
+        self.assertEqual(len(got["meetings"]), len(pick))
+        self.assertEqual([m["current"] for m in got["meetings"]].count("page"), 1)
+        self.assertRegex(got["panelText"], r": schedule and stats")
+
+    def test_game_final_whose_live_stats_cant_be_reached_keeps_trying(self):
+        # another team's final from yesterday whose live stats can't be reached: the page says so (never that the
+        # plays are gone), and keeps asking, so the goals and the chart show once the feed answers
+        import datetime
+        import glob
+        import json
+        S, focus = self._game_focus()
+        g = None
+        for path in sorted(glob.glob(os.path.join(SITE, "data", "teams", "*.json"))):
+            with open(path) as f:
+                T = json.load(f)
+            g = next((x for x in T.get("games") or [] if x.get("final") and x.get("folder") and focus not in (x["home"], x["away"])
+                      and x["home"] == T["slug"]), None)
+            if g:
+                break
+        if not g:
+            self.skipTest("no final of two other teams with a live-stats folder")
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            names = {t["slug"]: t["team"] for t in json.load(f)["teams"]}
+        day = (datetime.date.fromisoformat(g["date"]) + datetime.timedelta(days=1)).isoformat()
+        got = self._game(f"gametest.html?f=&today={day}&feedall=nofeed.json#g/{g['id']}")
+        self.assertEqual(got["errors"], [])
+        self.assertRegex(got["nopbp"] or "", r"couldn't reach the official live stats")
+        self.assertNotRegex(got["nopbp"] or "", r"no longer|only a few days")
+        got = self._game(f"gametest.html?f=&today={day}&untilel=.log%20li&feedall={self._feed_q(g, names, final=1, fail=1, key='retry')}#g/{g['id']}",
+                         budget=90000)
+        self.assertEqual(got["errors"], [])
+        self.assertIsNone(got["nopbp"])
+        self.assertTrue(got["rows"], "the plays never came after the first try failed")
+
+    def test_game_layout_sideways_wide_and_narrow(self):
+        g, names, shown = self._two_other_teams_game()
+        page = f"gametest.html?f=&today={g['date']}&feedall={self._feed_q(g, names)}#g/{g['id']}"
+        # a phone on its side (844 x 390): the score and the big win chance both above the tab bar, and the follow
+        # chip at the end of the page, not over the score card
+        got = self._game(page, size=(844, 390))
+        self.assertLessEqual(got["big"]["bottom"], got["tabs"]["top"], got)
+        self.assertLessEqual(got["sb"]["bottom"], got["tabs"]["top"], got)
+        if got["chip"]:
+            self.assertFalse(got["chipFixed"])
+            self.assertGreaterEqual(got["chip"]["top"], got["sb"]["bottom"])
+        # a wide screen (1000 x 800): the card centered, not the left half with the right empty
+        got = self._game(page, size=(1000, 800))
+        p = got["panel"]
+        self.assertLess(abs(p["left"] - (got["vw"] - p["right"])), 3, got)
+        self.assertGreater(p["width"], 700)
+        # phones 320 px wide (in a frame: Chrome's window can't be that narrow) and 375: nothing wider than the
+        # screen, and every control big enough to tap
+        from urllib.parse import quote
+        for w in (320, 375):
+            got = self._game(f"gameframe.html?w={w}&h=700&u={quote(page, safe='')}", size=(500, 760))
+            self.assertEqual(got["vw"], w)
+            self.assertLessEqual(got["docW"], w, f"the page is wider than a {w} px screen")
+            self.assertEqual(got["small"], [], f"too small to tap at {w} px")
+            if got["chipH"] is not None:                     # the follow chip floats over the page: one line, not a panel
+                self.assertLess(got["chipH"], 60, f"the follow chip is {got['chipH']} px tall at {w} px")
+            self.assertEqual(got["errors"], [])
+
+    def test_text_can_be_selected_and_controls_are_big_enough(self):
+        # iOS Speak Selection needs text that can be selected: only controls and the chart (dragged to scrub) opt out
+        g, names, shown = self._two_other_teams_game()
+        got = self._game(f"gametest.html?f=&today={g['date']}&feedall={self._feed_q(g, names)}#g/{g['id']}")
+        self.assertNotEqual(got["selectBody"], "none")
+        self.assertNotEqual(got["selectText"], "none")
+        self.assertEqual(got["selectChart"], "none")
+        for page in ("gametest.html?f=cortland#t/cortland", "gametest.html?f=cortland#standings/sunyac", "gametest.html?f=#t/williams"):
+            got = self._game(page)
+            self.assertEqual(got["small"], [], page)
+        with open(os.path.join(HERE, "web", "app.html")) as f:
+            css = f.read()
+        self.assertNotRegex(css, r"(?m)^body\{[^}]*user-select:none")
+
+    def test_team_names_in_tables_open_their_own_row(self):
+        # a standings table's rows are 30 px apart: a team name's tap area stays in its row, so a tap anywhere in a
+        # row never opens the team in the row below or above
+        got = self._game("gametest.html?f=cortland#standings/sunyac")
+        self.assertEqual(got["errors"], [])
+        self.assertEqual(got["spill"], [])
+
+    def test_game_players_are_the_viewers_team_or_both(self):
+        # the build team's finished game: its own phone sees its players, as always; the other team's follower sees
+        # that team's; a phone following neither sees both teams'
+        import json
+        S, team = self._game_focus()
+        done = [x for x in S["games"] if x.get("final")]
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            names = {t["slug"]: t["team"] for t in json.load(f)["teams"]}
+        x = next((x for x in reversed(done) if re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", (x.get("team") or x["opponent"]).lower())) in names), None)
+        if not x:
+            self.skipTest("no final against a league team")
+        opp = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", (x.get("team") or x["opponent"]).lower()))
+        got = self._game(f"gametest.html?f={team}#g-{x['date']}")
+        self.assertEqual(got["playerHeads"], [f"{S['team']} players"])
+        got = self._game(f"gametest.html?f={opp}#g-{x['date']}")
+        self.assertEqual(len(got["playerHeads"]), 1, got["playerHeads"])
+        self.assertNotIn(S["team"], got["playerHeads"][0])
+        got = self._game(f"gametest.html?f=#g-{x['date']}")
+        self.assertEqual(len(got["playerHeads"]), 2, got["playerHeads"])
+        self.assertTrue(any(h == f"{S['team']} players" for h in got["playerHeads"]))
+        self.assertEqual(got["errors"], [])
+
+    def test_old_live_link_after_midnight_finds_todays_game(self):
+        # after midnight, before the next build: scoreboard.json is yesterday's with today's list as its next day.
+        # An old #live/<scoreboard id> link to one of today's games still lands on that game's page
+        import base64
+        import datetime
+        import json
+        from urllib.parse import quote
+        g, names, shown = self._two_other_teams_game()
+        prev = (datetime.date.fromisoformat(g["date"]) - datetime.timedelta(days=1)).isoformat()
+        today = json.loads(test_board(g["date"]))
+        b = next(x for x in today["games"] if x["home_id"] == g["home"] and x["away_id"] == g["away"])
+        board = {"date": prev, "games": [], "next": today}
+        bj = quote(base64.b64encode(json.dumps(board).encode()).decode(), safe="")
+        got = self._game(f"gametest.html?f=&today={g['date']}&boardjson={bj}#live/{b['id']}")
+        self.assertEqual(got["errors"], [])
+        self.assertEqual(got["hash"], f"#g/{quote(g['id'], safe='')}")
+        self.assertNotIn("isn't on today's list", got["panelText"] or "")
 
 if __name__ == "__main__":
+    import sys
+    if "--freeze" in sys.argv:
+        freeze()
+        print(f"froze site/data into {FROZEN}; now run python3 test_screens.py: nothing may skip")
+        sys.exit(0)
     unittest.main(verbosity=1)

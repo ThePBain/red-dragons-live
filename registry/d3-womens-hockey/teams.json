@@ -462,6 +462,21 @@
    ]
   },
   {
+   "id": "hiram",
+   "canon": "Hiram",
+   "name": "Hiram",
+   "short": "HIR",
+   "nickname": null,
+   "conference": "Independent",
+   "site": "https://hiramterriers.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "hiram",
+    "hiram college"
+   ]
+  },
+  {
    "id": "hood",
    "canon": "Hood",
    "name": "Hood",
@@ -875,6 +890,21 @@
    ]
   },
   {
+   "id": "roger-williams",
+   "canon": "Roger Williams",
+   "name": "Roger Williams",
+   "short": "RWU",
+   "nickname": null,
+   "conference": "CNE",
+   "site": "https://rwuhawks.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "roger williams",
+    "roger williams university"
+   ]
+  },
+  {
    "id": "saint-benedict",
    "canon": "Saint Benedict",
    "name": "Saint Benedict",
@@ -889,6 +919,24 @@
     "csb",
     "saint benedict",
     "st benedict"
+   ]
+  },
+  {
+   "id": "saint-joseph",
+   "canon": "Saint Joseph",
+   "name": "Saint Joseph (Conn.)",
+   "short": "USJ",
+   "nickname": null,
+   "conference": "MASCAC",
+   "site": null,
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "saint joseph",
+    "saint joseph conn",
+    "saint joseph ct",
+    "university of saint joseph",
+    "university of saint joseph conn"
    ]
   },
   {
@@ -1195,6 +1243,26 @@
     "wesleyan university",
     "wesleyan university conn",
     "wesleyan university ct"
+   ]
+  },
+  {
+   "id": "westconn",
+   "canon": "Westconn",
+   "name": "Western Connecticut State",
+   "short": "WCN",
+   "nickname": null,
+   "conference": "LEC",
+   "site": "https://westconnathletics.com",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "wcsu",
+    "westconn",
+    "western conn st",
+    "western connecticut",
+    "western connecticut st",
+    "western connecticut state",
+    "western connecticut state university"
    ]
   },
   {

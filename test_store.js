@@ -207,4 +207,94 @@ const J = (ls, k) => JSON.parse(ls.getItem("st:v1:" + k));
   assert.deepStrictEqual(S3.follows(), []);
 }
 
+// 11. the address move: an old-app phone's link to the new address carries its teams and player pick; the new
+// address brings them in once, before the app starts (store.js reads #import=<code> as the page loads)
+function loadAt(storage, hash, team) {
+  globalThis.location = { hash: hash || "" };
+  try { return load(storage, team); } finally { delete globalThis.location; }
+}
+{
+  // the old address: a phone that used the one-team app, its player moved to this season's key
+  const old = shim({ "rdl-tab": "cortland", "rdl-player": "12" });
+  const O = loadAt(old, "");
+  assert.strictEqual(O.player("cortland", "2026-27"), "12");
+  assert.ok(O.follow("williams"));
+  assert.ok(O.setTheme("dark"));
+  const code = O.exportCode();
+  assert.strictEqual(code, "1;f=cortland,williams;p=cortland:2026-27:12;t=dark");
+  assert.deepStrictEqual(O.parseCode(code), { follows: ["cortland", "williams"],
+    players: [{ team: "cortland", season: "2026-27", num: "12" }], theme: "dark" });
+  // the new address: nothing stored there yet (a browser's storage belongs to one address)
+  const ls = shim();
+  const N = loadAt(ls, "#import=" + encodeURIComponent(code), null);
+  assert.deepStrictEqual(N.follows(), ["cortland", "williams"]);
+  assert.strictEqual(N.persp(), "cortland");                 // the main team comes along first
+  assert.strictEqual(N.player("cortland", "2026-27"), "12");
+  assert.strictEqual(N.theme(), "dark");
+  assert.deepStrictEqual(N.imported, { added: ["cortland", "williams"], asked: 2, players: 1, theme: "dark" });
+  // once: the same link opened again later changes nothing, even after the phone unfollowed a team
+  assert.ok(N.unfollow("williams"));
+  const N2 = loadAt(ls, "#import=" + encodeURIComponent(code), null);
+  assert.strictEqual(N2.imported, null);
+  assert.deepStrictEqual(N2.follows(), ["cortland"]);
+  // the code also works unescaped (typed or pasted as is)
+  const ls2 = shim();
+  assert.deepStrictEqual(loadAt(ls2, "#import=" + code, null).follows(), ["cortland", "williams"]);
+}
+
+// 12. a phone that already follows teams merges: its own teams stay first, its own picks stay
+{
+  const ls = shim({ "st:v1:follows": '["norwich"]', "st:v1:player:cortland:2026-27": '"7"', "st:v1:theme": '"light"' });
+  const S = loadAt(ls, "#import=1;f=cortland,norwich,williams;p=cortland:2026-27:12,williams:2026-27:3;t=dark", null);
+  assert.deepStrictEqual(S.follows(), ["norwich", "cortland", "williams"]);
+  assert.strictEqual(S.persp(), "norwich");
+  assert.strictEqual(S.player("cortland", "2026-27"), "7");
+  assert.strictEqual(S.player("williams", "2026-27"), "3");
+  assert.strictEqual(S.theme(), "light");
+  assert.deepStrictEqual(S.imported, { added: ["cortland", "williams"], asked: 3, players: 1, theme: null });
+}
+
+// 13. a broken or hostile link changes nothing it shouldn't, and never throws
+{
+  for (const bad of ["", "#import=", "#import=2;f=cortland", "#import=%E0%A4%A", "#import=f=cortland", "#import=1;" + "x".repeat(3000)]) {
+    const ls = shim();
+    const S = loadAt(ls, bad, null);
+    assert.deepStrictEqual(S.follows(), [], bad);
+    assert.strictEqual(S.imported, null, bad);
+  }
+  const ls = shim();
+  const S = loadAt(ls, "#import=" + encodeURIComponent('1;f=Cortland,"><img src=x>,st-olaf;p=st-olaf:2026-27:<b>,st-olaf:x:1,a:2026-27:9:9;t=neon'), null);
+  assert.deepStrictEqual(S.follows(), ["st-olaf"]);
+  assert.deepStrictEqual(S.imported, { added: ["st-olaf"], asked: 1, players: 0, theme: null });
+  assert.strictEqual(S.theme(), null);
+  // the appearance: light, dark, or the phone's own setting (anything else is the phone's setting); the phone's
+  // setting, once picked, is kept as a choice like the others (a link's appearance never overrides it)
+  assert.ok(S.setTheme("dark")); assert.strictEqual(S.theme(), "dark");
+  assert.ok(S.setTheme("system")); assert.strictEqual(S.theme(), null);
+  assert.strictEqual(ls.getItem("st:v1:theme"), '"system"');
+  assert.strictEqual(S.exportCode(), "1;f=st-olaf");
+}
+
+// 14. links that went wrong on the way: cut off inside a %-escape (what came before it still counts), far too
+// many teams (30 at most), and a phone that picked "Same as this phone" keeps it whatever the link says
+{
+  const code = encodeURIComponent("1;f=williams,middlebury;t=dark");
+  const ls = shim();
+  const S = loadAt(ls, "#import=" + code.slice(0, code.indexOf("%3Bt")) + "%3", null);
+  assert.deepStrictEqual(S.follows(), ["williams", "middlebury"]);
+  assert.deepStrictEqual(S.imported, { added: ["williams", "middlebury"], asked: 2, players: 0, theme: null });
+  const many = Array.from({ length: 50 }, (_, i) => "team-" + i);
+  const ls2 = shim();
+  const M = loadAt(ls2, "#import=1;f=" + many.join(","), null);
+  assert.strictEqual(M.follows().length, 30);
+  const ls3 = shim({ "st:v1:theme": '"system"' });
+  const P = loadAt(ls3, "#import=1;f=williams;t=dark", null);
+  assert.strictEqual(P.theme(), null);
+  assert.strictEqual(ls3.getItem("st:v1:theme"), '"system"');
+  assert.deepStrictEqual(P.imported, { added: ["williams"], asked: 1, players: 0, theme: null });
+  // a link from a phone that followed nobody names no teams (the app then shows no note)
+  const ls4 = shim();
+  assert.deepStrictEqual(loadAt(ls4, "#import=1", null).imported, { added: [], asked: 0, players: 0, theme: null });
+}
+
 console.log("store ok");

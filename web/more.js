@@ -3,12 +3,13 @@
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
 // ---------- scorecard: how the opening win chances have held up ----------
-// From the perspective team's side (viewId). Grading a team's games one by one needs the chances the model
-// gave before each of them, and those are kept only for the build team's games (season.json preThen); the
-// league's track record (S.track_record) is one total over every game logged, with no per-team split. So:
-// the build team as perspective, or no team set, its games graded (as the page always was) plus the league
-// total; any other team, the league total, saying plainly that it's every team's games. A league-wide
-// percentage on a handful of games says nothing, so under LEAGUE_MIN logged games it isn't shown at all.
+// Two records, each saying what it covers. Every team's games: the league's track record (S.track_record), one
+// total over every game whose win chances were logged before it was played (no per-team split); a league-wide
+// percentage on a handful of games says nothing, so under LEAGUE_MIN logged games it isn't shown. One team's
+// games, graded one by one: grading a game needs the chances the model gave before it, and those are kept only
+// for the build team's games (season.json preThen). A phone whose main team is the build team gets that list
+// first, as the page always had it; anyone else gets every team's record first and the one-team list folded,
+// named for what it is.
 const LEAGUE_MIN = 20;
 const pctOf = (ll) => Math.round(Math.exp(-ll) * 100);      // an average log loss as "the chance it gave"
 const leagueEnough = (TR) => !!(TR && whole(TR.games) >= LEAGUE_MIN);
@@ -19,20 +20,10 @@ function leagueRecord(TR, withFavorites = true) {
   return `<div class="stat"><b>${pctOf(TR.log_loss)}%</b><small>average chance the win chances gave what actually happened, all ${n} league games logged before they were played${TR.baseline != null ? ` (league-average chances: ${pctOf(TR.baseline)}%)` : ""}</small></div>
     ${withFavorites && TR.favorite_won != null ? `<div class="stat"><b>${Math.round(TR.favorite_won * 100)}%</b><small>favorites that won, all teams (a tie counts as a miss)</small></div>` : ""}`;
 }
-function renderScorecard() {
-  const el = $("#scorecard");
-  const v = viewId(), TR = S.track_record && S.track_record.games ? S.track_record : null;
-  const head = (meta) => `<div class="between"><h2>How the win chances have done</h2>${meta ? `<span class="meta">${meta}</span>` : ""}</div>`;
-  if (v && v !== focusId()) {
-    const own = `Game-by-game grades are kept only for ${esc(persp.name)}'s games so far, so ${esc(nameOf(v))}'s own games aren't graded here yet.`;
-    if (!TR) { el.innerHTML = `${head("")}<p class="empty">Graded after each game.</p><p class="note">${own}</p>`; return; }
-    const n = whole(TR.games);
-    el.innerHTML = leagueEnough(TR) ? `${head(`${n} games · all teams`)}<div class="stats3">${leagueRecord(TR)}</div><p class="note">These are every team's games together. ${own}</p>`
-      : `${head(`${n} game${n === 1 ? "" : "s"} · all teams`)}<p class="empty">${tooFew(TR)}</p><p class="note">${own}</p>`;
-    return;
-  }
+// the build team's graded games: {stats (its three numbers), rows (newest first), n}; null when none yet
+function gradedGames() {
   const done = S.games.filter((g) => g.final && g.preThen);
-  if (!done.length) { el.innerHTML = `${head("")}<p class="empty">Graded after each game.</p>`; return; }
+  if (!done.length) return null;
   // the bar to beat: league-average chances (last season's home win / tie / away win shares), from the team's side
   const bp = (S.track_record && S.track_record.base_p) || null;
   const baseFor = (g) => !bp ? null : g.venue === "home" ? bp : g.venue === "away" ? [bp[2], bp[1], bp[0]]
@@ -51,15 +42,37 @@ function renderScorecard() {
       <span class="r ${resCls(f)}">${resultTxt(f)}<small>${called ? "called it" : "upset"}</small></span></div>`;
   });
   const n = done.length;
-  el.innerHTML = `${head(`${esc(persp.name)} · ${n} game${n > 1 ? "s" : ""}`)}
-    <div class="stats3">
-      <div class="stat"><b>${favWins}/${favGames}</b><small>favourites (55%+) that won</small></div>
-      <div class="stat"><b>${Math.round(Math.exp(-ll / n) * 100)}%</b><small>chance the win chances gave what actually happened, on average${bp ? ` (league-average chances: ${Math.round(Math.exp(-base / n) * 100)}%)` : ""}</small></div>
-      ${leagueRecord(TR, false)}
-    </div>
-    ${TR && !leagueEnough(TR) ? `<p class="meta">${tooFew(TR)}</p>` : ""}
-    <div class="games">${rows.reverse().join("")}</div>
-    <p class="note">${esc(persp.name)}'s games, each graded on the win chances the model gave before it was played: the ones actually published, or, for games before the site existed, rebuilt from only the games played before that date.${leagueEnough(TR) ? " The league-wide numbers count every team's games." : ""}</p>`;
+  return { n, rows: rows.reverse().join(""), stats: `<div class="stat"><b>${favWins}/${favGames}</b><small>favorites (55%+) that won</small></div>
+      <div class="stat"><b>${Math.round(Math.exp(-ll / n) * 100)}%</b><small>chance the win chances gave what actually happened, on average${bp ? ` (league-average chances: ${Math.round(Math.exp(-base / n) * 100)}%)` : ""}</small></div>` };
+}
+const gradedNote = () => `${esc(persp.name)}'s games, each graded on the win chances the model gave before it was played: the ones actually published, or, for games before the site existed, rebuilt from only the games played before that date.`;
+function renderScorecard() {
+  const el = $("#scorecard");
+  const v = viewId(), TR = S.track_record && S.track_record.games ? S.track_record : null;
+  const head = (meta) => `<div class="between"><h2>How the win chances have done</h2>${meta ? `<span class="meta">${meta}</span>` : ""}</div>`;
+  const G = gradedGames();
+  if (v && v === focusId()) {                // the build team's own phone: its games first, as the page always had them
+    if (!G) { el.innerHTML = `${head("")}<p class="empty">Graded after each game.</p>`; return; }
+    el.innerHTML = `${head(`${esc(persp.name)} · ${G.n} game${G.n > 1 ? "s" : ""}`)}
+      <div class="stats3">${G.stats}${leagueRecord(TR, false)}</div>
+      ${TR && !leagueEnough(TR) ? `<p class="meta">${tooFew(TR)}</p>` : ""}
+      <div class="games">${G.rows}</div>
+      <p class="note">${gradedNote()}${leagueEnough(TR) ? " The league-wide numbers count every team's games." : ""}</p>`;
+    return;
+  }
+  // anyone else: every team's games first, then the one team graded game by game, said plainly
+  const n = TR ? whole(TR.games) : 0;
+  const since = TR && /^\d{4}-\d{2}-\d{2}$/.test(TR.since || "") ? ` since ${esc(dateTxt(TR.since, { month: "short", day: "numeric", year: "numeric" }))}` : "";
+  const own = v ? ` so ${esc(nameOf(v))}'s own games aren't graded here yet` : "";
+  const league = !TR ? `<p class="empty">Graded after each game.</p>`
+    : leagueEnough(TR) ? `<div class="stats3">${leagueRecord(TR)}</div>` : `<p class="empty">${tooFew(TR)}</p>`;
+  el.innerHTML = `${head(TR ? `${n} game${n === 1 ? "" : "s"} · all teams` : "")}
+    ${league}
+    <p class="note">Every team's games count here: the win chances published before each game${since}, graded once it's been played.</p>
+    ${G ? `<details class="how"><summary>One team graded game by game: ${esc(persp.name)}, ${G.n} game${G.n > 1 ? "s" : ""}</summary>
+      <div class="stats3">${G.stats}</div><div class="games">${G.rows}</div>
+      <p class="note">${gradedNote()} Game-by-game grades are kept only for ${esc(persp.name)}'s games so far${own ? "," + own : ""}.</p></details>`
+      : v ? `<p class="note">Game-by-game grades aren't kept for ${esc(nameOf(v))}'s games yet.</p>` : ""}`;
 }
 
 // ---------- the honest tests on past seasons: every league game predicted only from games before it ----------
@@ -132,4 +145,61 @@ function modelNote() {
     <p class="note">The numbers behind it, for the curious: ${Math.round((1 - R.blend_goal_weight) * 100)}% of each rating from shots (at the ${(R.shooting_pct * 100).toFixed(1)}% average shooting rate) and ${Math.round(R.blend_goal_weight * 100)}% from goals; home ice ×${R.home_goal_factor.toFixed(2)} goals; power play ×2.2 for and ×0.3 against (×3.6 on a 5-on-3); pulled goalie ×2.5 for the attacking team and ×2 against; the team leading in the 3rd ×1.1. Every setting was chosen by how well it predicted real games it hadn't seen: the pregame win chances on all 942 games of last season, and the live win chances every 2 minutes through 941 of last season's games, where they beat chances that use only the score and the clock.</p>
     <p class="note">How exact: every chance is shown in whole points. The bigger uncertainty isn't arithmetic but the teams themselves: ratings built from a dozen or so games could be off by enough to move a game's win chances several points either way. Season, conference and NCAA chances come from ${(S.ncaa && S.ncaa.sims || 6000).toLocaleString()} simulated seasons, which adds about a point of noise on top.</p>
     <p class="note">These are a model's estimates for following the season, not predictions to bet on: hockey is random, and a 70% favorite loses 3 times in 10. Data: each school's official live stats and box scores (Sidearm Stats), schedules from the schools' athletics sites, and NCAA.com's scoreboard for games those don't have. An independent project: not affiliated with any school, conference or the NCAA.</p>`;
+}
+
+// ---------- settings (#more/settings): appearance, your teams on another phone, goal alerts ----------
+// Appearance writes store.js's "theme" and look.js puts it on the page at once (and before the first paint on
+// every later visit). The link with your teams is store.js's handoff code (#import=…), the same one the old
+// address's move banner uses; opening it elsewhere adds these teams there, once. On this phone it would change
+// nothing, so it's shown to copy or share, not as a link to tap.
+const THEME_OPTS = [["system", "Same as this phone"], ["light", "Light"], ["dark", "Dark"]];
+function renderSettings() {
+  const el = $("#settings");
+  if (!el) return;
+  const cur = (ST.theme && ST.theme()) || "system";
+  const f = ST.follows();
+  const link = `${location.origin}${location.pathname}#import=${encodeURIComponent(ST.exportCode ? ST.exportCode() : "1")}`;
+  el.innerHTML = `<h2>Settings</h2>
+    <h3 id="appearh">Appearance</h3>
+    <div class="chips" role="radiogroup" aria-labelledby="appearh">${THEME_OPTS.map(([k, label]) =>
+      `<button type="button" role="radio" data-theme-pick="${k}" aria-checked="${k === cur}" class="${k === cur ? "on" : ""}" tabindex="${k === cur ? 0 : -1}">${esc(label)}</button>`).join("")}</div>
+    <h3>Your teams</h3>
+    <p class="meta">${f.length ? `${f.map((id) => esc(nameOf(id))).join(", ")}. The first is your main team: the app takes its side.` : "You don't follow any teams yet."}</p>
+    <div class="row"><button type="button" class="followbtn" data-picker aria-haspopup="dialog">${f.length ? "Edit teams" : "Choose teams"}</button></div>
+    ${f.length ? `<h3>On another phone</h3>
+    <p class="meta">Open this link on another phone or browser to follow the same teams there. Teams already followed there stay.</p>
+    <p class="meta" id="teamlink" style="overflow-wrap:anywhere;user-select:all">${esc(link)}</p>
+    <div class="row"><button type="button" class="sm" id="copylink">Copy link</button>${navigator.share ? ` <button type="button" class="sm" id="sharelink">Share link</button>` : ""}</div>
+    <p class="meta" id="copied" role="status"></p>` : ""}
+    <h3>Goal alerts</h3>
+    <p class="meta">${esc(alertsStatus())}</p>
+    <a class="more" href="#alerts">Goal alerts and adding the app to your home screen</a>`;
+  const pick = (k, focus) => {
+    if (ST.setTheme) ST.setTheme(k);
+    if (window.RinkLook) window.RinkLook.applyTheme(k);
+    el.querySelectorAll("[data-theme-pick]").forEach((b) => {
+      const on = b.dataset.themePick === k;
+      b.setAttribute("aria-checked", String(on)); b.classList.toggle("on", on); b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    announce(`Appearance: ${(THEME_OPTS.find((o) => o[0] === k) || [])[1] || ""}.`);
+  };
+  el.querySelectorAll("[data-theme-pick]").forEach((b) => {
+    b.onclick = () => pick(b.dataset.themePick, false);
+    b.onkeydown = (e) => {                       // a radio group: the arrow keys move the choice
+      const i = THEME_OPTS.findIndex((o) => o[0] === b.dataset.themePick);
+      const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      pick(THEME_OPTS[(i + d + THEME_OPTS.length) % THEME_OPTS.length][0], true);
+    };
+  });
+  const copy = el.querySelector("#copylink");
+  if (copy) copy.onclick = async () => {
+    const out = el.querySelector("#copied");
+    try { await navigator.clipboard.writeText(link); if (out) out.textContent = "Copied. Paste it on the other phone."; }
+    catch (e) { if (out) out.textContent = "Couldn't copy here. Press and hold the link above to copy it."; }
+  };
+  const share = el.querySelector("#sharelink");
+  if (share) share.onclick = () => { navigator.share({ title: SITE, url: link }).catch(() => {}); };
 }

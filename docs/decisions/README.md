@@ -67,3 +67,4 @@ The measurable signal or date that should reopen this decision.
 | [0003](0003-hosting-and-scheduling.md) | Hosting and scheduling: Cloudflare, a small worker, Supabase, a dead-man monitor | Proposed - the about-$5/month budget was approved Dec 3, 2026; vendor choices await approval | 2026-12-03 |
 | [0004](0004-address-move-and-app-alerts.md) | The address moves in April by default; app alerts stay off on the old address | Accepted Dec 3, 2026 for Web Push off on the current address; the April move date is Proposed | 2026-12-03 |
 | [0005](0005-free-core-and-data-rights.md) | A free core forever, and paid features only within the data sources' terms | Proposed | 2026-12-03 |
+| [0006](0006-push-signup-limits.md) | Limit push sign-ups per network address before Web Push goes on | Proposed (SQL drafted, not run) | 2026-12-04 |

@@ -30,15 +30,14 @@ function scorerLive(g) {
   live = { game: g, feed, walk: w, fetchedAt: Date.now(), changedAt: Date.now(), nPlays: feed.Plays.length, mine: true,
     // the clock runs on from your last entry for at most 5 game minutes (about 9 real ones), then waits for you
     clk: { p: ck.p, e: ck.e, t: ck.t || Date.now(), rate: SC.RATE, cap: 300, running: ck.running && !w.state.final, whistle: false, dir: "up" } };
-  announceGoals(before, w.state, g);
+  announceGoals(before, w, g);
 }
-// read goals and the final aloud for screen readers (the live region is announced politely)
-function announceGoals(before, s, g) {
+// read goals, a new period and the final aloud for screen readers (the live region is announced politely), with
+// the followed team's win chance after it: before is the last state, w the walk now (game.js sayChange)
+function announceGoals(before, w, g) {
   if (!before) return;
-  const line = `${persp.name} ${s.us}, ${g.opponent} ${s.them}.`;
-  if (s.us > before.us) announce(`${persp.name} goal. ${line}`);
-  else if (s.them > before.them) announce(`${g.opponent} goal. ${line}`);
-  if (s.final && !before.final) announce(`Final. ${line}`);
+  const s = w.series && w.series.length ? w.series[w.series.length - 1][1] : null;
+  sayChange(playSnap(before), w, { us: persp.name, them: g.opponent }, s == null ? null : { name: persp.name, p: s });
 }
 
 let scEdit = null;                    // the entry open in the editor
@@ -63,7 +62,7 @@ function scorerClock() {
   const sg = scoreGame(g), all = SC.load(sg);
   if (!SC.ordered(all, g.playoff).length || SC.toFeed(all, sg).Game.IsComplete) return;
   const now = SC.estimate(all, sg);
-  c.textContent = `${PER(now.period)} · ~${mmss(SC.perLen(now.period, g.playoff) - now.clock_seconds)}`;
+  c.textContent = `${PER(now.period)} · ~${mmss(SC.perLen(now.period, g.playoff) - now.clock_seconds)} left`;
 }
 function drawScorer() {
   const el = $("#scorer");
@@ -78,7 +77,7 @@ function drawScorer() {
   const now = SC.estimate(all, sg), over = feed.Game.IsComplete;
   const newest = newestEntry(entries), old = entries.length > 0 && Date.now() - newest >= FRESH;
   const out = SC.goalieOut(all, g.playoff), armed = scClearAt > Date.now();
-  const clockTxt = over ? "Final" : entries.length ? `${PER(now.period)} · ~${mmss(SC.perLen(now.period, g.playoff) - now.clock_seconds)}` : "Not started";
+  const clockTxt = over ? "Final" : entries.length ? `${PER(now.period)} · ~${mmss(SC.perLen(now.period, g.playoff) - now.clock_seconds)} left` : "Not started";
   const btn = (kind, t, label) => `<button type="button" class="scb${kind === "goal" ? " goal" : ""}" data-add="${kind}" data-team="${t}"${over ? " disabled" : ""}>${label}</button>`;
   const col = (t) => `<div class="sccol"><h3 class="${t === us ? "c-cor" : "c-opp"}">${esc(name[t])}</h3>
     ${btn("goal", t, "Goal")}${btn("shot", t, "Shot on goal")}${btn("penalty", t, "Penalty")}
@@ -87,7 +86,7 @@ function drawScorer() {
   const label = (e) => e.kind === "goal" ? `${name[e.team]} goal${who(e)}` : e.kind === "shot" ? `${name[e.team]} shot on goal`
     : e.kind === "penalty" ? `${name[e.team]} penalty, ${(e.penalty_seconds || 120) / 60} min${who(e)}`
     : e.kind === "goalie_pulled" ? `${name[e.team]} pulls the goalie` : e.kind === "goalie_back" ? `${name[e.team]} goalie back in` : `End of ${PER(e.period)}`;
-  const when = (e) => `${PER(e.period)} ${mmss(SC.perLen(e.period, g.playoff) - e.clock_seconds)}`;
+  const when = (e) => `${PER(e.period)} <small>${mmss(SC.perLen(e.period, g.playoff) - e.clock_seconds)} left</small>`;   // as the game's plays show it
   const off = scorePref(g) === "official";
   el.innerHTML = `
     <div class="between"><h2>Scoring, ${esc(dateTxt(g.date))}</h2><span class="pill">${over ? "Final" : "On this phone"}</span></div>

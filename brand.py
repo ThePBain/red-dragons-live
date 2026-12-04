@@ -10,6 +10,13 @@ design/tokens.json.
 
 It fails closed: anything missing or empty raises BrandError. It never falls back to brand.json's
 top-level "name" or to any name written in code, so a build can't publish a name nobody chose.
+
+A build that will be published (load(publish=True): export_site.py's full build, which every publish
+runs) also needs the name to be usable: brand.json's "status" starts with "cleared" (a professional
+trademark clearance, docs/decisions/0001-name.md), or the owner has approved this target's name for
+publishing anyway (targets.<target>.approved_by_owner: true; false or missing means no), or the target
+still uses the name the site already publishes (brand.json legacy.name). Previews (export_site.py
+--web-only) build with any name.
 """
 import json
 import os
@@ -54,9 +61,59 @@ def default_target(root=HERE):
     return t.strip()
 
 
-def load(target=None, root=HERE):
+def cleared(brand):
+    """Is the name cleared for public use? Only when brand.json's "status" says so first ("cleared ...")."""
+    status = brand.get("status") if isinstance(brand, dict) else None
+    return isinstance(status, str) and status.strip().lower().startswith("cleared")
+
+
+def _squash(s):
+    return re.sub(r"[^a-z0-9]", "", s.lower()) if isinstance(s, str) else ""
+
+
+def already_public(brand, t):
+    """Does this target only use the name the site has published for years (brand.json legacy.name, or a
+    shorter part of it, as a home-screen title often is)? That name needs no clearance to keep using, so a
+    build can go on publishing under it while a new name waits."""
+    old = _squash((brand.get("legacy") or {}).get("name")) if isinstance(brand, dict) else ""
+    if not old or not isinstance(t, dict):
+        return False
+    return all(_squash(t.get(k)) and _squash(t.get(k)) in old for k in TARGET_FIELDS)
+
+
+def publish_problem(brand, target):
+    """Why a build of this target mustn't be published, or None if it may be: allowed when the name is cleared
+    (status), the owner approved this target's name (approved_by_owner: true), or the target still uses the
+    site's current public name (already_public)."""
+    t = (brand.get("targets") or {}).get(target) if isinstance(brand, dict) else None
+    if cleared(brand) or (isinstance(t, dict) and t.get("approved_by_owner") is True) or already_public(brand, t):
+        return None
+    name = t.get("name") if isinstance(t, dict) else None
+    old = ((brand.get("legacy") or {}).get("name") if isinstance(brand, dict) else None) or None
+    keep = (f' Or keep the current name until then: set targets.{target}.name, short_name, apple_title and wordmark '
+            f'to "{old}" (brand.json legacy.name), which publishes as before.' if old else "")
+    return (f'the name "{name}" isn\'t cleared for public use (design/brand.json status: '
+            f'"{brand.get("status") if isinstance(brand, dict) else None}"), so it isn\'t published. To publish it anyway, '
+            f"the owner sets targets.{target}.approved_by_owner to true in design/brand.json.{keep} "
+            f"A preview (export_site.py --web-only) still builds.")
+
+
+def moved_to(t, target="legacy"):
+    """targets.<target>.moved_to: the app's new https address once it has moved (the build for the old address
+    then tells phones where it went, web/app.js movedTo), else None. Anything but a plain https address is an
+    error: a mistyped one would send every phone to the wrong place."""
+    v = t.get("moved_to") if isinstance(t, dict) else None
+    if v is None or v == "":
+        return None
+    if not isinstance(v, str) or not re.fullmatch(r"https://[^\s\"'<>#]+", v.strip()):
+        raise BrandError(f"targets.{target}.moved_to must be the new https:// address (or left out)")
+    return v.strip()
+
+
+def load(target=None, root=HERE, publish=False):
     """{name, short_name, apple_title, wordmark, description, independence, theme_color,
-    background_color, target} for one build. Raises BrandError if anything is missing."""
+    background_color, moved_to, target} for one build. Raises BrandError if anything is missing, and, for a build
+    that will be published (publish=True), if the name isn't cleared or approved (publish_problem)."""
     if target is None:
         target = default_target(root)
     brand = _read_json(os.path.join(root, "design", "brand.json"), "design/brand.json")
@@ -67,9 +124,14 @@ def load(target=None, root=HERE):
     if not isinstance(targets, dict) or not isinstance(targets.get(target), dict):
         raise BrandError(f"design/brand.json has no targets.{target}: set its name deliberately before building")
     t = targets[target]
+    if publish:
+        problem = publish_problem(brand, target)
+        if problem:
+            raise BrandError(problem)
     out = {"target": target}
     for k in TARGET_FIELDS:
         out[k] = _text(t, k, f"targets.{target}")
+    out["moved_to"] = moved_to(t, target)
     for k in SHARED_FIELDS:
         out[k] = _text(brand, k, "brand")
     try:
@@ -83,7 +145,11 @@ def load(target=None, root=HERE):
 
 
 if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     try:
-        print(json.dumps(load(sys.argv[1] if len(sys.argv) > 1 else None), indent=2, ensure_ascii=False))
+        out = load(args[0] if args else None)
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        problem = publish_problem(_read_json(os.path.join(HERE, "design", "brand.json"), "design/brand.json"), out["target"])
+        print(f"publish: {'allowed' if not problem else 'refused: ' + problem}")
     except BrandError as e:
         sys.exit(f"brand: {e}")

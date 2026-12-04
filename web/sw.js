@@ -1,8 +1,17 @@
 // Keeps the last copy of the app and its data on the phone, so it opens instantly and still works
 // with a weak signal at the rink. Live game feeds (other sites) are never cached.
-//  - the page and data (season, team pages, scoreboard): network first, but if the network hasn't
-//    answered within 2.5 s, the saved copy is shown (and the fresh one replaces it when it arrives);
-//  - scripts, fonts and images: the saved copy at once, refreshed in the background.
+//  - a script or style the app asks for by its version (?v=<a hash of what it holds>) that is already saved
+//    is that exact file: shown at once, no network at all. Data is never answered that way: its ?v= is the
+//    site's version, and a page opened from the saved copy asks for the old one, so data always asks the
+//    network first (a phone whose saved page is behind still gets today's scores when the signal allows);
+//  - the page and the first data (season, teams, league, players): the fresh copy if the network answers
+//    within half a second, else the saved copy at once while the fresh one is saved in the background
+//    (at a rink with bad signal the app opens in about half a second instead of waiting it out). When
+//    the app asks for the page by a new version (?v= after an update, ?r= after a pull to refresh) it
+//    waits for the network as before, up to 2.5 s, so an update or a refresh really brings the new copy;
+//  - other data (scoreboard, team pages): network first, the saved copy if the network hasn't answered
+//    within 2.5 s;
+//  - scripts, fonts and images not asked for by version: the saved copy at once, refreshed in the background.
 // One saved copy per file: the app asks for files with ?v=<version>, so without this every update
 // would add another copy and the phone's storage would keep growing.
 const CACHE = "rdl-v2";
@@ -24,6 +33,15 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 })()));
 
 const isData = (url) => url.pathname.endsWith(".json") || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+const isPage = (url) => url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+// what the app needs before its first screen: shown from the saved copy when the signal is slow
+const FIRST_DATA = ["data/season.json", "data/teams.json", "data/league.json", "data/players.json"];
+const isFirstData = (url) => FIRST_DATA.some((f) => url.pathname.endsWith("/" + f));
+const QUICK = 500, PATIENT = 2500;               // ms to wait for the network before the saved copy
+const versioned = (url) => !!url.searchParams.get("v");
+// the app asked for a fresh copy: a reload by version, a pull to refresh, or fetch(..., {cache: "reload"})
+const wantsFresh = (req, url) => ["reload", "no-cache", "no-store"].includes(req.cache) ||
+  (isPage(url) && (url.searchParams.has("v") || url.searchParams.has("r")));
 
 async function save(cache, req, res) {
   const file = (u) => u.origin + u.pathname;
@@ -43,24 +61,45 @@ function fetchAndSave(req, cache, settle) {
   }, (err) => { settle(null); throw err; });
 }
 
-async function networkFirst(req, settle) {
-  const cache = await caches.open(CACHE);
-  const network = fetchAndSave(req, cache, settle);
-  const timeout = new Promise((resolve) => setTimeout(resolve, 2500, null));
-  const first = await Promise.race([network.catch(() => null), timeout]);
-  if (first) return first;
-  const saved = await cache.match(req, { ignoreSearch: true });
-  return saved || network;                       // nothing saved yet: wait for the network after all
+// the exact version asked for is saved: a script or style can't have changed (its ?v= is a hash of what it
+// holds). Not data: its ?v= is the site's version, which an out-of-date saved page still asks for.
+async function exactCopy(req, url, cache) {
+  return versioned(url) && !isData(url) ? cache.match(req) : undefined;
+}
+
+// the network if it answers within wait ms, else the saved copy (any version) while the network's
+// answer is still saved when it comes; nothing saved yet: the network, however long it takes
+function networkWithin(wait) {
+  return async (req, settle) => {
+    const cache = await caches.open(CACHE);
+    const network = fetchAndSave(req, cache, settle);
+    const timeout = new Promise((resolve) => setTimeout(resolve, wait, null));
+    const first = await Promise.race([network.catch(() => null), timeout]);
+    if (first) return first;
+    network.catch(() => {});                       // answered later or never: the save above still happens
+    const saved = await cache.match(req, { ignoreSearch: true });
+    return saved || network;                       // nothing saved yet: wait for the network after all
+  };
 }
 
 async function savedFirst(req, settle) {
   const cache = await caches.open(CACHE);
+  const url = new URL(req.url);
+  const exact = await exactCopy(req, url, cache);
+  if (exact) { settle(null); return exact; }      // this very version: nothing to refresh
   const saved = await cache.match(req);
   const network = fetchAndSave(req, cache, settle)
   // offline and this exact version was never saved (the page updated but its scripts didn't make
   // it): the previous version of the file beats an app stuck on "Loading"
     .catch(async () => saved || (await cache.match(req, { ignoreSearch: true })) || Response.error());
   return saved || network;
+}
+
+// which way each of this site's requests is answered (see the top of this file)
+function strategyFor(req, url) {
+  if (!isData(url)) return savedFirst;
+  const quick = (isPage(url) || isFirstData(url)) && !wantsFresh(req, url);
+  return networkWithin(quick ? QUICK : PATIENT);
 }
 
 self.addEventListener("fetch", (e) => {
@@ -74,7 +113,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(strategy(req, settle).catch((err) => { settle(null); throw err; }));
     e.waitUntil(saving);
   };
-  if (url.origin === location.origin) handle(isData(url) ? networkFirst : savedFirst);
+  if (url.origin === location.origin) handle(strategyFor(req, url));
   // everything else (live stats feeds, NCAA pages) goes straight to the network
 });
 

@@ -1,5 +1,5 @@
 {
- "about": "Team ids as frozen on Dec 3, 2026 (registry/d3-womens-hockey/teams.json). An id may be added, never removed or renamed: test_registry.py checks the registry still has every one.",
+ "about": "Team ids as frozen on Dec 3, 2026 (the 2026-27 programs Hiram, Roger Williams, Saint Joseph and Westconn added Dec 4) (registry/d3-womens-hockey/teams.json). An id may be added, never removed or renamed: test_registry.py checks the registry still has every one.",
  "league": "d3-womens-hockey",
  "frozen": "2026-12-03",
  "ids": {
@@ -31,6 +31,7 @@
   "hamilton": "Hamilton",
   "hamline": "Hamline",
   "hilbert": "Hilbert",
+  "hiram": "Hiram",
   "hood": "Hood",
   "jwu": "Jwu",
   "keene-st": "Keene St",
@@ -55,7 +56,9 @@
   "plymouth-st": "Plymouth St",
   "potsdam": "Potsdam",
   "rivier": "Rivier",
+  "roger-williams": "Roger Williams",
   "saint-benedict": "Saint Benedict",
+  "saint-joseph": "Saint Joseph",
   "saint-mary-s": "Saint Mary's",
   "salem-st": "Salem St",
   "salve-regina": "Salve Regina",
@@ -73,6 +76,7 @@
   "utica": "Utica",
   "vermont-st-castleton": "Vermont St Castleton",
   "wesleyan": "Wesleyan",
+  "westconn": "Westconn",
   "western-new-eng": "Western New Eng",
   "wilkes": "Wilkes",
   "william-smith": "William Smith",

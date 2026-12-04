@@ -35,7 +35,7 @@ class NPI(unittest.TestCase):
         v = ncaa.npi([g for g in games("2025-26") if g["date"] <= "2026-03-08"])
         aq = {"Endicott", "Wilkes", "Saint Benedict", "Amherst", "Plattsburgh", "Elmira", "Adrian"}
         real = {"Augsburg", "Hamline", "Nazareth", "Norwich", "Williams", "Wisconsin-River Falls"}
-        pick = [t for t in sorted(v, key=lambda t: -v[t]) if t not in aq][:ncaa.AT_LARGE]
+        pick = [t for t in sorted(v, key=lambda t: -v[t]) if t not in aq][:ncaa.field_rules("2025-26")["at_large"]]
         self.assertGreaterEqual(len(set(pick) & real), 5, pick)
 
 
@@ -61,8 +61,9 @@ class Conferences(unittest.TestCase):
         S = ncaa.Season(R, random.Random(3))
         for c in ncaa.AQ_CONFERENCES:
             seeds = ncaa.CONFERENCES[c][:8]
-            champ, played = ncaa.conference_tournament(c, seeds, S)
-            self.assertIn(champ, seeds)
+            fmt = None if c in ncaa.CONF_RULES else ncaa.AQ_FORMATS[c]["format"]   # every bid is played for
+            champ, played = ncaa.conference_tournament(c, seeds, S, fmt=fmt)
+            self.assertIn(champ, seeds[:ncaa.FORMATS[fmt or ncaa.CONF_RULES[c]["format"]]["teams"]])
             self.assertTrue(all(g["post"] for g in played))
 
 
@@ -634,6 +635,210 @@ class PlayoffFlag(unittest.TestCase):
         with open(os.path.join(SCHED, "cortland-2026-27.html")) as f:
             sched = self.ex.schedule(page=f.read(), cfg={})          # update.py's game-day check: no crawl
         self.assertEqual(sum(g["playoff"] for g in sched), 7)
+
+
+class Shootouts(unittest.TestCase):
+    """Who won a shootout, from the schedule pages' notes. Standings points depend on it in the CNE, MAC,
+    MIAC and NCHA (2 for the winner, 1 for the loser): before Dec 4, 2026 a note like "(OT); JWU wins
+    shootout, 2-1" wasn't read as a shootout at all, so Johnson & Wales and Curry each got 1.5 points."""
+
+    def test_the_notes_schools_write(self):
+        cases = [("T, 2-2 (OT); JWU wins shootout, 2-1", "Jwu", "Curry", True),
+                 ("T, 2-2 (OT); Salve wins shootout, 1-0", "Jwu", "Salve Regina", False),
+                 ("T, 2-2 OT, WES Wins Shootout 2-0", "Wesleyan", "Williams", True),
+                 ("T, 3-3 OT TRIN loses shootout 1-0", "Trinity", "Williams", False),
+                 ("T, 1-1 (OT, CSS wins shootout 2-1)", "Augsburg", "St. Scholastica", False),
+                 ("T, 1-1 (CSB wins shootout, 1-0)", "Saint Benedict", "Bethel", True),
+                 ("T, 1-1 COL wins SO 1-0", "Colby", "Amherst", True),
+                 ("T, 2-2 (UMB won SO 1-0)", "Southern Maine", "Umass Boston", False),
+                 ("T, 3-3 (OT) - Buffalo State Wins via Shootout", "Buffalo State", "Canton", True),
+                 ("T, 3-3 (WNE 1-0 SO)", "Western New Eng", "Endicott", True),
+                 ("T, 2-2 (L 1-2 SO)", "Stevenson", "Chatham", False),
+                 ("T, 3-3 (SO-W)", "Arcadia", "Hood", True), ("T, 3-3 SO Win", "St. Scholastica", "St. Olaf", True),
+                 ("T, 2-2 (OT, SOW, 1-0)", "Hamline", "Saint Benedict", True), ("T, 0-0 SOL 1-0", "Trine", "Msoe", False),
+                 ("T, 1-1 (SO W, 2-1)", "Manhattanville", "Umass Boston", True),
+                 # Roger Williams writes the shootout score with both names (Nov 21, 2026 vs Suffolk)
+                 (" T, 2-2 (SO - RWU 2, SUF 1)", "Roger Williams", "Suffolk", True),
+                 (" T, 2-2 (SO - RWU 2, SUF 1)", "Suffolk", "Roger Williams", False),
+                 ("T, 2-2 (SO: SUF 1-2 RWU)", "Suffolk", "Roger Williams", False),
+                 ("T, 3-3 (SO 1-0)", "Stevenson", "Hood", None),                          # says there was one, not who won
+                 ("T, 3-3 (OT) Buff State Wins Shootout 3-2", "Canton", "Buffalo State", None)]   # a name it can't place
+        for text, team, opp, won in cases:
+            self.assertEqual(ncaa.shootout(text, team, opp), (True, won), text)
+        for text in ("W, 3-2 (OT)", "T, 2-2 (OT)", "L, 1-4"):
+            self.assertEqual(ncaa.shootout(text, "Jwu", "Curry"), (False, None), text)
+
+    def test_jwu_curry_from_the_page(self):
+        rows = fixture_rows("jwu-2026-27.html", "Jwu", "https://providence.jwuathletics.com", "2026-27")
+        by = {(g["date"], g["opp"]): g for g in rows}
+        g = by[("2026-11-21", "Curry")]
+        self.assertEqual((g["result"], g["gf"], g["ga"], g["so"], g["so_won"]), ("T", 2, 2, True, True))
+        self.assertEqual((by[("2026-11-13", "Salve Regina")]["so"], by[("2026-11-13", "Salve Regina")]["so_won"]), (True, False))
+        self.assertEqual((by[("2026-11-20", "Curry")]["so"], by[("2026-11-20", "Curry")]["result"]), (False, "W"))
+        # through the season's games: the shootout winner reaches the CNE table, whole points only
+        saved = ncaa.team_games, ncaa.ncaa_results
+        ncaa.team_games = lambda team, site, season: rows if team == "Jwu" else []
+        ncaa.ncaa_results = lambda first, last, verbose=False: []
+        try:
+            played, _ = ncaa.season_games("2026-27", sites={"Jwu": "x"})
+        finally:
+            ncaa.team_games, ncaa.ncaa_results = saved
+        sat = next(x for x in played if x["date"] == "2026-11-21")
+        self.assertEqual((sat["home"], sat["so"], sat["so_winner"]), ("Curry", True, "away"))
+        unknown = {}
+        _, pts = ncaa.conference_table("CNE", [x for x in played if x["home"] in ncaa.CONFERENCES["CNE"]
+                                                  and x["away"] in ncaa.CONFERENCES["CNE"]], unknown=unknown)
+        # Jwu: overtime win 2 + shootout win 2; Curry: overtime loss 1 + shootout loss 1
+        self.assertEqual((pts["Jwu"], pts["Curry"], unknown), (4, 2, {}))
+
+    def test_a_known_winner_survives_the_merge(self):
+        """Castleton's page: "UMass Boston wins shootout 1-0"; UMass Boston's page: "T, 1-1". Whichever copy is
+        kept, the game is a shootout UMass Boston won (before Dec 4, 2026 a kept "T, 1-1" copy split the points)."""
+        def row(team, opp, venue, extra_so, won):
+            return {"date": "2026-11-14", "team": team, "opp": opp, "venue": venue, "start_utc": None, "live": None,
+                    "exhibition": False, "conf": True, "post": False, "mini": False,
+                    "result": "T", "gf": 1, "ga": 1, "ot": True, "so": extra_so, "so_won": won}
+        both = [{"Umass Boston": row("Umass Boston", "Vermont St Castleton", "home", False, None),       # the case above
+                 "Vermont St Castleton": row("Vermont St Castleton", "Umass Boston", "away", True, False)},
+                {"Umass Boston": row("Umass Boston", "Vermont St Castleton", "home", True, True),          # and the other way round
+                 "Vermont St Castleton": row("Vermont St Castleton", "Umass Boston", "away", False, None)}]
+        saved = ncaa.team_games, ncaa.ncaa_results
+        ncaa.ncaa_results = lambda first, last, verbose=False: []
+        try:
+            for i, pages in enumerate(both):
+                ncaa.team_games = lambda team, site, season: [pages[team]] if team in pages else []
+                played, _ = ncaa.season_games("2026-27", sites={t: "x" for t in pages})
+                g = next(x for x in played if x["date"] == "2026-11-14")
+                self.assertEqual((g["home"], g["so"], g["ot"], g.get("so_winner")), ("Umass Boston", True, True, "home"), i)
+        finally:
+            ncaa.team_games, ncaa.ncaa_results = saved
+        # and a table given a kept copy that still says so=False counts the known winner
+        unknown = {}
+        _, pts = ncaa.conference_table("CNE", [{"home": "Curry", "away": "Jwu", "gh": 2, "ga": 2, "ot": True, "so": False,
+                                                "so_winner": "home", "conf": True}], unknown=unknown)
+        self.assertEqual((pts["Curry"], pts["Jwu"], unknown), (2, 1, {}))
+
+    def test_an_unknown_winner_is_split_and_marked(self):
+        g = {"date": "2099-01-10", "home": "Curry", "away": "Jwu", "gh": 2, "ga": 2, "ot": True, "so": False, "conf": True}
+        unknown = {}
+        _, pts = ncaa.conference_table("CNE", [g], unknown=unknown)
+        self.assertEqual((pts["Curry"], pts["Jwu"], unknown), (1.5, 1.5, {"Curry": 1, "Jwu": 1}))
+        unknown = {}
+        _, pts = ncaa.conference_table("CNE", [dict(g, so=True, so_winner="home")], unknown=unknown)
+        self.assertEqual((pts["Curry"], pts["Jwu"], unknown), (2, 1, {}))
+        unknown = {}                                                     # SUNYAC: no shootout points, a tie is a tie
+        _, pts = ncaa.conference_table("SUNYAC", [dict(g, home="Cortland", away="Oswego")], unknown=unknown)
+        self.assertEqual((pts["Cortland"], unknown), (1, {}))
+
+
+class FieldBySeason(unittest.TestCase):
+    """Who gets in follows the season's own rules: 2025-26 (the manual) 7 automatic bids and 6 at-large;
+    2026-27 (the NCAA's Sept. 16, 2026 coaches call minutes) 9 automatic bids, the Little East and MASCAC
+    added, and 4 at-large. Before Dec 4, 2026 the projection used 7 and 6 for 2026-27 too."""
+
+    def season_out(self, shift_years, sims=60, per_team=False):
+        R = json.load(open(os.path.join(HERE, "fixtures", "ncaa", "ratings.json")))
+        from datetime import date as _d
+        move = lambda d: _d(int(d[:4]) + shift_years, int(d[5:7]), int(d[8:10])).isoformat()
+        all_g = [dict(g, date=move(g["date"])) for g in games("2025-26")]
+        cut = move("2026-01-20")
+        played = [g for g in all_g if g["date"] < cut]
+        remaining = [{k: g[k] for k in ("date", "home", "away", "conf", "neutral", "post")} for g in all_g if g["date"] >= cut]
+        saved = list(ncaa.MINIS)
+        ncaa.MINIS[:] = []
+        try:
+            return ncaa.simulate(played, remaining, R, sims=sims, seed=3, today=cut, per_team=per_team)
+        finally:
+            ncaa.MINIS[:] = saved
+
+    def test_each_season_its_own_field(self):
+        self.assertEqual(ncaa.season_of("2026-12-04"), "2026-27")
+        self.assertEqual(ncaa.season_of("2027-03-07"), "2026-27")
+        self.assertEqual(ncaa.season_of("2026-07-31"), "2025-26")
+        self.assertEqual(ncaa.field_rules("2030-31"), ncaa.FIELDS["2026-27"])        # latest known until a new one
+        for shift, aq, large in ((0, 7, 6), (1, 9, 4)):
+            o = self.season_out(shift)
+            B = o["bracket"]
+            self.assertEqual((len(B["aq"]), len(B["at_large"])), (aq, large), shift)
+            self.assertEqual(len(B["seeds"]) + 2 * len(B["first_round"]), 13)
+            self.assertAlmostEqual(sum(r["field"] for r in o["table"]), 13, delta=0.05)      # every season's field is 13
+            self.assertAlmostEqual(sum(r["aq"] for r in o["table"]), aq, delta=0.05)
+            if shift:
+                self.assertIn("LEC", B["aq"])
+                self.assertIn("MASCAC", B["aq"])
+                self.assertAlmostEqual(sum(r["aq"] for r in o["table"] if r["conf"] == "LEC"), 1, delta=0.01)
+
+    def test_record_only_conferences_have_no_race_but_count(self):
+        # the Little East and MASCAC keep no points: no race table for them, but their teams' games still matter
+        # (their tournaments now carry the automatic bids)
+        o = self.season_out(1, sims=40, per_team=True)
+        self.assertTrue(o["races"])
+        self.assertFalse({"LEC", "MASCAC"} & set(o["races"]), sorted(o["races"]))
+        lec = [t for t in ncaa.CONFERENCES["LEC"] if t in o["matters"]]
+        self.assertTrue(lec, "no LEC team has a what-matters entry")
+
+
+class CheckedLine(unittest.TestCase):
+    """The NCAA page's "Checked" line says what check() finds. Until Dec 4, 2026 it was written by hand ("Middlebury
+    instead of Williams") and was wrong: with every 2025-26 game, the rules pick all six real at-large teams."""
+
+    def test_the_line_is_check_s_result(self):
+        c = ncaa.check("2025-26")
+        self.assertEqual(sorted(c["picked"]), c["real"])
+        line = ncaa.rules_checks()[1]
+        self.assertEqual(line, ncaa.check_sentence(c))
+        self.assertIn("all 6 real at-large teams", line)
+        self.assertIn("Williams 59.41 NPI, Middlebury 59.37", line)        # the last place in, and the first out
+        # from the frozen file alone (39 games short), it misses one, and the line says which
+        c = ncaa.check("2025-26", played=games("2025-26"))
+        self.assertEqual(c["matched"], 5)
+        self.assertEqual(ncaa.check_sentence(c), "Last season at selection time it picks 5 of the 6 real at-large teams "
+                                                 "(Middlebury instead of Williams).")
+
+    def test_past_games_add_the_missing_ones_once(self):
+        G, frozen = ncaa.past_games("2025-26"), games("2025-26")
+        key = lambda g: (g["date"], frozenset((g["home"], g["away"])))
+        self.assertEqual(len(G), len(frozen) + 39)
+        self.assertEqual(len({key(g) for g in G}), len({key(g) for g in frozen}) + 39)      # none is a copy of a frozen game
+        self.assertTrue(any(g["date"] == "2026-03-07" and {g["home"], g["away"]} == {"Middlebury", "Colby"} for g in G))
+
+
+class RatingUncertainty(unittest.TestCase):
+    """The NCAA simulations' rating uncertainty is its own setting (ratings.SETTINGS "ncaa_spread"), tested on the
+    2025-26 backtest (4 dates, 3000 simulations each): spreads of 0.5-2 standard errors didn't beat 0 by more
+    than noise (mean Brier 0.0534 at 0, 0.0536-0.0541 with spread, with every game; 0.0587 vs 0.0583-0.0593 on
+    the frozen fixture; log loss a little lower, 0.188 to 0.182-0.188), so it stays 0 and the projection (and
+    the golden what-matters file) is unchanged."""
+
+    def test_the_setting_reaches_both_simulations(self):
+        import ratings
+        self.assertEqual(ncaa.ncaa_spread(), 0)
+        seen, real = [], ncaa.Season
+
+        class Spy(real):
+            def __init__(self, R, rnd, spread=0.0):
+                seen.append(spread)
+                super().__init__(R, rnd, spread=spread)
+        R = json.load(open(os.path.join(HERE, "fixtures", "ncaa", "ratings.json")))
+        g = games("2025-26")
+        played = [x for x in g if x["date"] < "2026-02-20"]
+        remaining = [{k: x[k] for k in ("date", "home", "away", "conf", "neutral", "post")} for x in g if x["date"] >= "2026-02-20"]
+        saved, minis = dict(ratings.SETTINGS), list(ncaa.MINIS)
+        ncaa.MINIS[:] = []
+        try:
+            ncaa.Season = Spy
+            ratings.SETTINGS["ncaa_spread"] = 1.25
+            ncaa.simulate(played, remaining, R, sims=20, seed=1, today="2026-02-20", per_team=True)
+            self.assertEqual(set(seen), {1.25})
+            self.assertGreaterEqual(len(seen), 2)             # the seasons and the likeliest bracket's own odds
+            del ratings.SETTINGS["ncaa_spread"]
+            ratings.SETTINGS["spread"] = 0.5                  # without its own setting: the season tables' spread
+            self.assertEqual(ncaa.ncaa_spread(), 0.5)
+        finally:
+            ncaa.Season = real
+            ratings.SETTINGS.clear()
+            ratings.SETTINGS.update(saved)
+            ncaa.MINIS[:] = minis
 
 
 if __name__ == "__main__":

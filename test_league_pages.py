@@ -200,9 +200,18 @@ class ConferenceRules(unittest.TestCase):
             self.assertNotEqual(status[k], "sourced", k)
         self.assertEqual(status[("SUNYAC", "tiebreak")], "assumed")
         self.assertIn("tiebreak assumed", ncaa.rule_labels(standings_conf()))
-        for c in ("LEC", "MASCAC", "WIAC", "Independent"):
+        for c in ("WIAC", "Independent"):
             self.assertEqual(ncaa.rule_labels(c), ["rules not recorded"])
             self.assertEqual({r["rule"] for r in ncaa.conference_rules(c)}, {"order", "automatic_bid"})
+        # automatic bids from 2026-27 without a recorded points system: the tournament format, inferred from the
+        # 2026 tournament, and the order by record, assumed; never points
+        for c in ("LEC", "MASCAC"):
+            self.assertEqual(ncaa.rule_labels(c), ["points not recorded", "format inferred"])
+            rules = {r["rule"]: r for r in ncaa.conference_rules(c)}
+            self.assertEqual(set(rules), {"order", "format", "playoff_teams", "byes", "automatic_bid"})
+            self.assertEqual((rules["order"]["status"], rules["format"]["status"]), ("assumed", "inferred"))
+            self.assertTrue(rules["format"]["source"])
+            self.assertIs(rules["automatic_bid"]["value"], True)
 
     def test_notes_and_texts_are_plain_words(self):
         for c in ncaa.CONFERENCES:
@@ -269,7 +278,9 @@ class ConferenceRules(unittest.TestCase):
         for c in ncaa.CONFERENCES:
             r = ncaa.conference_rules(c)[-1]
             self.assertEqual((r["rule"], r["status"], r["note"]), ("automatic_bid", "sourced", ncaa.AQ_NOTE))
-        self.assertIn("2025-26", ncaa.AQ_NOTE)
+        self.assertEqual(ncaa.AQ_NOTE, ncaa.field_rules(ncaa.ratings.SEASON)["note"])
+        self.assertIn("Sept. 16, 2026", ncaa.field_rules("2026-27")["note"])
+        self.assertIn("2025-26", ncaa.field_rules("2025-26")["note"])
 
     def test_nescac_final_is_where_the_semifinals_were(self):
         """The template says what conference_tournament does: the highest seed left after the
@@ -349,8 +360,8 @@ class Pages(unittest.TestCase):
         for c in ("LEC", "MASCAC", "WIAC"):
             rows = teams.conf_table(c, played)
             self.assertTrue(rows)
-            self.assertTrue(all(p is None for _, p, _ in rows), c)
-            wins = [int(rec.split("-")[0]) for _, _, rec in rows]
+            self.assertTrue(all(p is None for _, p, _, _ in rows), c)
+            wins = [int(rec.split("-")[0]) for _, _, rec, _ in rows]
             self.assertEqual(wins, sorted(wins, reverse=True))
         with open(os.path.join(HERE, "teams.py")) as f:
             self.assertNotIn("(2, 2, 1, 1)", f.read())
@@ -471,6 +482,129 @@ class Fixtures(unittest.TestCase):
                     if sub == "conferences":
                         self.assertEqual(have["rules"], want["rules"], f)       # the labels as the code has them
                         self.assertEqual(have["labels"], want["labels"], f)
+
+
+class PlayerLines(unittest.TestCase):
+    """Every team's per-game player lines (data/teams/<id>.json `lines`, docs/data-contracts.md section 3):
+    one line for each game a player played, adding up to her season totals, tied to the team's game records,
+    and small enough for a whole season."""
+
+    @staticmethod
+    def feeds():
+        """The fixture box score (Jan 9, Utica 1 Cortland 2) and two made-up ones for Cortland, given out of
+        date order: Dec 5 at Utica again (#7 spelled the other way, a #44 who played only then, #9 with a line
+        of zeros) and Jan 20 against a team outside the league."""
+        with open(os.path.join(HERE, "fixtures", "pbp", "utica-cortland-sample.json")) as f:
+            jan9 = json.load(f)
+        dec5 = json.loads(json.dumps(jan9))
+        dec5["Meta"]["date"], dec5["Game"]["Date"] = "2026-12-05", "12/5/2026"
+        sk = dec5["Stats"]["VisitingTeam"]["PlayerGroups"]["Skaters"]["Values"]
+        sk[0].update(Name=". Cara SKATERC", Goals="2", Assists="0", Shots="5", PlusMinus="+1")
+        sk[1].update(Goals="0", Assists="0", Shots="0", PlusMinus="0")
+        sk.append(dict(sk[2], Uni="44", Name="Z. NEWONE", Goals="0", Assists="1", Shots="2", PlusMinus="-1"))
+        jan20 = json.loads(json.dumps(jan9))
+        jan20["Meta"]["date"], jan20["Game"]["Date"] = "2027-01-20", "1/20/2027"
+        jan20["Game"]["HomeTeam"]["Name"] = "Example Tech"
+        return [jan9, dec5, jan20]
+
+    GAMES = [{"id": "2026-12-05-utica-cortland", "date": "2026-12-05", "home": "utica", "away": "cortland", "final": {"home": 1, "away": 2}},
+             {"id": "2027-01-09-utica-cortland", "date": "2027-01-09", "home": "utica", "away": "cortland", "final": {"home": 1, "away": 2}},
+             {"id": "2027-02-19-cortland-utica", "date": "2027-02-19", "home": "cortland", "away": "utica", "final": None}]
+
+    def test_one_line_per_game_played_adding_up_to_the_totals(self):
+        stats, lines = teams.season_players("Cortland", self.feeds(), self.GAMES)
+        self.assertEqual(lines["games"], [0, 1, None])          # Dec 5, Jan 9, then the game outside the league
+        self.assertEqual(lines["skaters"]["7"], "2 0 5 1,1 1 3 0,1 1 3 0")     # both spellings: one player
+        self.assertEqual(lines["skaters"]["9"], "0,1 1 1 0,1 1 1 0")           # all zeros: "0"
+        self.assertEqual(lines["skaters"]["44"], "0 1 2 -1")                    # only Dec 5: nothing after it
+        self.assertEqual(lines["goalies"], {"30": "2 1,2 1,2 1"})
+        for grp, fields in (("skaters", ("g", "a", "sog")), ("goalies", ("saves", "ga"))):
+            self.assertEqual(set(lines[grp]), {r["num"] or r["name"] for r in stats[grp]})
+            for r in stats[grp]:
+                cells = lines[grp][r["num"] or r["name"]].split(",")
+                played = [[0] * 4 if c == "0" else [int(x) for x in c.split()] for c in cells if c]
+                self.assertEqual(len(played), r["gp"], r)
+                for i, k in enumerate(fields):
+                    self.assertEqual(sum(p[i] for p in played), r[k], (r, k))
+                self.assertNotIn("lines", r)
+        self.assertEqual(teams.season_players("Elmira", self.feeds(), []), (None, None))
+
+    def test_the_lines_are_every_teams(self):
+        """Both sides of a box score get lines, not just the build team's."""
+        _, lines = teams.season_players("Utica", self.feeds(), self.GAMES)
+        self.assertEqual(lines["games"], [0, 1])
+        self.assertEqual(lines["skaters"]["4"], "1 0 2 0,1 0 2 0")
+
+    def test_team_files_carry_lines_box_score_coverage_and_live_stats(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        g = lambda d, h, a, gh, ga: {"date": d, "home": h, "away": a, "neutral": False, "post": False, "conf": False,
+                                     "gh": gh, "ga": ga, "ot": False, "so": False}
+        played = [g("2026-12-05", "Utica", "Cortland", 1, 2), g("2027-01-09", "Utica", "Cortland", 1, 2),
+                  g("2027-01-10", "Worcester St", "Cortland", 0, 3)]
+        teams.build(tmp, played=played, remaining=[], R=ratings_fixture(), feeds=self.feeds(), today="2027-01-21")
+        def load(t):
+            with open(os.path.join(tmp, "data", "teams", f"{t}.json")) as f:
+                return json.load(f)
+        co, wo = load("cortland"), load("worcester-st")
+        # 2 of its 3 games have a box score here: the third box score (Jan 20) is against a team outside the league,
+        # and isn't one of the games (before Dec 4, 2026 it counted: "3 of 3", and a page could say "7 of 5")
+        self.assertEqual(co["box_scores"], {"have": 2, "games": 3})
+        self.assertEqual([co["games"][i]["id"] if i is not None else None for i in co["lines"]["games"]],
+                         ["2026-12-05-utica-cortland", "2027-01-09-utica-cortland", None])
+        self.assertEqual((wo["box_scores"], wo["lines"]), ({"have": 0, "games": 1}, None))
+        folders = teams.live_folders()
+        self.assertTrue(folders and set(folders) != set(teams.ids.all_ids()))        # some have live stats, some don't
+        with open(os.path.join(tmp, "data", "teams.json")) as f:
+            index = json.load(f)["teams"]
+        for t in index:
+            self.assertIs(t["live_stats"] is True, t["slug"] in folders, t["slug"])
+            self.assertEqual(load(t["slug"])["live_stats"], t["live_stats"])
+        for t in load("cortland"), load("worcester-st"):
+            self.assertLessEqual(t["box_scores"]["have"], t["box_scores"]["games"], t["slug"])
+        # three answers: true (a folder), false (checked: none, or the site turns automated reads away), null (never
+        # checked: a school added since the last check). Before Dec 4, 2026 the unchecked ones said false too
+        status = teams.live_status({"curryathletics.com": {"status": "none", "folder": None},
+                                    "cortlandreddragons.com": {"status": "ok", "folder": "cortland"}})
+        self.assertEqual((status["curry"], status["hiram"], status["cortland"]), (False, None, True))
+        self.assertIn(False, [t["live_stats"] for t in index])
+        # every team's one abbreviation, none shared (the registry's codes share five: Hamline and Hamilton were both
+        # HAM, Williams and Wilkes WIL), and every conference's full name, each from a recorded source
+        shorts = [t["short"] for t in index]
+        self.assertTrue(all(shorts) and len(set(shorts)) == len(shorts), shorts)
+        by = {t["slug"]: t["short"] for t in index}
+        self.assertEqual((by["cortland"], by["hamilton"], by["hamline"], by["wilkes"], by["williams"]), ("COR", "HAM", "HU", "WIL", "WC"))
+        with open(os.path.join(tmp, "data", "teams.json")) as f:
+            names = json.load(f)["conference_names"]
+        self.assertEqual(set(names), set(teams.ncaa.CONFERENCES))
+        self.assertEqual((names["SUNYAC"], names["LEC"]), ("State University of New York Athletic Conference", "Little East Conference"))
+        for c, (full, src) in teams.CONFERENCE_NAMES.items():
+            self.assertEqual(names[c], full)
+            self.assertTrue(src is None and c == "Independent" or src.startswith("https://"), c)
+        self.assertEqual(check_site.team_file_sizes(tmp), [])
+        for t in ("cortland", "elmira", "plattsburgh", "utica"):       # the samples have the fields the build writes
+            with open(os.path.join(HERE, "fixtures", "site", "data", "teams", f"{t}.json")) as f:
+                sample = json.load(f)
+            self.assertEqual(set(sample), set(load(t)), t)
+            self.assertEqual(set(sample["lines"]), {"games", "skaters", "goalies"})
+
+    def test_a_full_season_fits_8_kb_a_team(self):
+        """A made-up heavy team (25 skaters and 2 goalies dressed for all 30 games, every line non-zero) and the
+        real box scores so far, scaled up to 30 games: each team's lines stay within 8 KB."""
+        size = lambda o: len(json.dumps(o, separators=(",", ":"), sort_keys=True))
+        heavy = {"games": list(range(30)), "skaters": {str(n): ",".join(["0 1 3 -1"] * 30) for n in range(2, 27)},
+                 "goalies": {"1": ",".join(["28 2"] * 30), "30": ",".join(["14 1"] * 30)}}
+        self.assertLessEqual(size(heavy), 8000)
+        import scouting
+        feeds = scouting.load_feeds()
+        by = teams.feeds_by_team(feeds)
+        worst = 0
+        for t in ncaa.TEAMS:
+            stats, lines = teams.season_players(t, by.get(t, []), [])
+            if lines:
+                worst = max(worst, size(lines) / len(lines["games"]))
+        if feeds:
+            self.assertLessEqual(worst * 30, 8000)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """NCAA Division III women's ice hockey tournament projection.
 
-The rules come from the NCAA's 2025-26 pre-championship manual (the latest published) and the
-2026 selections release; see RULES below. In short: 13 teams. The 7 automatic-qualifier conferences
-send their tournament champions, and the next 6 teams by the NCAA Power Index (NPI) get at-large
-bids. The top 3 get byes and host quarterfinals. The 2027 semifinals and final are in Plattsburgh.
+The rules come from the NCAA's 2025-26 pre-championship manual (the latest published), the 2026
+selections release and, for 2026-27, the NCAA's Sept. 16, 2026 coaches call minutes; see FIELDS and
+RULES below. In short: 13 teams. In 2026-27 the 9 automatic-qualifier conferences (the Little East and
+MASCAC are new) send their tournament champions, and the next 4 teams by the NCAA Power Index (NPI) get
+at-large bids (2025-26: 7 and 6). The top 3 get byes and host quarterfinals. The 2027 semifinals and
+final are in Plattsburgh.
 
-Results for all 79 eligible teams come from their Sidearm schedule pages (scores, home/away,
+Results for every team in CONFERENCES come from their Sidearm schedule pages (scores, home/away,
 overtime). NPI is computed with the committee's published settings and checked against the
 2026 field (`python3 ncaa.py --check 2025-26`). The rest of the season, the conference
 tournaments and the NCAA bracket are simulated from the fitted ratings.
@@ -36,16 +38,22 @@ SITES = os.path.join(HERE, "data", "d3-sites.json")
 # checked by hand: links on other schools' pages pointed these at the wrong school
 SITE_FIXES = {"Endicott": "https://ecgulls.com", "Worcester St": None}
 
-# 2025-26 regional alignment (pre-championship manual, Appendix B): every eligible team.
+# 2025-26 regional alignment (pre-championship manual, Appendix B): every eligible team; plus the programs
+# that began varsity play in 2026-27, each in the conference its own or its rivals' schedule pages mark
+# (Dec 2026): Roger Williams in the CNE (rwuhawks.com: "the eighth institutional sponsor" of CNE women's
+# hockey; UNE's schedule marks their games "CNE *"), Western Connecticut State in the LEC (its schedule
+# marks its LEC games), Saint Joseph (Conn.) in the MASCAC (Rivier's schedule marks their games MASCAC) and
+# Hiram as an independent (its schedule has no conference games). Teams are appended, never reordered.
 CONFERENCES = {
-    "CNE": ["Curry", "Endicott", "Jwu", "Nichols", "Suffolk", "New England", "Western New Eng"],
+    "CNE": ["Curry", "Endicott", "Jwu", "Nichols", "Suffolk", "New England", "Western New Eng", "Roger Williams"],
     "UCHC": ["Albertus Magnus", "Chatham", "Elmira", "Hilbert", "Manhattanville", "Nazareth", "St. John Fisher", "Utica"],
     "MAC": ["Alvernia", "Arcadia", "Hood", "King's", "Lebanon Valley", "Neumann", "Stevenson", "Wilkes"],
     "NESCAC": ["Amherst", "Bowdoin", "Colby", "Connecticut Col", "Hamilton", "Middlebury", "Trinity", "Wesleyan", "Williams"],
-    "LEC": ["Keene St", "New England College", "Norwich", "Plymouth St", "Umass Boston", "Southern Maine", "Vermont St Castleton"],
-    "MASCAC": ["Anna Maria", "Framingham St", "Mass Liberal Arts", "Rivier", "Salem St", "Worcester St"],
+    "LEC": ["Keene St", "New England College", "Norwich", "Plymouth St", "Umass Boston", "Southern Maine", "Vermont St Castleton",
+            "Westconn"],
+    "MASCAC": ["Anna Maria", "Framingham St", "Mass Liberal Arts", "Rivier", "Salem St", "Worcester St", "Saint Joseph"],
     "SUNYAC": standings.MEMBERS,
-    "Independent": ["Salve Regina"],
+    "Independent": ["Salve Regina", "Hiram"],
     "MIAC": ["Augsburg", "Bethel", "Saint Benedict", "Concordia Moorhead", "Gustavus Adolphus", "Hamline",
              "Saint Mary's", "St. Catherine", "St. Olaf", "St. Scholastica"],
     "NCHA": ["Adrian", "Aurora", "Concordia Wisconsin", "Dubuque", "Lake Forest", "Lawrence", "Marian",
@@ -53,10 +61,40 @@ CONFERENCES = {
     "WIAC": ["Beloit", "Wisconsin-Eau Claire", "Wisconsin-River Falls", "Wisconsin-Stevens Point", "Wisconsin-Superior"],
 }
 WEST = {"MIAC", "NCHA", "WIAC"}
-AQ_CONFERENCES = ["CNE", "MAC", "MIAC", "NESCAC", "SUNYAC", "NCHA", "UCHC"]   # 2025-26 manual and 2026 field
 CONF = {t: c for c, ts in CONFERENCES.items() for t in ts}
 TEAMS = list(CONF)
-AT_LARGE = 6
+
+# The NCAA field by season: whose conference champions get automatic bids (AQ) and how many at-large teams
+# (the highest NPI among the rest). 2025-26: the pre-championship manual (2026 championship) and the 2026
+# field. 2026-27: the NCAA's D3 women's ice hockey Coaches Connect minutes (Sept. 16, 2026): "13-team
+# bracket: 9 AQs, 4 at-large. Two new AQs in 2026-27 for Little East and MASCAC." (the 2026-27 manual
+# isn't out). A season not listed uses the latest one before it.
+FIELDS = {
+    "2025-26": {"aq": ["CNE", "MAC", "MIAC", "NESCAC", "SUNYAC", "NCHA", "UCHC"], "at_large": 6,
+                "source": "NCAA 2025-26 D3 women's ice hockey pre-championship manual",
+                "note": "the 2025-26 manual and the 2026 field"},
+    "2026-27": {"aq": ["CNE", "MAC", "MIAC", "NESCAC", "SUNYAC", "NCHA", "UCHC", "LEC", "MASCAC"], "at_large": 4,
+                "source": "NCAA D3 women's ice hockey Coaches Connect minutes",
+                "note": "the NCAA's minutes of its Sept. 16, 2026 call with the coaches: 9 automatic bids (the Little East "
+                        "and MASCAC are new this season) and 4 at-large (the 2026-27 manual isn't out yet)"},
+}
+
+
+def season_of(day):
+    """The season ("2026-27") a date (YYYY-MM-DD) falls in: August to July."""
+    y = int(day[:4])
+    y = y if int(day[5:7]) >= 8 else y - 1
+    return f"{y}-{(y + 1) % 100:02d}"
+
+
+def field_rules(season):
+    """FIELDS for a season (the latest listed season not after it)."""
+    known = sorted(k for k in FIELDS if k <= season)
+    return FIELDS[known[-1] if known else min(FIELDS)]
+
+
+AQ_CONFERENCES = field_rules(ratings.SEASON)["aq"]     # this season's
+AT_LARGE = field_rules(ratings.SEASON)["at_large"]
 NCAA_BYES = 3                   # the top 3 seeds skip the first round and host quarterfinals (2026 bracket; RULES)
 FINALS_HOST = "Plattsburgh"     # 2027 finals, awarded in the NCAA's 2024 site selection
 
@@ -262,11 +300,102 @@ def team_games(team, site, season):
             rec["box"] = html.unescape(box.group(1) if box.group(1).startswith("http") else site.rstrip("/") + box.group(1))
         if res and score:
             gf, ga = map(int, score.split("-"))
-            rec.update(result=res, gf=gf, ga=ga, ot=bool(re.search(r"OT", extra)), so=bool(re.search(r"SO", extra)),
-                       # "T, 2-2 (OT, SOW, 1-0)": this team won (SOW) or lost (SOL) the shootout
-                       so_won=True if re.search(r"\bSOW\b", extra) else False if re.search(r"\bSOL\b", extra) else None)
+            so, so_won = shootout(extra, team, rec["opp"])
+            rec.update(result=res, gf=gf, ga=ga, ot=bool(re.search(r"OT", extra)), so=so, so_won=so_won)
         out.append(rec)
     return out
+
+
+# a schedule row's note naming the shootout's winner (or loser): "(OT); JWU wins shootout, 2-1",
+# "WES Wins Shootout 2-1", "COL wins SO 2-1", "(UMB won SO 2-1)", "Buffalo State Wins via Shootout",
+# "TRIN loses shootout 1-2"; or the winner before the shootout score: "(WNE 2-1 SO)"
+_SO_NAMED = re.compile(r"([A-Za-z][A-Za-z .&'’-]*?)\s+(wins?|won|loses|lost)\s+(?:via\s+)?(?:the\s+)?(?:shoot-?out|SO)\b", re.I)
+_SO_SCORE = re.compile(r"\(\s*([A-Za-z][A-Za-z .&'-]*?)\s+\d+-\d+\s+SO\s*\)")
+_SO_LEAD = re.compile(r"^(?:\d+-\d+|\d*\s*OT|[WLT])\s+", re.I)
+# the shootout's score with both names: "(SO - RWU 2, SUF 1)", "SO: RWU 2-1 SUF"
+_SO_BOTH = re.compile(r"\bSO\s*[-:]\s*([A-Za-z][A-Za-z .&'-]*?)\s+(\d+)\s*,\s*([A-Za-z][A-Za-z .&'-]*?)\s+(\d+)\b")
+_SO_BOTH2 = re.compile(r"\bSO\s*[-:]\s*([A-Za-z][A-Za-z .&'-]*?)\s+(\d+)\s*-\s*(\d+)\s+([A-Za-z][A-Za-z .&'-]*?)\s*(?:\)|$|[;,])")
+
+
+def _side_of(word, team, opp):
+    """Which of the two teams a schedule note's name means (True: this page's team, False: the opponent,
+    None: can't tell). Exact names first (ratings.canon, the registry), then, only to choose between
+    these two teams, a short form the note uses: "JWU", "WES" (Wesleyan), "TRIN", "CSB" (College of Saint
+    Benedict). A short form that fits both, or neither, is None."""
+    import ids
+    w = word.strip(" .,;:()-")
+    if not w:
+        return None
+    exact = {name(w)}
+    tid = ids.id_of(w)
+    if tid:
+        exact.add(ids.entry(tid)["canon"])
+    if team in exact or opp in exact:
+        return None if (team in exact and opp in exact) else team in exact
+    key = re.sub(r"[^a-z]", "", w.lower())
+    if len(key) < 2:
+        return None
+
+    def forms(t):
+        out, names = set(), [t]
+        tid = ids.id_of(t)
+        if tid:
+            e = ids.entry(tid)
+            names += [e["name"]] + list(e.get("aliases") or []) + ([e["short"]] if e.get("short") else [])
+        for n in names:
+            words = [x for x in re.split(r"[^a-z]+", n.lower()) if x]
+            if not words:
+                continue
+            out.add("".join(words))
+            out.add("".join(x[0] for x in words))
+            out.add("".join(x[0] for x in words if x not in ("of", "the", "at")))
+            if len(key) >= 3:
+                out.update(words[0][:k] for k in range(3, len(words[0]) + 1))
+        return out
+    hits = [t for t in (team, opp) if key in forms(t)]
+    return (hits[0] == team) if len(hits) == 1 else None
+
+
+def shootout(extra, team, opp):
+    """(shootout?, did this page's team win it?) from a schedule row's result text: "SO", "SOW"/"SOL",
+    "SO-W", "SO Win", "(L 1-2 SO)", the shootout score with both names ("SO - RWU 2, SUF 1"), or a note
+    naming the winner ("JWU wins shootout, 2-1"). The winner is
+    None when the note doesn't say, or names a team this can't tell apart from the other."""
+    so = bool(re.search(r"SO", extra) or re.search(r"shoot-?out", extra, re.I))
+    if not so:
+        return False, None
+    if re.search(r"\bSO\s*-?\s*W(?:in|on)?\b|\bSOW\b", extra):
+        return True, True
+    if re.search(r"\bSO\s*-?\s*L(?:oss|ost)?\b|\bSOL\b", extra):
+        return True, False
+    m = re.search(r"\(\s*([WL])\s+\d+-\d+\s+SO\b", extra)
+    if m:
+        return True, m.group(1) == "W"
+    m = _SO_BOTH.search(extra) or _SO_BOTH2.search(extra)
+    if m:
+        if m.re is _SO_BOTH:
+            a, na, b, nb = m.group(1), int(m.group(2)), m.group(3), int(m.group(4))
+        else:
+            a, na, nb, b = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
+        if na != nb:
+            sa, sb = _side_of(a, team, opp), _side_of(b, team, opp)
+            if sa is not None and sb is not None and sa != sb:      # both names placed, one each
+                return True, sa if na > nb else sb
+        return True, None
+    m = _SO_NAMED.search(extra)
+    if m:
+        who = re.split(r"[;,()/]", m.group(1))[-1].strip()
+        prev = None
+        while prev != who:
+            prev, who = who, _SO_LEAD.sub("", who).strip()
+        side = _side_of(who, team, opp)
+        if side is None:
+            return True, None
+        return True, (not side) if m.group(2).lower() in ("loses", "lost") else side
+    m = _SO_SCORE.search(extra)
+    if m:
+        return True, _side_of(m.group(1), team, opp)
+    return True, None
 
 
 def season_games(season, sites=None, verbose=False):
@@ -363,8 +492,15 @@ def season_games(season, sites=None, verbose=False):
             if twin:
                 twin["_srcs"].add(rec["src"])
                 twin.setdefault("_rows", {}).update(rec.get("_rows") or {})
+                if "gh" not in twin and "gh" in rec:
+                    # (before the shootout winner below, which is read against the kept copy's home team)
+                    twin.update({k: rec[k] for k in ("gh", "ga", "ot", "so", "home", "away")})
                 if rec.get("so_winner") and not twin.get("so_winner"):
                     twin["so_winner"] = rec["so_winner"] if twin["home"] == rec["home"] else {"home": "away", "away": "home"}[rec["so_winner"]]
+                # one page says it went to a shootout ("UMass Boston wins shootout 1-0"), the kept copy just
+                # "T, 1-1": it was a shootout (the scores already agree), so the known winner counts
+                if rec.get("so") and not twin.get("so") and "gh" in twin and twin["gh"] == twin["ga"]:
+                    twin["so"] = twin["ot"] = True
                 twin["conf"] = True if True in (twin["conf"], rec["conf"]) else (
                     False if False in (twin["conf"], rec["conf"]) else None)
                 twin["post"] = bool(twin.get("post") or rec.get("post"))     # any source saying playoff
@@ -372,8 +508,6 @@ def season_games(season, sites=None, verbose=False):
                 for k in ("start_utc", "live"):
                     if rec.get(k) and (not twin.get(k) or rec["src"] == rec["home"]):
                         twin[k] = rec[k]
-                if "gh" not in twin and "gh" in rec:
-                    twin.update({k: rec[k] for k in ("gh", "ga", "ot", "so", "home", "away")})
                 continue
             if slack == 0:
                 rec["_srcs"] = {rec["src"]}
@@ -765,8 +899,8 @@ def ncaa_results(first, last, verbose=False):
 
 
 UNMATCHED = set()                     # names seen on NCAA.com that match no eligible team (this run)
-# programs that show up on the D3 scoreboard but aren't NCAA-eligible D3 teams (yet)
-KNOWN_OUTSIDE = {"Hiram", "Saint Joseph (CT)", "Western Conn. St.", "WestConn", "Roger Williams", "Westfield St."}
+# names that show up on the D3 scoreboard but aren't teams here: Westfield State (no varsity games in 2026-27)
+KNOWN_OUTSIDE = {"Westfield St."}
 
 
 # ---------------------------------------------------------------- NPI
@@ -860,6 +994,20 @@ CONF_RULES = {
 # (conference_tournament plays them; bracket_template describes them)
 FORMATS = {"six_byes2_reseed": {"teams": 6, "byes": 2}, "five_byes3": {"teams": 5, "byes": 3}, "four": {"teams": 4, "byes": 0},
            "eight_one_site": {"teams": 8, "byes": 0}, "eight_series": {"teams": 8, "byes": 0}}
+
+
+# Conferences with an automatic bid whose points system and tiebreakers aren't recorded here (so they get no
+# CONF_RULES entry and no standings points): their tournament, as last played, decides the bid in the
+# simulations, seeded by conference record (most wins, then fewest losses, then at random): an assumption,
+# since the real seeds come from points we don't have.
+AQ_FORMATS = {
+    "LEC": {"format": "six_byes2_reseed",
+            "verified": "format checked against the 2026 LEC tournament, its first (littleeast.com, Feb. 26 and Mar. 1, 2026): "
+                        "6 teams; 3 hosted 6 and 4 hosted 5; 1 hosted 4 and 2 hosted 3 in the semifinals; 1 hosted the final"},
+    "MASCAC": {"format": "five_byes3",
+               "verified": "format checked against the 2026 MASCAC tournament (Rivier's preview, Feb. 27, 2026): 1 met the 4-5 "
+                           "winner (5 seed Framingham State) and 2 hosted 3 in the semifinals; the final at the highest seed left"},
+}
 
 
 def byes_of(conf):
@@ -970,8 +1118,13 @@ TIEBREAKS = {
 DEFAULT_TIEBREAK = ["h2h", "wins"]                     # SUNYAC, CNE: not published anywhere reachable
 
 
-def conference_table(conf, games, rule=None):
-    """Teams in standings order from finished conference games (dicts with gh/ga/ot/so)."""
+def conference_table(conf, games, rule=None, unknown=None):
+    """Teams in standings order from finished conference games (dicts with gh/ga/ot/so).
+
+    A tie after overtime in a conference that plays a shootout, with no source saying who won it (no
+    so_winner), gives each team half of the winner's and loser's points (1.5 under a 2 / 1 rule): the
+    expected points, never a real total. `unknown` (a dict, if given) gets {team: such games}, so a table
+    can mark those points as provisional."""
     rule = rule or CONF_RULES[conf]
     members = CONFERENCES[conf]
     tally = {t: [0, 0, 0, 0, 0] for t in members}       # reg W, OT/SO W, OT/SO L, T, L
@@ -982,11 +1135,13 @@ def conference_table(conf, games, rule=None):
         k[kind] += 1
     for g in games:
         h, a = g["home"], g["away"]
-        if g.get("so") and rule["shootout"]:
+        if (g.get("so") or g.get("so_winner")) and rule["shootout"]:
             win = g.get("so_winner")
             if win is None:                               # shootout winner unknown (played games): split
                 for t in (h, a):
                     tally[t][3] += 1
+                    if unknown is not None:
+                        unknown[t] = unknown.get(t, 0) + 1
                 pts_h = pts_a = conf_points(rule, 0, 0, 0, 1)
             else:
                 w, l = (h, a) if win == "home" else (a, h)
@@ -998,6 +1153,8 @@ def conference_table(conf, games, rule=None):
         elif g["gh"] == g["ga"]:
             for t in (h, a):
                 tally[t][3] += 1
+                if unknown is not None and rule["shootout"]:  # a tie where a shootout follows: its winner isn't known
+                    unknown[t] = unknown.get(t, 0) + 1
             pts_h = pts_a = conf_points(rule, 0, 0, 0, 1)
         else:
             w, l = (h, a) if g["gh"] > g["ga"] else (a, h)
@@ -1084,10 +1241,11 @@ def selection_day(any_date):
     return (last - timedelta(days=(last.weekday() + 1) % 7 + 21)).isoformat()
 
 
-def conference_tournament(conf, seeds, S, real=()):
-    """(champion, simulated playoff games) for one conference under its format; higher seed hosts
-    unless noted. `real`: tournament games already played (they decide their matchups instead of a
-    simulation, and aren't returned, since the season's games already include them)."""
+def conference_tournament(conf, seeds, S, real=(), fmt=None):
+    """(champion, simulated playoff games) for one conference under its format (CONF_RULES, or `fmt`);
+    higher seed hosts unless noted. `real`: tournament games already played (they decide their matchups
+    instead of a simulation, and aren't returned, since the season's games already include them)."""
+    fmt = fmt or CONF_RULES[conf]["format"]
     games = []
     rank = {t: i for i, t in enumerate(seeds)}
     played = {}
@@ -1109,7 +1267,7 @@ def conference_tournament(conf, seeds, S, real=()):
     # a team that lost a real single-elimination game is out, even when the simulated seeding
     # pairs teams differently from the real bracket (series formats: a loss doesn't end a series)
     out_ = set()
-    if CONF_RULES[conf]["format"] != "eight_series":
+    if fmt != "eight_series":
         for g in real:
             if g["gh"] != g["ga"]:
                 out_.add(g["away"] if g["gh"] > g["ga"] else g["home"])
@@ -1130,7 +1288,6 @@ def conference_tournament(conf, seeds, S, real=()):
         games.append(g)
         return w
 
-    fmt = CONF_RULES[conf]["format"]
     s = seeds
     if fmt == "six_byes2_reseed":
         r1 = sorted([play(s[2], s[5]), play(s[3], s[4])], key=rank.get)
@@ -1290,9 +1447,9 @@ def play_ncaa(br, nv, S, host=FINALS_HOST):
 # ---------------------------------------------------------------- the projection
 
 RULES = {
-    "field": "13 teams: the champions of the 7 automatic-qualifier conferences (CNE, MAC, MIAC, NESCAC, SUNYAC, "
-             "NCHA, UCHC) plus 6 at-large teams, the highest in the NCAA Power Index (NPI) after the conference "
-             "tournaments. The 2025-26 manual and 2026 field; the 2026-27 manual isn't out yet.",
+    "field": (lambda f: f"{len(f['aq']) + f['at_large']} teams: the champions of the {len(f['aq'])} automatic-qualifier "
+              f"conferences ({', '.join(f['aq'])}) plus {f['at_large']} at-large teams, the highest in the NCAA Power Index "
+              f"(NPI) after the conference tournaments. From {f['note']}.")(field_rules(ratings.SEASON)),
     "npi": "25% winning percentage, 75% strength of schedule (opponents' NPI); road win / home loss weighted 1.1, "
            "home win / road loss 0.9; a quality-win bonus of 0.5 x (opponent NPI - 53); regular-season overtime "
            "win 0.67, loss 0.33 (full credit in the postseason); shootouts are ties; wins that would lower a "
@@ -1311,7 +1468,9 @@ RULES = {
         "instead), so they're labelled inferred; each conference's page says which steps. The NESCAC order used (head-to-head regulation wins, then regulation "
         "and overtime wins, then all wins) is not sourced: no link to its rules is recorded here. SUNYAC and CNE "
         "publish none we could reach, so head-to-head then wins is assumed.",
-        "WIAC, LEC and MASCAC tournaments (no automatic bid) aren't simulated; their games would move NPI a little.",
+        "The WIAC tournament (no automatic bid) isn't simulated; its games would move NPI a little. The LEC and MASCAC "
+        "have automatic bids from 2026-27 but no points system recorded here: their tournaments are simulated in their "
+        "2026 formats with the seeds in order of conference record, which is our assumption.",
         "Schedules come from each school's website; a few block automated reads (Curry, Suffolk, Endicott, "
         "Albertus Magnus, Concordia Moorhead, MASCAC schools), so their games come from opponents' pages. Games "
         "between two of them are missing: about one in seven CNE conference games.",
@@ -1320,6 +1479,12 @@ RULES = {
     "sources": [
         ["NCAA 2025-26 D3 women's ice hockey pre-championship manual",
          "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"],
+        ["NCAA D3 women's ice hockey Coaches Connect minutes (Sept. 16, 2026): 9 automatic bids, 4 at-large",
+         "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf"],
+        ["LEC 2026 tournament: quarterfinals and semifinal pairings",
+         "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx"],
+        ["Rivier: 2026 MASCAC semifinals preview",
+         "https://rivierathletics.com/news/2026/2/27/womens-ice-hockey-postseason-preview-womens-ice-hockey-set-to-host-salem-st-in-mascac-semifinals.aspx"],
         ["NCAA.com: 2026 selections (7 automatic, 6 at-large)",
          "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced"],
         ["USCHO: 2027 D3 women's finals at Plattsburgh",
@@ -1340,6 +1505,13 @@ RULES = {
 }
 
 
+def ncaa_spread():
+    """Rating uncertainty in the NCAA simulations (ratings.SETTINGS "ncaa_spread"; without it, the season
+    tables' "spread"): how far each simulated season's true strengths stray from the fitted ratings, in
+    units of each rating's own standard error. 0: the ratings are exactly right."""
+    return ratings.SETTINGS.get("ncaa_spread", ratings.SETTINGS.get("spread", 0))
+
+
 def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=False):
     """The rest of the season, the conference tournaments and the NCAA tournament, `sims` times.
 
@@ -1348,27 +1520,34 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
     files); the build team's what_matters is the same either way."""
     today = today or date.today().isoformat()
     rnd = random.Random(seed)
-    S = Season(R, rnd, spread=ratings.SETTINGS.get("spread", 0))
+    spread = ncaa_spread()
+    S = Season(R, rnd, spread=spread)
     todo = [g for g in remaining if g["date"] >= today and not g["post"]]
     now_npi = npi(played)
     stat = {t: Counter() for t in TEAMS}
     npi_sum = Counter()
-    champs = {c: Counter() for c in AQ_CONFERENCES}
+    # this season's field: automatic bids and at-large count (FIELDS); the conferences with recorded
+    # points get full tables (and races), the others with a bid their tournament seeded by record
+    field_of = field_rules(season_of(today))
+    aq_confs, n_large = field_of["aq"], field_of["at_large"]
+    ruled = [c for c in aq_confs if c in CONF_RULES]
+    by_record = [c for c in aq_confs if c not in CONF_RULES]
+    champs = {c: Counter() for c in aq_confs}
     FOCUS = focus.TEAM
     # every team's season in every simulation, one byte per simulation (SimCounts): made the NCAA field,
     # won its conference's automatic bid, its conference finish (0: not ranked, outside the AQ
     # conferences), its wins in the games left; and each remaining game's result (0 home win, 1 tie, 2 away)
     counts = SimCounts(todo, sims)
-    place = {c: {t: [0] * len(CONFERENCES[c]) for t in CONFERENCES[c]} for c in AQ_CONFERENCES}   # finishes, for the races
+    place = {c: {t: [0] * len(CONFERENCES[c]) for t in CONFERENCES[c]} for c in ruled}   # finishes, for the races
     pts_sum = Counter()
     in_conf = lambda g, members: g["home"] in members and g["away"] in members and g.get("conf")
-    played_conf = {c: [g for g in played if in_conf(g, set(CONFERENCES[c]))] for c in AQ_CONFERENCES}   # once, not every sim
+    played_conf = {c: [g for g in played if in_conf(g, set(CONFERENCES[c]))] for c in aq_confs}   # once, not every sim
     # conference tournament games already played (before NCAA selection: later meetings are NCAA games)
     sel = selection_day(played[0]["date"] if played else today)
     minis = [m for m in MINIS if played and m["date"] >= played[0]["date"]] if played else []
     played_post = {c: sorted([g for g in played + minis if g.get("post") and g["date"] <= sel and
                               g["home"] in CONFERENCES[c] and g["away"] in CONFERENCES[c]],
-                             key=lambda g: (g["date"], bool(g.get("mini")))) for c in AQ_CONFERENCES}
+                             key=lambda g: (g["date"], bool(g.get("mini")))) for c in aq_confs}
     for s_i in range(sims):
         S.draw()                       # this season's true strengths (rating uncertainty)
         season = list(played)
@@ -1379,7 +1558,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
             sim_games.append(S.regular(g, shootout))
         season += sim_games
         aq = {}
-        for c in AQ_CONFERENCES:
+        for c in ruled:
             members = set(CONFERENCES[c])
             cg = played_conf[c] + [g for g in sim_games if in_conf(g, members)]
             order, pts = conference_table(c, cg)
@@ -1392,12 +1571,29 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
             aq[c] = champ
             champs[c][champ] += 1
             season += pg
+        for c in by_record:
+            members = CONFERENCES[c]
+            rec = {t: [0, 0] for t in members}
+            for g in played_conf[c] + [g for g in sim_games if in_conf(g, set(members))]:
+                if g["gh"] != g["ga"]:
+                    w, l = (g["home"], g["away"]) if g["gh"] > g["ga"] else (g["away"], g["home"])
+                    rec[w][0] += 1
+                    rec[l][1] += 1
+            order = sorted(members, key=lambda t: (-rec[t][0], rec[t][1], rnd.random()))
+            fmt = (AQ_FORMATS.get(c) or {}).get("format")
+            if fmt:
+                champ, pg = conference_tournament(c, order[:FORMATS[fmt]["teams"]], S, played_post[c], fmt=fmt)
+                season += pg
+            else:
+                champ = order[0]
+            aq[c] = champ
+            champs[c][champ] += 1
         nv = npi(season, iters=10, init=now_npi)        # warm start from today's NPI
         for t in TEAMS:
             npi_sum[t] += nv.get(t, 0)
         auto = set(aq.values())
         pool = sorted((t for t in nv if t not in auto and t in CONF), key=lambda t: -nv[t])
-        large = pool[:AT_LARGE]
+        large = pool[:n_large]
         field = {t: nv.get(t, 0) for t in list(auto) + large}
         br = build_bracket(field)
         reach = play_ncaa(br, nv, S)
@@ -1422,13 +1618,13 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
                       **{k: round(s[k] / sims, 3) for k in ("field", "aq", "at_large", "bye", "quarters", "semis", "final", "champion")}})
     table.sort(key=lambda r: (-r["field"], -r["npi_proj"]))
     # the most likely field and its bracket, with odds for that exact bracket
-    likely_aq = {c: champs[c].most_common(1)[0][0] for c in AQ_CONFERENCES}
+    likely_aq = {c: champs[c].most_common(1)[0][0] for c in aq_confs}
     auto = set(likely_aq.values())
-    large = [r["team"] for r in sorted(table, key=lambda r: -r["at_large"]) if r["team"] not in auto][:AT_LARGE]
+    large = [r["team"] for r in sorted(table, key=lambda r: -r["at_large"]) if r["team"] not in auto][:n_large]
     field = {t: mean_npi[t] for t in list(auto) + large}
     br = build_bracket(field)
     sub = random.Random(seed + 1)
-    S2 = Season(R, sub, spread=ratings.SETTINGS.get("spread", 0))
+    S2 = Season(R, sub, spread=spread)
     S2._rates, S2._pwin = S._rates, S._pwin
     odds = {t: Counter() for t in field}
     n2 = 20000
@@ -1455,10 +1651,10 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
     }
     return {"sims": sims, "games_played": len(played), "games_left": len(todo), "table": table, "bracket": bracket,
             "what_matters": counts.matters(FOCUS, today, byes=byes_of(CONF.get(FOCUS)), key="top2"),
-            "conference_champions": {c: {t: round(n / sims, 3) for t, n in champs[c].most_common(5)} for c in AQ_CONFERENCES},
+            "conference_champions": {c: {t: round(n / sims, 3) for t, n in champs[c].most_common(5)} for c in aq_confs},
             "rules": RULES, "conference_rules": {c: r["verified"] for c, r in CONF_RULES.items()},
             **({"matters": {t: counts.matters(t, today, byes=byes_of(CONF[t]), key="bye", show=None) for t in TEAMS},
-                "races": {c: race(c, place[c], pts_sum, champs[c], sims) for c in AQ_CONFERENCES}} if per_team else {})}
+                "races": {c: race(c, place[c], pts_sum, champs[c], sims) for c in ruled}} if per_team else {})}
 
 
 def race(conf, place, pts_sum, champs, sims):
@@ -1563,8 +1759,8 @@ RULE_SOURCES = {
         "format": ("inferred", None, "checked against the NCHA's 2026 releases, whose link isn't recorded"),
     },
 }
-AQ_SOURCE = "NCAA 2025-26 D3 women's ice hockey pre-championship manual"     # which conferences have an automatic bid
-AQ_NOTE = "the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)"   # as league.json's field size says
+AQ_SOURCE = field_rules(ratings.SEASON)["source"]     # which conferences have an automatic bid this season (FIELDS)
+AQ_NOTE = field_rules(ratings.SEASON)["note"]         # as league.json's field size says
 
 TIEBREAK_TEXT = {"h2h": "head-to-head points among the tied teams", "h2h_reg": "head-to-head regulation wins",
                  "h2h_regot": "head-to-head regulation and overtime wins", "h2h_wins": "head-to-head wins",
@@ -1634,22 +1830,38 @@ def conference_rules(conf):
         out.append(entry("byes", fmt["byes"], f"{fmt['byes']} first-round byes" if fmt["byes"] else "No byes",
                          *src.get("byes", src["format"])))
     else:
+        fmt_ = (AQ_FORMATS.get(conf) or {}).get("format") if aq else None
         out.append(entry("order", "record", "Rules not recorded here: teams are listed by conference record (most wins, "
                          "then fewest losses), not by official standings", "assumed", None,
-                         "no points system, tiebreaker or tournament format is recorded for this conference"))
+                         "no points system or tiebreaker is recorded for this conference" + (
+                             "; the simulations seed its tournament this way too" if fmt_ else
+                             ", and no tournament format")))
+        if fmt_:
+            src = AQ_SOURCES[conf]
+            fmt = FORMATS[fmt_]
+            out.append(entry("format", fmt_, FORMAT_TEXT[fmt_], "inferred", src, AQ_FORMATS[conf]["verified"]))
+            out.append(entry("playoff_teams", fmt["teams"], f"{fmt['teams']} teams make the tournament", "inferred", src,
+                             AQ_FORMATS[conf]["verified"]))
+            out.append(entry("byes", fmt["byes"], f"{fmt['byes']} first-round byes" if fmt["byes"] else "No byes",
+                             "inferred", src, AQ_FORMATS[conf]["verified"]))
     out.append(entry("automatic_bid", aq, "The tournament champion gets an automatic NCAA bid" if aq
                      else "No automatic NCAA bid: its teams can only get in at large", "sourced", AQ_SOURCE, AQ_NOTE))
     return out
 
 
 RULE_LABEL = {"points": "points", "shootout_points": "shootout points", "tiebreak": "tiebreak", "format": "format"}
+# where the tournament formats of AQ_FORMATS come from (names in RULES["sources"])
+AQ_SOURCES = {"LEC": "LEC 2026 tournament", "MASCAC": "Rivier: 2026 MASCAC semifinals"}
 
 
 def rule_labels(conf, rules=None):
     """Short labels for how sure the conference's rules are, for the page header: ["rules not
     recorded"] (no rules of its own recorded here, whether or not the conference publishes any), or
-    "<rule> <status>" for each rule that isn't sourced, or ["rules sourced"]."""
+    "<rule> <status>" for each rule that isn't sourced, or ["rules sourced"]. A conference with an
+    automatic bid but no recorded points (AQ_FORMATS): ["points not recorded", "format inferred"]."""
     if conf not in CONF_RULES:
+        if conf in AQ_CONFERENCES and conf in AQ_FORMATS:
+            return ["points not recorded", "format inferred"]
         return ["rules not recorded"]
     rules = rules or conference_rules(conf)
     out = [f"{RULE_LABEL[r['rule']]} {r['status']}" for r in rules if r["rule"] in RULE_LABEL and r["status"] != "sourced"]
@@ -1885,16 +2097,56 @@ def what_matters(todo, outcomes, focus, today, days=21, show=8, byes=2):
     return c.matters(focus, today, days=days, show=show, byes=byes)
 
 
-def check(season="2025-26", selection="2026-03-08"):
+# a past season's games: the frozen file the backtests use (data/ncaa-fixtures/<season>.json) plus the games
+# it lacks that the schools' own pages show (fixtures/ncaa/<season>-added.json: 39 for 2025-26, among them
+# Colby at Middlebury on Mar. 7 and the Middlebury-Williams series)
+PAST_GAMES = os.path.join(HERE, "data", "ncaa-fixtures", "{season}.json")
+PAST_ADDED = os.path.join(HERE, "fixtures", "ncaa", "{season}-added.json")
+# the real fields (NCAA selections) of past seasons
+REAL_FIELDS = {"2025-26": {"aq": {"Endicott", "Wilkes", "Saint Benedict", "Amherst", "Plattsburgh", "Elmira", "Adrian"},
+                           "at_large": {"Augsburg", "Hamline", "Nazareth", "Norwich", "Williams", "Wisconsin-River Falls"},
+                           "selection": "2026-03-08"}}
+
+
+def past_games(season):
+    """Every game of a past season we have (the frozen file plus the games it lacks), one copy each."""
+    with open(PAST_GAMES.format(season=season)) as f:
+        out = json.load(f)
+    added = PAST_ADDED.format(season=season)
+    if os.path.exists(added):
+        seen = {(g["date"], frozenset((g["home"], g["away"]))) for g in out}
+        with open(added) as f:
+            out += [g for g in json.load(f) if (g["date"], frozenset((g["home"], g["away"]))) not in seen]
+    return sorted(out, key=lambda g: g["date"])
+
+
+def check(season="2025-26", played=None):
     """NPI at selection time vs the real at-large picks (2026: Augsburg, Hamline, Nazareth, Norwich,
     Williams, UW-River Falls; automatic: Endicott, Wilkes, Saint Benedict, Amherst, Plattsburgh,
-    Elmira, Adrian)."""
-    played, _ = season_games(season)
-    v = npi([g for g in played if g["date"] <= selection])
-    aq = {"Endicott", "Wilkes", "Saint Benedict", "Amherst", "Plattsburgh", "Elmira", "Adrian"}
-    real = {"Augsburg", "Hamline", "Nazareth", "Norwich", "Williams", "Wisconsin-River Falls"}
-    pick = [t for t in sorted(v, key=lambda t: -v[t]) if t not in aq][:AT_LARGE]
-    return {"season": season, "picked": pick, "real": sorted(real), "matched": len(set(pick) & real)}
+    Elmira, Adrian), from past_games (or `played`, e.g. season_games' crawl of the schools' pages)."""
+    F = REAL_FIELDS[season]
+    played = past_games(season) if played is None else played
+    v = npi([g for g in played if g["date"] <= F["selection"]])
+    order = [t for t in sorted(v, key=lambda t: -v[t]) if t not in F["aq"]]
+    n = len(F["at_large"])
+    pick = order[:n]
+    return {"season": season, "picked": pick, "real": sorted(F["at_large"]), "matched": len(set(pick) & F["at_large"]),
+            "npi": {t: round(v[t], 2) for t in order[:n + 2]}}
+
+
+def check_sentence(c):
+    """The NCAA page's "Checked" line for check()'s result: what it picked, and how close the last place was."""
+    real, pick = set(c["real"]), c["picked"]
+    n = len(real)
+    if c["matched"] == n:
+        last = pick[-1]
+        nxt = next(t for t in c["npi"] if t not in pick)
+        return (f"Last season at selection time its rules pick all {n} real at-large teams, though only just: "
+                f"{last} {c['npi'][last]:.2f} NPI, {nxt} {c['npi'][nxt]:.2f}.")
+    extra = [t for t in pick if t not in real]
+    miss = sorted(real - set(pick))
+    return (f"Last season at selection time it picks {c['matched']} of the {n} real at-large teams "
+            f"({' and '.join(extra)} instead of {' and '.join(miss)}).")
 
 
 def build(R=None, per_team=False):
@@ -1902,17 +2154,23 @@ def build(R=None, per_team=False):
     R = R or json.load(open(ratings.OUT))
     played, remaining = season_games(ratings.SEASON)
     out = simulate(played, remaining, R, per_team=per_team)
-    out["rules"] = dict(RULES, checks=[
-        "Reproduces the NCAA's first published D3 women's NPI table (Feb. 2025) within 0.7 points on average "
-        "(Middlebury, Augsburg, Gustavus, UW-River Falls in its top 7).",
-        "Last season at selection time it picks 5 of the 6 real at-large teams (Middlebury instead of Williams).",
-    ])
+    out["rules"] = dict(RULES, checks=rules_checks())
     return out
 
 
+def rules_checks():
+    """The NCAA page's "Checked" lines; the at-large one is worked out from check(), never written by hand."""
+    return ["Reproduces the NCAA's first published D3 women's NPI table (Feb. 2025) within 0.7 points on average "
+            "(Middlebury, Augsburg, Gustavus, UW-River Falls in its top 7).",
+            check_sentence(check("2025-26"))]
+
+
 if __name__ == "__main__":
-    if "--check" in sys.argv:
-        print(check(sys.argv[sys.argv.index("--check") + 1]))
+    if "--check" in sys.argv:          # --check 2025-26 [--crawl: from the schools' pages today, not past_games]
+        season = sys.argv[sys.argv.index("--check") + 1]
+        c = check(season, season_games(season, sites=json.load(open(SITES)))[0] if "--crawl" in sys.argv else None)
+        print(c)
+        print(check_sentence(c))
         sys.exit()
     if "--sites" in sys.argv:
         discover_sites()

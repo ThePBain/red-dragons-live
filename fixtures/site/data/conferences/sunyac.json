@@ -199,12 +199,12 @@
    "value": 2
   },
   {
-   "note": "the 2025-26 manual and the 2026 field (the 2026-27 manual isn't out)",
+   "note": "the NCAA's minutes of its Sept. 16, 2026 call with the coaches: 9 automatic bids (the Little East and MASCAC are new this season) and 4 at-large (the 2026-27 manual isn't out yet)",
    "rule": "automatic_bid",
-   "source": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
-   "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf",
+   "source": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf",
+   "source_url": "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf",
    "sources": [
-    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"
+    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf"
    ],
    "status": "sourced",
    "text": "The tournament champion gets an automatic NCAA bid",

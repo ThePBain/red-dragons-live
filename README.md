@@ -1,10 +1,12 @@
-# Red Dragons Live
+# Live college hockey, for any team
 
-A phone app that follows SUNY Cortland women's hockey (NCAA Division III): live scores and win odds
-during games, phone alerts for goals, ratings for every D3 women's team, the SUNYAC race and the
-NCAA tournament picture, plus a tool for tracking one player's ice time and puck possession from the
-game video. D3 hockey gets almost no coverage, so this builds the coverage from the official
-live-stats feeds and box scores that schools already publish.
+A phone web app for following college hockey live: scores, live win-chance charts, standings, NCAA
+tournament projections and goal alerts, for whichever teams you follow. It began as "Red Dragons Live"
+for SUNY Cortland women's hockey (NCAA Division III) and is being made general, so nothing should be
+specific to one team, division, gender or sport. The app's name lives only in `design/brand.json` (a
+working name, not cleared yet: docs/decisions/0001-name.md). Coverage today is NCAA D3 women's hockey,
+built from the official live-stats feeds and box scores that schools already publish, plus a tool for
+tracking one player's ice time and puck possession from the game video.
 
 - **The app:** https://thepbain.github.io/red-dragons-live/
 - How the odds work and what's been tested: MODEL.md. What runs where, and fixes: RUNBOOK.md.
@@ -14,8 +16,9 @@ live-stats feeds and box scores that schools already publish.
 - **Python 3.9 or newer** (tested on 3.9.6 and 3.14.7). Standard library only; Pillow is needed
   only to redraw the app icons (`tools/make_icons.py`).
 - **Node.js 18 or newer** (tested on 26.4) for the JavaScript tests.
-- **An internet connection** for the first test run and for building the site: they read schedules
-  and box scores from school athletics sites and NCAA.com, then keep a copy in `data/cache/`.
+- **An internet connection** for building the site and fetching the published copy (`tools/setup.py`): the
+  build reads schedules and box scores from school athletics sites and NCAA.com, then keeps a copy in
+  `data/cache/`. The tests need none: they run with the network blocked, on saved copies.
 - Only for the video tools: macOS (Apple Vision text recognition) and `ffmpeg`.
 
 Nothing needs configuring to run the tests or the app. The live system keeps its secrets in
@@ -30,7 +33,7 @@ runs every test (strict).
 ```
 python3 test.py                  # every test: odds model, ratings, feed readers, standings,
                                  # NCAA projection, the built site, app screens, goal alerts.
-                                 # The first run downloads schedules (about 3-5 minutes).
+                                 # Offline, on saved copies (about 5 minutes).
 cd site && python3 -m http.server 8000
 ```
 
@@ -61,7 +64,12 @@ Five tabs along the bottom:
   bracket, and "what matters": which results would change Cortland's chances most.
 - **Teams:** every D3 women's team and player; tap a team for its page (schedule and results, players,
   team stats, standings; Cortland's adds per-game player lines and replays), and follow it there.
-- **More:** how the odds have done so far this season, team ratings, and how the odds work.
+- **More:** how the odds have done so far this season, team ratings, and how the odds work. More >
+  Settings: the appearance (same as the phone, light or dark), the teams you follow, and a link that
+  brings those teams to another phone or browser (`#import=…`, docs/data-contracts.md section 8).
+- **When the app moves to its new address** (decision 0004): `targets.legacy.moved_to` in
+  `design/brand.json` makes the old address's pages say so, with a link that brings each phone's teams
+  along (RUNBOOK.md, "Moving the app to a new address").
 
 Goal alerts reach phones through ntfy (`alerts/`), with the live odds in each alert.
 

@@ -205,6 +205,87 @@
     return written;
   }
 
+  // ---- the handoff: what this phone follows, carried in a link (#import=<code>) ----
+  // For the address move (decision 0004: the old address links to the new one with this code) and for
+  // putting your teams on another phone. The code is plain text, readable in the address:
+  //   1;f=<id>,<id>;p=<team>:<season>:<num>,...;t=<theme>
+  // version 1; f: the teams followed, in order (the first is the main team); p: the player picked on each
+  // team's pages, per season; t: the appearance chosen (light or dark; absent: the phone's own setting).
+  // Anything that isn't a team id, a season, a jersey number or a known theme is left out on both sides.
+  const SEASON = /^\d{4}-\d{2}$/;
+  const NUM = /^\d{1,3}$/;
+  const LINK_TEAMS = 30;                // teams one link can bring (more than any phone follows): the rest are left out
+  const THEMES = ["light", "dark"];
+  // "system" (the phone's own setting) is stored too once picked, so a link's appearance never overrides it
+  function theme() { const t = get("theme", null); return THEMES.indexOf(t) >= 0 ? t : null; }
+  function setTheme(t) { return set("theme", THEMES.indexOf(t) >= 0 ? t : "system"); }
+  function exportCode() {
+    const parts = ["1"], f = follows();
+    if (f.length) parts.push("f=" + f.join(","));
+    const pl = [];
+    for (const k of rawKeys()) {
+      if (k.indexOf(PREFIX + "player:") !== 0) continue;
+      const bits = k.slice(PREFIX.length + 7).split(":"), v = get(k.slice(PREFIX.length), null);
+      if (bits.length === 2 && ID.test(bits[0]) && SEASON.test(bits[1]) && v != null && NUM.test(String(v))) pl.push(bits[0] + ":" + bits[1] + ":" + v);
+    }
+    if (pl.length) parts.push("p=" + pl.sort().join(","));
+    const t = theme();
+    if (t) parts.push("t=" + t);
+    return parts.join(";");
+  }
+  function parseCode(code) {
+    if (typeof code !== "string" || code.length > 2000) return null;
+    const parts = code.split(";");
+    if (parts[0] !== "1") return null;
+    const out = { follows: [], players: [], theme: null };
+    for (const part of parts.slice(1)) {
+      const i = part.indexOf("="), k = part.slice(0, i), v = part.slice(i + 1);
+      if (i < 1) continue;
+      if (k === "f") out.follows = clean(v.split(",")).slice(0, LINK_TEAMS);
+      else if (k === "p") {
+        for (const x of v.split(",")) {
+          const bits = x.split(":");
+          if (bits.length === 3 && ID.test(bits[0]) && SEASON.test(bits[1]) && NUM.test(bits[2])) out.players.push({ team: bits[0], season: bits[1], num: bits[2] });
+        }
+      } else if (k === "t" && THEMES.indexOf(v) >= 0) out.theme = v;
+    }
+    return out;
+  }
+  // Bring in a code, once: a link opened again later (a bookmark, the move banner tapped twice) changes
+  // nothing, so a team unfollowed since never comes back. Teams already followed stay first, in their
+  // order; new ones go after them (a phone that followed nobody takes the code's order, main team first).
+  // A player already picked, or an appearance already chosen (the phone's own setting too), stays. Returns what
+  // changed (added: the teams newly followed; asked: how many the code named), or null when the code isn't one,
+  // or was brought in before. Store.js can't tell a real team from a well-formed typo: the app unfollows added
+  // ids that aren't in the league's team list once it has it (app.js dropUnknownImports).
+  function importCode(code) {
+    const c = parseCode(code);
+    if (!c) return null;
+    const done = get("imported", []), seen = Array.isArray(done) ? done : [];
+    if (seen.indexOf(code) >= 0) return null;
+    const f = follows(), added = c.follows.filter((id) => f.indexOf(id) < 0);
+    if (added.length) set("follows", f.concat(added));
+    let players = 0;
+    for (const p of c.players) {
+      const key = "player:" + p.team + ":" + p.season;
+      if (!has(key)) { set(key, p.num); players++; }
+    }
+    const themed = !!(c.theme && !has("theme") && set("theme", c.theme));
+    set("imported", seen.concat([code]).slice(-20));
+    return { added: added, asked: c.follows.length, players: players, theme: themed ? c.theme : null };
+  }
+  // the code in this page's address (#import=<code>), brought in as the page loads; Store.imported says what came
+  function importFromAddress() {
+    try {
+      const h = String((root.location && root.location.hash) || "");
+      if (h.indexOf("#import=") !== 0) return null;
+      // a link cut off inside a %-escape ("…%2"): what comes before it still counts
+      let raw = h.slice(8), code;
+      try { code = decodeURIComponent(raw); } catch (e) { raw = raw.replace(/%[0-9a-f]?$/i, ""); code = decodeURIComponent(raw); }
+      return importCode(code);
+    } catch (e) { return null; }
+  }
+
   // does storage actually keep things? (false in some private modes; the app still works for this visit)
   function probe() {
     const s = ls();
@@ -217,9 +298,12 @@
     get: get, set: set, remove: remove, migrate: migrate, adoptLegacy: adoptLegacy, legacyTeam: legacyTeam,
     follows: follows, setFollows: setFollows, isFollowing: isFollowing, follow: follow, unfollow: unfollow,
     persp: persp, setPersp: setPersp, player: player, setPlayer: setPlayer,
+    theme: theme, setTheme: setTheme, exportCode: exportCode, parseCode: parseCode, importCode: importCode, imported: null,
   };
   try { Store.persistent = probe(); } catch (e) { /* stays false */ }
   try { migrate(); } catch (e) { /* never break the page over a migration */ }
+  // after the migration, so an old-app phone's own team is followed first and an imported list goes after it
+  try { Store.imported = importFromAddress(); } catch (e) { /* a bad link never breaks the page */ }
   if (typeof module !== "undefined" && module.exports) module.exports = Store;
   else root.Store = Store;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);

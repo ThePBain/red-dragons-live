@@ -64,12 +64,13 @@ def playoff_win(rates, home, away):
     return w + t * lh / (lh + la)
 
 
-def remaining_games(sites):
+def remaining_games(sites, today=None):
     """Conference games from today on, from every member's schedule page (deduplicated). A game played
-    today is dropped later by simulate() once its box score is in."""
+    today is dropped later by simulate() once its box score is in. today: an ISO date (tests fix one;
+    None is the real date)."""
     import tracker
     from datetime import date as _d
-    today = _d.today().isoformat()
+    today = today or _d.today().isoformat()
     out, seen = [], set()
     for team in MEMBERS:
         site = sites.get(team)
@@ -135,7 +136,8 @@ def poisson(lam, rnd):
         k += 1
 
 
-def simulate(played, remaining, R, sims=SIMS, seed=7):
+def simulate(played, remaining, R, sims=SIMS, seed=7, today=None):
+    """today: an ISO date; games before it in `remaining` are skipped (tests fix one; None is the real date)."""
     m = R["model"]
     gm, sm = tuple(m["goals"]), tuple(m["shots"])
     w, pct = R["blend_goal_weight"], R["shooting_pct"]
@@ -159,7 +161,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
 
     for g in played:
         result(base, h2h0, g["home"], g["away"], g["gh"], g["ga"], g.get("ot") and not g.get("so"))
-    today = __import__("datetime").date.today().isoformat()
+    today = today or __import__("datetime").date.today().isoformat()
     todo = [g for g in remaining if g["date"] >= today and not any(
         p["date"] == g["date"] and {p["home"], p["away"]} == {g["home"], g["away"]} for p in played)]
     rates = [(ratings.blended(gm, sm, pct, w, g["home"], g["away"], 1.0), ratings.blended(gm, sm, pct, w, g["away"], g["home"], 0.0))

@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
-"""Today's Division III women's hockey games with live stats, for the site's D3 scoreboard.
+"""Every league game today (and yesterday's and tomorrow's), for the site's scoreboard.
 
-Sidearm's cross-school list gives every game with a live stats link; this keeps women's hockey
-games marked DIII that involve a team in the league registry (ids.py: names matched exactly, so a
-Division I game a listing mislabels DIII stays out), finds each one's live feed folder (from the
-link itself, else the committed data/live-folders.json via livehost.py: no lookups during a build),
-and writes them for the phone app, which then reads each game's live feed directly.
-  python3 scoreboard.py            # today (Eastern)
+Two sources, joined:
+  - the season's schedule (every game between two league teams, from the schools' schedule pages:
+    teams.game_records), so a game is on the list whether or not its school runs live stats;
+  - Sidearm's cross-school list of games with a live stats link: women's hockey games marked DIII
+    that involve a team in the league registry (ids.py: names matched exactly, so a Division I game a
+    listing mislabels DIII stays out). It adds each game's live feed folder (from the link itself,
+    else the committed data/live-folders.json via livehost.py: no lookups during a build), the
+    exact start, and the games against teams outside the league.
+A game the listing doesn't have keeps the schedule's folder (the home school's, when it has live
+stats). The phone app then reads each game's live feed directly.
+
+scoreboard.json: {"date", "games", "listing", "prev": {"date", "games", "listing"}, "next": {...}}.
+prev is yesterday (its finals, for the morning after), next is tomorrow (today's list once the
+clock passes midnight, before the next build). Each game, besides the old fields: "rec" (its game
+record's id, or null for a game against a team outside the league), "listed" (on Sidearm's list
+of games with live stats), "neutral", and "final" ({home, away} from the schedule once it's in,
+this game's home and away; else null).
+  python3 scoreboard.py            # today (Eastern), with the last build's schedule (its team files): no crawl
 """
 import json
 import os
@@ -94,11 +106,10 @@ def tidy_time(utc, raw):
     return _re.sub(r"\s*([ap])\.?\s*m\.?$", lambda m: " " + m.group(1).upper() + "M", raw, flags=_re.I)
 
 
-def build(day=None):
-    day = day or datetime.now(ET).date()
-    known = livehost.load()
+def listed_games(day, known, fetch=None):
+    """Sidearm's list for day: the league's games with a live stats link (one copy of each)."""
     out = []
-    for g in day_games(day):
+    for g in (fetch or day_games)(day):
         if (g.get("sport") or {}).get("shortname") != "whockey":
             continue
         host, listed_away = clean((g.get("home_team") or {}).get("name")), (g.get("away_team") or {}).get("name") or ""
@@ -117,29 +128,164 @@ def build(day=None):
         out.append({"id": g.get("id"), "start": info.get("datetime_utc"), "time": tidy_time(info.get("datetime_utc"), info.get("time")),
                     "home": home, "away": away, "home_team": canon(home), "away_team": canon(away),
                     "home_id": ids.id_of(home), "away_id": ids.id_of(away),       # registry ids (None: not a league team)
-                    "site": site, "folder": folder, "link": link, "_key": key})
-    with open(ratings.OUT) as f:
-        R = json.load(f)
-    try:
-        import ncaa
-        post = lambda x: ncaa.postseason(x["home_team"], x["away_team"], day.isoformat())
-    except Exception:
-        post = lambda x: False
+                    "site": site, "neutral": bool(site), "folder": folder, "link": link, "listed": True,
+                    "rec": None, "final": None, "_key": key})
     for x in out:
         del x["_key"]
+    return out
+
+
+def _when(iso):
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def merge(day, listed, records):
+    """The day's games: every schedule record dated day, each joined to its listing (same two teams; a
+    doubleheader's by the nearer start), plus the listed games the schedule doesn't have (a team outside
+    the league). A record the listing lacks is still a game: it keeps the schedule's folder."""
+    d = day.isoformat()
+    recs = [r for r in records if r.get("date") == d]
+    used = set()
+    # both teams named: their record. One named (Sidearm spells the other its own way, "Western Connecticut"):
+    # that team's record at the same rink (folder) or the same start (within half an hour), which then names
+    # the other team too, so the game isn't listed twice
+    for x in sorted(listed, key=lambda x: not (x["home_id"] and x["away_id"])):
+        one = x["home_id"] or x["away_id"]
+        if not one:
+            continue
+        t = _when(x["start"])
+        if x["home_id"] and x["away_id"]:
+            pair = {x["home_id"], x["away_id"]}
+            cands = [r for r in recs if r["id"] not in used and {r["home"], r["away"]} == pair]
+        else:
+            near = lambda r: t is not None and _when(r.get("start_utc")) is not None and abs(t - _when(r.get("start_utc"))) <= 1800
+            cands = [r for r in recs if r["id"] not in used and one in (r["home"], r["away"]) and
+                     ((x["folder"] and x["folder"] == r.get("folder")) or near(r))]
+        if not cands:
+            continue
+        r = min(cands, key=lambda r: (abs(t - _when(r.get("start_utc"))) if t is not None and _when(r.get("start_utc")) is not None
+                                      else 0, cands.index(r)))
+        used.add(r["id"])
+        if not (x["home_id"] and x["away_id"]):    # the side Sidearm spelled its own way: the record's other team
+            side = "away" if x["home_id"] else "home"
+            other = r["away"] if one == r["home"] else r["home"]
+            x[side + "_id"], x[side + "_team"] = other, ids.canon_of(other)
+        x["rec"] = r["id"]
+        x["start"] = x["start"] or r.get("start_utc")
+        x["time"] = x["time"] or tidy_time(r.get("start_utc"), "")
+        x["folder"] = x["folder"] or (None if r.get("neutral") else r.get("folder"))
+        x["neutral"] = bool(x["site"]) or bool(r.get("neutral"))
+        f = r.get("final")
+        if f:                                      # the record's home may be the listing's away (neutral ice)
+            x["final"] = {"home": f["home"], "away": f["away"]} if r["home"] == x["home_id"] else {"home": f["away"], "away": f["home"]}
+    out = list(listed)
+    for r in recs:
+        if r["id"] in used:
+            continue
+        h, a = ids.canon_of(r["home"]), ids.canon_of(r["away"])
+        p = r.get("pre")
+        out.append({"id": r["id"], "start": r.get("start_utc"), "time": tidy_time(r.get("start_utc"), "") if r.get("start_utc") else "",
+                    "home": h, "away": a, "home_team": h, "away_team": a, "home_id": r["home"], "away_id": r["away"],
+                    "site": None, "neutral": bool(r.get("neutral")), "folder": r.get("folder"), "link": "", "listed": False,
+                    "rec": r["id"], "final": r.get("final"), "playoff": bool(r.get("playoff")),
+                    **({"pre": {"us": p["home"], "them": p["away"], "usShots": p["homeShots"], "themShots": p["awayShots"]}} if p else {})})
+    return out
+
+
+def _in_build():
+    """Is a site build running, with this season's schedules already read (ncaa.reuse_crawls)?"""
+    import ncaa
+    reuse = getattr(ncaa, "_REUSE", None)
+    return reuse is not None and ratings.SEASON in reuse
+
+
+def schedule_records(R, site_dir=None):
+    """Every league game this season as a game record (docs/data-contracts.md section 2). During a site build
+    (ncaa.reuse_crawls on, the season already read): from this build's schedules. Else, read only: the last
+    build's team files (site/data/teams), so running this by hand never crawls or writes the schedule store."""
+    import ncaa
+    if _in_build():
+        import teams
+        played, remaining = ncaa.season_games(ratings.SEASON)
+        return teams.game_records(played, remaining, R)
+    import glob
+    seen = {}
+    for path in sorted(glob.glob(os.path.join(site_dir or os.path.join(HERE, "site"), "data", "teams", "*.json"))):
         try:
-            x["playoff"] = bool(post(x))             # playoff overtime runs until a goal
-        except Exception:
-            x["playoff"] = False
-        # pregame expected goals and shots (home team's view) for the live tracker on the phone
-        if x["home_team"] in R["teams"] and x["away_team"] in R["teams"]:
-            x["pre"] = pre_rates(R, x["home_team"], x["away_team"], 0.5 if x["site"] else 1.0)
-    out.sort(key=lambda x: (x["start"] or "", x["home"]))
-    return {"date": day.isoformat(), "games": out}
+            with open(path) as f:
+                for g in json.load(f).get("games") or []:
+                    if isinstance(g, dict) and g.get("id"):
+                        seen.setdefault(g["id"], g)
+        except (OSError, ValueError):
+            continue
+    return list(seen.values())
+
+
+def build(day=None, records=None, fetch=None, R=None):
+    """scoreboard.json for day (default today, Eastern). records: the season's game records (default: this site
+    build's, schedule_records(); outside a build none, so Sidearm's list alone); fetch: day -> Sidearm's raw list
+    (default day_games, the network)."""
+    day = day or datetime.now(ET).date()
+    known = livehost.load()
+    if R is None:
+        with open(ratings.OUT) as f:
+            R = json.load(f)
+    if records is None:
+        try:
+            records = schedule_records(R) if _in_build() else []
+        except Exception as e:                     # the listing alone, as before
+            print(f"  scoreboard: no schedule ({e}); Sidearm's list only", file=sys.stderr)
+            records = []
+    # playoff games (overtime until a goal): ncaa.postseason during a site build, which has read the season;
+    # run by hand, the schedule record's own flag (postseason would crawl every school's schedule)
+    by_id = {r.get("id"): r for r in records}
+    try:
+        import ncaa
+        if not ncaa.LAST_RUN:
+            raise LookupError("no season read in this run")
+        post = lambda x, d: ncaa.postseason(x["home_team"], x["away_team"], d)
+    except Exception:
+        post = lambda x, d: bool((by_id.get(x["rec"]) or {}).get("playoff"))
+
+    def one(d, must=False):
+        try:
+            listed, ok = listed_games(d, known, fetch), True
+        except Exception as e:
+            # today with no schedule either: fail as before (the build keeps the last scoreboard)
+            if must and not any(r.get("date") == d.isoformat() for r in records):
+                raise
+            print(f"  scoreboard: Sidearm's list for {d} failed ({e}); the schedule's games only", file=sys.stderr)
+            listed, ok = [], False
+        out = merge(d, listed, records)
+        for x in out:
+            if not x["listed"]:
+                continue
+            try:
+                x["playoff"] = bool(post(x, d.isoformat()))     # playoff overtime runs until a goal
+            except Exception:
+                x["playoff"] = False
+            # pregame expected goals and shots (home team's view) for the live tracker on the phone
+            if x["home_team"] in R["teams"] and x["away_team"] in R["teams"]:
+                x["pre"] = pre_rates(R, x["home_team"], x["away_team"], 0.5 if x["neutral"] else 1.0)
+        out.sort(key=lambda x: (x["start"] or "", x["home"]))
+        return {"date": d.isoformat(), "games": out, "listing": ok}
+
+    today, prev = one(day, must=True), one(day - timedelta(days=1))
+    for x in prev["games"]:                        # yesterday's: what the rows show, no pregame rates (file size)
+        x.pop("pre", None)
+    return {"date": today["date"], "games": today["games"], "listing": today["listing"],
+            "prev": prev, "next": one(day + timedelta(days=1))}
 
 
 if __name__ == "__main__":
-    sb = build()
-    print(f"{sb['date']}: {len(sb['games'])} D3 women's games with live stats")
-    for g in sb["games"]:
-        print(f"  {g['time']:>9}  {g['away']} @ {g['home']}  feed: {g['folder']}")
+    with open(ratings.OUT) as f:
+        R = json.load(f)
+    sb = build(records=schedule_records(R), R=R)       # the last build's schedule, read only
+    for part in (sb["prev"], sb, sb["next"]):
+        print(f"{part['date']}: {len(part['games'])} games" + ("" if part["listing"] else " (Sidearm's list didn't load)"))
+        for g in part["games"]:
+            print(f"  {g['time'] or 'TBA':>9}  {g['away']} @ {g['home']}  feed: {g['folder']}"
+                  + ("" if g["listed"] else "  (schedule only)") + (f"  final {g['final']['away']}-{g['final']['home']}" if g["final"] else ""))

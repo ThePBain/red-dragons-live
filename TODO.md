@@ -1,4 +1,4 @@
-# Red Dragons Live — to do
+# To do
 
 Worked through one at a time, in this order. Check off as each lands.
 
@@ -19,9 +19,19 @@ Worked through one at a time, in this order. Check off as each lands.
    effects, recent momentum, and the goalie in net; check calibration.
 7. [x] **Model scorecard** on the site: grade each game's odds afterwards.
 8. [x] **Standings and playoff odds**: simulate the rest of the season (SUNYAC, NCAA).
-9. [x] **Kate alerts**: when she scores, assists or takes a penalty; postgame recap with her line.
+9. [x] **Followed-player alerts**: when the player set in the untracked alerts/config.json (`focus_player`)
+   scores, assists or takes a penalty; postgame recap with that player's line.
 10. [x] **Opponent scouting + team stats**: their top scorers, PP%, goalie, form; Cortland's
     PP/PK, shots by period, faceoffs, record by score state.
 11. [ ] **Tag from iPad/phone**: the tagger on the site, saving tags to Supabase (chosen Dec 2) instead of the
     Mac. Tags stay off the public repo.
 12. [x] **All-D3 live scoreboard**: the original bigger idea, from the crawler's 60+ schools.
+13. [ ] **Followed player off the published site**: the cloud alert job still reads `focus_player` from the
+    published alerts/config.json. Have alerts/tracker.py read it from a repository secret (like the ntfy
+    topic) and the alerts workflow pass it, then drop it from `PUBLISHED_ALERT_KEYS` in export_site.py.
+14. [ ] **Per-phone limit on push sign-ups before Web Push goes on**: run supabase/004_push_signup_limits.sql
+    (docs/decisions/0006-push-signup-limits.md); until then the 5,000-address cap can be filled by fakes.
+15. [ ] **Pick the published name** (before merging `next`: until then every publish stops): design/brand.json's
+    name isn't cleared, so a publish build stops until it is, until targets.legacy.approved_by_owner is set
+    to true for the name chosen, or while targets.legacy keeps the current name, "Red Dragons Live"
+    (brand.py; RUNBOOK.md).

@@ -110,3 +110,21 @@
 :root[data-look="tide"] .turn{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:14px;background:var(--bg);border-left:4px solid var(--glass)}
 :root[data-look="tide"] .turn b{font:700 1.25rem/1.15 var(--display)}
 :root[data-look="tide"] .turn span{font-size:.92rem}
+/* a finished game's headline is the winner's name: smaller than a percentage, and it may wrap */
+:root[data-look="tide"] .probs.res .big span{font-size:2.6rem}
+@media (max-width:460px){:root[data-look="tide"] .probs.res .big span{font-size:2.1rem}}
+/* the game page's no-plays note and the teams' meetings: the page's own quiet shading */
+:root[data-look="tide"] .nopbp{background:var(--bg)}
+/* a phone on its side (short screens): a compact header and board, so the score and win chance show above the
+   tab bar (these sizes beat the look's own above, which would otherwise win over app.html's) */
+@media (orientation:landscape) and (max-height:500px){
+  :root[data-look="tide"] header.top{padding:2px 0 8px}
+  :root[data-look="tide"] h1{font-size:1.5rem}
+  :root[data-look="tide"] header.top .mark{width:24px;height:24px}
+  :root[data-look="tide"] .pagehead h2{font-size:1.6rem}
+  :root[data-look="tide"] .big span{font-size:2.8rem}
+  :root[data-look="tide"] .probs.res .big span{font-size:2rem}
+  :root[data-look="tide"] .hero h2{font-size:1rem}
+}
+/* the narrowest phones (320 px): the header's record on one line */
+@media (max-width:360px){:root[data-look="tide"] .rec{font-size:1.25rem;white-space:nowrap}}

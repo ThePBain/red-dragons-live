@@ -1140,7 +1140,7 @@ def enrich(alerts, feed, game, cfg):
         if extra:
             a["message"] = base + "\n" + "\n".join(extra)
         stats = a.get("click")
-        a["click"] = SITE_URL
+        a["click"] = SITE_URL + "#today"      # the game's own screen, even in a browser that has nothing stored
         if stats:
             a["actions"] = [{"action": "view", "label": "Official live stats", "url": stats}]
         out.append(a)

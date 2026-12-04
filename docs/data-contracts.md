@@ -111,14 +111,47 @@ uses the home team's view, as `us`/`them`.
   `opp` and `conference[].team`) until no published client reads them.
 - **Samples:** cortland.json, plattsburgh.json, utica.json and elmira.json under
   fixtures/site/data/teams/. Each one is the real published file, trimmed, with placeholder player
-  names and the two new fields added.
+  names and the new fields added (`lines` from the real Dec 4 box scores, kept for the sample's players;
+  its `games` indices are null for games the trimmed `games[]` leaves out).
 
 | field | type | meaning |
 |---|---|---|
 | `games` | game record[] | every regular-season and playoff game this team plays this season, played and remaining, sorted by `date`, as neutral game records (section 2). Exhibitions are left out, as they are in `results[]` today |
 | `roster` | object[] | one row per player seen in this season's box scores, after `teams.merge_players()`: `{num: string, name: string, pos: "skater" or "goalie", gp: int}`. Box scores only separate skaters from goalies, so `pos` has no finer positions. Rows follow the order of `stats.skaters` and then `stats.goalies`. `(num, name)` is unique: a goalie a box score also lists as a skater is one row, the goalie's, with the larger `gp`. Names have no leading "." (some box scores write ". Jane Doe") |
 
+| `lines` | object or null | *additive.* Every player's line in each of the team's box scores, for **every** team (not only the build team; season.json `lines` stays for the build team's own player card). `null` without a box score. From `teams.season_players()`; the shape is kept small so a full season of 30 games stays within 8 KB a team (test_league_pages.py `PlayerLines`; Dec 4: at most 255 bytes per box score, 177 on average). See below |
+| `box_scores` | `{have, games}` | *additive.* How many of the team's finished games have a box score here (`have`, the games `stats`, `roster` and `lines` come from) out of its finished games (`games`, the length of `results[]`). So a page can say "from 2 of 6 games" | `{"have": 2, "games": 6}` |
+| `live_stats` | bool | *additive.* The team's school runs Sidearm live stats we can follow (its registry `site` has a folder in data/live-folders.json, `teams.live_folders()`). `false`: its games have no live play-by-play here, only the final score from the schedule pages (14 of 83 teams on Dec 4, Hiram, Curry, Endicott and Worcester St among them). Also in the teams.json index | `true` |
+
 The fixtures' `games[]` lists only games among the four sample teams. A real file lists every game.
+
+**`lines`:**
+
+```
+"lines": {
+  "games":   [3, 4, null, 6],                       // one per box score, in date order: its index in games[]
+                                                    // (null: a game not in games[], e.g. against a team outside the league)
+  "skaters": {"28": "1 2 6 5,1 0 8 1,,0 0 4 0",      // per box score above: "goals assists shots +/-"
+              "44": "0,0 1 2 -1"},                  // "0": played, every number 0; "": didn't play;
+                                                    // empty lines at the end are dropped
+  "goalies": {"30": "28 2,31 1,,24 3"}              // "saves goals-against"
+}
+```
+
+- A key is the `num` (without one, the `name`) of a `stats.skaters` / `stats.goalies` row. Players are
+  merged exactly as the season totals are (`merge_players`): each row's lines are carried through the merge,
+  so a player has one non-empty line per game played (`gp`) and her lines add up to her `g`, `a`, `sog`
+  (goalies: `saves`, `ga`).
+- Read a line with `split(",")`, then `split(" ")` into numbers. Box scores give +/- as written ("+1" is 1).
+- The game a line belongs to is `games[lines.games[i]]` (its `id`, date, opponent and score); a game page link
+  uses that id.
+
+**Scouting for any matchup:** every team's file already has its scouting card in `stats`: `gp`, `record`,
+`gf`/`ga` and `sf`/`sa` a game, `pp`/`pk` (`{goals or against, opp, pct}`), `last5[]` (`{date, opp, gf, ga,
+home}`, `opp` a canonical name), `top[]` (5 scorers `{num, name, gp, g, a, sog}`), `goalies[]`
+(`{num, name, gp, saves, ga, sv}`), the same fields season.json `scouting[<opponent>]` has for the build
+team's next opponents (`scouting.team_stats`). So the card for any game is the opponent's file's `stats`,
+with `box_scores` for how many games it covers.
 
 ## 4. `site/data/league.json`
 
@@ -153,7 +186,8 @@ about one team.
 ## 5. `site/data/matters/<id>.json`
 
 "What matters" for one team: which results would change its NCAA chances most. There is one file
-per team (every team in `ncaa.TEAMS`, 79), so any team someone follows can have the panel.
+per team (every team in `ncaa.TEAMS`: 79 in 2025-26, 83 from 2026-27 with Hiram, Roger Williams,
+Saint Joseph (Conn.) and Western Connecticut State), so any team someone follows can have the panel.
 
 - **Produced by:** `export_site.build()` → `ncaa.build(per_team=True)` (the same 6,000 simulations
   as the NCAA table; `ncaa.SimCounts.matters` per team, key `"bye"`) → `teams.matters_page()` →
@@ -215,10 +249,10 @@ Changed from the C0 draft: `top2` became `bye`, counted with each conference's o
 | `season`, `updated` | string | | |
 | `members` | string[] | team ids | `["albertus-magnus", ...]` |
 | `automatic_bid` | bool | the champion gets an NCAA automatic bid (the `automatic_bid` rule says where from) | `true` |
-| `labels` | string[] | **never empty.** How sure the rules are, for the page header: `["rules not recorded"]` (LEC, MASCAC, WIAC, Independent: no rules of theirs are recorded here, which doesn't mean they publish none); otherwise `"<rule> <status>"` for each of points / shootout points / tiebreak / format that isn't sourced (`["points inferred", "shootout points inferred", "tiebreak assumed"]`), or `["rules sourced"]` | `["format inferred"]` |
+| `labels` | string[] | **never empty.** How sure the rules are, for the page header: `["rules not recorded"]` (WIAC, Independent: no rules of theirs are recorded here, which doesn't mean they publish none); `["points not recorded", "format inferred"]` (LEC, MASCAC: automatic-bid conferences from 2026-27, whose tournament format is worked out from their 2026 tournaments but whose points system isn't recorded); otherwise `"<rule> <status>"` for each of points / shootout points / tiebreak / format that isn't sourced (`["points inferred", "shootout points inferred", "tiebreak assumed"]`), or `["rules sourced"]` | `["format inferred"]` |
 | `rules[]` | rule[] | the rules standings and simulations use, each with where it comes from (below) | |
 | `table_order` | `"points"` or `"record"` | how `table` is ordered: the conference's points and tiebreakers, or (no rules) most wins then fewest losses, which is **not** an official standing | `"points"` |
-| `table[]` | `{id, pts, rec}` | standings from finished conference games, in order. `rec` is `W-L-T`. `pts` is `null` for conferences without rules (no made-up points system); a whole number is an int, a NESCAC 1.5-point tie keeps its half. Empty for the Independent | `{"id": "nazareth", "pts": 12, "rec": "4-0-0"}` |
+| `table[]` | `{id, pts, rec, so_unknown?}` | standings from finished conference games, in order. `rec` is `W-L-T`. `pts` is `null` for conferences without points rules (no made-up points system); a whole number is an int. Where a conference plays a shootout after a tied overtime, the winner comes from the schedule pages' result notes ("SOW", "JWU wins shootout, 2-1", "(L 1-2 SO)") or data/manual.json `so_winner`. **`so_unknown`** (*additive*, only on rows that need it): how many of the team's shootouts have no known winner yet; their points are split evenly (1.5 each under 3-2-1) until one is known, so `pts` can end in .5 and is **provisional**: show it marked (standings.js: "9.5*" with a footnote), never as the sourced total. A NESCAC tie (1.5 each, its recorded rule) has no `so_unknown`. Empty for the Independent | `{"id": "nazareth", "pts": 12, "rec": "4-0-0"}`, `{"id": "jwu", "pts": 9.5, "rec": "3-0-1", "so_unknown": 1}` |
 | `tournament` | tournament descriptor or null | the conference tournament (section 7); `null` without rules | |
 | `bracket` | bracket template or null | the tournament's games by seed (below); `null` without rules | |
 | `race_source` | `"simulated"`, `"standings"` or null | where the race is: `"simulated"`, in `race` (from the NCAA projection's simulations); `"standings"`, season.json `standings` (the conference standings.py simulates on its own, SUNYAC: `race` is null here); null: no race (no rules) | `"simulated"` |
@@ -263,9 +297,14 @@ Rule names:
 - `format`: the tournament format code (`CONF_RULES[c]["format"]`): `six_byes2_reseed`,
   `five_byes3`, `four`, `eight_one_site` or `eight_series`.
 - `playoff_teams`, `byes`: ints. They describe the same format in numbers, with its status.
-- `order`: only for conferences without rules: `"record"`, *assumed* (how the table is listed).
-- `automatic_bid`: bool, *sourced* (the NCAA 2025-26 manual) for every conference; its note says the
-  2026-27 manual isn't out, as league.json's field size does.
+- `order`: only for conferences without points rules: `"record"`, *assumed* (how the table is listed).
+  LEC and MASCAC also get `format`, `playoff_teams` and `byes`, *inferred* from their 2026 tournaments
+  (`ncaa.AQ_FORMATS`: LEC `six_byes2_reseed` from littleeast.com, MASCAC `five_byes3` from Rivier's 2026
+  preview); the simulations play those tournaments for the automatic bid, seeded by record.
+- `automatic_bid`: bool, *sourced* for every conference, from the season's field rules
+  (`ncaa.field_rules`): for 2026-27 the NCAA's Coaches Connect minutes of Sept. 16, 2026 (9 automatic
+  bids, the Little East and MASCAC new, and 4 at-large); for 2025-26 the championship manual (7 and 6).
+  Its note says the 2026-27 manual isn't out.
 
 The statuses as recorded (`ncaa.RULE_SOURCES`, from CONF_RULES "verified", TIEBREAKS and RULES):
 
@@ -278,7 +317,9 @@ The statuses as recorded (`ncaa.RULE_SOURCES`, from CONF_RULES "verified", TIEBR
 | MAC | sourced (standings legend) | sourced | inferred (points where the MAC compares won-loss records; 4th step left out) | inferred (2026 release, no link) |
 | NESCAC | **assumed** (no women's legend) | inferred (1.5 each: one Wesleyan recap) | **assumed** | inferred (2026 releases, no link) |
 | NCHA | sourced (standings legend) | sourced | inferred (criteria in part: step 1 and the win counts of step 2) | inferred (2026 releases, no link) |
-| LEC, MASCAC, WIAC, Independent | none: "rules not recorded" | | | |
+| LEC | none | | | inferred (2026 tournament: 6 teams, 2 byes, reseeded) |
+| MASCAC | none | | | inferred (Rivier's 2026 preview: 5 teams, 3 byes) |
+| WIAC, Independent | none: "rules not recorded" | | | |
 
 A link added to `RULES["sources"]` (and the entry in `RULE_SOURCES` switched to it) is what turns
 an inferred rule into a sourced one.
@@ -314,13 +355,14 @@ The same shape for the NCAA tournament (`tournament` in `site/data/league.json`)
 | `byes` | int | teams that skip the first round (`ncaa.NCAA_BYES`; `ncaa.FORMATS`) | `3` | `2` |
 | `host` | string | a team id, when one team hosts the final rounds (`ncaa.FINALS_HOST`); `"higher_seed"` when the higher seed hosts each game; `"highest_seed_left"` when the highest seed left after the quarterfinals hosts the semifinals and the final (NESCAC) | `"plattsburgh"` (semifinals and final; earlier rounds at the higher-ranked team) | `"higher_seed"` |
 | `format` | string | *optional, conference only*: the `format` code above | | `"six_byes2_reseed"` |
-| `automatic_bids`, `at_large` | int | *optional, NCAA only*: 7 and 6 (`ncaa.AQ_CONFERENCES`, `ncaa.AT_LARGE`) | `7`, `6` | |
+| `automatic_bids`, `at_large` | int | *optional, NCAA only*: the season's field rules (`ncaa.field_rules`, also `ncaa.AQ_CONFERENCES`, `ncaa.AT_LARGE`): 9 and 4 for 2026-27, 7 and 6 for 2025-26 | `9`, `4` | |
 | `selection_day` | string | *optional, NCAA only*: the Sunday the field is announced (`ncaa.selection_day`) | `"2027-03-07"` | |
 | `rules[]` | rule[] | *NCAA only*: where field size, byes, host and selection day come from (entry shape of section 6). Conference descriptors use the conference's own `rules[]` | see sample | |
 
 NCAA provenance:
 
-- Field of 13: *sourced* (2025-26 manual).
+- Field of 13, 9 automatic bids and 4 at-large: *sourced* (NCAA Coaches Connect minutes, Sept. 16, 2026;
+  2025-26: the manual, 7 and 6).
 - 3 byes: *inferred*. The 2026 bracket had them, and the manual's wording isn't quoted in the code.
 - Plattsburgh as host: *sourced* (USCHO, 2024 site selection).
 - Selection day: *inferred*, three weeks before the last Sunday of March as in 2024-2026.
@@ -343,6 +385,14 @@ Store.adoptLegacy(team)    -> a legacy visitor with no follows yet follows `team
                               season.json has loaded, with the build's own team)
 Store.player(team, season) / Store.setPlayer(team, season, num)
 Store.persistent           -> false when storage doesn't keep anything (the app then skips tips)
+Store.theme()              -> "light" or "dark" when one was chosen, else null (the phone's own setting)
+Store.setTheme(t)          -> stores "light", "dark", or "system" for anything else (look.js applies it)
+Store.exportCode()         -> this phone's teams, player picks and appearance as a handoff code (below)
+Store.parseCode(code)      -> {follows, players: [{team, season, num}], theme}, or null if it isn't a code
+Store.importCode(code)     -> brings a code in once: {added, asked, players, theme}, or null (not a code,
+                              or brought in before)
+Store.imported             -> what the page's own #import=<code> brought in as it loaded (importCode's
+                              answer), or null
 ```
 
 store.js is the source of truth; this section describes it.
@@ -360,6 +410,26 @@ format means `st:v2:` plus a migration).
 | `tab` | string | last bottom tab: `"home"` (My teams), `"scores"`, `"standings"`, `"teams"` or `"more"`. A value copied from the old app (`"today"`, or its team tab) opens My teams or Scores |
 | `sub:<tab>` | string | last sub-view inside that tab |
 | `tip:<k>` | `true` | the one-time tip `k` has been seen (e.g. `tip:refresh`) |
+| `theme` | string | the appearance chosen under More > Settings: `"light"`, `"dark"` or `"system"` (follow the phone). Not set: the phone's own setting |
+| `imported` | string[] | the handoff codes already brought in (the last 20), so opening the same link again changes nothing |
+
+**The handoff code (`#import=<code>`).** A link to the app whose address ends in `#import=<code>`
+brings this phone's teams to another copy of the app: the old address's move note links to the new
+address with it (decision 0004), and it moves your teams to another phone. The code is plain text,
+URL-encoded in the address:
+
+```
+1;f=<id>,<id>;p=<team>:<season>:<num>,...;t=<light|dark>
+```
+
+`1` is the format version. `f`: the teams followed, in order (the first is the main team), at most 30.
+`p`: the player picked on each team's pages, per season. `t`: the appearance, left out for the phone's
+own setting. Anything that isn't a team id, a season (`2026-27`), a jersey number (1-3 digits) or a
+known appearance is dropped when the code is written and when it's read. Bringing a code in: teams
+already followed stay first, in their order, and new ones go after them; a player already picked and
+an appearance already chosen stay; the same code twice changes nothing (`imported`). A team id that
+isn't in the league's team list (a cut-off or mistyped link) is followed by store.js and unfollowed
+again by app.js once teams.json has loaded (`dropUnknownImports`), and the note says so.
 
 **Migration from the old keys.** The migration copies and never deletes, and a `migrated` marker
 makes it run once. The `rdl-*` keys stay where they are, so a rollback to the old app still reads
@@ -401,14 +471,30 @@ Keys the Store never touches, which stay raw (read and written directly, as toda
     says the conference's tiebreaker isn't published anywhere we could find. The rule labels on the
     conference page (section 6) say the same in short: SUNYAC "tiebreak assumed".
 - `site/data/teams.json` and `site/data/players.json`: `teams.build()`. The index (`team`, `slug`,
-  `conf`, `record`, `npi`, `npi_rank`, `field`) plus `conferences` and `display`; the search list
-  `[name, num, slug]`.
+  `conf`, `record`, `npi`, `npi_rank`, `field`, `live_stats`, `short`: one abbreviation per team, no two
+  the same, teams.short_names) plus `conferences`, `display` and `conference_names` ({code: full name},
+  each from the conference's own site or the article that links it: teams.CONFERENCE_NAMES); the search
+  list `[name, num, slug]`.
 - `site/data/teams/<id>.json`: `teams.build()`; see section 3.
-- `site/data/scoreboard.json`: `scoreboard.build()`. It has `{date, games: [{id, start, time, home,
-  away, home_team, away_team, site, folder, link, playoff, pre?}]}`. `id` is Sidearm's game id,
-  `start` is Sidearm's UTC time, and `home`/`away` are as listed while `home_team`/`away_team` are
-  canonical names. `site` is set for a neutral site, and `pre` is the home team's view (`us` =
-  home). today.js reads it.
+- `site/data/scoreboard.json`: `scoreboard.build()`. Today's games, plus yesterday's and tomorrow's:
+  `{date, games, listing, prev: {date, games, listing}, next: {date, games, listing}}`.
+  - The games come from two sources, joined: every game between two league teams on the schools'
+    schedules (the season's game records, so a game is listed whether or not its school runs live
+    stats), and Sidearm's list of games with live stats, which adds each game's live-stats folder and
+    exact start, and games against teams outside the league.
+  - `listing`: false when Sidearm's list didn't load for that day (the games are then the schedule's alone).
+  - `prev` is yesterday (its finals, for the morning after); `next` is tomorrow (today's list once the
+    clock passes midnight, before the next build). `prev`'s games have no `pre` (file size).
+  - Each game: `{id, start, time, home, away, home_team, away_team, home_id, away_id, site, neutral,
+    folder, link, listed, rec, final, playoff, pre?}`. `id` is Sidearm's game id (the game record's id
+    for a game only the schedule has); `start` is the UTC start. `home`/`away` are as listed, and
+    `home_team`/`away_team` the canonical names; `home_id`/`away_id` are registry ids (null: a team
+    outside the league). `site` is set for a neutral site as Sidearm lists it, and `neutral` is true
+    for any neutral-site game. `listed`: on Sidearm's list of games with live stats. `rec`: its game
+    record's id (section 2), or null for a game against a team outside the league. `final`:
+    `{home, away}` goals from the schedule once the result is in (this game's home and away), else
+    null. `pre` is the home team's view (`us` = home).
+  - today.js reads it (the Scores tab and the Tonight panels).
 - `site/data/games/<date>-<opponent>.json`: compact stat sheets for the focus team's played games
   (`export_site.compact`).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Daily health check for Red Dragons Live (runs on GitHub's servers, see health.yml).
+"""Daily health check for the published app (runs on GitHub's servers, see health.yml).
 
 Sends a push alert to the private ops ntfy channel (NTFY_OPS_TOPIC; the goal-alert channel until that
 secret exists), ONLY when something is wrong:
@@ -8,7 +8,8 @@ secret exists), ONLY when something is wrong:
   - the game-alert job or the season job has been failing, or GitHub has stopped starting them,
   - GitHub Pages is serving an older site than the one published (a stuck deploy).
 If the alert channel itself can't be reached, the job fails instead (GitHub emails about failed runs).
-On a Cortland game day it also sends one morning message: ready for tonight, or what isn't.
+On a game day of the build's team (focus.json) it also sends one morning message: ready for tonight, or
+what isn't. Messages name the app as the published site does (its manifest, from design/brand.json).
 """
 import json
 import os
@@ -41,6 +42,13 @@ def send(title, message, priority=3, tags=("warning",)):
 
 
 SITE_URL = "https://thepbain.github.io/red-dragons-live/"
+
+
+def app_name():
+    """The app's name as the published site shows it (manifest.json, filled in from design/brand.json at
+    build), so these messages never carry an old name; "The app" if the manifest can't be read."""
+    name = (load("manifest.json", {}) or {}).get("name")
+    return name.strip() if isinstance(name, str) and name.strip() and "%BRAND_" not in name else "The app"
 
 
 def alert_runs(workflow="alerts.yml"):
@@ -151,7 +159,7 @@ def main():
         if p:
             problems.append(p)
     if problems:
-        send("Red Dragons Live needs a look", "\n".join("• " + p for p in problems), priority=4)
+        send(f"{app_name()} needs a look", "\n".join("• " + p for p in problems), priority=4)
     g = h.get("today_game")
     if g:
         game_checks = [c for c in h.get("checks", []) if c["name"].startswith("Today's game")]

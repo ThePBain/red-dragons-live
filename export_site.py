@@ -176,18 +176,111 @@ SCRIPTS = ["look.js", "store.js", "odds.js", "livefeed.js", "scorer.js", "app.js
            "standings.js", "more.js", "alerts.js"]
 
 
+# What the site is made of (an allowlist). Phones load the app's files at the top (APP_TOP), the data,
+# icons and fonts; the cloud alert job runs from its copy in alerts/ (gh-pages) and the health check reads
+# data/health.json. Anything else under the site, such as Python's compiled copies the alert job leaves in
+# alerts/__pycache__, a Mac's .DS_Store or a retired script, is removed at every build and never published,
+# and the site's .gitignore keeps out what appears after the build (the cloud job imports the tracker
+# again after exporting).
+OPTIONAL = ["favicon.svg"]      # app files published only when web/ has them (check_site.py catches a page linking one that's missing)
+APP_TOP = ["index.html", "sw.js", "manifest.json", "look.css", "version.json"]
+ASSET_DIRS = {"data": (".json",), "icons": (".png", ".svg"), "fonts": (".woff2", ".md")}
+ALERT_JOB_FILES = ("tracker.py", "config.json", "live_odds.js", "health.py", "next-game.json")
+JOB_DATA = ("data/health.json",)          # read by the health check, never by phones (it changes every build)
+SITE_MARKERS = (".nojekyll", ".gitignore", "CNAME")
+SITE_GITIGNORE = "# written by export_site.py: never part of the site\n__pycache__/\n*.pyc\n.DS_Store\n"
+
+
+def site_role(rel):
+    """What a file in the built site is for: "app" (phones load it; it counts in the version), "job" (the alert
+    job's copy, the health file: published, but phones never load it, so it never reloads them), "marker"
+    (.nojekyll, .gitignore, CNAME), or None (not part of the site: removed, never published)."""
+    parts = rel.replace(os.sep, "/").split("/")
+    if any(p.startswith(".") or p == "__pycache__" for p in parts[:-1]) or parts[-1].endswith(".pyc"):
+        return None
+    if len(parts) == 1:
+        if rel in set(SCRIPTS) | set(APP_TOP) | set(OPTIONAL):
+            return "app"
+        return "marker" if rel in SITE_MARKERS else None
+    if parts[0] == "alerts":
+        return "job" if len(parts) == 2 and parts[1] in ALERT_JOB_FILES else None
+    if "/".join(parts) in JOB_DATA:
+        return "job"
+    if parts[0] in ASSET_DIRS and parts[-1].endswith(ASSET_DIRS[parts[0]]) and not parts[-1].startswith("."):
+        return "app"
+    return None
+
+
+def site_files(out_dir):
+    """Every file in the built site (relative, "/"-separated, sorted), its .git left out (a folder, or the
+    one-line file a git worktree has instead)."""
+    out = []
+    for root, dirs, files in os.walk(out_dir):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        out += [os.path.relpath(os.path.join(root, f), out_dir).replace(os.sep, "/") for f in files if f != ".git"]
+    return sorted(out)
+
+
+SITE_SHAPE = ("index.html", "sw.js", "manifest.json")      # what every build of the app writes at the top
+
+
+def site_folder_problem(out_dir, built=True):
+    """Why out_dir can't be the built site, or None. A build writes into it and then removes everything it
+    doesn't recognize (prune_site), so a mistyped --out must never be some other folder: it has to be
+    missing, empty, or a site this script built (index.html, sw.js and manifest.json at its top).
+    built=False: before writing (a folder that's missing or empty is fine); True: before pruning."""
+    if os.path.exists(os.path.join(out_dir, "export_site.py")) or os.path.realpath(out_dir) == os.path.realpath(HERE):
+        return f"{out_dir} is the project, not a built site"
+    if not os.path.isdir(out_dir):
+        return None if not built and not os.path.exists(out_dir) else f"{out_dir} isn't a folder"
+    if not built and not [f for f in os.listdir(out_dir) if f not in (".git", ".DS_Store")]:
+        return None
+    missing = [f for f in SITE_SHAPE if not os.path.isfile(os.path.join(out_dir, f))]
+    if missing:
+        return (f"{out_dir} doesn't look like a built site (no {', '.join(missing)}); a build removes files it "
+                "doesn't recognize, so it only writes into an empty folder or an earlier build")
+    return None
+
+
+def prune_site(out_dir):
+    """Remove everything in the built site that isn't part of it (site_role None) and write the site's
+    .gitignore. Returns what was removed. Refuses (RuntimeError) a folder that isn't a built site
+    (site_folder_problem), and never touches .git."""
+    problem = site_folder_problem(out_dir)
+    if problem:
+        raise RuntimeError(problem + "; not removing anything from it")
+    gone = [rel for rel in site_files(out_dir) if site_role(rel) is None]
+    for rel in gone:
+        os.remove(os.path.join(out_dir, rel))
+    for root, dirs, files in os.walk(out_dir, topdown=False):      # folders left empty (alerts/__pycache__)
+        if ".git" not in os.path.relpath(root, out_dir).split(os.sep) and root != out_dir and not os.listdir(root):
+            os.rmdir(root)
+    with open(os.path.join(out_dir, ".gitignore"), "w") as fh:
+        fh.write(SITE_GITIGNORE)
+    return gone
+
+
+def file_version(path):
+    """A script's or style's own version: a hash of what it holds. A data-only publish leaves it as it was,
+    so phones keep their saved copy instead of downloading all the code again."""
+    import hashlib
+    with open(path, "rb") as fh:
+        return hashlib.sha1(fh.read()).hexdigest()[:12]
+
+
 def stamp(out_dir):
-    """Version the site so open phones notice an update: version.json holds a hash of everything
-    published, and index.html loads the scripts with ?v=<hash> so browsers can't serve stale code."""
+    """Version the site so open phones notice an update. version.json and the page's rdl-version hold a
+    hash of everything phones load (site_role "app": the scripts, style, data, icons and fonts, plus the
+    page's source and the brand); the alert job's files and the health file aren't in it, so a change
+    only they see never reloads a phone. Each script and the style load with ?v=<a hash of that file>,
+    and the season data with ?v=<the site version>, the exact URL app.js asks for."""
     import hashlib
     h = hashlib.sha1()
-    for root, dirs, files in sorted(os.walk(out_dir)):
-        dirs[:] = sorted(d for d in dirs if d not in (".git",))
-        for f in sorted(files):
-            if f in ("version.json", "index.html", "health.json"):   # health.json changes every build
-                continue
-            with open(os.path.join(root, f), "rb") as fh:
-                h.update(f.encode() + fh.read())
+    for rel in site_files(out_dir):
+        if site_role(rel) != "app" or rel in ("version.json", "index.html"):
+            continue
+        with open(os.path.join(out_dir, rel), "rb") as fh:
+            h.update(rel.encode() + fh.read())
     with open(os.path.join(HERE, "web", "app.html")) as fh:
         h.update(fh.read().encode())
     h.update(json.dumps(brand.load(), sort_keys=True).encode())   # a name-only change still reloads open phones
@@ -195,8 +288,11 @@ def stamp(out_dir):
     page_path = os.path.join(out_dir, "index.html")
     with open(page_path) as fh:
         page = fh.read()
-    page = re.sub(r'src="([a-z]+)\.js(\?v=[0-9a-f]+)?"', rf'src="\1.js?v={v}"', page)
-    page = re.sub(r'href="([a-z]+)\.css(\?v=[0-9a-f]+)?"', rf'href="\1.css?v={v}"', page)
+
+    def own(m):
+        f = os.path.join(out_dir, f"{m.group(2)}.{m.group(3)}")
+        return f'{m.group(1)}="{m.group(2)}.{m.group(3)}?v={file_version(f) if os.path.exists(f) else v}"'
+    page = re.sub(r'(src|href)="([a-z]+)\.(js|css)(?:\?v=[0-9a-f]+)?"', own, page)
     # the season data starts loading with the page, at the exact URL app.js asks for
     page = re.sub(r'href="data/season\.json(\?v=[0-9a-f]+)?"', rf'href="data/season.json?v={v}"', page)
     page = page.replace("<head>", f'<head>\n<meta name="rdl-version" content="{v}">', 1) if "rdl-version" not in page else \
@@ -210,22 +306,22 @@ def stamp(out_dir):
     return v
 
 
-# app files published only when web/ has them (check_site.py catches a page linking one that's missing)
-OPTIONAL = ["favicon.svg"]
-
-
 def fill_brand(text, b, escape):
     """text with every %BRAND_<FIELD>% replaced by brand.load()'s <field>, through escape()."""
     return re.sub(r"%BRAND_([A-Z_]+)%", lambda m: escape(b[m.group(1).lower()]) if m.group(1).lower() in b else m.group(0), text)
 
 
-def publish_web(out_dir, root=HERE):
+def publish_web(out_dir, root=HERE, publish=False):
     """Write the app's files into out_dir: the scripts, the page (web/app.html -> index.html), the look,
     the service worker, the manifest, icons and fonts, and remove files the site no longer uses.
     The name and wording come from brand.load() (design/brand.json), filled into the page, the service
     worker and the manifest. Fails closed: no brand, or a %BRAND_ placeholder left over, raises before
-    anything is written."""
-    b = brand.load(root=root)
+    anything is written. publish: a build that will be published, which also needs the name cleared or
+    approved by the owner for this target (brand.load); a preview (--web-only) doesn't."""
+    b = brand.load(root=root, publish=publish)
+    problem = site_folder_problem(out_dir, built=False)
+    if problem:
+        raise RuntimeError(problem + "; not writing the app into it")
     web = os.path.join(root, "web")
 
     def read(name):
@@ -234,6 +330,9 @@ def publish_web(out_dir, root=HERE):
     files = {f: read(f) for f in SCRIPTS + ["look.css"]}
     files.update({f: read(f) for f in OPTIONAL if os.path.exists(os.path.join(web, f))})
     files["index.html"] = fill_brand(read("app.html"), b, lambda v: html.escape(v, quote=True))
+    if b.get("moved_to"):      # the app moved (brand.json targets.<t>.moved_to): this build's pages say where
+        files["index.html"] = files["index.html"].replace(
+            "<head>", f'<head>\n<meta name="moved-to" content="{html.escape(b["moved_to"], quote=True)}">', 1)
     files["sw.js"] = fill_brand(read("sw.js"), b, lambda v: json.dumps(v, ensure_ascii=False)[1:-1])
     man = json.loads(read("manifest.json"))
     man.update({k: b[k] for k in ("name", "short_name", "description", "theme_color", "background_color")})
@@ -266,6 +365,26 @@ def push_settings(flags, supabase):
 _hudl_games = None
 
 
+# The alert settings the published copy may carry (an allowlist): what the cloud alert job and the build
+# read from it (alerts/tracker.py, export_site.schedule). Anything else in alerts/config.json, such as the
+# alert channels (ntfy_topic, ntfy_ops_topic: repository secrets in the cloud) or a key added later, stays
+# on the Mac. focus_player is here only because the cloud tracker reads it from this file; once the tracker
+# can read it from a secret it should come off this list (TODO.md).
+PUBLISHED_ALERT_KEYS = ("team_name", "team_match", "sport", "schedule_url", "home_folder", "known_folders",
+                        "ntfy_server", "focus_player")
+
+
+def published_alert_settings(cfg):
+    """The alert settings with only the keys that may be published (PUBLISHED_ALERT_KEYS)."""
+    return {k: cfg[k] for k in PUBLISHED_ALERT_KEYS if k in (cfg or {})}
+
+
+def published_focus(f=None):
+    """The build team's settings (focus.json) as season.json carries them. The app's name isn't one of
+    them: it comes from design/brand.json (brand.py), so focus.json's old app_name is left out."""
+    return {k: v for k, v in (focus.ALL if f is None else f).items() if k != "app_name"}
+
+
 def sync_alerts(out_dir):
     """Copy the goal-alert tracker into the site repo for the GitHub Actions workflow.
     The ntfy topic stays out (it's the NTFY_TOPIC repository secret)."""
@@ -275,11 +394,17 @@ def sync_alerts(out_dir):
     dst = os.path.join(out_dir, "alerts")
     os.makedirs(dst, exist_ok=True)
     shutil.copy(os.path.join(src, "tracker.py"), dst)
-    # your settings, or (a fresh clone, the next worktree) the example's, which are the same minus the topic;
-    # never an empty file, which would leave the published alerts without a team to follow
-    cfg = load(os.path.join(src, "config.json"), None) or load(os.path.join(src, "config.example.json"), {})
-    cfg.pop("ntfy_topic", None)
-    cfg.pop("ntfy_ops_topic", None)      # the private ops channel (update.ops_topic) stays private too
+    # your settings, or (a fresh clone, the next worktree) the example's. The example leaves some settings
+    # empty (the followed player): a setting it leaves empty keeps what the site already publishes, so a
+    # build from a clone never switches off the cloud job's followed-player alerts. Never an empty file,
+    # which would leave the published alerts without a team to follow.
+    own = load(os.path.join(src, "config.json"), None)
+    cfg = published_alert_settings(own or load(os.path.join(src, "config.example.json"), {}))
+    if not own:
+        published = load(os.path.join(dst, "config.json"), None) or {}
+        for k, v in published_alert_settings(published).items():
+            if v not in (None, "", [], {}) and cfg.get(k) in (None, "", [], {}):
+                cfg[k] = v
     if not cfg.get("team_match"):
         raise RuntimeError("alerts settings missing (alerts/config.json and config.example.json); not copying an empty one")
     with open(os.path.join(dst, "config.json"), "w") as f:
@@ -587,7 +712,8 @@ def league_data(R, goalies, pp, updated):
 
     def coef(t):
         return {k: [r4(m[k][2].get(t, 0.0)), r4(m[k][3].get(t, 0.0))] for k in ("goals", "shots")}
-    manual = next(u for n, u in ncaa.RULES["sources"] if "pre-championship manual" in n)
+    field = ncaa.field_rules(ratings.SEASON)
+    manual = ncaa.source_url(ncaa.AQ_SOURCE)       # this season's field (9 + 4 for 2026-27: the coaches' minutes)
     picks = next(u for n, u in ncaa.RULES["sources"] if "selections" in n)
     host = next(u for n, u in ncaa.RULES["sources"] if "finals at" in n)
     first = int(ratings.SEASON[:4])
@@ -620,8 +746,13 @@ def league_data(R, goalies, pp, updated):
                      f"the top {ncaa.NCAA_BYES} host quarterfinals after a bye, as the 2026 bracket did"),
                 rule("host", idof.get(ncaa.FINALS_HOST), "sourced", host, "The semifinals and final are at one host's rink",
                      "semifinals and final; earlier rounds at the higher-ranked team"),
-                rule("selection_day", sel, "inferred", picks, "The field is announced on selection Sunday",
-                     "three weeks before the last Sunday of March, as in 2024-2026")]},
+                # sourced when the season's field source gives the same day (ncaa.FIELDS "selection_day"),
+                # else worked out from past seasons
+                (rule("selection_day", sel, "sourced", manual, "The field is announced on selection Sunday",
+                      f"the day {ncaa.AQ_SOURCE} gives for the selections")
+                 if field.get("selection_day") == sel else
+                 rule("selection_day", sel, "inferred", picks, "The field is announced on selection Sunday",
+                      "three weeks before the last Sunday of March, as in 2024-2026"))]},
     }
 
 
@@ -669,7 +800,10 @@ def estimate_toi(sheets, skaters):
 
 
 def build(out_dir):
-    brand.load()        # no name chosen for this build: stop now, before the crawl, not after it
+    brand.load(publish=True)    # no name chosen, or one not cleared or approved: stop now, before the crawl
+    problem = site_folder_problem(out_dir, built=False)      # a mistyped --out: stop before writing into it
+    if problem:
+        raise RuntimeError(problem + "; not building into it")
     R = load(ratings.OUT)
     if not R:
         sys.exit("no ratings.json yet: run  python3 ratings.py crawl && python3 ratings.py fit")
@@ -689,7 +823,7 @@ def build(out_dir):
     pred_path = os.path.join(HERE, "data", "predictions.json")
     predictions = load(pred_path, {})
     now_iso = datetime.now().astimezone().isoformat()
-    season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": focus.TEAM, "focus": focus.ALL, "season": ratings.SEASON,
+    season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": focus.TEAM, "focus": published_focus(), "season": ratings.SEASON,
               "ratings": {k: R.get(k) for k in ("updated", "games", "shooting_pct", "blend_goal_weight", "home_goal_factor", "backtest", "prior_scale")}
               | {"teams": R["teams"]},
               "games": [], "players": {}, "roster": {}, "lines": {}}
@@ -825,8 +959,9 @@ def build(out_dir):
         season["updated"] = old["updated"]
     with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
         json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
-    publish_web(out_dir)
+    publish_web(out_dir, publish=True)
     sync_alerts(out_dir)
+    prune_site(out_dir)
     stamp(out_dir)
     played = [g for g in season["games"] if g.get("final")]
     print(f"season.json: {len(season['games'])} games ({len(played)} played), {len(totals)} players, "
@@ -842,9 +977,12 @@ if __name__ == "__main__":
     a = ap.parse_args()
     try:
         if a.web_only:
-            publish_web(a.out)
+            publish_web(a.out)          # a preview: any target's name builds, cleared or not
+            prune_site(a.out)
             print(f"web files published to {a.out}, version {stamp(a.out)}")
         else:
             build(a.out)
     except brand.BrandError as e:
         sys.exit(f"export_site: brand: {e}")
+    except RuntimeError as e:          # --out isn't a built site (site_folder_problem)
+        sys.exit(f"export_site: {e}")
