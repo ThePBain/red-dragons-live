@@ -116,10 +116,10 @@ while the ratings are still settling.
   inferred (UCHC, CNE, MAC, NESCAC, NCHA: checked against 2026 releases whose links aren't recorded),
   and the labels say so. The SUNYAC race stays standings.py's own (10,000 runs, season.json `standings`).
 - A published rule the code follows only in part says so in its note. Tiebreakers: MIAC uses the
-  first 4 of its 10 steps and NCHA its 1st step and the win counts of its 2nd (both still *sourced*:
-  the steps shown are the published ones, in order); UCHC skips its 3rd step (record against the top
-  seeds) and MAC compares points where its rule compares won-loss records, so both are *inferred*,
-  with the rule linked. The SUNYAC tiebreaker is *assumed*: ECAC's first two steps and a coin flip.
+  first 4 of its 10 steps, NCHA its 1st step and the win counts of its 2nd, UCHC head-to-head, league
+  wins and regulation wins (its record against the top seeds and every later step left out), and MAC
+  compares points where its rule compares won-loss records, so all four are *inferred*, with the rule
+  linked. The SUNYAC tiebreaker is *assumed*: ECAC's first two steps and a coin flip.
   The NESCAC's 1.5 points for a tie after a shootout is *inferred* from one Wesleyan game recap.
 - A rule may rest on several links (`sources`); the note says which supports what. SUNYAC's format:
   SUNY Canton's 2026-27 release gives the 6 teams, the byes and who hosts; the reseeding rests only on

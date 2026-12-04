@@ -192,9 +192,11 @@ class ConferenceRules(unittest.TestCase):
         for k in (("NESCAC", "points"), ("NESCAC", "tiebreak"), ("UCHC", "points"), ("CNE", "tiebreak"),
                   ("SUNYAC", "tiebreak"), ("SUNYAC", "points"), ("UCHC", "format"), ("NESCAC", "format"),
                   ("NCHA", "format"), ("MAC", "format"), ("CNE", "format"),
-                  # a published rule followed only in part or in another way (UCHC skips its 3rd step; MAC
-                  # compares points where the MAC compares won-loss records), and a game recap
-                  ("UCHC", "tiebreak"), ("MAC", "tiebreak"), ("NESCAC", "shootout_points")):
+                  # a published rule followed only in part or in another way (UCHC leaves out the record
+                  # against the top seeds; MIAC and NCHA use only their first steps; MAC compares points where
+                  # the MAC compares won-loss records), and a game recap
+                  ("UCHC", "tiebreak"), ("MIAC", "tiebreak"), ("NCHA", "tiebreak"), ("MAC", "tiebreak"),
+                  ("NESCAC", "shootout_points")):
             self.assertNotEqual(status[k], "sourced", k)
         self.assertEqual(status[("SUNYAC", "tiebreak")], "assumed")
         self.assertIn("tiebreak assumed", ncaa.rule_labels(standings_conf()))
@@ -245,6 +247,16 @@ class ConferenceRules(unittest.TestCase):
         self.assertIn(src("Oswego report"), so["sources"])
         # the coin flip is only the SUNYAC race's (standings.rank); others don't claim one
         self.assertNotIn("coin flip", {r["rule"]: r for r in ncaa.conference_rules("CNE")}["tiebreak"]["text"])
+
+    def test_the_where_from_summary_agrees_with_the_labels(self):
+        # CONF_RULES "verified" (season.json ncaa.conference_rules) never calls a rule checked without
+        # saying so: a tiebreak followed in part says "only in part", a format whose link isn't recorded says so
+        for c, r in ncaa.CONF_RULES.items():
+            src = ncaa.RULE_SOURCES[c]
+            if src["tiebreak"][0] == "inferred" and src["tiebreak"][1]:
+                self.assertIn("tiebreakers only in part", r["verified"], c)
+            if src["format"][0] != "sourced":
+                self.assertIn("isn't recorded", r["verified"], c)
 
     def test_partly_modelled_tiebreaks_say_so(self):
         note = lambda c: {r["rule"]: r for r in ncaa.conference_rules(c)}["tiebreak"]["note"]

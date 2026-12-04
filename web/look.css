@@ -79,8 +79,16 @@
   --opp:#A3C7C3; --opp-soft:rgba(163,199,195,.16); --tie:rgba(232,244,242,.32); --panel:#082E32; --sunk:rgba(255,255,255,.07);
   --tide-us:#C8102E; --tide-them:#2E6268; --tide-line:#FFFFFF}
 /* no perspective team, or one whose color we don't have (data-neutral, app.js): the chart's own water is
-   neutral too, the board's quiet text color (as drawChart's neutral "subject" side), never the team red */
+   neutral too (the quiet text color), never the team red. Its charts take the neutral roles, though, and
+   drawChart gives a neutral "subject" side its own ink (--fg, as its marks), not --muted: --muted is nearly
+   the opponent's mark color (dark #93B2AE vs #86B9BC, light #4B6367 vs #3D6B70, the same #A3C7C3 on the
+   board), so the opponent's goals and power plays read as that side's. Charts are only drawn on the board
+   (.hero), whose colors are the same in both themes: there the ink is #FFFFFF, 6.9:1 against the
+   opponent's water and 1.8:1 against its marks (was 1.0) */
 :root[data-look="tide"][data-neutral],:root[data-look="tide"][data-neutral] .hero{--tide-us:var(--muted)}
+/* on the board that ink is white, as the chart's usual line: there a neutral side's chart draws the line (and
+   the even line) in the board's own dark, as the dark theme does, so they still show across the white water */
+:root[data-look="tide"] .hero canvas[data-roles^="subject"]{--tide-line:var(--panel)}
 :root[data-look="tide"] .hero:last-child{border-radius:18px}
 :root[data-look="tide"] .hero::before,:root[data-look="tide"] .hero::after{display:none}
 :root[data-look="tide"] .hero .pill.live{background:#4FCDC6;color:#06262A}

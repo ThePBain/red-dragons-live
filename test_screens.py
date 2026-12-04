@@ -639,8 +639,8 @@ class Screens(unittest.TestCase):
         # any team's page: a Follow button (aria-pressed), its schedule and roster; tapping Follow follows it,
         # makes it the perspective team (the first one followed) and puts it in the header
         got, dom = self.route_result("routes.html?click=follow#t/williams")
-        self.assertEqual(got["clicked"], {"before": "false", "after": "true", "nameBefore": "Follow Williams", "nameAfter": "Follow Williams"},
-                         "the toggle's name stays the same; aria-pressed says it's on")
+        self.assertEqual(got["clicked"], {"before": "false", "after": "true", "nameBefore": "Follow Williams", "nameAfter": "Following Williams"},
+                         "the toggle's name holds the word it shows (voice control); aria-pressed says it's on")
         self.assertEqual(got["follows"], ["williams"])
         self.assertEqual(got["persp"], "williams")
         self.assertEqual(got["ctx"], "Williams · D3 ")
@@ -679,6 +679,28 @@ class Screens(unittest.TestCase):
         self.assertRegex(got["liveText"] or "", r"^Live, ")
         self.assertIn(S["team"].upper(), (got["liveText"] or "").upper())
         self.assertEqual(got["errors"], [])
+
+    def test_a_feed_from_another_day_is_not_tonights_game(self):
+        # on game day the school's live-stats folder can still hold its last game's feed (yesterday's, stuck
+        # in the 2nd period). The app checks the feed's own date against the scheduled game's, so that old game
+        # is never shown as tonight's live one; the same feed dated today is (so the check is what keeps it out)
+        import datetime
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        nxt = next((g for g in S["games"] if not g.get("final") and not g.get("tbd") and g.get("status") != "postponed"), None)
+        if not nxt:
+            self.skipTest("no game left on the schedule")
+        day = nxt["date"]
+        got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{day}")
+        self.assertRegex(got["liveText"] or "", r"^Live, ", "the same feed dated today is the live game")
+        self.assertRegex(got["liveText"] or "", r"2nd · \d+:\d\d", "the feed's clock is on the card")
+        for other in (datetime.date.fromisoformat(day) - datetime.timedelta(days=1),
+                      datetime.date.fromisoformat(day) + datetime.timedelta(days=1)):
+            got, dom = self.route_result(f"routes.html?today={day}&feed=testfeed.json%3Fdate%3D{other.isoformat()}")
+            self.assertNotRegex(got["liveText"] or "", r"^Live, ", f"a feed dated {other} shown as tonight's live game")
+            self.assertNotRegex(got["liveText"] or "", r"2nd · \d+:\d\d", f"the {other} feed's clock is on the card")
+            self.assertEqual(got["errors"], [])
 
     def test_the_followed_teams_replay_from_its_side_and_neutral(self):
         # ?demo replays the newest final through the live card. Following the build team: its side, as it
@@ -1203,6 +1225,26 @@ class Screens(unittest.TestCase):
         got, dom = self.route_result(f"routes.html?f={focus},{M['team']}&{live}&waitfor=.around:not([hidden])#home")
         self.assertEqual([a["team"] for a in got["around"]], [M["team"]])
         self.assertIn("live", [s for s in re.findall(r'<section class="panel" id="(\w+)"', dom)])
+        self.assertEqual(got["errors"], [])
+
+    def test_tonight_around_for_the_build_team_uses_the_clear_rule(self):
+        # The build team's own panel keeps the same games as any other team's: its own, and others the
+        # pipeline marks as clearly moving its chances (clear), not every game with a small listed effect
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        focus = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", S["team"].lower()))
+        soon = ((S.get("ncaa") or {}).get("what_matters") or {}).get("soon") or []
+        keep = lambda g: g["own"] or (g.get("clear") and g["swing"] >= 0.005)
+        day = next((g["date"] for g in soon if keep(g) and any(h["date"] == g["date"] and not keep(h) and h["swing"] >= 0.005 for h in soon)), None)
+        if not day:
+            self.skipTest("no day in the next days where the clear rule leaves a game out")
+        want = sum(1 for g in soon if g["date"] == day and keep(g))
+        live = f"today={day}&board=testboard.json%3Fdate%3D{day}&feedall=nofeed.json"
+        got, dom = self.route_result(f"routes.html?f={focus}&{live}&waitfor=%23around:not([hidden])#home")
+        m = re.search(r'<section class="panel" id="around"[^>]*>(.*?)</section>', dom, re.S)
+        self.assertIsNotNone(m, "no Tonight panel for the build team")
+        self.assertIn(f"{want} game{' that matters' if want == 1 else 's that matter'}", m.group(1))
         self.assertEqual(got["errors"], [])
 
     def _next_game(self):

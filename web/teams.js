@@ -116,13 +116,14 @@ function pickerClosed() {
   pickerFrom = null;
   if (back) back.focus(); else focusPage();
 }
-// a picker row: the whole row is the toggle. Its name is always "Follow <team>" (aria-pressed says whether it's
-// on); the conference, record and "Following" are only what it shows (the list is grouped by conference)
+// a picker row: the whole row is the toggle. Its name is the team and the word it shows ("<team> Follow", "<team>
+// Following" once on, aria-pressed agreeing), so it holds the visible label; the conference and record are only
+// what it shows (the list is grouped by conference)
 const pickRow = (t) => {
   const on = ST.isFollowing(t.slug), name = disp(t.team);
   return `<button type="button" class="pkrow" data-follow="${esc(t.slug)}" data-name="${esc(name)}" aria-pressed="${on}">
-    <span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span><span class="sr">Follow </span><span class="pkn"><b>${esc(name)}</b><small aria-hidden="true">${esc(t.conf)}${t.record ? " · " + esc(t.record) : ""}</small></span>
-    <span class="fl" aria-hidden="true">${on ? "Following" : "Follow"}</span></button>`;
+    <span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span><span class="pkn"><b>${esc(name)}</b><small aria-hidden="true">${esc(t.conf)}${t.record ? " · " + esc(t.record) : ""}</small></span>
+    <span class="fl">${on ? "Following" : "Follow"}</span></button>`;
 };
 function drawPickerMine() {
   const box = $("#pkmine");

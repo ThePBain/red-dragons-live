@@ -587,7 +587,8 @@ function drawChart(cv, series, events, endX, otLen = 300) {
   const role = (t) => (t === "us" ? roles[0] : t === "them" ? roles[1] : null);
   const MARK = { team: "--team-mark", subject: "--fg", opp: "--opp" };
   const mark = (t) => col(MARK[role(t)] || "--tie");
-  const water = (t) => col({ team: "--tide-us", subject: "--muted", opp: "--tide-them" }[role(t)]);
+  // the neutral side's water is its own ink, as its marks (look.css: --muted is too close to the opponent's marks)
+  const water = (t) => col({ team: "--tide-us", subject: "--fg", opp: "--tide-them" }[role(t)]);
   const usSoft = col({ team: "--team-soft", subject: "--sunk", opp: "--opp-soft" }[roles[0]]);
   const [chipBg, chipFg] = { team: ["--team", "--on-team"], subject: ["--fg", "--panel"], opp: ["--opp", "--panel"] }[roles[0]].map(col);
   const padL = 38, padT = 16, padB = 14, T = Math.max(3600, endX || 3600);
@@ -635,7 +636,9 @@ function drawChart(cv, series, events, endX, otLen = 300) {
     g.fillStyle = mark(e.team === "us" ? "us" : "them"); g.strokeStyle = col("--panel"); g.lineWidth = 2;
     g.beginPath(); g.arc(X(e.x), H - padB + 5, 4.5, 0, 7); g.fill(); g.stroke();
   }
-  g.fillStyle = mark("us"); g.beginPath(); g.arc(X(last[0]), Y(last[1]), 4, 0, 7); g.fill();
+  // ringed in the board's dark, so the dot shows on water of its own color (a neutral side's)
+  g.fillStyle = mark("us"); g.strokeStyle = col("--panel"); g.lineWidth = 2;
+  g.beginPath(); g.arc(X(last[0]), Y(last[1]), 4, 0, 7); g.fill(); g.stroke();
   // remember this drawing so a finger or mouse can scrub back through the game
   cv._chart = { args: [series, events, endX], lastX: last[0], toX: (px) => ((px - padL) / (W - padL - 6)) * T };
   bindChart(cv);

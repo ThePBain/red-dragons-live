@@ -199,9 +199,13 @@ Changed from the C0 draft: `top2` became `bye`, counted with each conference's o
   table from `teams.conf_table()`; race from `ncaa.race()` over the projection's simulations.
 - **Read by:** Standings (standings.js), the team page's conference table (hub.js).
 - **Today:** the `conference[]` table in each team file; season.json `standings` (the SUNYAC race,
-  standings.py) and `ncaa.conference_rules` (free text).
-- **Samples:** sunyac.json, uchc.json, miac.json (all rules sourced, with a race) and lec.json (no
-  rules) under fixtures/site/data/conferences/.
+  standings.py; its `rules`, `tiebreak_note` included, are in section 9) and `ncaa.conference_rules`
+  (free text from `CONF_RULES[c]["verified"]`, a developer's summary of where each rule comes from
+  that the app doesn't show; it says which rules rest on a source whose link isn't recorded and which
+  published rules are followed only in part, as the statuses below do).
+- **Samples:** sunyac.json (points inferred, tiebreak assumed; its race is season.json's), uchc.json
+  (mostly inferred, with a race), miac.json (all sourced but the tiebreak, inferred; with a race) and
+  lec.json (no rules) under fixtures/site/data/conferences/.
 - **Size:** 1-6 KB each (Dec 3); check_site budget 12 KB each, 100 KB for the folder.
 
 | field | type | meaning | example |
@@ -236,7 +240,7 @@ table names (check_site rejects anything matching `\.py\b`, a snake_case word, o
 | `rule` | string | one of the names below |
 | `value` | any | the value the code uses |
 | `text` | string | the rule in a plain sentence, for display ("3 points for a regulation win, 2 for an overtime or shootout win, 1 for an overtime or shootout loss") |
-| `status` | `"sourced"`, `"inferred"` or `"assumed"` | **sourced:** a published rule or announcement says what `text` says, and `source` links to it (when the code uses only the first steps of a longer published rule, the note says which). **inferred:** worked out from published data, such as points that add up in a standings table; checked against a source whose link isn't recorded; or a published rule the code follows only in part or in its own way (the link is kept as the basis). **assumed:** nothing found; the code's best guess (it may link what it was borrowed from) |
+| `status` | `"sourced"`, `"inferred"` or `"assumed"` | **sourced:** a published rule or announcement says what `text` says, and `source` links to it; the code follows all of it. **inferred:** worked out from published data, such as points that add up in a standings table; checked against a source whose link isn't recorded; or a published rule the code follows only in part or in its own way (the link is kept as the basis, and the note says which steps are used and which are left out: the MIAC, NCHA, MAC and UCHC tiebreakers). **assumed:** nothing found; the code's best guess (it may link what it was borrowed from) |
 | `source` | string or null | the link it comes from. Always a URL for `sourced` (the code refuses otherwise, and test_league_pages.py / check_site.py check it). Only links already recorded in the code are used (ncaa.py `RULES["sources"]`, `standings.RULES["sources"]`, looked up by name). An `inferred` rule may carry the link of what it was worked out from (SUNYAC points: USCHO's table) |
 | `source_url` | string or null | the same as `source` (the C0 name, kept so either reads) |
 | `sources` | string[] | every link the rule rests on, `source` first; `[]` when there's none. Several when different links back different parts (the note says which supports what: SUNYAC's format, SUNY Canton's release and Cortland's preview) |
@@ -268,12 +272,12 @@ The statuses as recorded (`ncaa.RULE_SOURCES`, from CONF_RULES "verified", TIEBR
 | conference | points | shootout points | tiebreak | format (teams, byes) |
 |---|---|---|---|---|
 | SUNYAC | inferred (USCHO table) | inferred (USCHO table; Cortland and Oswego reports) | **assumed** (ECAC's first two steps, then a coin flip) | sourced (SUNY Canton release; reseeding: Cortland preview) |
-| UCHC | inferred (fit to 2025-26) | inferred | inferred (2020-21 rules, 3rd step skipped) | inferred (2026 releases, no link) |
+| UCHC | inferred (fit to 2025-26) | inferred | inferred (2020-21 rules in part: head-to-head, league wins, regulation wins; the record against the top seeds and every later step left out) | inferred (2026 releases, no link) |
 | CNE | sourced (standings legend) | sourced | **assumed** | inferred (2026 bracket, no link) |
-| MIAC | sourced (policy book) | sourced | sourced (first 4 of 10 steps) | sourced |
+| MIAC | sourced (policy book) | sourced | inferred (policy book in part: first 4 of 10 steps) | sourced |
 | MAC | sourced (standings legend) | sourced | inferred (points where the MAC compares won-loss records; 4th step left out) | inferred (2026 release, no link) |
 | NESCAC | **assumed** (no women's legend) | inferred (1.5 each: one Wesleyan recap) | **assumed** | inferred (2026 releases, no link) |
-| NCHA | sourced (standings legend) | sourced | sourced (step 1 and the win counts of step 2) | inferred (2026 releases, no link) |
+| NCHA | sourced (standings legend) | sourced | inferred (criteria in part: step 1 and the win counts of step 2) | inferred (2026 releases, no link) |
 | LEC, MASCAC, WIAC, Independent | none: "rules not recorded" | | | |
 
 A link added to `RULES["sources"]` (and the entry in `RULE_SOURCES` switched to it) is what turns
@@ -385,6 +389,17 @@ Keys the Store never touches, which stay raw (read and written directly, as toda
 - `site/data/season.json`: written by `export_site.build()`. It holds the focus team's games (its
   own view), players, ratings, goalies, pp, the NCAA projection (`ncaa`), the SUNYAC race
   (`standings`), the track record and the build's health inputs. app.js loads it first.
+  - `standings.rules` (standings.py `RULES`) is the SUNYAC race's rules as the Standings page shows
+    them, under "Rules used, and where they come from" below the playoff bracket: `points` and
+    `format` (plain sentences), `tiebreak_assumed` (the order the race uses: head-to-head points among
+    the tied teams, then wins, then a coin flip), `tiebreak_note` and `sources` (`[label, url]` pairs,
+    shown as links). `tiebreak_note` is plain words read by fans, shown right after the assumed order:
+    why the order is assumed (the SUNYAC publishes no tiebreaker we could find, so it borrows the
+    first two steps of the ECAC's published order), the evidence that this isn't the whole rule
+    (2025-26: Oswego and Cortland level on points, head-to-head and wins, and Oswego seeded 2nd), and
+    what schools' game reports say about shootouts breaking seeding ties. When it's missing the page
+    says the conference's tiebreaker isn't published anywhere we could find. The rule labels on the
+    conference page (section 6) say the same in short: SUNYAC "tiebreak assumed".
 - `site/data/teams.json` and `site/data/players.json`: `teams.build()`. The index (`team`, `slug`,
   `conf`, `record`, `npi`, `npi_rank`, `field`) plus `conferences` and `display`; the search list
   `[name, num, slug]`.

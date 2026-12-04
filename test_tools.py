@@ -486,6 +486,39 @@ class CloudWatch(unittest.TestCase):
                           state_path=os.path.join(self.tmp, "state.json"))
         self.assertEqual(r["alerts"], "unknown")
 
+    def test_a_failed_read_asks_again_the_next_minute_and_starts_nothing(self):
+        # On Dec 4, 2026 reads of GitHub's runs failed several times during a game window. A failed read must not count as the 5-minute look (that would hold a needed backup job back 5
+        # minutes per failure), must never start a job blind, and must not break the 20-minute rule.
+        fresh = [{"status": "completed", "createdAt": "2026-12-04T20:00:00Z", "event": "schedule"}]
+        self.sched = {"alerts.yml": fresh, "season.yml": fresh}
+        down = {"on": True}
+
+        def flaky(cmd, **kw):
+            if down["on"] and cmd[1:3] == ["run", "list"]:
+                self.calls.append(cmd[1:])
+                return subprocess.CompletedProcess(cmd, 1, "", "failed to get runs: Get https://api.github.com/x: EOF")
+            return self.gh(cmd, **kw)
+        from datetime import datetime
+        at = lambda iso: self.cw.check(now=datetime.fromisoformat(iso), run=flaky, season_path=self.season,
+                                       state_path=os.path.join(self.tmp, "state.json"))["alerts"]
+        self.assertEqual(at("2026-12-04T14:31:00-05:00"), "unknown")
+        self.assertEqual(at("2026-12-04T14:32:00-05:00"), "unknown")          # asked again a minute later
+        self.assertEqual(self.started(), [])                                   # never started blind
+        down["on"] = False
+        self.assertEqual(at("2026-12-04T14:33:00-05:00"), "started")          # the first good read starts it
+        self.assertEqual(at("2026-12-04T14:34:00-05:00"), "started recently")
+        self.alert_runs = [{"status": "in_progress", "createdAt": "2026-12-04T19:33:00Z", "event": "workflow_dispatch"}]
+        self.assertEqual(at("2026-12-04T14:53:00-05:00"), "running")
+        self.assertEqual(at("2026-12-04T14:55:00-05:00"), "checked recently")  # a good read still counts for 5 min
+        down["on"] = True
+        self.alert_runs = []                                                   # the job ended while GitHub was unreadable
+        self.assertEqual(at("2026-12-04T14:58:00-05:00"), "unknown")
+        self.assertEqual(at("2026-12-04T14:59:00-05:00"), "unknown")
+        down["on"] = False
+        self.assertEqual(at("2026-12-04T15:00:00-05:00"), "started")          # 1 minute after GitHub answers again
+        self.assertEqual(len(self.started()), 2)
+        self.assertIn("asking again next minute", open(self.cw.LOG).read())
+
     def test_a_stopped_schedule_is_reported_once(self):
         told = []
         hand = {"status": "completed", "createdAt": "2026-12-03T15:56:00Z", "event": "workflow_dispatch"}
@@ -517,6 +550,46 @@ class CloudWatch(unittest.TestCase):
         self.assertAlmostEqual(health.quiet_hours(runs, now), 21.35, places=1)
         self.assertAlmostEqual(health.quiet_hours(runs[:1], now), 0.07, places=1)   # only runs by hand: at least that long
         self.assertIsNone(health.quiet_hours([], now))
+
+
+class LeakLint(unittest.TestCase):
+    """lint_leaks.py's "error mode": a file brought to zero is held at zero, with no switch of its own."""
+
+    def setUp(self):
+        import lint_leaks
+        self.ll = lint_leaks
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        os.makedirs(os.path.join(self.tmp, "web"))
+        self.base = os.path.join(self.tmp, "leaks_baseline.json")
+        self.msgs = []
+
+    def write(self, rel, src):
+        with open(os.path.join(self.tmp, rel), "w", encoding="utf-8") as f:
+            f.write(src)
+
+    def check(self, update=False):
+        del self.msgs[:]
+        return self.ll.check(self.tmp, self.base, update=update, out=self.msgs.append)
+
+    def test_a_file_brought_to_zero_then_fails_on_one_leak(self):
+        self.write("web/a.js", 'const t = "Cortland and Cortland";\n')
+        self.write("web/b.js", 'const u = "SUNYAC";\n')
+        self.assertTrue(self.check(update=True))
+        self.write("web/a.js", 'const t = "the team";\n')                       # cleaned out
+        self.assertTrue(self.check())
+        self.write("web/a.js", 'const t = "Cortland";\n')                       # not locked in yet: 1 <= 2
+        self.assertTrue(self.check(), self.msgs)
+        self.write("web/a.js", 'const t = "the team";\n')
+        self.assertTrue(self.check(update=True))
+        with open(self.base) as f:
+            self.assertNotIn("web/a.js", json.load(f)["counts"])                  # at zero: out of the baseline
+        self.write("web/a.js", 'const t = "Cortland";\n')                       # now one is too many
+        self.assertFalse(self.check())
+        self.assertTrue(any("web/a.js: Cortland 0 -> 1 (at zero, none allowed)" in m for m in self.msgs), self.msgs)
+        self.assertFalse(self.check(update=True))                                # and --update won't accept it
+        self.write("web/a.js", 'const t = "Red Dragons";\n')                    # any pattern, not just the old one
+        self.assertFalse(self.check())
 
 
 class CloudGate(unittest.TestCase):

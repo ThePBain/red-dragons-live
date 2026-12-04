@@ -835,22 +835,24 @@ def npi(games, iters=40, init=None):
 
 # Standings points: (regulation win, overtime/shootout win, overtime/shootout loss, tie), whether a
 # tie after overtime goes to a shootout, and the tournament format. "verified" says where each part
-# comes from, and which parts no source states (see RULES).
+# comes from, which parts no source states, which rest on a source whose link isn't recorded, and which
+# published rules are followed only in part (see RULES and RULE_SOURCES, whose labels it must agree with:
+# "sourced" only where a recorded link backs exactly what the code does).
 CONF_RULES = {
     "SUNYAC": {"points": (2, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
                "verified": "points and format (standings.py; checked against USCHO's 2025-26 table)"},
     "UCHC": {"points": (3, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
-             "verified": "format (2026 UCHC releases: top 6, seeds 1-2 bye and host semis, final at higher seed); tiebreakers (UCHC women's tiebreakers, 2020-21, the latest published). Points aren't stated anywhere: these add up to the 2025-26 table"},
+             "verified": "format checked against the 2026 UCHC releases, whose link isn't recorded (top 6, seeds 1-2 bye and host semis, final at higher seed); tiebreakers only in part (UCHC women's tiebreakers, 2020-21, the latest published: head-to-head, league wins and regulation wins are used; the record against the top seeds, which comes before regulation wins, and every step after regulation wins are left out). Points aren't stated anywhere: these add up to the 2025-26 table"},
     "CNE": {"points": (3, 2, 1, None), "shootout": True, "format": "five_byes3",
-            "verified": "format (2026 bracket: 5 at 4, then 1 hosts that winner and 2 hosts 3, final at the top seed); points (CNE standings legend, 2025-26: 3 regulation win, 2 overtime or shootout win, 1 overtime or shootout loss). Tiebreaker not published"},
+            "verified": "format checked against the 2026 bracket, whose link isn't recorded (5 at 4, then 1 hosts that winner and 2 hosts 3, final at the top seed); points (CNE standings legend, 2025-26: 3 regulation win, 2 overtime or shootout win, 1 overtime or shootout loss). Tiebreaker not published"},
     "MIAC": {"points": (3, 2, 1, None), "shootout": True, "format": "five_byes3",
-             "verified": "points and format (MIAC policy book, revised June 2026, bylaws 6.1.2 and 7.2)"},
+             "verified": "points and format (MIAC policy book, revised June 2026, bylaws 6.1.2 and 7.2); tiebreakers only in part (bylaw 7.2.1.1: its first 4 of 10 steps)"},
     "MAC": {"points": (3, 2, 1, None), "shootout": True, "format": "four",
-            "verified": "format (MAC 2026 field release: top 4, 1v4 and 2v3, final at the highest remaining seed); points (MAC standings legend, 2026-27: 3 / 2 / 1, a shootout as overtime); tiebreakers (MAC tie-breaking procedures, all sports)"},
+            "verified": "format checked against the MAC's 2026 field release, whose link isn't recorded (top 4, 1v4 and 2v3, final at the highest remaining seed); points (MAC standings legend, 2026-27: 3 / 2 / 1, a shootout as overtime); tiebreakers only in part and adapted (MAC tie-breaking procedures, all sports: standings points are compared where it compares won-loss records, and its 4th step is left out)"},
     "NESCAC": {"points": (3, 2, 1, 1.5), "shootout": False, "format": "eight_one_site",
-               "verified": "format (NESCAC 2026 releases: top 8, quarterfinals at higher seeds, semis and final hosted by the highest remaining seed); a tie after the shootout is 1.5 points each (school reports, 2025 and 2026). The win and overtime points have no published women's legend"},
+               "verified": "format checked against the NESCAC's 2026 releases, whose link isn't recorded (top 8, quarterfinals at higher seeds, semis and final hosted by the highest remaining seed); a tie after the shootout is 1.5 points each (school reports, 2025 and 2026). The win and overtime points have no published women's legend, and no link to its tiebreaker is recorded"},
     "NCHA": {"points": (3, 2, 1, None), "shootout": True, "format": "eight_series",
-             "verified": "format (NCHA 2026 releases: top 8, two-game quarterfinal series at the higher seed, then single games); points (NCHA standings legend, 2026-27: 3 win, 2 overtime or shootout win, 1 overtime or shootout loss); tiebreakers (NCHA tiebreaker criteria)"},
+             "verified": "format checked against the NCHA's 2026 releases, whose link isn't recorded (top 8, two-game quarterfinal series at the higher seed, then single games); points (NCHA standings legend, 2026-27: 3 win, 2 overtime or shootout win, 1 overtime or shootout loss); tiebreakers only in part (NCHA tiebreaker criteria: its 1st step and the win counts under its 2nd; the later steps are left out)"},
 }
 
 
@@ -956,10 +958,10 @@ class Season:
 #  h2h: head-to-head points among the tied teams; h2h_reg / h2h_regot / h2h_wins: head-to-head
 #  regulation / regulation+OT / all wins; reg, regot, wins: those wins in all conference games.
 TIEBREAKS = {
-    "MIAC": ["h2h", "reg", "regot", "wins"],             # MIAC policy book (June 2026) 7.2.1.1
+    "MIAC": ["h2h", "reg", "regot", "wins"],             # MIAC policy book (June 2026) 7.2.1.1, first 4 of 10 steps
     "NESCAC": ["h2h_reg", "h2h_regot", "h2h_wins", "wins"],   # not sourced: no link to the NESCAC rules is recorded (RULES)
-    "NCHA": ["h2h", "reg", "regot", "wins"],             # NCHA tiebreaker criteria page
-    "UCHC": ["h2h", "wins", "reg"],                      # UCHC women's tiebreakers (2020-21, latest found)
+    "NCHA": ["h2h", "reg", "regot", "wins"],             # NCHA tiebreaker criteria page: step 1, step 2's win counts
+    "UCHC": ["h2h", "wins", "reg"],                      # UCHC women's tiebreakers (2020-21, latest found), in part
     # MAC's tie-breaking procedures (all sports): head-to-head among the tied teams, then record against
     # the conference's teams from the top down, then goal differential among the tied teams (its 4th
     # step, goal differential against teams from the top down, is left out)
@@ -1304,8 +1306,9 @@ RULES = {
         "Conference standings points: MIAC from its policy book; CNE, MAC and NCHA from their standings legends; "
         "SUNYAC checked against USCHO's 2025-26 table. The UCHC states none (its points are the ones that add "
         "up to the 2025-26 table), and the NESCAC publishes no women's legend for wins and overtime (a tie after "
-        "the shootout is 1.5 points each, from school reports). Tiebreakers use the first steps of the MIAC (2026), "
-        "NCHA, MAC and UCHC (2020-21) orders, not all of them; each conference's page says which steps. The NESCAC order used (head-to-head regulation wins, then regulation "
+        "the shootout is 1.5 points each, from school reports). Tiebreakers follow the MIAC (2026), NCHA, MAC and "
+        "UCHC (2020-21) orders only in part (some steps are left out, and the MAC's won-loss steps compare points "
+        "instead), so they're labelled inferred; each conference's page says which steps. The NESCAC order used (head-to-head regulation wins, then regulation "
         "and overtime wins, then all wins) is not sourced: no link to its rules is recorded here. SUNYAC and CNE "
         "publish none we could reach, so head-to-head then wins is assumed.",
         "WIAC, LEC and MASCAC tournaments (no automatic bid) aren't simulated; their games would move NPI a little.",

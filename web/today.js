@@ -136,7 +136,7 @@ function renderUpNext() {
 // of each game. Tonight each game's live win chances weight those results, and the effects add up into
 // the team's chances as the night stands: base + sum over games of (live-weighted - average).
 let around = null;
-const AROUND_MIN = 0.005;                // games that move the team's NCAA chance by at least half a point
+const AROUND_MIN = 0.005;                // a floor under the pipeline's own: "clear" games already move the chance by 3 points or more
 
 async function startAround() {
   const seq = renderSeq;
@@ -144,7 +144,9 @@ async function startAround() {
   const M = S.ncaa && S.ncaa.what_matters;
   if (!M || !M.soon) return;
   const today = todayET();
-  const games = M.soon.filter((x) => x.date === today && (x.own || x.swing >= AROUND_MIN));
+  // its own games, and other games the pipeline marks as clearly moving its chances (clear: not just noise),
+  // the same rule as any other followed team's panel (startAroundFor)
+  const games = M.soon.filter((x) => x.date === today && (x.own || (x.clear && x.swing >= AROUND_MIN)));
   if (!games.length) return;
   if (!board) board = await getBoard();
   if (seq !== renderSeq || !$("#around")) return;
@@ -267,7 +269,7 @@ function renderAround() {
             <span><b>${p(r.field)}</b><small>NCAA</small></span><span><b>${p(r.top2)}</b><small>top 2</small></span></div>`;
         }).join("")}</div></div>`;
     }).join("")}</div>
-    <p class="note">Each game's result changes ${esc(persp.name)}'s chances through the ${esc(focusConf() || "conference")} table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live win chances of every game weight those results, so the totals move as tonight's scores do, with each game's live stats. Small effects (under half a point) are left out.</p>`;
+    <p class="note">Each game's result changes ${esc(persp.name)}'s chances through the ${esc(focusConf() || "conference")} table and the NCAA Power Index (strength of schedule, rivals for at-large bids). The live win chances of every game weight those results, so the totals move as tonight's scores do, with each game's live stats. Games that would change the chances by less than about 3 points, or by too little to be sure of, are left out.</p>`;
 }
 
 // ---------- tonight around the league for any other team you follow ----------
@@ -353,7 +355,7 @@ function renderAroundFor(id) {
         <div class="ifs">${res.map((r) => `<div class="if${hasBye ? "" : " two"}"><span>${r.result === "tie" ? "Tie" : esc(nameOf(r.result)) + (done ? " won" : " wins")} <small class="meta">${done ? "final" : pct(chanceOf(r)) + " likely"}</small></span>
             <span><b>${p(r.field)}</b><small>NCAA</small></span>${hasBye ? `<span><b>${r.bye == null ? "–" : p(r.bye)}</b><small>bye</small></span>` : ""}</div>`).join("")}</div></div>`;
     }).join("")}</div>
-    <p class="note">Each game's result changes ${esc(name)}'s chances through the NCAA Power Index (strength of schedule, rivals for at-large bids)${hasBye ? ` and the ${esc(conf)} table` : ""}. The live win chances of every game weight those results, so the totals move as tonight's scores do. Small effects (under half a point) are left out.</p>`;
+    <p class="note">Each game's result changes ${esc(name)}'s chances through the NCAA Power Index (strength of schedule, rivals for at-large bids)${hasBye ? ` and the ${esc(conf)} table` : ""}. The live win chances of every game weight those results, so the totals move as tonight's scores do. Games that would change the chances by less than about 3 points, or by too little to be sure of, are left out.</p>`;
 }
 
 // ---------- the league's scoreboard: today's games, live from each game's feed ----------

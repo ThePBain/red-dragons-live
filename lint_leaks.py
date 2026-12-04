@@ -12,6 +12,12 @@ it counts them per file and per pattern, and fails if any count goes UP, so they
 Exits 1 on a rise (the message names file, pattern and old -> new), on a scanned file that isn't in the
 baseline and has leaks, or on a pattern the baseline doesn't have yet (--update records it).
 
+A file at zero is held at zero. The plan called this "error mode", a switch to flip per file once its
+leaks were gone; no switch is needed, and none exists: --update leaves a file with no leaks out of the
+baseline, a file missing from the baseline counts as zero everywhere, so from then on a single leak in
+it fails (reported as "at zero, none allowed"). The same holds for a brand-new file. A count that went
+down holds only once --update writes it: until then the old, higher number is the limit.
+
 What's scanned (SCAN): the app's code, web/*.js (sw.js included), web/app.html, web/manifest.json,
 web/look.css, plus export_site.py and cloud/*.py. Counts are over the whole file, comments included,
 except the "odds (text)" pattern (see odds_in_text).
@@ -230,7 +236,7 @@ def check(root=HERE, baseline=BASELINE, update=False, out=print):
     known, base = load_baseline(baseline)
     rises, drops, untracked = compare(known, base, now)
     for f, p, old, new in rises:
-        what = "new file" if f not in base else "rose"
+        what = "rose" if f in base else "at zero, none allowed"     # a new file, or one --update cleared
         out(f"  {f}: {p} {old} -> {new} ({what}){where(root, f, p)}")
     for f, p, n in untracked:
         out(f"  {f}: {p} {n} (pattern not in the baseline yet; --update records it)")
@@ -319,7 +325,7 @@ def self_test():
 
         with open(os.path.join(tmp, "web/new.js"), "w", encoding="utf-8") as f:
             f.write('const n = "Red Dragons";\n')
-        if run() or not any("web/new.js: Red Dragons 0 -> 1 (new file)" in m for m in msgs):
+        if run() or not any("web/new.js: Red Dragons 0 -> 1 (at zero, none allowed)" in m for m in msgs):
             problems.append("a new file with a leak didn't fail: " + " | ".join(msgs))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

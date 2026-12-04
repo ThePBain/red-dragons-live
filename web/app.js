@@ -579,10 +579,11 @@ function splitGameId(id) {
 
 // ---------- following teams ----------
 // a Follow toggle for a team (aria-pressed; a filled or open star as well as the words, never color alone).
-// Its name is always "Follow <team>" (aria-pressed says whether it's on); "Following" is only what it shows.
+// Its name is the word it shows plus the team ("Follow <team>", "Following <team>" once on), so the name always
+// holds the visible label (for voice control); aria-pressed agrees with the word, never contradicts it.
 function followBtn(id, name, cls = "") {
   const on = ST.isFollowing(id);
-  return `<button type="button" class="followbtn${cls}" data-follow="${esc(id)}" data-name="${esc(name)}" aria-pressed="${on}"><span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span> <span class="fl" aria-hidden="true">${on ? "Following" : "Follow"}</span><span class="sr">Follow</span><span class="${cls.includes("chip") ? "" : "sr"}"> ${esc(name)}</span></button>`;
+  return `<button type="button" class="followbtn${cls}" data-follow="${esc(id)}" data-name="${esc(name)}" aria-pressed="${on}"><span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span> <span class="fl">${on ? "Following" : "Follow"}</span><span class="${cls.includes("chip") ? "" : "sr"}"> ${esc(name)}</span></button>`;
 }
 function paintFollow(b) {
   const on = ST.isFollowing(b.dataset.follow);

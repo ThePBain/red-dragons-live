@@ -253,7 +253,8 @@ def simulate(played, remaining, R, sims=SIMS, seed=7):
 
 
 # the rules this race uses, as shown on the Standings page, with where each comes from (also read by
-# ncaa.conference_rules, which labels each rule sourced / inferred / assumed)
+# ncaa.conference_rules, which labels each rule sourced / inferred / assumed). tiebreak_note is shown to
+# fans right after tiebreak_assumed: plain words, no code names (docs/data-contracts.md section 9)
 RULES = {"points": "Win 2 (regulation or overtime), tie 1, overtime loss 1; shootouts don't change points",
          "format": "Top 6 make it; seeds 1 and 2 get byes and host the semifinals; 3 hosts 6 and 4 hosts 5 in the first round; reseeded after each round; the highest remaining seed hosts the final",
          "tiebreak_assumed": "Head-to-head points among the tied teams, then wins, then a coin flip",

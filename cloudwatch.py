@@ -7,7 +7,8 @@ for most of a day. So, from the Mac:
   - On a Cortland game day, from 90 minutes before puck drop (the alert job waits up to 75 minutes for
     its window, which opens 20 minutes before) until 5 hours after, if no "Game alerts" run is queued
     or running, start one, the same way the season job does (gh workflow run alerts.yml). At most once
-    every 20 minutes.
+    every 20 minutes. It asks GitHub every 5 minutes; when GitHub can't be read it asks again the next
+    minute and starts nothing until it can.
   - Once an hour, check when GitHub last started each scheduled job. If one has been quiet far longer
     than its schedule allows, send one message (and one more only after it has recovered and stopped
     again).
@@ -49,13 +50,13 @@ def _gh():
     return shutil.which("gh") or next((p for p in ("/opt/homebrew/bin/gh", "/usr/local/bin/gh") if os.path.exists(p)), None)
 
 
-def gh(args, run=subprocess.run):
+def gh(args, run=subprocess.run, timeout=60):
     """(ok, stdout) from the GitHub command line, or (False, why)."""
     exe = _gh()
     if not exe:
         return False, "gh isn't installed"
     try:
-        r = run([exe] + args, capture_output=True, text=True, timeout=60)
+        r = run([exe] + args, capture_output=True, text=True, timeout=timeout)
     except Exception as e:
         return False, str(e)
     return (r.returncode == 0, r.stdout if r.returncode == 0 else (r.stderr or "").strip()[:200])
@@ -76,8 +77,8 @@ def todays_game(season, now):
     return None
 
 
-def runs(workflow, run=subprocess.run, n=20):
-    ok, out = gh(["run", "list", "-R", REPO, "-w", workflow, "-L", str(n), "--json", "status,createdAt,event"], run)
+def runs(workflow, run=subprocess.run, n=20, timeout=60):
+    ok, out = gh(["run", "list", "-R", REPO, "-w", workflow, "-L", str(n), "--json", "status,createdAt,event"], run, timeout)
     if not ok:
         return None, out
     try:
@@ -97,11 +98,15 @@ def start_alerts(now, season, state, run=subprocess.run):
     asked = state.get("alerts_checked")
     if asked and now - _when(asked) < ASK_EVERY:
         return "checked recently"
-    state["alerts_checked"] = now.isoformat()
-    found, why = runs("alerts.yml", run)
+    # a short wait: a failed read is asked again next minute, so a hung GitHub mustn't hold up watch.py's
+    # publishing for a full minute every minute of the game
+    found, why = runs("alerts.yml", run, timeout=20)
     if found is None:
-        log(f"alert backup: couldn't ask GitHub about the alert job ({why})")
+        # a failed read says nothing about the alert job, so it doesn't count as this 5-minute look: the
+        # next minute asks again, and nothing is started until a read works
+        log(f"alert backup: couldn't ask GitHub about the alert job ({why}); asking again next minute")
         return "unknown"
+    state["alerts_checked"] = now.isoformat()
     if any(r.get("status") in ACTIVE for r in found):
         return "running"
     ok, out = gh(["workflow", "run", "alerts.yml", "-R", REPO, "--ref", "main"], run)
