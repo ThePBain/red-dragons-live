@@ -2,7 +2,7 @@
 // for it, so a school's Sidearm feed is fetched once however many cards, rows and pages show its game.
 // A classic script; node tests require() it (test_livefeed.js).
 //
-//   const off = LiveFeed.subscribe(folder, (s) => draw(s), { date, start, id, full, match, tz, feedId });
+//   const off = LiveFeed.subscribe(folder, (s) => draw(s), { date, start, id, full, every, match, tz, feedId });
 //   off();                                   // stop listening (the last listener on a folder stops its polling)
 //
 // What a listener gets (a fresh object each time; never mutate the feed):
@@ -28,9 +28,15 @@
 //   match     (feed) => bool, the caller's own check (team names); every listener's check must pass
 //   id        the caller's game key (a game record id); listeners with the same id share one game state
 //   full      false for the small feed without plays (a scoreboard row). If any listener wants plays, the
-//             folder's one fetch gets them, and everyone shares it.
+//             folder's one fetch gets them, and everyone shares it. A listener wanting plays is never handed a
+//             copy without them: until a full copy comes (fetched at once) it gets its game's last full copy,
+//             or feed null with status "loading".
+//   every     ms, the slowest this listener needs news (a scoreboard row: 60000). A game is fetched at its
+//             natural pace (below), but no faster than the quickest-wanting of its listeners: max(pace, the
+//             least `every` among them, a listener without one counting as 0). The folder fetches when its
+//             soonest game is due.
 //
-// Pace: 10 s while play is on; 30 s in an intermission (or when nothing has changed for 5 minutes);
+// Pace (natural, before any listener's `every`): 10 s while play is on; 30 s in an intermission (or when nothing has changed for 5 minutes);
 // before puck drop 30 s from 20 minutes out, 5 minutes before that (60 s when the start isn't known);
 // nothing after the final. Paused while the page is hidden; on return, overdue folders fetch at once.
 //
@@ -149,16 +155,25 @@
       return F;
     }
     const keyOf = (folder, o) => o.id || [folder, o.date || "", o.start || "", o.feedId || ""].join("|");
-    const active = (F) => [...F.games.values()].filter((g) => g.subs.size && g.phase !== "final");
+    const wantsFull = (g) => [...g.subs].some((s) => s.full);
+    // a final game whose copy came from the small feed, now with a listener wanting plays: one full fetch
+    const needsFull = (g) => !!(g.feed && !g.feedFull && !g.fullTried && wantsFull(g));
+    const active = (F) => [...F.games.values()].filter((g) => g.subs.size && (g.phase !== "final" || needsFull(g)));
 
-    function snapshot(F, g) {
-      return { folder: F.name, id: g.key, feed: g.feed, phase: g.phase, status: g.status, error: g.error ? { ...g.error } : null,
-        fetchedAt: g.fetchedAt, checkedAt: g.checkedAt, nextAt: g.phase === "final" || paused ? null : F.nextAt, paused };
+    // what one listener is told (s: the listener; none for peek). A listener wanting plays never gets a light copy.
+    function snapshot(F, g, s) {
+      let feed = g.feed, status = g.status, fetchedAt = g.fetchedAt, phase = g.phase;
+      if (s && s.full && feed && !g.feedFull) {
+        feed = g.fullFeed; fetchedAt = g.fullAt;
+        if (!feed) { status = g.status === "error" ? "error" : g.phase === "final" && g.fullTried ? "waiting" : "loading"; if (g.phase !== "final") phase = null; }
+      }
+      return { folder: F.name, id: g.key, feed, phase, status, error: g.error ? { ...g.error } : null,
+        fetchedAt, checkedAt: g.checkedAt, nextAt: g.phase === "final" || paused ? null : F.nextAt, paused };
     }
     function notify(F, g) {
       for (const s of [...g.subs]) {
         if (!s.live) continue;
-        try { s.cb(snapshot(F, g)); } catch (e) { try { log.error(e); } catch (e2) { /* nothing */ } }
+        try { s.cb(snapshot(F, g, s)); } catch (e) { try { log.error(e); } catch (e2) { /* nothing */ } }
       }
     }
 
@@ -172,8 +187,11 @@
       return true;
     }
 
-    // one copy of the folder's feed, applied to one game
-    function apply(g, f, t) {
+    // one copy of the folder's feed, applied to one game (full: the copy has the plays). A light copy isn't
+    // applied to a game a listener wants plays for: it keeps its last full copy (or "loading"), and the
+    // folder's next fetch, full, goes out at once (see schedule). Returns false when not applied.
+    function apply(g, f, t, full) {
+      if (!full && wantsFull(g)) return false;
       if (!matches(g, f)) {
         g.status = "waiting";
         // the folder has moved on to a fresh game: this one is over (doubleheader game 1). A copy of this same
@@ -184,7 +202,7 @@
         if (!fresh) g.otherSince = null;
         else if (t - (g.otherSince = g.otherSince || t) >= HOLD) { g.phase = "final"; g.status = "ok"; }
         if (!g.feed) g.phase = "pre";
-        return;
+        return true;
       }
       g.otherSince = null;
       const prev = g.feed;
@@ -192,17 +210,25 @@
         (prev.Game.HasStarted && !f.Game.HasStarted));
       if (older) {
         g.olderSince = g.olderSince || t;
-        if (t - g.olderSince < HOLD) { g.status = "ok"; return; }   // keep what we have
+        if (t - g.olderSince < HOLD) { g.status = "ok"; return true; }   // keep what we have
       }
       g.olderSince = null;
       const s = sig(f);
       if (s !== g.sig) { g.sig = s; g.changedAt = t; }
-      g.feed = f; g.fetchedAt = t; g.status = "ok";
+      g.feed = f; g.fetchedAt = t; g.status = "ok"; g.feedFull = !!full;
+      if (full) { g.fullFeed = f; g.fullAt = t; }
       g.phase = phaseOf(f, t - g.changedAt);
+      return true;
     }
 
+    // the game's natural pace, then no faster than its listeners need (the least `every`; none counts as 0)
     function paceOf(g, t) {
-      if (g.phase === "final") return Infinity;
+      let floor = Infinity;
+      for (const s of g.subs) floor = Math.min(floor, s.every);
+      return Math.max(naturalPace(g, t), floor === Infinity ? 0 : floor);
+    }
+    function naturalPace(g, t) {
+      if (g.phase === "final") return needsFull(g) ? 0 : Infinity;
       let p;
       if (g.phase === "live") p = t - (g.changedAt || t) >= 5 * MIN ? PACE.stalled : PACE.live;
       else if (g.phase === "intermission") p = PACE.intermission;
@@ -223,9 +249,10 @@
       const games = active(F);
       if (!games.length) return;
       const t = now();
-      const wantFull = games.some((g) => [...g.subs].some((s) => s.full));
+      const wantFull = games.some(wantsFull);
       let due = F.lastTry ? F.lastTry + Math.min(...games.map((g) => paceOf(g, t))) : t;
-      if (wantFull && F.raw && !F.rawFull) due = t;                     // someone needs the plays now
+      // someone needs the plays and the last try was the small feed: now (a failed full try keeps the pace)
+      if (wantFull && F.lastTry && !F.lastTryFull) due = t;
       if (games.some((g) => g.status === "loading" && !(F.raw && F.rawAt > t - PACE.live))) due = t;  // a new game, nothing recent
       F.nextAt = Math.max(t, due);
       F.timer = setT(() => { F.timer = null; poll(F); }, F.nextAt - t);
@@ -235,8 +262,8 @@
       if (F.inflight) return F.inflight;
       if (paused || !active(F).length) { schedule(F); return Promise.resolve(); }
       const t0 = now();
-      F.lastTry = t0;
-      const full = active(F).some((g) => [...g.subs].some((s) => s.full));
+      const full = active(F).some(wantsFull);
+      F.lastTry = t0; F.lastTryFull = full;
       let url = cfg.url(F.name, full);
       if (cfg.bust) url += (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + t0;
       let timer = null;
@@ -249,7 +276,10 @@
       F.inflight = Promise.race([req, timeout]).then((f) => {
         const t = now();
         F.raw = f; F.rawFull = full; F.rawAt = t;
-        for (const g of (told = active(F))) { g.checkedAt = t; g.error = null; apply(g, f, t); }
+        for (const g of active(F)) {
+          if (!apply(g, f, t, full)) continue;         // a light copy for a game wanting plays: wait for the full one
+          g.checkedAt = t; g.error = null; told.push(g);
+        }
       }, (e) => {
         const t = now();
         for (const g of (told = active(F))) {
@@ -260,6 +290,7 @@
       }).then(() => {
         clearT(timer);
         F.inflight = null;
+        if (full) for (const g of told) if (g.phase === "final" && !g.feedFull) g.fullTried = true;   // asked once: enough
         schedule(F);
         for (const g of told) notify(F, g);
       });
@@ -275,17 +306,21 @@
       if (!g) {
         g = { key, date: opts.date || null, start: opts.start || null, feedId: opts.feedId || null, tz: opts.tz || null,
           doubleheader: !!opts.doubleheader, subs: new Set(), feed: null, phase: null, status: "loading", error: null,
-          fetchedAt: null, checkedAt: null, sig: null, changedAt: null, olderSince: null, otherSince: null };
+          fetchedAt: null, checkedAt: null, sig: null, changedAt: null, olderSince: null, otherSince: null,
+          feedFull: false, fullFeed: null, fullAt: null, fullTried: false };
         F.games.set(key, g);
       }
-      const s = { cb, match: typeof opts.match === "function" ? opts.match : null, full: opts.full !== false, live: true };
+      const every = +opts.every;
+      const s = { cb, match: typeof opts.match === "function" ? opts.match : null, full: opts.full !== false,
+        every: Number.isFinite(every) && every > 0 ? every : 0, live: true };
       g.subs.add(s); F.subs.add(s);
       // a copy fetched moments ago for another game in this folder: use it now rather than wait
-      if (g.status === "loading" && F.raw && now() - F.rawAt < PACE.live) { g.checkedAt = F.rawAt; apply(g, F.raw, F.rawAt); }
+      // (a light copy only if nobody on this game wants plays: apply() says so)
+      if (g.status === "loading" && F.raw && now() - F.rawAt < PACE.live && apply(g, F.raw, F.rawAt, F.rawFull)) g.checkedAt = F.rawAt;
       if (!F.inflight) schedule(F);
       Promise.resolve().then(() => {
         if (!s.live) return;
-        try { cb(snapshot(F, g)); } catch (e) { try { log.error(e); } catch (e2) { /* nothing */ } }
+        try { cb(snapshot(F, g, s)); } catch (e) { try { log.error(e); } catch (e2) { /* nothing */ } }
       });
       return function unsubscribe() {
         if (!s.live) return;

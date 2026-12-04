@@ -48,13 +48,19 @@ Then open http://localhost:8000/ (a phone-width window looks best).
 
 Five tabs along the bottom:
 
-- **Today:** Cortland's next game with its win/tie/loss odds, or the live tracker while a game is
-  on: score, clock, power plays, shots, odds updated after every play, and a chart you can hold a
-  finger on to see earlier odds. Below it: other D3 games tonight that matter to Cortland.
-- **Cortland:** schedule and results (tap a game for its page and odds replay), team stats, players.
+- **My teams:** the teams you follow (tap Edit teams, or Follow on any team's page). For Cortland: its
+  next game with its win/tie/loss odds, or the live tracker while a game is on (score, clock, power
+  plays, shots, odds updated after every play, and a chart you can hold a finger on to see earlier
+  odds), where it stands, other D3 games tonight that matter to it, and what's next. Any other team:
+  its game today (live score), next game and last result. A phone that used the old Cortland-only app
+  already follows Cortland.
+- **Scores:** every D3 game today, live first; each opens its game page. On Cortland's game days its
+  live tracker is on top for anyone who follows Cortland or its opponent, follows no one yet, or came
+  from a goal alert.
 - **Standings:** the NCAA tournament projection, the SUNYAC race (10,000 simulated seasons) and
   bracket, and "what matters": which results would change Cortland's chances most.
-- **Teams:** every D3 women's team; tap one for its results, schedule, ratings and odds.
+- **Teams:** every D3 women's team and player; tap a team for its page (schedule and results, players,
+  team stats, standings; Cortland's adds per-game player lines and replays), and follow it there.
 - **More:** how the odds have done so far this season, team ratings, and how the odds work.
 
 Goal alerts reach phones through ntfy (`alerts/`), with the live odds in each alert.

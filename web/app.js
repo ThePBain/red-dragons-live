@@ -11,8 +11,21 @@ const SC = window.RinkScorer;     // scorer mode: entries you make at the game (
 const ST = window.Store || { get: (k, d) => d, set: () => false, remove() {}, persistent: false, player: () => null,
   setPlayer: () => false, adoptLegacy: () => [], follows: () => [], isFollowing: () => false, follow: () => false,
   unfollow: () => false, setFollows: () => false, persp: () => null, legacyTeam: () => null };
+// A phone that used the one-team app (any rdl-* key but rdl-look; store.js's migration marker remembers it):
+// it follows that team, whose color the page starts in, so it never flashes neutral before boot
+function oldAppPhone() {
+  const m = ST.get("migrated", null);
+  if (m && typeof m === "object") return !!m.legacy && !m.team;   // adopted already: persp() is right
+  try {
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("rdl-") && k !== "rdl-look") return true; }
+  } catch (e) { /* storage blocked */ }
+  return false;
+}
 // no perspective team yet (none followed): no team color from the first paint (renderHeader keeps this up)
-if (!(ST.persp && ST.persp())) document.documentElement.setAttribute("data-neutral", "");
+if (!(ST.persp && ST.persp()) && !oldAppPhone()) document.documentElement.setAttribute("data-neutral", "");
+// the header's league words before the season loads (renderHeader adds the team in front)
+const DIVISION = "D3 ";
+{ const c = document.getElementById("ctx"); if (c && !c.textContent) c.textContent = DIVISION; }
 // the app's name, from the page (the build fills it in from design/brand.json); read once, before titles change
 const SITE = (document.querySelector('meta[name="application-name"]') || {}).content || document.title;
 const $ = (s, el = document) => el.querySelector(s);
@@ -79,7 +92,32 @@ const headerElapsed = (feed, dir, playoff) => O.headerElapsed(feed, dir, playoff
 const headerDir = (feed, margin, playoff) => O.headerDir(feed, margin, playoff);
 
 // ---------- boot ----------
+// Every script the app needs, by something each defines. One that didn't load (signal lost mid-update, before
+// the service worker saved it) would leave the page on "Loading" with an error, so boot() checks first.
+const appParts = () => [
+  !!(O && O.prob), !!SC,                                                              // odds.js, scorer.js
+  typeof renderHome === "function", typeof renderScores === "function",                // today.js
+  typeof renderGame === "function", typeof renderLive === "function",                  // game.js
+  typeof renderScorer === "function", typeof loadFailed === "function",                // scoremode.js
+  typeof renderHub === "function", typeof topScorer === "function", typeof nameOf === "function", typeof renderPlayer === "function",   // hub.js
+  typeof renderTeamList === "function", typeof openPicker === "function",              // teams.js
+  typeof renderConference === "function", typeof renderMatters === "function", typeof renderNcaa === "function",   // standings.js
+  typeof renderScorecard === "function", typeof modelNote === "function",              // more.js
+  typeof pushReady === "function", typeof renderAlertsPage === "function",             // alerts.js
+].every(Boolean);
+// say so, and load the page again once this visit (rdl-tried-boot: a raw sessionStorage key, like rdl-tried-v).
+// A second miss, or a phone that can't remember having tried, stays on the message: never a reload loop.
+function partsMissing() {
+  const el = $("#loading");
+  if (el) el.textContent = "Part of the app didn't finish loading. Pull down to refresh.";
+  let tried = null;
+  try { tried = sessionStorage.getItem("rdl-tried-boot"); sessionStorage.setItem("rdl-tried-boot", "1"); } catch (e) { return; }
+  if (tried) return;
+  const q = new URLSearchParams(location.search); q.set("r", Date.now());
+  location.replace(`${location.pathname}?${q}${location.hash}`);
+}
 async function boot() {
+  if (!appParts()) { partsMissing(); return; }
   try {
     const V = (document.querySelector('meta[name="rdl-version"]') || {}).content;
     // teams.json (search and team links) loads alongside; the first screen doesn't wait for it
@@ -99,6 +137,7 @@ async function boot() {
   // the build team's games get their league-wide ids (links to #g/<id>); until then they link by date
   focusLoading = loadTeam(focusId()).then((T) => { mapSeasonIds(T); return T; });
   render();
+  try { sessionStorage.removeItem("rdl-tried-boot"); } catch (e) {}     // it started: a later miss may try again
   offlineNote();
   teamsLoading.then((t) => { TEAMS = t; teamsLoading = null; render(); });   // links and search appear
   focusLoading.then(() => { if (route().page !== "teams") render(); });      // (not while someone is typing a search)
@@ -157,6 +196,17 @@ function savedTab() {
   if (typeof t === "string" && t && S && t === focusId()) return "home";
   return defaultTab();
 }
+// #today (the old front page, and where a goal-alert tap opens) was the build team's game: My teams when this
+// phone follows that team or today's opponent, else Scores, which then shows that game's card today (fromToday)
+function todayTab() {
+  const fg = S ? focusGame() : null;
+  if (!fg || fg.date !== todayET()) return defaultTab();       // no build-team game today: nothing to bring up
+  const opp = slugOf(fg.team || fg.opponent);
+  if (ST.isFollowing(focusId()) || (opp && ST.isFollowing(opp))) return "home";
+  try { sessionStorage.setItem("rdl-from-today", todayET()); } catch (e) {}
+  return "scores";
+}
+const fromToday = () => { try { return sessionStorage.getItem("rdl-from-today") === todayET(); } catch (e) { return false; } };
 let lastTab = null;          // the tab shown last this visit (null: none yet, use the saved one)
 const OLD_SUB = { team: "stats" };          // the old team tab's sections, by their new names
 
@@ -173,7 +223,7 @@ function route() {
   if (h.startsWith("live/")) return { page: "live", id: h.slice(5), tab: "scores" };
   if (h === "score") return { page: "score", tab: here };
   if (h === "alerts") return { page: "alerts", tab: here };
-  if (h === "today") return canon(defaultTab());               // the old front page (and goal-alert taps: sw.js)
+  if (h === "today") return canon(todayTab());                 // the old front page (and goal-alert taps: sw.js)
   const parts = h.split("/");
   if (parts[0] === "t" && parts[1]) {
     const [, slug, sub, num] = parts;
@@ -227,9 +277,8 @@ function pickSub(tab, sub) {
     const ok = (x) => typeof x === "string" && (x === "matters" ? hasMatters() : x === "ncaa" || x === "conf" ||
       (/^[a-z][a-z0-9-]*$/.test(x) && (!TEAMS || !!confName(x))));        // a conference (checked once the list is here)
     if (ok(sub)) return sub;
-    const s = ST.get("sub:" + tab, null);
-    if (ok(s)) return s;
-    const v = viewId();
+    const s = ST.get("sub:" + tab, null), v = viewId();
+    if (ok(s) && (s !== "matters" || v === focusId())) return s;     // What matters is the build team's own
     return v && v === focusId() && hasMatters() ? "matters" : v ? "conf" : "ncaa";
   }
   const list = SUBS[tab];
@@ -242,9 +291,9 @@ function pickSub(tab, sub) {
 function pageHead(tab, sub) {
   const [title, what] = pages()[tab];
   const list = subsOf(tab, sub);
-  return `<div class="pagehead pg"><h2>${title}</h2><p>${what}</p></div>` +
-    (list ? `<nav class="seg pg" aria-label="${title} sections">${list.map(([id, label]) =>
-      `<a href="#${tab}/${id}" class="${id === sub ? "on" : ""}"${id === sub ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : "");
+  return `<div class="pagehead pg"><h2>${esc(title)}</h2><p>${esc(what)}</p></div>` +
+    (list ? `<nav class="seg pg" aria-label="${esc(title)} sections">${list.map(([id, label]) =>
+      `<a href="#${esc(tab)}/${esc(id)}" class="${id === sub ? "on" : ""}"${id === sub ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</nav>` : "");
 }
 
 // Long explanations fold into a "How this works" toggle at the end of their section
@@ -325,6 +374,9 @@ let renderSeq = 0;
 // did this visit start on a team or game page (a shared link, an old bookmark, a goal alert)? Then those
 // pages offer a Follow chip for their teams (it never covers or replaces the page)
 let linkVisit = null;
+// set when the first teams were followed from Scores' "Follow a team" prompt (teams.js): Scores then shows a
+// line pointing to My teams where the prompt was, until you leave Scores
+let promptDone = false;
 // what the page on screen started (the live feeds it follows): stopped when the next page is drawn
 const leaving = [];
 const onLeave = (fn) => leaving.push(fn);
@@ -348,6 +400,7 @@ function render() {
   }
   lastPage = key;
   if (TABS.some((t) => t[0] === r.page)) { lastTab = r.page; ST.set("tab", r.page); }
+  if (r.page !== "scores") promptDone = false;         // the "on My teams" line is for the Scores page it replaced
   const add = (html) => app.insertAdjacentHTML("beforeend", html);
   if (r.page === "game") return renderGame(r);
   if (r.page === "team") return renderHub(r.slug, r.sub, r.num);
@@ -380,8 +433,7 @@ function render() {
 // team's (the one team whose color the app knows): any other perspective team, or none, is neutral.
 function renderHeader() {
   const id = viewId(), c = $("#ctx"), rec = $("#rec");
-  const division = "D3 ";
-  if (c) c.textContent = id ? `${nameOf(id)} · ${division}` : division;
+  if (c) c.textContent = id ? `${nameOf(id)} · ${DIVISION}` : DIVISION;
   const t = id && TEAMS && TEAMS.teams.find((x) => x.slug === id);
   if (rec) rec.innerHTML = !id ? "" : id === focusId() ? `${record()}<small>${esc(S.season)}</small>` : t ? `${esc(t.record)}<small>${esc(S.season)}</small>` : "";
   document.documentElement.toggleAttribute("data-neutral", id !== focusId());
@@ -494,10 +546,11 @@ function splitGameId(id) {
 }
 
 // ---------- following teams ----------
-// a Follow toggle for a team (aria-pressed; a filled or open star as well as the words, never color alone)
+// a Follow toggle for a team (aria-pressed; a filled or open star as well as the words, never color alone).
+// Its name is always "Follow <team>" (aria-pressed says whether it's on); "Following" is only what it shows.
 function followBtn(id, name, cls = "") {
   const on = ST.isFollowing(id);
-  return `<button type="button" class="followbtn${cls}" data-follow="${esc(id)}" data-name="${esc(name)}" aria-pressed="${on}"><span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span> <span class="fl">${on ? "Following" : "Follow"}</span><span class="${cls.includes("chip") ? "" : "sr"}"> ${esc(name)}</span></button>`;
+  return `<button type="button" class="followbtn${cls}" data-follow="${esc(id)}" data-name="${esc(name)}" aria-pressed="${on}"><span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span> <span class="fl" aria-hidden="true">${on ? "Following" : "Follow"}</span><span class="sr">Follow</span><span class="${cls.includes("chip") ? "" : "sr"}"> ${esc(name)}</span></button>`;
 }
 function paintFollow(b) {
   const on = ST.isFollowing(b.dataset.follow);
@@ -512,14 +565,32 @@ function setFollowChip(teams) {
   chipTeams = teams || [];
   const want = linkVisit && !chipClosed ? chipTeams.filter((t) => t.id && !ST.isFollowing(t.id)) : [];
   let el = $("#followchip");
-  if (!want.length) { if (el) el.remove(); document.body.classList.remove("has-chip"); return; }
+  // a button in the chip that has the keyboard (just tapped): keep focus on the page, not dropped to <body>
+  const had = el && el.contains(document.activeElement) ? document.activeElement : null;
+  const hadId = had && had.dataset ? had.dataset.follow || null : null;
+  if (!want.length) {
+    if (el) { if (had) focusAfterChip(hadId); el.remove(); }
+    document.body.classList.remove("has-chip");
+    return;
+  }
   if (!el) {
     document.body.insertAdjacentHTML("beforeend", `<div id="followchip" class="followchip" role="region" aria-label="Follow teams"></div>`);
     el = $("#followchip");
   }
   el.innerHTML = want.map((t) => followBtn(t.id, t.name, " chip")).join("") +
     `<button type="button" class="chipx" aria-label="Hide the follow suggestion">×</button>`;
+  if (had) {                                  // the same team's button if it's still there, else the chip's first
+    const same = hadId && el.querySelector(`[data-follow="${CSS.escape(hadId)}"]`);
+    (same || el.querySelector("button")).focus();
+  }
   document.body.classList.add("has-chip");
+}
+// where focus goes when the chip goes: the team page's own Follow button for that team, else the page's heading
+function focusAfterChip(id) {
+  const b = id && document.querySelector(`#hubhead [data-follow="${CSS.escape(id)}"]`);
+  if (b) { b.focus({ preventScroll: true }); return; }
+  const h = document.querySelector("#app .pagehead h2, #app section h2, #app h2");
+  if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
 }
 document.addEventListener("click", (e) => {
   if (e.target.closest(".chipx")) { chipClosed = true; setFollowChip(chipTeams); return; }

@@ -16,6 +16,9 @@ const CONF_NO_RULES = ["LEC", "MASCAC", "WIAC", "Independent"];
 const CONF_NO_AQ = ["LEC", "MASCAC", "WIAC", "Independent"];
 
 // ---------- player (the build's team: per-game lines) ----------
+// a player shown because a link named them (#t/<team>/players/<n>): highlighted for this view, never saved as
+// your pick (only tapping a chip saves one)
+let linkedPlayer = null;
 // the team's points leader (goals + assists, then goals): the default player until you pick one
 function topScorer() {
   const nums = Object.keys(S.players || {});
@@ -27,27 +30,28 @@ function renderPlayer() {
   if (!el) return;
   const nums = Object.keys(S.players).sort((a, b) => +a - +b);
   if (!S.players[player]) player = topScorer() || nums[0];
-  const p = S.players[player] || {}, name = S.roster[player] || "#" + player;
+  const pick = linkedPlayer && S.players[linkedPlayer] ? linkedPlayer : player;      // the one shown
+  const p = S.players[pick] || {}, name = S.roster[pick] || "#" + pick;
   // tagged games
-  const tagged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary);
-  const tsum = (k) => tagged.reduce((n, g) => n + (g.video.tags[player].summary[k] || 0), 0);
+  const tagged = S.games.filter((g) => g.video && g.video.tags && g.video.tags[pick] && g.video.tags[pick].summary);
+  const tsum = (k) => tagged.reduce((n, g) => n + (g.video.tags[pick].summary[k] || 0), 0);
   const toi = tagged.length ? tsum("toi") / tagged.length : null;
-  const est = S.est_toi && S.est_toi[player] && S.est_toi[player].goals ? S.est_toi[player] : null;
-  const poss = tagged.length ? tagged.reduce((n, g) => n + ((g.video.tags[player].summary.possession || {}).time || 0), 0) / tagged.length : null;
+  const est = S.est_toi && S.est_toi[pick] && S.est_toi[pick].goals ? S.est_toi[pick] : null;
+  const poss = tagged.length ? tagged.reduce((n, g) => n + ((g.video.tags[pick].summary.possession || {}).time || 0), 0) / tagged.length : null;
   // live line
   let liveLine = "";
   if (live && live.walk && live.feed.Game.HasStarted) {
     const side = perspSide(live.feed);
     const sk = ((((live.feed.Stats || {})[side] || {}).PlayerGroups || {}).Skaters || {}).Values || [];   // (your scoring has no box score)
-    const row = sk.find((r) => r.Uni === player);
+    const row = sk.find((r) => r.Uni === pick);
     const done = live.walk.state.final;
     if (row) liveLine = `<p class="meta">${done ? `<span class="pill">Final</span> tonight` : `<span class="pill live">Live</span> today`}: <b>${num(row.Goals)}G ${num(row.Assists)}A</b>, ${num(row.Shots)} SOG (${num(row.ShotAttempts)} att), +/- ${esc(row.PlusMinus || 0)}, ${num(row.BlockShot)} blk${num(row.FaceoffWon) + num(row.FaceoffLost) ? `, FO ${num(row.FaceoffWon)}-${num(row.FaceoffLost)}` : ""}</p>`;
   }
-  const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[player] || {})[g.date] }));
+  const byGame = S.games.filter((g) => g.final).map((g) => ({ g, line: (S.lines && S.lines[pick] || {})[g.date] }));
   el.innerHTML = `
     <div class="between"><h2>Player</h2></div>
-    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" aria-selected="${n === player}" data-num="${esc(n)}" class="${n === player ? "on" : ""}">#${esc(n)} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
-    <h3>#${esc(player)} ${esc(name)}</h3>
+    <div class="chips" role="tablist" aria-label="Pick a player">${nums.map((n) => `<button role="tab" aria-selected="${n === pick}" data-num="${esc(n)}" class="${n === pick ? "on" : ""}">#${esc(n)} ${esc((S.roster[n] || "").replace(/^\w\.\s*/, ""))}</button>`).join("")}</div>
+    <h3>#${esc(pick)} ${esc(name)}</h3>
     ${liveLine}
     <div class="stats3">
       <div class="stat"><b>${p.g ?? 0}–${p.a ?? 0}</b><small>goals – assists (${p.gp ?? 0} gp)</small></div>
@@ -61,7 +65,7 @@ function renderPlayer() {
     ${est && toi == null ? `<p class="note">Estimated from the box scores: on the ice for ${est.on} of the ${est.goals} goals in ${esc(persp.name)}'s games, and the share of goals a player is on the ice for tracks the share of the game she plays. Rough with this few goals; tag a game on the Mac for exact ice time.</p>` : ""}
     ${(() => {
       // ice time and puck columns only once one of the player's games is tagged (otherwise every row is "–")
-      const tagOf = (g) => g.video && g.video.tags && g.video.tags[player] && g.video.tags[player].summary;
+      const tagOf = (g) => g.video && g.video.tags && g.video.tags[pick] && g.video.tags[pick].summary;
       const tags = byGame.some(({ g }) => tagOf(g));
       return `<div class="tbl"><table>
       <thead><tr><th scope="col">Game</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">+/-</th>${tags ? `<th scope="col">TOI</th><th scope="col">Puck</th>` : ""}</tr></thead>
@@ -78,7 +82,9 @@ function renderPlayer() {
     row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
   }
   el.querySelectorAll("[data-num]").forEach((b) => (b.onclick = () => {
-    player = b.dataset.num; savePlayer(player);
+    player = b.dataset.num; linkedPlayer = null; savePlayer(player);
+    if (/^#t\/[^/]+\/players\/[^/]+$/.test(location.hash))
+      try { history.replaceState(history.state, "", location.hash.replace(/\/[^/]+$/, "")); } catch (e) {}
     renderPlayer(); const on = el.querySelector(".chips .on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
   }));
 }
@@ -193,12 +199,33 @@ function gameLine(T, g, id) {
     <a class="r" href="#g/${esc(g.id)}">${p ? pct(p[0]) : "–"}<small>${p ? "win chance" : "details"}</small></a></div>`;
 }
 
-// the team's game today, else its next one: a card on top of its schedule
+// the team's game today, else its next one: a card on top of its schedule. Once today's game is on (its feed, as
+// the team page, Scores or My teams last read it), the card says so, with the score, instead of the pregame odds.
+const hubNextGame = (T) => { const t = todayET(); return T.games.find((x) => !x.final && x.date >= t) || null; };
+function hubLiveOf(g) {
+  const b = board && board.date === todayET() ? board.games.find((x) => x.home_id && x.away_id && boardRecId(x) === g.id) : null;
+  const folder = (b && b.folder) || g.folder;
+  const seen = [cardState[g.id], b && b.live];
+  if (LF && folder) for (const k of [g.id + "|hub", g.id, g.id + "|card", g.id + "|row"]) {
+    const s = LF.peek(folder, { id: k });
+    seen.push(s ? lightScore(s, g.home, g.away) : null);
+  }
+  const xs = seen.filter((x) => x && x.started);
+  return xs.find((x) => x.done) || xs[0] || null;          // any copy that has seen the final wins
+}
 function nextCard(T, id) {
   const t = todayET();
-  const g = T.games.find((x) => !x.final && x.date >= t);
+  const g = hubNextGame(T);
   if (!g) return "";
   const today = g.date === t, opp = oppOf(g, id), p = winChance(g, id);
+  const x = today ? hubLiveOf(g) : null;
+  if (x) {
+    const on = !x.done;
+    return `<section class="panel" id="hubnext">
+    <div class="between"><h2>${on ? "Live now" : "Final"}, ${esc(dateTxt(g.date))}</h2>${on ? `<span class="pill live">Live</span>` : ""}</div>
+    <p class="meta"><b>${esc(nameOf(g.away))} ${x.away}, ${esc(nameOf(g.home))} ${x.home}</b>${on && x.period ? ` · ${PER(x.period)}` : ""}</p>
+    <a class="more" href="#g/${esc(g.id)}">${on ? "Follow the game" : "Game page"}</a></section>`;
+  }
   return `<section class="panel" id="hubnext">
     <div class="between"><h2>${today ? "Today" : "Next game"}, ${esc(dateTxt(g.date))}</h2>${today ? `<span class="pill">Game day</span>` : ""}</div>
     <p class="meta"><b>${whereTxt(g, id)} ${linkOf(opp)}</b> · ${g.start_utc ? esc(timeTxt(g.start_utc)) + " ET" : "time not set yet"}${g.neutral ? " · neutral site" : ""}</p>
@@ -207,6 +234,33 @@ function nextCard(T, id) {
       ${g.playoff ? "" : `<div class="stat"><b>${pct(p[1])}</b><small>tie</small></div>`}
       <div class="stat"><b>${pct(p[2])}</b><small>win chance, ${esc(nameOf(opp))}</small></div></div>` : ""}
     <a class="more" href="#g/${esc(g.id)}">${today ? "Follow the game" : "Game page"}</a></section>`;
+}
+
+// today's game on the card above: its score from the light feed while the page is on screen (LiveFeed shares
+// the fetch with Scores and My teams), redrawn only when what the card says changes
+async function watchHubNext(T, id, seq) {
+  const t = todayET(), g = hubNextGame(T);
+  if (!g || g.date !== t || !LF) return;
+  if (!board) board = await getBoard();
+  if (seq !== renderSeq) return;
+  const b = board && board.date === t ? board.games.find((x) => x.home_id && x.away_id && boardRecId(x) === g.id) : null;
+  const folder = (b && b.folder) || g.folder;
+  if (!folder) return;
+  let shown = nextCard(T, id);
+  const draw = (s) => {
+    const x = lightScore(s, g.home, g.away);
+    if (x) cardState[g.id] = x;
+    const el = $("#hubnext"), html = nextCard(T, id);
+    if (!el || html === shown) return;
+    shown = html;
+    const had = el.contains(document.activeElement);
+    el.outerHTML = html;
+    if (had) { const a = $("#hubnext a.more"); if (a) a.focus({ preventScroll: true }); }
+  };
+  draw({});                                  // what the scoreboard or another page already knows
+  const off = LF.subscribe(folder, draw, { id: g.id + "|hub", date: t, start: g.start_utc || (b && b.start) || undefined,
+    doubleheader: T.games.filter((x) => x.date === t).length > 1, full: false, every: 60000 });
+  onLeave(off);
 }
 
 // "vs <perspective team> this season": results and the next meeting, from the perspective team's side
@@ -356,8 +410,9 @@ async function renderHub(id, sub, num) {
   else if (s === "race") body = hubRace(T, id);
   else body = `<section class="panel"><p class="empty">No games or stats for ${esc(name)} yet this season.</p></section>`;
   tp.outerHTML = hubHead(T, id, name) + seg + body;
+  if ($("#hubnext")) watchHubNext(T, id, seq);
   if ($("#live")) renderLive();
-  if ($("#player")) { if (num && S.players[num]) { player = num; savePlayer(num); } renderPlayer(); }
+  if ($("#player")) { linkedPlayer = num && S.players[num] ? num : null; renderPlayer(); }
   document.querySelectorAll("#app .showall").forEach((b) => (b.onclick = () => {
     const prev = b.previousElementSibling;
     const box = prev && prev.classList.contains("clip") ? prev : b.parentNode.querySelector(".clip:not(.open)");

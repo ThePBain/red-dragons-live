@@ -108,18 +108,21 @@ function closePicker() {
 function pickerClosed() {
   if (!pickerOn) return;
   pickerOn = false;
-  // the page behind shows the new teams (the prompt goes, cards come); focus goes back where it was
+  // the page behind shows the new teams (the prompt goes, cards come); focus goes back where it was. The first
+  // teams followed from Scores' "Follow a team" prompt: a line where it was says they're on My teams (no jump)
+  if (pickerBefore === "[]" && ST.follows().length && pickerFrom && pickerFrom.closest && pickerFrom.closest("#followprompt")) promptDone = true;
   if (JSON.stringify(ST.follows()) !== pickerBefore) render();
-  const back = pickerFrom && pickerFrom.isConnected ? pickerFrom : document.querySelector("#app [data-picker]");
+  const back = pickerFrom && pickerFrom.isConnected ? pickerFrom : document.querySelector("#followdone a, #app [data-picker]");
   pickerFrom = null;
   if (back) back.focus(); else focusPage();
 }
-// a picker row: the whole row is the toggle
+// a picker row: the whole row is the toggle. Its name is always "Follow <team>" (aria-pressed says whether it's
+// on); the conference, record and "Following" are only what it shows (the list is grouped by conference)
 const pickRow = (t) => {
   const on = ST.isFollowing(t.slug), name = disp(t.team);
   return `<button type="button" class="pkrow" data-follow="${esc(t.slug)}" data-name="${esc(name)}" aria-pressed="${on}">
-    <span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span><span class="pkn"><b>${esc(name)}</b><small>${esc(t.conf)}${t.record ? " · " + esc(t.record) : ""}</small></span>
-    <span class="fl">${on ? "Following" : "Follow"}</span></button>`;
+    <span class="fs" aria-hidden="true">${on ? "★" : "☆"}</span><span class="sr">Follow </span><span class="pkn"><b>${esc(name)}</b><small aria-hidden="true">${esc(t.conf)}${t.record ? " · " + esc(t.record) : ""}</small></span>
+    <span class="fl" aria-hidden="true">${on ? "Following" : "Follow"}</span></button>`;
 };
 function drawPickerMine() {
   const box = $("#pkmine");

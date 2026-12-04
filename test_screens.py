@@ -147,12 +147,32 @@ def test_board(date, site=None):
     return json.dumps({"date": date, "games": out}).encode()
 
 
+def page_without(script, site=None):
+    """The built index.html with one of its scripts left out, as if it never loaded (signal lost mid-update)."""
+    with open(os.path.join(site or SITE, "index.html")) as f:
+        page, n = re.subn(r'<script src="' + re.escape(script) + r'(\?[^"]*)?"></script>', "", f.read())
+    if n != 1:
+        raise ValueError(f"{script} isn't in the page once ({n})")
+    return page
+
+
 class _Quiet(http.server.SimpleHTTPRequestHandler):
+    hits = {}            # path -> how many times it was asked for (a page that reloads itself)
+
     def log_message(self, *a):
         pass
 
     def do_GET(self):
         path = self.path.split("?")[0].split("#")[0]
+        _Quiet.hits[path] = _Quiet.hits.get(path, 0) + 1
+        if path == "/nohub.html":                   # the app without hub.js
+            body = page_without("hub.js").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path in ("/testfeed.json", "/testboard.json"):   # ?date=YYYY-MM-DD: a live game that day (live_feed),
             from urllib.parse import parse_qs, urlparse     # or that day's scoreboard (test_board)
             q = parse_qs(urlparse(self.path).query)
@@ -284,10 +304,17 @@ class Screens(unittest.TestCase):
         if not done:
             self.skipTest("no finished games yet")
         g = done[-1]
-        dom = self.render(f"#g-{g['date']}")
+        # a phone following the build team: its side of the board, in its color
+        dom = self.render(f"routes.html?f=cortland#g-{g['date']}")
         for m in (r"Cortland players", r'id="gameChart"[^>]*aria-label="[^"]*\d+% at the start',
                   r'<span class="tn c-team">Cortland</span>'):     # the perspective team's side of the board
             self.assertRegex(dom, m)
+        # a phone following nobody: the same game neutral, home team's side, no team color, back to Scores
+        dom = self.render(f"#g-{g['date']}")
+        self.assertRegex(dom, r"Cortland players")
+        self.assertRegex(dom, r'id="gameChart"[^>]*data-roles="subject,opp"|data-roles="subject,opp"[^>]*id="gameChart"')
+        self.assertNotIn('class="tn c-team"', dom)
+        self.assertRegex(dom, r'href="#scores"[^>]*>\s*← Scores')
         dom = self.render(f"?demo={g['date']}&speed=600#today")
         self.assertRegex(dom, r'(?s)id="live"[^>]*>.*?(Live|Final)')
         for n in NEVER:
@@ -367,7 +394,7 @@ class Screens(unittest.TestCase):
         if not done:
             self.skipTest("no finished games yet")
         page = f"#g-{done[-1]['date']}"
-        dom = self.render(page)
+        dom = self.render("routes.html?f=cortland" + page)     # a phone following the build team
         self.assertRegex(dom, r'class="turn"><b>(The tide turned|The biggest swing came) with \d+:\d\d left in (the \d\w\w|\d*OT)</b>')
         self.assertRegex(dom, r"goal(?: for [^<]+)? took Cortland from (<1|>99|\d+)% to (<1|>99|\d+)%\.")
         self.assertNotIn('class="turn"', self.render("?look=old" + page))
@@ -429,9 +456,14 @@ class Screens(unittest.TestCase):
         with open(os.path.join(SITE, "data", "scoreboard.json")) as f:
             board = json.load(f)
         live_id = str(board["games"][0]["id"]) if board.get("games") else "0"
+        import datetime
+        days = {g["date"] for g in S["games"]}
+        quiet = next(d for d in (str(datetime.date(2026, 12, 1) + datetime.timedelta(n)) for n in range(400)) if d not in days)
         cases = [   # (address, where it must end up (regex on location.hash), a heading it must show)
             ("routes.html#today", r"^#scores$", "Scores"),                       # follows nobody: today's scores
-            (f"routes.html?f={team}#today", r"^#home$", "My teams"),               # follows a team: My teams
+            (f"routes.html?f={team}#today", r"^#home$", "My teams"),               # follows the team: My teams
+            (f"routes.html?f=williams&today={quiet}#today", r"^#home$", "My teams"),  # follows only others, no
+                                                  # build-team game that day: their own page (game day: its own test)
             ("routes.html?oldtab=today", r"^$", "My teams"),                       # an old-app phone, bare address
             ("routes.html?oldtab=" + team, r"^$", "My teams"),                     # ... that was on the team tab
             (f"routes.html#{team}", rf"^#t/{team}$", "Schedule"),
@@ -461,7 +493,8 @@ class Screens(unittest.TestCase):
         # any team's page: a Follow button (aria-pressed), its schedule and roster; tapping Follow follows it,
         # makes it the perspective team (the first one followed) and puts it in the header
         got, dom = self.route_result("routes.html?click=follow#t/williams")
-        self.assertEqual(got["clicked"], {"before": "false", "after": "true"})
+        self.assertEqual(got["clicked"], {"before": "false", "after": "true", "nameBefore": "Follow Williams", "nameAfter": "Follow Williams"},
+                         "the toggle's name stays the same; aria-pressed says it's on")
         self.assertEqual(got["follows"], ["williams"])
         self.assertEqual(got["persp"], "williams")
         self.assertEqual(got["ctx"], "Williams · D3 ")
@@ -471,6 +504,12 @@ class Screens(unittest.TestCase):
         got, dom = self.route_result("routes.html#t/williams/players")
         self.assertRegex(dom, r'id="roster".*?<td>#\d+ ')
         self.assertTrue(got["chip"], "a visitor by link sees the follow chip")
+        self.assertEqual(got["errors"], [])
+        # following from the sticky chip: the chip goes and focus moves to the page's own Follow button (not <body>)
+        got, dom = self.route_result("routes.html?click=chip#t/williams")
+        self.assertEqual(got["clicked"], {"id": "williams", "focusAfter": "hubhead:williams"})
+        self.assertEqual(got["follows"], ["williams"])
+        self.assertFalse(got["chip"])
         self.assertEqual(got["errors"], [])
         # head-to-head against the perspective team, from the game records
         got, dom = self.route_result("routes.html?f=cortland#t/williams")
@@ -622,6 +661,8 @@ class Screens(unittest.TestCase):
         self.assertEqual(P["mine"], ["Utica"])
         self.assertTrue(P["closed"])
         self.assertFalse(P["promptAfter"], "the prompt goes once a team is followed")
+        self.assertEqual(P["doneLink"], ["Your teams are on My teams", "#home"], "a line where the prompt was")
+        self.assertEqual(P["focusAfter"], "A.more", "focus lands on that line, not on <body>")
         self.assertEqual(P["eyebrow"], "Utica · D3 women's hockey")
         self.assertEqual(got["follows"], ["utica"])
         self.assertEqual(got["persp"], "utica")
@@ -646,6 +687,7 @@ class Screens(unittest.TestCase):
         self.assertEqual(got["first"], "live")
         self.assertIn(team.upper(), (got["liveText"] or "").upper())
         self.assertEqual(got["note"], f"{team} is in your teams. Follow more from Teams.")
+        self.assertTrue(got["legacySeen"], "the note is marked seen once shown: it never comes back")
         self.assertEqual(got["eyebrow"], f"{team} · D3 women's hockey")
         self.assertEqual(got["errors"], [])
 
@@ -713,6 +755,84 @@ class Screens(unittest.TestCase):
         if not got["prompt"]:
             problems.append("#home: no Follow a team prompt")
         self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_a_script_that_didnt_load(self):
+        # hub.js lost on the way (signal dropped mid-update): the page says so instead of "Loading" forever, and
+        # loads itself again once (the second miss stays on the message: never a reload loop)
+        _Quiet.hits.clear()
+        dom = self.render("nohub.html")
+        self.assertIn("Part of the app didn't finish loading. Pull down to refresh.", dom)
+        self.assertEqual(_Quiet.hits.get("/nohub.html"), 2, "one reload, then it stays on the message")
+
+    def test_a_player_link_isnt_saved_as_your_pick(self):
+        # #t/<build team>/players/<n> highlights that player; only tapping a chip saves a pick
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        team = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", S["team"].lower()))
+        num = sorted(S["players"], key=lambda n: (len(n), n))[-1]
+        got, dom = self.route_result(f"routes.html#t/{team}/players/{num}")
+        self.assertEqual(got["picked"], num)
+        self.assertEqual(got["savedPlayers"], [])
+        self.assertEqual(got["errors"], [])
+
+    def test_what_matters_is_only_the_build_teams(self):
+        # a saved "What matters" opens only when the perspective team is the build team (its simulations)
+        got, dom = self.route_result("routes.html?f=williams&seed=sub:standings=matters#standings")
+        self.assertRegex(dom, r"NESCAC table")
+        self.assertNotRegex(dom, r"What matters for ")
+        self.assertEqual(got["errors"], [])
+        got, dom = self.route_result("routes.html?f=cortland&seed=sub:standings=matters#standings")
+        self.assertRegex(dom, r"What matters for Cortland")
+        self.assertEqual(got["errors"], [])
+
+    def _next_game(self):
+        """The build team's next game (season.json) and its opponent's id, or skip."""
+        import json
+        with open(os.path.join(SITE, "data", "season.json")) as f:
+            S = json.load(f)
+        nxt = next((g for g in S["games"] if not g.get("final") and not g.get("tbd") and g.get("status") != "postponed"), None)
+        if not nxt:
+            self.skipTest("no game left on the schedule")
+        slug = lambda name: re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", name.lower()))
+        return S, nxt, slug(S["team"]), slug(nxt["team"])
+
+    def test_the_old_front_page_on_game_day(self):
+        # #today (a goal-alert tap) on the build team's game day: a phone following its opponent lands on My teams;
+        # one following only other teams lands on Scores, which shows the build team's live card on top
+        import json
+        S, nxt, team, opp = self._next_game()
+        day = nxt["date"]
+        with open(os.path.join(SITE, "data", "teams.json")) as f:
+            other = next(t["slug"] for t in json.load(f)["teams"] if t["slug"] not in (team, opp))
+        live = f"today={day}&feed=testfeed.json%3Fdate%3D{day}"
+        got, dom = self.route_result(f"routes.html?f={opp}&{live}#today")
+        self.assertEqual(got["hash"], "#home")
+        self.assertEqual(got["errors"], [])
+        got, dom = self.route_result(f"routes.html?f={other}&{live}#today")
+        self.assertEqual(got["hash"], "#scores")
+        self.assertIsNotNone(got["liveTop"], "no live card on Scores")
+        self.assertRegex(got["liveText"] or "", r"^Live, ")
+        self.assertEqual(got["errors"], [])
+
+    def test_an_opponents_page_during_the_game(self):
+        # the build team's opponent's page while their game is on: "Live now" with the score, linking to the game
+        # (not the pregame card)
+        import json
+        from urllib.parse import quote
+        S, nxt, team, opp = self._next_game()
+        day = nxt["date"]
+        with open(os.path.join(SITE, "data", "teams", f"{opp}.json")) as f:
+            g = next((x for x in json.load(f).get("games") or [] if x["date"] == day and team in (x["home"], x["away"])), None)
+        if not g or not g.get("folder"):
+            self.skipTest("the game has no live-stats folder in the team files")
+        feed = quote(f"testfeed.json?date={day}", safe="")
+        got, dom = self.route_result(f"routes.html?today={day}&feedall={feed}#t/{opp}")
+        self.assertTrue(got["hubNext"], "no game card on the team page")
+        text, href = got["hubNext"]
+        self.assertRegex(text, r"^Live now, .*\b\d+, .* \d+")
+        self.assertEqual(href, f"#g/{g['id']}")
+        self.assertEqual(got["errors"], [])
 
     def test_all_teams_listed(self):
         dom = self.render("#teams")

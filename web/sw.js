@@ -90,7 +90,9 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || "./#today", self.registration.scope).href;
+  const u = new URL((e.notification.data && e.notification.data.url) || "./#today", self.registration.scope);
+  if (!u.hash) u.hash = "today";                 // the alerts send the bare address; #today lands on the game
+  const url = u.href;
   e.waitUntil((async () => {
     for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
       if (c.url.startsWith(self.registration.scope) && "focus" in c) { c.navigate && c.navigate(url).catch(() => {}); return c.focus(); }

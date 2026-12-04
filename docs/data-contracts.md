@@ -78,7 +78,7 @@ lists the game. It replaces the focus-team view in season.json `games[]` (`oppon
 - **Produced by (planned):** the export step. It joins `ncaa.season_games()` (every D3 game,
   played and remaining) with the focus team's schedule (`export_site.schedule()`: start time,
   feed folder) and with the pregame rates.
-- **Read by:** the team page (teams.js), Today (today.js), the game page (game.js).
+- **Read by:** the team page (hub.js), My teams and Scores (today.js), the game page (game.js).
 - **Today:** season.json `games[]` for the focus team only; scoreboard.json for today's games.
 
 | field | type | meaning | example |
@@ -102,7 +102,8 @@ uses the home team's view, as `us`/`them`.
 ## 3. Additions to `site/data/teams/<id>.json`
 
 - **Produced by (planned):** `teams.build()` (called by `export_site.build()`).
-- **Read by:** the team page (teams.js), the player picker (today cortland.js), Today.
+- **Read by:** the team page and its player picker (hub.js), My teams' team cards (today.js), and app.js
+  (the build team's game ids).
 - **Old fields stay:** `team`, `name`, `slug` (always equal to the id), `conf`, `record`,
   `conf_record`, `results[]`, `upcoming[]`, `npi`, `npi_rank`, `teams`, `rating`, `ncaa`,
   `conference[]`, `stats`, `vs_cortland[]`. They keep their current meaning (canonical names in
@@ -273,7 +274,7 @@ the move from the old `rdl-*` keys happen in one place.
 
 - **Produced by:** web/store.js, loaded in `<head>` right after look.js (Round 2).
 - **Read by:** every screen.
-- **Today:** separate `localStorage` calls in app.js, cortland.js, teams.js, look.js and scorer.js.
+- **Before it:** separate `localStorage` calls in app.js, hub.js, teams.js, look.js and scorer.js.
 
 ```
 Store.get(key, fallback)   -> value stored under "st:v1:" + key (JSON-parsed), or fallback
@@ -294,11 +295,11 @@ format means `st:v2:` plus a migration).
 
 | key (after `st:v1:`) | value | meaning |
 |---|---|---|
-| `follows` | string[] | the team ids the user follows, in the order they chose; the first is their main team |
+| `follows` | string[] | the team ids the user follows, in the order they chose; the first is their main team. Only ids (lower case letters, digits and hyphens) are kept: anything else is dropped on read and write |
 | `persp` | string or null | the team id whose side the app takes ("win chance" for this team, us/them wording). `null` means neutral (home/away). If not set, it defaults to `follows[0]` if there is one, otherwise `null` |
 | `onboarded` | `true` | the user finished or skipped the first-run team picker |
 | `player:<team>:<season>` | string | the jersey number chosen on that team's player screen that season, e.g. `player:cortland:2026-27` = `"28"` |
-| `tab` | string | last bottom tab (`"today"`, `"teams"`, ...) |
+| `tab` | string | last bottom tab: `"home"` (My teams), `"scores"`, `"standings"`, `"teams"` or `"more"`. A value copied from the old app (`"today"`, or its team tab) opens My teams or Scores |
 | `sub:<tab>` | string | last sub-view inside that tab |
 | `tip:<k>` | `true` | the one-time tip `k` has been seen (e.g. `tip:refresh`) |
 
@@ -318,8 +319,9 @@ legacy visitor (look.js owns it).
 
 Keys the Store never touches, which stay raw (read and written directly, as today):
 
-- `rdl-tried-v` and `rdl-focus-search` (sessionStorage: the reload-loop guard and the search-focus
-  hand-off in app.js);
+- `rdl-tried-v`, `rdl-tried-boot`, `rdl-from-today` and `rdl-focus-search` (sessionStorage, set by app.js:
+  the new-version reload guard; the one reload when part of the app didn't load; the old `#today` address
+  was opened today, so Scores shows the build team's game card; the search-focus hand-off);
 - `rdl-version` (not storage at all: the `<meta name="rdl-version">` tag stamped by export_site.py);
 - every `rdl-score-*` key, including `rdl-score-src-*` (scorer entries and the score-source
   preference per game: scorer.js, scoremode.js).

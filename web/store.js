@@ -8,7 +8,8 @@
 //
 // Migration (Store.migrate(), run once at load) COPIES the old rdl-* values and never deletes them,
 // so the published app and a rollback still read them. Raw keys it never touches: rdl-look (look.js),
-// rdl-tried-v and rdl-focus-search (sessionStorage), rdl-score-* (scorer), rdl-version (a meta tag).
+// rdl-tried-v, rdl-tried-boot, rdl-from-today and rdl-focus-search (sessionStorage), rdl-score-* (scorer),
+// rdl-version (a meta tag).
 // Any other rdl-* key in localStorage (rdl-look alone doesn't count) marks a legacy visitor.
 //
 // The legacy team: the old app was about one team only. Its id is not written in this file (the
@@ -89,16 +90,17 @@
   function has(key) { return rawGet(PREFIX + key) != null; }
 
   // ---- teams the user follows (ids, in the order they chose; the first is their main team) ----
+  // only real team ids (the ID pattern: lower case, digits, hyphens), once each; anything else is dropped
   function clean(list) {
     const out = [];
-    if (Array.isArray(list)) for (const x of list) if (typeof x === "string" && x && out.indexOf(x) < 0) out.push(x);
+    if (Array.isArray(list)) for (const x of list) if (typeof x === "string" && ID.test(x) && out.indexOf(x) < 0) out.push(x);
     return out;
   }
   function follows() { return clean(get("follows", [])); }
   function setFollows(list) { return set("follows", clean(list)); }
   function isFollowing(id) { return follows().indexOf(id) >= 0; }
   function follow(id) {
-    if (typeof id !== "string" || !id) return false;
+    if (typeof id !== "string" || !ID.test(id)) return false;
     const f = follows();
     if (f.indexOf(id) >= 0) return true;
     f.push(id);

@@ -78,6 +78,9 @@
   --live:#4FCDC6; --negative:#FF7E71; --positive:#5BD08A;   /* the -on-board tokens */
   --opp:#A3C7C3; --opp-soft:rgba(163,199,195,.16); --tie:rgba(232,244,242,.32); --panel:#082E32; --sunk:rgba(255,255,255,.07);
   --tide-us:#C8102E; --tide-them:#2E6268; --tide-line:#FFFFFF}
+/* no perspective team, or one whose color we don't have (data-neutral, app.js): the chart's own water is
+   neutral too, the board's quiet text color (as drawChart's neutral "subject" side), never the team red */
+:root[data-look="tide"][data-neutral],:root[data-look="tide"][data-neutral] .hero{--tide-us:var(--muted)}
 :root[data-look="tide"] .hero:last-child{border-radius:18px}
 :root[data-look="tide"] .hero::before,:root[data-look="tide"] .hero::after{display:none}
 :root[data-look="tide"] .hero .pill.live{background:#4FCDC6;color:#06262A}

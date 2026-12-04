@@ -2,7 +2,9 @@
 // script on the page, so it sees every error the app throws and can seed what the phone remembers.
 //   ?f=<id>,<id>   the teams this phone follows (st:v1:follows); ?f= alone: none
 //   ?oldtab=<tab>  the one-team app's saved tab (rdl-tab), as a phone that used it has
-//   ?click=follow  once the page is drawn, tap the team page's Follow button
+//   ?seed=<key>=<value>;...  other things the phone remembers (st:v1:<key>, a string), like sub:standings=matters
+//   ?click=follow  once the page is drawn, tap the team page's Follow button (its name before and after: nameBefore/nameAfter)
+//   ?click=chip    focus and tap the sticky follow chip's first button: where focus went after ("focusAfter")
 //   ?feedall=<url> every live feed comes from <url> (LiveFeed's address, set after app.js sets its own)
 //   ?board=<url>   today's scoreboard (data/scoreboard.json) comes from <url>
 //   ?click=pick:<id>  tap the "Follow a team" prompt's button, follow <id> in the picker, tap Done, then open
@@ -19,6 +21,7 @@
   try {
     if (q.has("f")) localStorage.setItem("st:v1:follows", JSON.stringify(q.get("f") ? q.get("f").split(",") : []));
     if (q.get("oldtab")) localStorage.setItem("rdl-tab", q.get("oldtab"));
+    for (const kv of (q.get("seed") || "").split(";").filter(Boolean)) { const i = kv.indexOf("="); localStorage.setItem("st:v1:" + kv.slice(0, i), JSON.stringify(kv.slice(i + 1))); }
   } catch (e) { errors.push("seeding: " + e); }
   if (q.get("board")) {
     const real = window.fetch.bind(window);
@@ -27,6 +30,8 @@
   // (this listener was added before app.js's, so it runs before the app starts: after app.js has configured LiveFeed)
   if (q.get("feedall")) document.addEventListener("DOMContentLoaded", () => { if (window.LiveFeed) window.LiveFeed.configure({ url: () => q.get("feedall") }); });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // a button's name as a screen reader gets it (its text without the aria-hidden parts)
+  const accName = (b) => { const c = b.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
   const drawn = () => document.querySelector("#app section") && !document.querySelector("#app .empty[id], #tp, #gamePanel > .empty");
   window.addEventListener("load", async () => {
     for (let i = 0; i < 60 && !drawn(); i++) await wait(100);
@@ -35,7 +40,12 @@
     if (q.get("click") === "follow") {
       const b = document.querySelector("#hubhead [data-follow]");
       out.clicked = b ? { before: b.getAttribute("aria-pressed") } : null;
-      if (b) { b.click(); await wait(200); out.clicked.after = b.getAttribute("aria-pressed"); }
+      if (b) { out.clicked.nameBefore = accName(b); b.click(); await wait(200); out.clicked.after = b.getAttribute("aria-pressed"); out.clicked.nameAfter = accName(b); }
+    }
+    if (q.get("click") === "chip") {
+      const b = document.querySelector("#followchip [data-follow]");
+      out.clicked = b ? { id: b.dataset.follow } : null;
+      if (b) { b.focus(); b.click(); await wait(200); const a = document.activeElement; out.clicked.focusAfter = a ? (a.closest("#hubhead") ? "hubhead:" : "") + (a.dataset.follow || a.tagName) : null; }
     }
     const pick = /^pick:(.+)$/.exec(q.get("click") || "");
     if (pick) {
@@ -58,12 +68,14 @@
         P.closed = !(d && d.open);
         P.focusAfter = document.activeElement ? (document.activeElement.id || document.activeElement.tagName + "." + document.activeElement.className) : null;
         P.promptAfter = !!document.querySelector("#followprompt");
+        P.doneLink = document.querySelector("#followdone a") ? [document.querySelector("#followdone a").textContent.trim(), document.querySelector("#followdone a").getAttribute("href")] : null;
         P.eyebrow = ((document.querySelector(".eyebrow") || {}).textContent || "").trim();
         location.hash = "#home";
         for (let i = 0; i < 40 && !document.querySelector("#app .teamcard .games, #app .teamcard .empty:not(:first-child)"); i++) await wait(100);
         await wait(300);
       }
     }
+    gameChecks(errors);                // (the games' screens: checked on every page, failures go in errors)
     const St = window.Store;
     Object.assign(out, {
       hash: location.hash,
@@ -86,6 +98,10 @@
       gameText: document.querySelector("#gamePanel") ? document.querySelector("#gamePanel").textContent.replace(/\s+/g, " ").trim().slice(0, 600) : null,
       follows: St ? St.follows() : null,
       persp: St ? St.persp() : null,
+      legacySeen: St ? St.get("tip:legacy", false) : null,
+      savedPlayers: Object.keys(localStorage).filter((k) => k.startsWith("st:v1:player:")),
+      picked: ((document.querySelector("#player .chips .on") || {}).dataset || {}).num || null,
+      hubNext: document.querySelector("#hubnext") ? [document.querySelector("#hubnext").textContent.replace(/\s+/g, " ").trim(), (document.querySelector("#hubnext a.more") || { getAttribute: () => null }).getAttribute("href")] : null,
       errors,
     });
     const pre = document.createElement("pre");
@@ -93,4 +109,39 @@
     pre.textContent = JSON.stringify(out);
     document.body.appendChild(pre);
   });
+
+  // ---- the games' screens (game.js), checked on every page this test opens; a failure is an error ----
+  function gameChecks(errors) {
+    const bad = (m) => errors.push("gameChecks: " + m);
+    try {
+      const neutral = document.documentElement.hasAttribute("data-neutral");
+      // no team red for a phone without the build team as its perspective: every chart takes neutral roles,
+      // and the new look's own water for "us" is the neutral one
+      if (neutral) for (const cv of document.querySelectorAll("#app canvas.chart")) {
+        if (!/^subject,/.test(cv.dataset.roles || "")) bad(`#${cv.id} has the team's color roles on a neutral phone`);
+        const cs = getComputedStyle(cv);
+        if (document.documentElement.dataset.look === "tide" && cs.getPropertyValue("--tide-us").trim() !== cs.getPropertyValue("--muted").trim())
+          bad(`#${cv.id}: the chart water isn't neutral (${cs.getPropertyValue("--tide-us").trim()})`);
+      }
+      // the build team's player picked on this phone is bolded only on its own phone
+      if (neutral && document.querySelector("#gameLines tr.is-selected")) bad("a picked player row is bolded on a neutral phone");
+      // a phone with no team: no team color on a game's board
+      if (window.Store && !window.Store.persp() && document.querySelector("#gamePanel .c-team, #live .c-team")) bad("team color on a phone with no team");
+      // the pregame card isn't rebuilt when nothing changed (an open Scouting section stays open)
+      for (const sel of ["#live", "#gamePanel"]) {
+        const el = document.querySelector(sel);
+        if (!el || el.dataset.sig !== "pregame") continue;
+        const first = el.firstElementChild, d = el.querySelector("details");
+        if (d) d.open = true;
+        if (sel === "#live") renderLive(); else if (typeof openGame !== "undefined" && openGame) drawGamePage(openGame);
+        if (el.firstElementChild !== first || (d && !(d.isConnected && d.open))) bad(`${sel}: the pregame card was rebuilt with nothing changed`);
+      }
+      // the build team's game is followed live only while something uses it
+      if (typeof liveSub !== "undefined" && typeof focusSubNeeded === "function" && typeof S !== "undefined" && S && !DEMO) {
+        if (focusSubNeeded(focusGame()) !== !!liveSub) bad(`the build team's live feed is ${liveSub ? "on with nothing using it" : "off with its live card on screen"}`);
+        const f = window.Store ? window.Store.follows() : [];
+        if (liveSub && !f.length && !document.querySelector("#live, #player, #around") && location.hash !== "#score") bad("the build team's live feed is on for a page that doesn't show it");
+      }
+    } catch (e) { bad(String(e && (e.stack || e))); }
+  }
 })();

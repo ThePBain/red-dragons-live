@@ -24,7 +24,9 @@ function world() {
     return W.fetch2(url);
   };
   W.fetch2 = (url) => {
-    const folder = url.split("/")[3], v = W.feeds[folder];
+    const folder = url.split("/")[3];
+    let v = W.feeds[folder];
+    if (v && v.both) v = /detail=full/.test(url) ? v.full : v.light;     // the folder serves both sizes, as Sidearm does
     if (v instanceof Error) return Promise.reject(v);
     if (typeof v === "number") return Promise.resolve({ ok: false, status: v, json: async () => ({}) });
     if (v === "hang") return new Promise(() => {});
@@ -69,6 +71,9 @@ function feed(o = {}) {
   if (o.light) { delete f.Plays; f.Game.LastPlays = plays.slice().reverse().slice(0, 3); }
   return f;
 }
+// one game, both sizes: the full feed for ?detail=full, the light one otherwise
+const both = (o = {}) => ({ both: true, full: feed(o), light: feed({ ...o, light: true }) });
+const kind = (s) => (s.feed ? ("Plays" in s.feed ? "full" : "light") : "none");
 
 (async () => {
   // 0. the module's shape: node gets the default instance; create() makes independent ones
@@ -373,6 +378,137 @@ function feed(o = {}) {
     W.LF.configure({ url: (folder, full) => `http://localhost/feeds/${folder}.json`, bust: false });
     await W.LF.refresh();
     assert.strictEqual(W.calls[W.calls.length - 1], "http://localhost/feeds/hill.json");
+  }
+
+  // 8. a listener's pace floor (`every`): the game's pace is max(natural pace, least `every` among its listeners)
+  {
+    const W = world();
+    W.feeds.hill = both({ period: 2 });                                // live: natural pace 10 s
+    const row = rec(), panel = rec(), page = rec();
+    const offRow = W.LF.subscribe("hill", row, { date: "2026-12-03", id: "g|row", full: false, every: 60000 });
+    await W.advance(0);
+    assert.strictEqual(W.count("hill"), 1, "the first fetch still goes out at once");
+    assert.strictEqual(row.last().nextAt, T0 + 60000, "a row alone: every 60 s, not 10 s");
+    await W.advance(50000);
+    assert.strictEqual(W.count("hill"), 1);
+    await W.advance(10000);
+    assert.strictEqual(W.count("hill"), 2, "the row's 60 s");
+    const offPanel = W.LF.subscribe("hill", panel, { date: "2026-12-03", id: "g|around", full: false, every: 30000 });
+    await W.advance(0);
+    assert.strictEqual(W.count("hill"), 2, "a new game with a fresh copy: served from it");
+    assert.ok(panel.last().feed);
+    assert.strictEqual(panel.last().nextAt, T0 + 90000, "the folder goes at its quickest game's pace");
+    await W.advance(30000);
+    assert.strictEqual(W.count("hill"), 3);
+    const offPage = W.LF.subscribe("hill", page, { date: "2026-12-03", id: "g" });   // a game page: no floor
+    await W.advance(0);
+    assert.strictEqual(W.count("hill"), 4, "a page wanting plays: a full fetch at once");
+    assert.ok(/detail=full/.test(W.calls[3]));
+    await W.advance(10000);
+    assert.strictEqual(W.count("hill"), 5, "and the natural 10 s while it's open");
+    offPage();
+    await W.advance(10000);
+    assert.strictEqual(W.count("hill"), 5, "the page gone: back to the panel's 30 s");
+    await W.advance(20000);
+    assert.strictEqual(W.count("hill"), 6);
+    offPanel();
+    await W.advance(30000);
+    assert.strictEqual(W.count("hill"), 6, "only the row left: 60 s");
+    await W.advance(30000);
+    assert.strictEqual(W.count("hill"), 7);
+    // a floor below the natural pace changes nothing (intermission: 30 s)
+    W.feeds.hill = both({ period: 2, last: "End of period." });
+    const quick = rec();
+    W.LF.subscribe("hill", quick, { date: "2026-12-03", id: "g|q", full: false, every: 5000 });
+    await W.advance(0);
+    offRow();
+    const n = W.count("hill");
+    await W.advance(60000);
+    assert.strictEqual(quick.last().phase, "intermission");
+    assert.ok(W.count("hill") - n <= 2, "no faster than the natural pace");
+    // listeners on the SAME game: the least `every` wins, and one without `every` counts as 0
+    const W2 = world();
+    W2.feeds.hill = both({ period: 2 });
+    W2.LF.subscribe("hill", rec(), { date: "2026-12-03", id: "g", full: false, every: 60000 });
+    W2.LF.subscribe("hill", rec(), { date: "2026-12-03", id: "g", full: false, every: 30000 });
+    await W2.advance(30000);
+    assert.strictEqual(W2.count("hill"), 2, "30 s: the least floor among the game's listeners");
+    W2.LF.subscribe("hill", rec(), { date: "2026-12-03", id: "g", full: false });
+    await W2.advance(10000);
+    assert.strictEqual(W2.count("hill"), 3, "a listener without `every`: the natural 10 s");
+    // a final still stops everything, floor or not
+    W2.feeds.hill = both({ period: 3, hs: 2, as: 1, last: "Period END." });
+    await W2.advance(10000);
+    const m = W2.count("hill");
+    await W2.advance(10 * 60000);
+    assert.strictEqual(W2.count("hill"), m);
+  }
+
+  // 9. a listener wanting plays is never handed the light copy
+  {
+    // the repro: a row's light fetch moments ago, then a game page opens
+    const W = world();
+    W.feeds.vale = both({ period: 2 });
+    W.LF.subscribe("vale", rec(), { date: "2026-12-03", id: "row", full: false });
+    await W.advance(3000);
+    const page = rec();
+    W.LF.subscribe("vale", page, { date: "2026-12-03", id: "page" });
+    await W.advance(0);
+    assert.strictEqual(W.count("vale"), 2, "the full fetch goes out at once");
+    assert.ok(/detail=full/.test(W.calls[1]));
+    await W.advance(30000);
+    assert.deepStrictEqual([...new Set(page.log.map(kind))], ["none", "full"], "the page sees nothing, then the full feed");
+    assert.strictEqual(page.log[0].status, "loading");
+
+    // a page that opens while the row's light fetch is on its way
+    const W2 = world();
+    W2.feeds.vale = both({ period: 2 });
+    const row2 = rec(), page2 = rec();
+    W2.LF.subscribe("vale", row2, { date: "2026-12-03", id: "row", full: false });
+    let open; W2.gate = new Promise((r) => { open = r; });
+    await W2.advance(0);
+    W2.LF.subscribe("vale", page2, { date: "2026-12-03", id: "page" });
+    await W2.advance(0);
+    assert.strictEqual(W2.count("vale"), 1);
+    open(); await W2.advance(0);
+    assert.ok(row2.log.some((x) => kind(x) === "light"), "the row takes the light answer");
+    assert.strictEqual(W2.count("vale"), 2, "then the full fetch at once");
+    assert.ok(/detail=full/.test(W2.calls[1]));
+    assert.ok(!page2.log.some((x) => kind(x) === "light"), "the page never sees it");
+    assert.strictEqual(kind(page2.last()), "full");
+
+    // a row and a page sharing one game key: the row's light copy is not handed to the page
+    const W3 = world();
+    W3.feeds.vale = both({ period: 2 });
+    const row3 = rec(), page3 = rec();
+    W3.LF.subscribe("vale", row3, { date: "2026-12-03", id: "g", full: false });
+    await W3.advance(5000);
+    W3.feeds.vale = new Error("offline");
+    W3.LF.subscribe("vale", page3, { date: "2026-12-03", id: "g" });
+    await W3.advance(0);
+    assert.strictEqual(W3.count("vale"), 2, "the full try goes out at once");
+    assert.deepStrictEqual([kind(page3.log[0]), page3.log[0].status], ["none", "loading"]);
+    assert.ok(!page3.log.some((x) => kind(x) === "light"));
+    assert.strictEqual(kind(row3.last()), "light", "the row keeps its copy");
+    await W3.advance(9000);
+    assert.strictEqual(W3.count("vale"), 2, "a failed full try doesn't retry in a tight loop");
+    W3.feeds.vale = both({ period: 2, hs: 1 });
+    await W3.advance(1000);
+    assert.strictEqual(W3.count("vale"), 3);
+    assert.strictEqual(kind(page3.last()), "full");
+    assert.strictEqual(kind(row3.last()), "full", "the shared full copy reaches the row too");
+
+    // a game the rows saw end (light final), then a page opens on it: one full fetch, then quiet
+    const W4 = world();
+    W4.feeds.vale = both({ period: 3, hs: 2, as: 1, last: "Period END." });
+    W4.LF.subscribe("vale", rec(), { date: "2026-12-03", id: "g", full: false });
+    await W4.advance(0);
+    const page4 = rec();
+    W4.LF.subscribe("vale", page4, { date: "2026-12-03", id: "g" });
+    await W4.advance(60 * 60000);
+    assert.strictEqual(W4.count("vale"), 2, "one full fetch for the finished game, no more");
+    assert.deepStrictEqual([kind(page4.last()), page4.last().phase], ["full", "final"]);
+    assert.ok(!page4.log.some((x) => kind(x) === "light"));
   }
 
   console.log("livefeed ok");

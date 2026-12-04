@@ -278,7 +278,7 @@ p.warn{margin:0;font-size:.84rem;color:var(--warn);font-weight:600}
 /* one-time tips */
 p.tip{margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.84rem;color:var(--fg);
   background:var(--opp-soft);border-radius:10px;padding:8px 10px}
-button.tipx{min-height:32px;padding:4px 10px;font-size:.78rem;flex:0 0 auto}
+button.tipx{min-height:44px;padding:4px 10px;font-size:.78rem;flex:0 0 auto}
 /* what matters */
 .kg{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
 .kg small.meta{font-size:.78rem}
@@ -391,9 +391,9 @@ nav.tabs a:active{background:var(--accent-soft)}
 /* comfortable tap targets (44px is the usual minimum) */
 .chips button{min-height:40px;padding:6px 12px}
 nav.seg a{min-height:40px;display:flex;align-items:center;justify-content:center}
-a.more{display:inline-flex;align-items:center;min-height:36px}
+a.more{display:inline-flex;align-items:center;min-height:44px}
 a.watch{padding:6px 0}
-button.showall{min-height:40px}
+button.showall{min-height:44px}
 .back{display:inline-flex;align-items:center;min-height:40px}
 /* phone held sideways: keep the column readable and the tab bar slim */
 @media (orientation:landscape) and (max-height:500px){
@@ -413,15 +413,16 @@ button.showall{min-height:40px}
 }
 
 /* following teams: the Follow toggle (a filled or open star as well as the words), and the sticky chip a
-   visitor who came by a link sees on a team or game page (above the tab bar; never covers the page's end) */
-button.followbtn{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:36px;padding:6px 12px;border-radius:99px;font-size:.84rem}
+   visitor who came by a link sees on a team or game page (above the tab bar; never covers the page's end).
+   Every one of these buttons is at least 44px tall (the chip's × 44px square): small text, full-size target */
+button.followbtn{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:44px;padding:6px 12px;border-radius:99px;font-size:.84rem}
 button.followbtn[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
-button.followbtn.sm{min-height:34px;padding:4px 10px;font-size:.78rem}
+button.followbtn.sm{min-height:44px;padding:4px 10px;font-size:.78rem}
 .trow>a.tgo{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;color:inherit;min-height:44px}
 .followchip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:24;display:flex;gap:6px;align-items:center;
   max-width:calc(100% - 24px);padding:6px;border-radius:99px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18)}
-.followchip button.followbtn.chip{min-height:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.followchip .chipx{min-height:38px;min-width:38px;padding:0;border-radius:99px;background:transparent;border-color:transparent;color:var(--muted)}
+.followchip button.followbtn.chip{min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.followchip .chipx{min-height:44px;min-width:44px;padding:0;border-radius:99px;background:transparent;border-color:transparent;color:var(--muted)}
 body.has-chip{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 .game a.r{text-decoration:none;color:inherit}
 /* no perspective team, or one whose color the app doesn't know: the team role is plain text color, never
@@ -436,6 +437,7 @@ dialog.picker::backdrop{background:rgba(0,0,0,.45)}
 @media (min-width:600px){dialog.picker{margin:auto;border-radius:16px}}
 .pk-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
 .pk-head h2{margin:0}
+.pk-head .pk-done{min-height:44px;min-width:64px}
 .pk-head h2:focus{outline:none}
 .pk-body{overflow-y:auto;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
 ol.pkmine{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -444,7 +446,7 @@ ol.pkmine li:first-child{border-top:0}
 ol.pkmine .pkn{flex:1;min-width:0}
 .pkn b{display:block;font-weight:600}
 .pkn small{display:block;font-size:.76rem;color:var(--muted);font-weight:400}
-button.sm{min-height:34px;padding:4px 10px;font-size:.78rem}
+button.sm{min-height:44px;padding:4px 10px;font-size:.78rem}
 button.pkrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 2px;min-height:52px;font:inherit;color:inherit}
 .tlist button.pkrow:first-child{border-top:0}
 button.pkrow .pkn{flex:1;min-width:0}
@@ -452,6 +454,7 @@ button.pkrow .fs{width:1.2em;text-align:center}
 button.pkrow .fl{font:600 .78rem var(--body);color:var(--muted)}
 button.pkrow[aria-pressed="true"] .fl{color:var(--fg)}
 #myteamsbar{justify-content:space-between}
+#myteamsbar button{min-height:44px}
 /* the Standings tab's conference list */
 nav.confs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
 nav.confs a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;

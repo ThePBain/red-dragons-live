@@ -100,6 +100,14 @@ const J = (ls, k) => JSON.parse(ls.getItem("st:v1:" + k));
   assert.deepStrictEqual(S.follows(), []);
   ls.setItem("st:v1:follows", JSON.stringify(["a", "a", 3, "", "b"]));
   assert.deepStrictEqual(S.follows(), ["a", "b"]);
+  // only team ids (lower case, digits, hyphens): anything else stored by hand or by a bug is dropped, never shown
+  ls.setItem("st:v1:follows", JSON.stringify(["Ithaca", "a b", '"><img src=x>', "-x", "%TEAM%", "st-olaf", "rit2"]));
+  assert.deepStrictEqual(S.follows(), ["st-olaf", "rit2"]);
+  assert.strictEqual(S.isFollowing("Ithaca"), false);
+  assert.strictEqual(S.follow("<b>"), false);
+  assert.strictEqual(S.follow("Elmira"), false);
+  assert.ok(S.setFollows(["ok", "NOPE", "ok"]));
+  assert.deepStrictEqual(J(ls, "follows"), ["ok"]);
 }
 
 // 5. storage that throws on every access -> works in memory for this load, no throw

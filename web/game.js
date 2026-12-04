@@ -137,10 +137,29 @@ async function startDemo(date) {
 }
 
 // ---------- the followed team's game, live ----------
-// Runs once a minute (and when scoring starts or stops): today's game gets a LiveFeed subscription for as long
-// as it's the game the front page is about. Scorer mode and ?demo replays don't use the feed.
+// Runs once a minute (and when scoring starts or stops): today's game gets a LiveFeed subscription while
+// something uses it (focusSubWanted). Scorer mode and ?demo replays don't use the feed.
 let liveTimer = null, liveSub = null;          // liveSub: {key, off}
 const dropLiveSub = () => { if (liveSub) { liveSub.off(); liveSub = null; } };
+// Is anything using the build team's game today? Its live card on screen (My teams, Scores, its team page, its
+// #g page; #live, #g and #score of that game all show it), the player card's live line, tonight's games that matter (#around),
+// or a phone that follows either team (the goal-alert family: the card is a tap away all evening).
+function focusSubWanted(g) {
+  if ($("#live") || $("#player") || $("#around") || location.hash === "#score") return true;
+  const f = ST.follows() || [];
+  return f.includes(focusId()) || f.includes(slugOf(g.team || g.opponent));
+}
+const focusSubNeeded = (g) => !!(g && LF && !DEMO && g.date === todayET() && g.folder && !g.final && !scoringOn(g) && focusSubWanted(g));
+// keep the subscription in step with the screen: at once when a live card appears (renderLive), and a
+// moment after the page changes (pages that load something draw their live card a little later)
+let syncQueued = false;
+function syncFocusSub() {
+  if (syncQueued || DEMO || !S || document.visibilityState !== "visible") return;
+  if (focusSubNeeded(focusGame()) === !!liveSub) return;
+  syncQueued = true;
+  setTimeout(() => { syncQueued = false; tickLive(); }, 0);
+}
+window.addEventListener("hashchange", () => setTimeout(syncFocusSub, 2000));
 function tickLive() {
   clearTimeout(liveTimer);
   if (DEMO || !S) return;
@@ -154,7 +173,7 @@ function tickLive() {
     return;
   }
   if (live && live.mine) live = null;        // stopped scoring (cleared, or switched to the official stats)
-  if (g && g.date === todayET() && g.folder && !g.final && LF) {
+  if (focusSubNeeded(g)) {
     const rec = seasonRec(g), key = `${rec.id}|${g.folder}|${S.games.indexOf(g)}`;
     if (!liveSub || liveSub.key !== key) {
       dropLiveSub();
@@ -255,13 +274,17 @@ function renderLive() {
   const g = focusGame();
   if (!g) { el.innerHTML = `<p class="empty">No games scheduled yet. ${esc(persp.name)}'s games show up here as soon as the schedule is posted.</p>`; return; }
   const isToday = g.date === todayET();
+  syncFocusSub();                              // a live card on screen: today's game is followed while it's here
   const haveLive = live && live.game === g && live.walk;
   if (g.final && !haveLive) return renderFinalCard(el, g);
   const V = viewOf(seasonRec(g));
   const mine = live && live.game === g;
-  if (!haveLive || !live.feed.Game.HasStarted) return pregameCard(el, V, { today: isToday, waiting: isToday && !!mine && !!live.waiting, error: mine ? live.error : null });
+  // livefeed.js didn't load: say so on game day rather than wait for live stats that won't come
+  const noFeed = isToday && !LF && !DEMO && !g.final ? NO_LIVEFEED : null;
+  if (!haveLive || !live.feed.Game.HasStarted) return pregameCard(el, V, { today: isToday, waiting: isToday && !!mine && !!live.waiting, error: (mine && live.error) || noFeed });
   drawBoard(el, V, live, "liveChart");
 }
+const NO_LIVEFEED = "Live updates didn't load. Pull down to refresh.";
 
 // The live board for any game: score and clock, win chances (when both teams are rated), what moved them,
 // the chart, shots, power plays and the goals. el keeps the board between redraws: the clock, win chances
@@ -312,7 +335,7 @@ function drawBoard(el, V, L, chartId) {
     ${!final && L.error ? `<p class="warn">${esc(L.error)}</p>` : ""}
     ${!final && L.mine && est >= L.clk.cap - 0.5 ? `<p class="warn">No entries for a while, so the clock has stopped at its estimate. <a href="#score">Add what's happened</a> to move it on.</p>` : ""}
     ${!final && stale ? `<p class="warn">No new plays from the official live stats for ${stale} min. The scorer may be behind; the win chances are as of the last play.</p>` : ""}
-    ${pre ? `<canvas class="chart" id="${chartId}" data-us="${esc(V.us)}" data-them="${esc(V.them)}"${V.mine ? "" : ' data-roles="subject,opp"'} role="img" aria-label="${esc(V.us)} win chance through the game"></canvas>` : ""}
+    ${pre ? `<canvas class="chart" id="${chartId}" data-us="${esc(V.us)}" data-them="${esc(V.them)}"${chartRoles(V)} role="img" aria-label="${esc(V.us)} win chance through the game"></canvas>` : ""}
     </div>
     ${pre ? tideTurn(w, V) : ""}
     ${pre ? tip("chart", "Tip: press and drag across the chart to see the score and win chance at any moment.") : ""}
@@ -330,6 +353,9 @@ function drawBoard(el, V, L, chartId) {
   { const n = el.querySelector("#" + chartId); if (keep && n) n.replaceWith(keep); }
   if (pre) drawChart(el.querySelector("#" + chartId), w.series.concat(final ? [] : [[st.elapsed, pw]]), w.events, st.period >= 4 ? st.elapsed : 3600, V.playoff ? 1200 : 300);
 }
+// the chart's color roles (drawChart): the team color only for the build team's own side when it's this
+// phone's perspective team (the one team whose color the app knows); anyone else's side is neutral
+const chartRoles = (V) => (V.mine && V.usId === focusId() && viewId() === focusId() ? "" : ' data-roles="subject,opp"');
 const noChances = "No win chances for this game: one of the teams isn't in the ratings (not a Division III women's program we track).";
 
 // Minutes since the feed last added a play, when that's long enough to worry about (but not
@@ -376,11 +402,11 @@ function pregameCard(el, V, { today = false, waiting = false, error = null } = {
   const [pw, pt, pl] = pre ? O.prob(pre, startState(rec)) : [null, null, null];
   const clock = g ? (g.tba ? null : timeTxt(g.start)) : rec.start_utc ? timeTxt(rec.start_utc) : null;
   const label = today ? "Today" : g ? "Next game" : "";
-  const meta = today ? (rec.folder ? "This page follows the game by itself once the official live stats start."
+  const meta = today ? (error === NO_LIVEFEED ? "" : rec.folder ? "This page follows the game by itself once the official live stats start."
     : `No live stats feed is known for this game's host${g ? ", but you can score it yourself" : ""}.`)
     : rec.date < todayET() ? "No final score for this game has come in yet."
     : `Win chances from this season's results (home ice included).${rec.folder ? " On game day this page follows the game by itself." : ""}`;
-  el.innerHTML = `<div class="hero">
+  const html = `<div class="hero">
     <div class="between"><h2>${label ? label + ", " : ""}${esc(dateTxt(rec.date))}${rec.playoff ? " · Playoffs" : ""}</h2>
       ${today ? `<span class="pill">${waiting ? "Waiting for live stats" : "Game day"}</span>` : ""}</div>
     ${scoreboard(V, null, null, clock)}
@@ -393,9 +419,14 @@ function pregameCard(el, V, { today = false, waiting = false, error = null } = {
       ${g ? `<div class="stat"><b>${g.oppRating ? esc(g.oppRating.record) : "–"}</b><small>${esc(g.opponent)} record</small></div>` : ""}
     </div>` : ""}
     ${g && V.mine && V.usId === focusId() && g.range && g.range[1] - g.range[0] >= 0.08 ? `<p class="meta">The ratings are still settling, so this is an estimate: ${esc(persp.name)}'s chance is likely between ${Math.round(g.range[0] * 100)}% and ${Math.round(g.range[1] * 100)}%.</p>` : ""}
-    <p class="meta">${meta}</p>
+    ${meta ? `<p class="meta">${meta}</p>` : ""}
     ${g && !g.demo ? `<a class="more" href="#score">Score this game yourself</a>
     ${scoutingBlock(g)}` : ""}`;
+  // redrawn every second on game day (app.js): rewrite only when it changes, so an open Scouting section,
+  // a tap or a screen reader keeps its place (drawBoard and the final cards set their own sig)
+  if (el.dataset.sig === "pregame" && el._pregame === html) return;
+  el.dataset.sig = "pregame"; el._pregame = html;
+  el.innerHTML = html;
 }
 
 // A finished game that isn't one of the build team's (those have their own page): the final score, the win
@@ -408,11 +439,12 @@ function finalCard(el, V, L) {
   const ot = w && w.state.period >= 4;
   const said = rec.pre_source === "published" ? "as published before the game"
     : "worked out after the game from the games before it (never shown before puck drop)";
+  el.dataset.sig = "";
   el.innerHTML = `<div class="hero">
     <div class="between"><h2>${esc(dateTxt(rec.date))}${rec.playoff ? " · Playoffs" : ""}</h2><span class="pill">Final</span></div>
     ${scoreboard(V, us, them, "Final" + (ot ? " · OT" : ""))}
     ${V.pre ? `<p class="meta">Win chance at the start: <b>${esc(V.us)} ${pct(pw)}</b>, ${said}.${w ? " The line below is the model replayed through the official play-by-play." : ""}</p>` : ""}
-    ${w && V.pre ? `<canvas class="chart" id="gChart" data-us="${esc(V.us)}" data-them="${esc(V.them)}"${V.mine ? "" : ' data-roles="subject,opp"'} role="img" aria-label="${esc(V.us)} win chance through the game"></canvas>` : ""}
+    ${w && V.pre ? `<canvas class="chart" id="gChart" data-us="${esc(V.us)}" data-them="${esc(V.them)}"${chartRoles(V)} role="img" aria-label="${esc(V.us)} win chance through the game"></canvas>` : ""}
     </div>
     ${w ? `${V.pre ? tideTurn(w, V) : ""}
     <div class="stats3">
@@ -450,6 +482,7 @@ function seasonWrap() {
 
 function renderFinalCard(el, g) {
   const V = viewOf(seasonRec(g)), f = V.rec.final;
+  el.dataset.sig = "";
   el.innerHTML = seasonWrap() + `<div class="hero">
     <div class="between"><h2>Last game, ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
     ${scoreboard(V, V.usHome ? f.home : f.away, V.usHome ? f.away : f.home, "Final" + (g.final.ot ? " · OT" : ""))}
@@ -708,9 +741,14 @@ async function renderGame(r) {
     sg = seasonGame(id);
   }
   if (sg) {
-    const back = $("#gback");
-    if (back) { back.href = `#t/${focusId()}/schedule`; back.textContent = `← ${persp.name} schedule`; }
-    setFollowChip([{ id: focusId(), name: persp.name }]);
+    const back = $("#gback"), rec = seasonRec(sg), pv = viewId();
+    if (pv === focusId()) {                    // the build team's own phone: its schedule, as it always was
+      if (back) { back.href = `#t/${focusId()}/schedule`; back.textContent = `← ${persp.name} schedule`; }
+      setFollowChip([{ id: focusId(), name: persp.name }]);
+    } else {                                   // anyone else: the game as any other game's page
+      if (back && pv && (pv === rec.home || pv === rec.away)) { back.href = `#t/${encodeURIComponent(pv)}`; back.textContent = `← ${nameOf(pv)}`; }
+      setFollowChip([rec.home, rec.away].filter(Boolean).map((t) => ({ id: t, name: nameOf(t) })));
+    }
     if (sg.final) return seasonGamePage(sg, seq);
     if (sg === focusGame() && sg.date === todayET()) {         // today's game: the followed team's live card
       const p = $("#gamePanel");
@@ -718,7 +756,13 @@ async function renderGame(r) {
       return;
     }
   }
-  if (!id && !bg) { const p = $("#gamePanel"); if (p) p.innerHTML = `<p class="empty">No game on ${esc(dateTxt(r.date))}.</p>`; return; }
+  if (!id && !bg) {
+    const p = $("#gamePanel");
+    // the build team's game that day without its id (its team file didn't load): the card before it, from season.json
+    if (p && sg) pregameCard(p, viewOf(seasonRec(sg)), { today: sg.date === todayET() });
+    else if (p) p.innerHTML = `<p class="empty">No game on ${esc(dateTxt(r.date))}.</p>`;
+    return;
+  }
   return gamePage(id, bg, seq);
 }
 
@@ -728,18 +772,25 @@ async function seasonGamePage(g, seq) {
   let feed;
   try { feed = await (await fetch(g.final.sheet)).json(); } catch (e) { if ($("#gamePanel")) $("#gamePanel").innerHTML = loadFailed("this game's stats"); return; }
   if (seq !== renderSeq || !$("#gamePanel")) return;     // moved on while it loaded
-  const V = viewOf(seasonRec(g), focusId());
-  const w = walkPersp(feed, g);
-  const st = w.state, [pw] = pregame(g);
+  // the build team's own phone: its side, as it always was. Anyone else: the perspective team's side when it
+  // plays, else the home team's (viewOf), with no team color; the players table stays the build team's.
+  const own = viewId() === focusId();
+  const V = own ? viewOf(seasonRec(g), focusId()) : viewOf(seasonRec(g));
+  const w = own ? walkPersp(feed, g) : walkFor({ feed, final: true }, V).w;
+  if (!own) w.state.final = true;
+  const st = w.state, [pw] = own ? pregame(g) : V.pre ? O.prob(V.pre, startState(V.rec)) : [null];
   const end = Math.max(3600, st.elapsed);
+  const f = V.rec.final, us = own ? g.final.us : V.usHome ? f.home : f.away, them = own ? g.final.them : V.usHome ? f.away : f.home;
+  const where = own ? (g.venue === "home" ? "Home" : "Away") : V.rec.neutral ? "Neutral site" : V.mine ? (V.usHome ? "Home" : "Away") : "";
+  const chart = own || V.pre;
   $("#gamePanel").innerHTML = `<div class="hero">
-    <div class="between"><h2>${esc(dateTxt(g.date))} · ${g.venue === "home" ? "Home" : "Away"}</h2><span class="pill">${esc(g.final.source)}</span></div>
-    ${scoreboard(V, g.final.us, g.final.them, "Final" + (g.final.ot ? " · OT" : ""))}
-    <p class="meta">Win chance at the start: <b>${esc(persp.name)} ${pct(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
-    <canvas class="chart" id="gameChart" data-us="${esc(persp.name)}" data-them="${esc(g.opponent)}" role="img" aria-label="${esc(persp.name)} win chance through the game"></canvas>
+    <div class="between"><h2>${esc(dateTxt(g.date))}${where ? " · " + where : ""}</h2><span class="pill">${esc(g.final.source)}</span></div>
+    ${scoreboard(V, us, them, "Final" + (g.final.ot ? " · OT" : ""))}
+    ${chart ? `<p class="meta">Win chance at the start: <b>${esc(V.us)} ${pct(pw)}</b> · the line below is the model replayed through the real play-by-play. <a href="?demo=${g.date}">Watch it play out in the live tracker</a></p>
+    <canvas class="chart" id="gameChart" data-us="${esc(V.us)}" data-them="${esc(V.them)}"${own ? "" : chartRoles(V)} role="img" aria-label="${esc(V.us)} win chance through the game"></canvas>` : ""}
     </div>
-    ${tideTurn(w, V)}
-    ${tip("chart", "Tip: press and drag across the chart to see the score and win chance at any moment.")}
+    ${chart ? tideTurn(w, V) : ""}
+    ${chart ? tip("chart", "Tip: press and drag across the chart to see the score and win chance at any moment.") : ""}
     <div class="stats3">
       <div class="stat"><b>${st.shots.us}–${st.shots.them}</b><small>shots on goal</small></div>
       <div class="stat"><b>${st.attempts.us}–${st.attempts.them}</b><small>shot attempts</small></div>
@@ -747,14 +798,14 @@ async function seasonGamePage(g, seq) {
     </div>
     <ul class="log">${eventLog(w, V, false)}</ul>`;
   drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
-  const side = w.side;
+  const side = own ? w.side : walkPersp(feed, g).side;       // the build team's players, whichever side the page takes
   const rows = feed.Stats[side].PlayerGroups.Skaters.Values.slice().sort((a, b) => num(b.Points) - num(a.Points) || num(b.Shots) - num(a.Shots));
   const tags = (g.video && g.video.tags) || {};
   const lines = $("#gameLines");
   lines.hidden = false;
   lines.innerHTML = `<h2>${esc(persp.name)} players</h2><div class="tbl"><table>
     <thead><tr><th scope="col">Player</th><th scope="col">G</th><th scope="col">A</th><th scope="col">SOG</th><th scope="col">Att</th><th scope="col">+/-</th><th scope="col">Blk</th><th scope="col">FO</th><th scope="col">TOI</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.Uni === player ? "is-selected" : ""}"><td>#${esc(r.Uni)} ${esc(r.Name)}</td><td>${num(r.Goals)}</td><td>${num(r.Assists)}</td><td>${num(r.Shots)}</td><td>${num(r.ShotAttempts)}</td><td>${esc(r.PlusMinus || 0)}</td><td>${num(r.BlockShot)}</td><td>${num(r.FaceoffWon) + num(r.FaceoffLost) ? num(r.FaceoffWon) + "-" + num(r.FaceoffLost) : ""}</td><td>${tags[r.Uni] && tags[r.Uni].summary ? mmss(tags[r.Uni].summary.toi) : ""}</td></tr>`).join("")}</tbody></table></div>
+    <tbody>${rows.map((r) => `<tr class="${own && r.Uni === player ? "is-selected" : ""}"><td>#${esc(r.Uni)} ${esc(r.Name)}</td><td>${num(r.Goals)}</td><td>${num(r.Assists)}</td><td>${num(r.Shots)}</td><td>${num(r.ShotAttempts)}</td><td>${esc(r.PlusMinus || 0)}</td><td>${num(r.BlockShot)}</td><td>${num(r.FaceoffWon) + num(r.FaceoffLost) ? num(r.FaceoffWon) + "-" + num(r.FaceoffLost) : ""}</td><td>${tags[r.Uni] && tags[r.Uni].summary ? mmss(tags[r.Uni].summary.toi) : ""}</td></tr>`).join("")}</tbody></table></div>
     ${Object.keys(tags).length ? `<p class="note">TOI comes from shifts tagged on the replay.</p>` : ""}`;
   window.onresize = () => drawChart($("#gameChart"), w.series, w.events, end, g.playoff ? 1200 : 300);
 }
@@ -822,8 +873,8 @@ function drawGamePage(rec) {
   const L = gameStates[rec.id] || {}, V = viewOf(rec);
   if (rec.final) return finalCard(el, V, L);
   if (L.feed && L.feed.Game.HasStarted) return drawBoard(el, V, L, "gChart");
-  el.dataset.sig = "";
-  pregameCard(el, V, { today: rec.date === todayET(), waiting: !!L.waiting, error: L.error });
+  const today = rec.date === todayET();
+  pregameCard(el, V, { today, waiting: !!L.waiting, error: L.error || (today && rec.folder && !LF ? NO_LIVEFEED : null) });
 }
 // every second while the game on screen is live (app.js)
 function redrawGame() { if (gameIsLive()) try { drawGamePage(openGame); } catch (e) { console.error(e); } }

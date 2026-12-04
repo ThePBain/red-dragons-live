@@ -12,10 +12,14 @@ function followPrompt(home) {
     <p class="meta">Your teams' games, live scores and win chances come first under My teams.</p>
     ${home ? `<a class="more" href="#scores">Just browsing? See today's scores</a>` : ""}</section>`;
 }
-// a phone that used the one-team app now follows that team (store.js): say so once, and where to find more
+// a phone that used the one-team app now follows that team (store.js): say so once, and where to find more.
+// It's marked seen as it's first shown (Got it still hides it), so it stays for this visit and never comes back.
+let legacyShown = false;
+document.addEventListener("click", (e) => { if (e.target.closest('[data-tipx="legacy"]')) legacyShown = false; });
 function legacyNote() {
   const id = ST.legacyTeam && ST.legacyTeam();
-  if (!id || !ST.isFollowing(id) || seenTip("legacy")) return "";
+  if (!id || !ST.isFollowing(id) || (seenTip("legacy") && !legacyShown)) return "";
+  if (!legacyShown) { legacyShown = true; ST.set("tip:legacy", true); }
   return `<p class="tip pg" data-tip="legacy" role="note"><span>${esc(nameOf(id))} is in your teams. Follow more from <a href="#teams">Teams</a>.</span>
     <button class="tipx" data-tipx="legacy" aria-label="Dismiss this note">Got it</button></p>`;
 }
@@ -76,7 +80,7 @@ async function fillTeamCard(id, seq) {
     const x = lightScore(s, now.home, now.away);
     if (x) cardState[now.id] = x;
     draw();
-  }, { id: now.id + "|card", date: t, start: now.start_utc || (b && b.start) || undefined, doubleheader: todays.length > 1, full: false });
+  }, { id: now.id + "|card", date: t, start: now.start_utc || (b && b.start) || undefined, doubleheader: todays.length > 1, full: false, every: 60000 });
   onLeave(off);
 }
 const cardState = {};          // today's games on My teams' cards: their score from the light feed, by game id
@@ -85,11 +89,14 @@ const cardState = {};          // today's games on My teams' cards: their score 
 function renderScores(add) {
   const f = ST.follows();
   if (!f.length) add(followPrompt(false));
+  // just followed the first teams from that prompt (teams.js): one line where it was, pointing to them
+  else if (promptDone) add(`<p class="pg" id="followdone"><a class="more" href="#home">Your teams are on My teams</a></p>`);
   // the build team's game today (or a replay): its full live card first. A goal alert opens the bare address,
   // often in a browser that has never stored anything, and must land on the game. Someone who follows other
-  // teams only gets it when it's one of theirs (it's also a row in the list below).
+  // teams only gets it when it's one of theirs (it's also a row in the list below), or when they came by the
+  // old front page's address (#today: a goal-alert tap; app.js todayTab).
   const fg = focusGame();
-  const theirs = fg && (!f.length || f.includes(focusId()) || f.includes(slugOf(fg.team || fg.opponent)));
+  const theirs = fg && (!f.length || f.includes(focusId()) || f.includes(slugOf(fg.team || fg.opponent)) || fromToday());
   if (DEMO || (fg && fg.date === todayET() && theirs)) { add(`<section class="panel" id="live"></section>`); renderLive(); }
   add(`<section class="panel" id="d3"><p class="empty">Loading today's games…</p></section>`);
   loadScoreboard();
@@ -146,7 +153,7 @@ async function startAround() {
     const b = !x.own && boardGame(x);
     if (!b || !b.folder || !LF) continue;
     offs.push(LF.subscribe(b.folder, (s) => { if (around) { around.feeds[b.folder] = s.feed; soon(renderAround); } },
-      { id: boardKey(b) + "|around", date: board.date, start: b.start || undefined, doubleheader: boardDH(b) }));
+      { id: boardKey(b) + "|around", date: board.date, start: b.start || undefined, doubleheader: boardDH(b), every: 30000 }));
   }
   onLeave(() => { offs.forEach((off) => off()); around = null; });
   try { renderAround(); } catch (e) { console.error(e); }
@@ -324,7 +331,7 @@ function watchBoard() {
   for (const g of board.games) {
     if (!g.folder) continue;
     offs.push(LF.subscribe(g.folder, (s) => { const x = lightScore(s, g.home_id, g.away_id); if (x) g.live = x; soon(renderBoard); },
-      { id: boardKey(g) + "|row", date: board.date, start: g.start || undefined, doubleheader: boardDH(g), full: false }));
+      { id: boardKey(g) + "|row", date: board.date, start: g.start || undefined, doubleheader: boardDH(g), full: false, every: 60000 }));
   }
   onLeave(() => offs.forEach((off) => off()));
 }
