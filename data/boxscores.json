@@ -9497,6 +9497,38 @@
     "Assumption",
     "Robert Morris"
    ]
+  },
+  "hamlineathletics.com/sports/womens-ice-hockey/stats/2026-27/saint-marys-university-minn-/boxscore/9891": {
+   "date": "2026-12-04",
+   "home": "Saint Mary's",
+   "away": "Hamline",
+   "gh": 2,
+   "ga": 2,
+   "sh": 26,
+   "sa": 33,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Saint Mary's",
+    "Hamline"
+   ]
+  },
+  "stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/bethel-university/boxscore/5183": {
+   "date": "2026-12-04",
+   "home": "St. Catherine",
+   "away": "Bethel",
+   "gh": 5,
+   "ga": 0,
+   "sh": 27,
+   "sa": 29,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Catherine",
+    "Bethel"
+   ]
   }
  },
  "skip": [
