@@ -9529,6 +9529,22 @@
     "St. Catherine",
     "Bethel"
    ]
+  },
+  "csssaints.com/sports/womens-ice-hockey/stats/2026-27/college-of-saint-benedict/boxscore/17866": {
+   "date": "2026-12-04",
+   "home": "St. Scholastica",
+   "away": "Saint Benedict",
+   "gh": 4,
+   "ga": 5,
+   "sh": 30,
+   "sa": 40,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Scholastica",
+    "Saint Benedict"
+   ]
   }
  },
  "skip": [
