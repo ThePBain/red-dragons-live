@@ -187,6 +187,61 @@ class GameRecords(unittest.TestCase):
                           ("2026-12-06-elmira-cortland", None, False), ("2026-12-06-utica-elmira", None, False),
                           ("2027-01-15-cortland-albertus-magnus", "published", True)])
 
+    def test_any_teams_final_keeps_the_rates_published_before_it(self):
+        """Every finished game, not just the build team's, keeps the rates a build published before it
+        (data/predlog.json "r"), so its page has a puck-drop chance and a chart. Before Dec 4, 2026 a final
+        the build team didn't play had no "pre" at all."""
+        import predlog
+        utica_elmira = predlog.rates(R, {"home": "Utica", "away": "Elmira"})
+        logged = predlog.logged_rates({
+            "2026-12-06|Utica|Elmira": {"at": "2026-12-05T06:00", "p": [0.5, 0.2, 0.3], "r": utica_elmira, "result": 1},
+            # a neutral-site game logged with the other team at home
+            "2026-12-07|Norwich|Plattsburgh": {"at": "2026-12-05T06:00", "p": [0.4, 0.2, 0.4],
+                                               "r": {"home": 2.0, "away": 3.0, "homeShots": 25.0, "awayShots": 31.0}},
+            "2026-12-08|Hamilton|Amherst": {"at": "2026-12-05T06:00", "p": [0.4, 0.2, 0.4]}})   # logged before "r"
+        recs = teams.game_records([g("2026-12-06", "Utica", "Elmira", 3, 3), g("2026-12-07", "Plattsburgh", "Norwich", 2, 1, neutral=True),
+                                   g("2026-12-08", "Hamilton", "Amherst", 1, 0)], [], R, logged=logged)
+        by = {r["id"]: r for r in recs}
+        self.assertEqual((by["2026-12-06-utica-elmira"]["pre"], by["2026-12-06-utica-elmira"]["pre_source"]), (utica_elmira, "published"))
+        self.assertEqual(by["2026-12-07-plattsburgh-norwich"]["pre"], {"home": 3.0, "away": 2.0, "homeShots": 31.0, "awayShots": 25.0})
+        self.assertEqual((by["2026-12-08-hamilton-amherst"]["pre"], by["2026-12-08-hamilton-amherst"]["pre_source"]), (None, None))
+        # the rates are what the record published while the game was ahead
+        ahead = teams.game_records([], [g("2026-12-06", "Utica", "Elmira")], R)[0]
+        self.assertEqual(ahead["pre"], utica_elmira)
+        # the build team's own schedule still wins
+        import export_site
+        then = {"us": 1.5, "them": 2.5, "usShots": 20.0, "themShots": 30.0}
+        saved = export_site.focus.TEAM
+        try:
+            export_site.focus.TEAM = "Elmira"
+            known = export_site.known_games([{"date": "2026-12-06", "team": "Utica", "venue": "away", "folder": None, "tba": False,
+                                              "start": "2026-12-06T18:00:00-05:00", "final": {"us": 1, "them": 2}, "preThen": then,
+                                              "preThenSource": "published before the game"}])
+        finally:
+            export_site.focus.TEAM = saved
+        r = teams.game_records([g("2026-12-06", "Utica", "Elmira", 3, 3)], [], R, known, logged=logged)[0]
+        self.assertEqual(r["pre"], {"home": 2.5, "away": 1.5, "homeShots": 30.0, "awayShots": 20.0})
+
+    def test_the_log_keeps_the_rates_it_published(self):
+        import predlog
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        saved = predlog.LOG
+        predlog.LOG = os.path.join(tmp, "predlog.json")
+        try:
+            with open(predlog.LOG, "w") as f:      # an entry logged before "r" existed, for a game still ahead
+                json.dump({"2099-01-02|Utica|Elmira": {"at": "2099-01-01T06:00", "p": [0.5, 0.2, 0.3]}}, f)
+            today = "2099-01-01"
+            predlog.update([], [g("2099-01-02", "Utica", "Elmira"), g("2099-01-03", "Hamilton", "Amherst")], R, today=today)
+            with open(predlog.LOG) as f:
+                log = json.load(f)
+        finally:
+            predlog.LOG = saved
+        self.assertEqual(log["2099-01-02|Utica|Elmira"]["p"], [0.5, 0.2, 0.3])           # the first odds stay
+        self.assertEqual(log["2099-01-02|Utica|Elmira"]["r"], predlog.rates(R, {"home": "Utica", "away": "Elmira"}))
+        self.assertEqual(log["2099-01-03|Hamilton|Amherst"]["r"], predlog.rates(R, {"home": "Hamilton", "away": "Amherst"}))
+        self.assertEqual(set(predlog.logged_rates(log)), {("2099-01-02", "Utica", "Elmira"), ("2099-01-03", "Hamilton", "Amherst")})
+
     def test_live_feed_folders(self):
         """A game's folder: the focus schedule's if it has one, else the home team's from
         data/live-folders.json; none for a neutral-site game nobody knows the folder of."""

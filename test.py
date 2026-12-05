@@ -6,7 +6,8 @@ The gate is hermetic: every suite runs with the network blocked (testenv/: conne
 this computer fail at once), so a school's site or GitHub being down can't pass, fail or skip a test.
 Suites that read today's date work from fixtures with a fixed day, so the calendar can't either: the
 screens run on a frozen copy of the site's data with every page's clock at the moment it was taken, and
-headless Chrome has no network (test_screens.py, testenv/chrome).
+headless Chrome has no network (test_screens.py, testenv/chrome, which also runs a render that hangs once
+more, so a busy computer can't fail a screen).
   python3 test.py --today 2027-02-25   run as if it were that day (proves no test depends on the date)
   python3 test.py --online             also run the optional checks of live data (not part of any publish)
 
@@ -38,6 +39,12 @@ headless Chrome has no network (test_screens.py, testenv/chrome).
   alert contract    python3 test_alert_contract.py  the contract between the goal alerts and the app
   brand             python3 test_brand.py      the app's name comes only from design/brand.json; the build fails closed
   icons             python3 test_icons.py      the app icons and logo mark
+  health check      python3 test_cloud_health.py  the daily health check's rules, with GitHub, the site and the channel faked
+  preview           python3 test_preview_publish.py  the unlisted preview of next: never the published site, no alerts
+  rollback          python3 test_update_rollback.py  rolling the site back from the Mac, the cloud and GitHub's website
+  Mac watcher       python3 test_watch.py      the every-minute job: the tracker, the health check, never blocking a publish
+  Mac messages      python3 test_update_messages.py  the Mac's messages name the app as brand.json does, and this copy's folder
+  error reports     node test_errors.js        web/errors.js: off until configured, what a report holds, never throws
   goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
 """
 import os
@@ -84,6 +91,12 @@ SUITES = [   # (name, command, cwd, quick?)
     ("alert contract", [PY, "test_alert_contract.py"], HERE, True),
     ("brand", [PY, "test_brand.py"], HERE, True),
     ("icons", [PY, "test_icons.py"], HERE, True),
+    ("health check", [PY, "-W", "ignore", "test_cloud_health.py"], HERE, True),
+    ("preview", [PY, "-W", "ignore", "test_preview_publish.py"], HERE, True),
+    ("rollback", [PY, "-W", "ignore", "test_update_rollback.py"], HERE, True),
+    ("Mac watcher", [PY, "-W", "ignore", "test_watch.py"], HERE, True),
+    ("Mac messages", [PY, "-W", "ignore", "test_update_messages.py"], HERE, True),
+    ("error reports", [NODE, "test_errors.js"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
 ]
 # checks that read today's real data (saved schedule pages, the box-score cache) and may need the network:
@@ -114,7 +127,8 @@ UNITTEST = {"test_publish.py", "test_feeds.py", "test_scoreboard.py", "test_stan
             "test_league_pages.py",
             "test_tools.py", "test_screens.py", "test_tracker.py",
             "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
-            "test_icons.py"}
+            "test_icons.py", "test_cloud_health.py", "test_preview_publish.py", "test_update_rollback.py", "test_watch.py",
+            "test_update_messages.py"}
 
 
 def skipped(out):

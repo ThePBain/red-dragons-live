@@ -3,21 +3,12 @@
 // #g/<id> (the old #live/<scoreboard id> lands there too); the followed team's live card (#live, on My teams,
 // Scores and its team page) is the same view. Feeds come through LiveFeed (livefeed.js), one fetch per
 // school's folder however many screens show its game.
-// Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
+// Not loaded with the page: scoremode.js loads it the first time a game page, the followed team's card before or
+// during a game, or a replay needs it (needGame), and its renderGame, renderLive, tickLive... hand over to the
+// ones here (gameRoute, liveCard, liveTick...). A game's record, viewOf and scoreboard are there too.
+// Every script on the page shares the same names.
 
 // ---------- a game, and whose side its page takes ----------
-// The build team's season.json game as a neutral record (the home team's side, as in the team files), with the
-// season game kept as .season for what only it has (scouting, the opponent's rank, the rating range, replays)
-function seasonRec(g) {
-  const me = focusId(), opp = slugOf(g.team || g.opponent);
-  const home = g.venue === "away" ? opp : me, away = home === me ? opp : me, flip = home !== me;
-  const p = g.pre, f = g.final;
-  const pre = p ? (flip ? { home: p.them, away: p.us, homeShots: p.themShots, awayShots: p.usShots }
-    : { home: p.us, away: p.them, homeShots: p.usShots, awayShots: p.themShots }) : null;
-  return { id: g.nid || `${g.date}-${home}-${away}`, date: g.date, start_utc: g.tba || !g.start ? null : new Date(g.start).toISOString(),
-    home, away, neutral: g.venue === "neutral", playoff: !!g.playoff, folder: g.folder || null, pre, pre_source: pre ? "published" : null,
-    final: f ? (flip ? { home: f.them, away: f.us } : { home: f.us, away: f.them }) : null, season: g };
-}
 // one of the scoreboard's games as a record (today's list, or the day before or after: today.js boardPart) (its id is the game records' when both teams are in the league)
 function boardRec(b) {
   const p = b.pre;                                 // the board's home team's view, as us/them
@@ -25,23 +16,6 @@ function boardRec(b) {
     home: b.home_id || null, away: b.away_id || null, neutral: !!b.site, site: b.site || null, playoff: !!b.playoff, folder: b.folder || null,
     names: { home: disp(b.home_team) || short(b.home), away: disp(b.away_team) || short(b.away) }, canon: { home: b.home_team, away: b.away_team },
     pre: p ? { home: p.us, away: p.them, homeShots: p.usShots, awayShots: p.themShots } : null, pre_source: p ? "published" : null, final: null };
-}
-const teamRow = (id) => (TEAMS && id ? TEAMS.teams.find((x) => x.slug === id) : null) || null;
-const teamLink = (id, label) => (teamRow(id) ? `<a class="tl" href="#t/${esc(id)}">${esc(label)}</a>` : esc(label));
-
-// Whose side a game takes ("us"): the perspective team when it plays (in its color); else the home team, with
-// home/away wording and no team color. pv: the perspective team's id (the phone's own unless given).
-function viewOf(rec, pv = viewId()) {
-  const mine = !!pv && (pv === rec.home || pv === rec.away);
-  const usId = mine ? pv : rec.home, usHome = usId === rec.home, themId = usHome ? rec.away : rec.home;
-  const g = rec.season || null, fid = S ? focusId() : null;
-  const name = (id, k) => (g ? (id === fid ? persp.name : g.opponent) : (rec.names && rec.names[k]) || nameOf(id));
-  const canon = (id, k) => (fid && id === fid ? persp.team : g ? g.team : (rec.canon && rec.canon[k]) || (teamRow(id) || {}).team || null);
-  const usK = usHome ? "home" : "away", themK = usHome ? "away" : "home", p = rec.pre;
-  const pre = p ? (usHome ? { us: p.home, them: p.away, usShots: p.homeShots, themShots: p.awayShots }
-    : { us: p.away, them: p.home, usShots: p.awayShots, themShots: p.homeShots }) : null;
-  return { rec, g, mine, usId, themId, usHome, us: name(usId, usK), them: name(themId, themK),
-    usCanon: canon(usId, usK), themCanon: canon(themId, themK), pre, playoff: !!rec.playoff };
 }
 // the game's rates once we know who's in net and both power plays (odds.js goalieAdjust, withPP), from us
 const preIn = (V, feed, side) => V.pre && O.withPP(feed && side ? O.goalieAdjust(V.pre, feed, side, V.usCanon, V.themCanon, S.goalies) : V.pre,
@@ -108,45 +82,32 @@ function takeFeed(L, s, playoff) {
   L.error = s.status === "error" ? feedError(s, L.fetchedAt) : null;
 }
 
-// ---------- saying what changed, for screen readers (the #sr live region; app.js announce) ----------
-// A goal (and whose), a new period and the final, with the score, as the open game's feed brings them; the
-// followed team's live card says the same (scoremode.js announceGoals). Said once per change, politely.
-// a goal's scorer as the walk has it: a name, or (scorer mode) the number typed
-const scorerName = (e) => (/^\d+$/.test(String(e.name).trim()) ? "#" + String(e.name).trim() : nameCase(e.name));
-const playSnap = (st) => ({ us: st.us, them: st.them, period: st.period, final: !!st.final });
-// before: playSnap of the last state said; w: the walk now; names: {us, them}; chance: {name, p} or null
-function sayChange(before, w, names, chance) {
-  if (!before || !w || typeof announce !== "function") return;
-  const s = w.state, out = [];
-  const line = `${names.us} ${s.us}, ${names.them} ${s.them}`;
-  const was = before.us + before.them, now = s.us + s.them;
-  if (now > was) {
-    const t = s.us > before.us && s.them > before.them ? null : s.us > before.us ? "us" : "them";
-    const g = w.events.filter((e) => e.kind === "goal").pop();
-    const by = t && g && g.team === t && g.name ? `, scored by ${scorerName(g)}` : "";
-    out.push(t ? `${names[t]} goal${by}.` : "Goals for both teams.");
-  } else if (now < was || s.us !== before.us) out.push("The score was corrected.");
-  if (s.final && !before.final) out.push(`Final${s.period >= 4 ? " in overtime" : ""}: ${line}.`);
-  else if (!s.final) {
-    if (s.period > before.period) out.push(s.period <= 3 ? `The ${PER(s.period)} period is under way.` : `${s.period === 4 ? "Overtime" : PER(s.period)} is under way.`);
-    if (out.length) out.push(`${line}.` + (chance ? ` ${chance.name} has a ${pct(chance.p)} chance to win.` : ""));
-  }
-  if (out.length) announce(out.join(" "));
-}
-// the open game's page (gamePage): what to say after its feed's latest answer (nothing on the first one)
+// ---------- saying what changed, for screen readers: scoremode.js sayChange; the open game's page ----------
+// the open game's page (gamePage): what to say after its feed's latest answer (nothing on the first one, nor
+// when the build team's card says the same game's changes: cardSays)
 function speakGame(rec, L) {
   if (!L.feed || !L.feed.Game.HasStarted) return;
   const V = viewOf(rec), { w, pre } = walkFor(L, V);
   const before = L.said;
   L.said = playSnap(w.state);
-  if (!before) return;
+  if (!before || cardSays(rec)) return;
   const p = pre && !w.state.final ? O.prob(pre, w.state) : null;
   const chance = p ? (V.mine || p[0] >= p[2] ? { name: V.us, p: p[0] } : { name: V.them, p: p[2] }) : null;
   sayChange(before, w, { us: V.us, them: V.them }, chance);
 }
 
+// Is the build team's card following this game (its feed, or your scoring)? Then it says each change
+// (announceGoals), wherever you are in the app, and the game's own page stays quiet.
+function cardSays(rec) {
+  const g = live && live.game;
+  if (!g || g.demo || !(liveSub || live.mine)) return false;
+  const r = seasonRec(g);
+  return r.id === rec.id || (r.date === rec.date && r.home === rec.home && r.away === rec.away && (!r.start_utc || !rec.start_utc ||
+    Date.parse(r.start_utc) === Date.parse(rec.start_utc)));
+}
+
 // ---------- replay a finished game as if live ----------
-async function startDemo(date) {
+async function demoReplay(date) {
   const g = S.games.find((x) => x.date === date && x.final);
   if (!g) return;
   const sheet = await (await fetch(g.final.sheet)).json();
@@ -179,26 +140,19 @@ async function startDemo(date) {
 // something uses it (focusSubWanted). Scorer mode and ?demo replays don't use the feed.
 let liveTimer = null, liveSub = null;          // liveSub: {key, off}
 const dropLiveSub = () => { if (liveSub) { liveSub.off(); liveSub = null; } };
-// Is anything using the build team's game today? Its live card on screen (My teams, Scores, its team page, its
-// #g page; #live, #g and #score of that game all show it), the player card's live line, tonight's games that matter (#around),
-// or a phone that follows either team (the goal-alert family: the card is a tap away all evening).
-function focusSubWanted(g) {
-  if ($("#live") || $("#player") || $("#around") || location.hash === "#score") return true;
-  const f = ST.follows() || [];
-  return f.includes(focusId()) || f.includes(slugOf(g.team || g.opponent));
-}
+// (focusSubWanted, scoremode.js: is anything using the build team's game today?)
 const focusSubNeeded = (g) => !!(g && LF && !DEMO && g.date === todayET() && g.folder && !g.final && !scoringOn(g) && focusSubWanted(g));
 // keep the subscription in step with the screen: at once when a live card appears (renderLive), and a
 // moment after the page changes (pages that load something draw their live card a little later)
 let syncQueued = false;
-function syncFocusSub() {
+function syncLiveSub() {
   if (syncQueued || DEMO || !S || document.visibilityState !== "visible") return;
   if (focusSubNeeded(focusGame()) === !!liveSub) return;
   syncQueued = true;
   setTimeout(() => { syncQueued = false; tickLive(); }, 0);
 }
 window.addEventListener("hashchange", () => setTimeout(syncFocusSub, 2000));
-function tickLive() {
+function liveTick() {
   clearTimeout(liveTimer);
   if (DEMO || !S) return;
   if (document.visibilityState !== "visible") { liveTimer = setTimeout(tickLive, POLL_IDLE); return; }   // screen off: rest (LiveFeed pauses too)
@@ -223,7 +177,25 @@ function tickLive() {
   } else dropLiveSub();
   liveTimer = setTimeout(tickLive, POLL_IDLE);
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S && !DEMO) tickLive(); });
+
+// you're scoring the build team's game (scoremode.js): its card runs from your entries
+function scorerLive(g) {
+  const sg = scoreGame(g), feed = SC.toFeed(SC.load(sg), sg);
+  const w = O.walk(feed, TEAM, livePre(g, feed), { playoff: g.playoff });
+  if (feed.Game.IsComplete) w.state.final = true;
+  const ck = feed.Scorer.clock, before = live && live.game === g && live.walk ? live.walk.state : null;
+  live = { game: g, feed, walk: w, fetchedAt: Date.now(), changedAt: Date.now(), nPlays: feed.Plays.length, mine: true,
+    // the clock runs on from your last entry for at most 5 game minutes (about 9 real ones), then waits for you
+    clk: { p: ck.p, e: ck.e, t: ck.t || Date.now(), rate: SC.RATE, cap: 300, running: ck.running && !w.state.final, whistle: false, dir: "up" } };
+  announceGoals(before, w, g);
+}
+// read goals, a new period and the final aloud for screen readers (the live region is announced politely), with
+// the followed team's win chance after it: before is the last state, w the walk now (sayChange)
+function announceGoals(before, w, g) {
+  if (!before) return;
+  const s = w.series && w.series.length ? w.series[w.series.length - 1][1] : null;
+  sayChange(playSnap(before), w, { us: persp.name, them: g.opponent }, s == null ? null : { name: persp.name, p: s });
+}
 
 // a new answer from the followed game's feed
 function onFocusFeed(g, s) {
@@ -305,21 +277,14 @@ function liveNow(L = live, w = L.walk, playoff = !!(L.game && L.game.playoff)) {
   return { st, est };
 }
 
-// the followed team's card (#live): today's game live, else before it, else the last final
-function renderLive() {
-  const el = $("#live");
-  if (!el) return;
-  const g = focusGame();
-  if (!g) { el.innerHTML = `<p class="empty">No games scheduled yet. ${esc(persp.name)}'s games show up here as soon as the schedule is posted.</p>`; return; }
-  const isToday = g.date === todayET();
-  syncFocusSub();                              // a live card on screen: today's game is followed while it's here
-  const haveLive = live && live.game === g && live.walk;
-  if (g.final && !haveLive) return renderFinalCard(el, g);
+// the followed team's card (#live) past what scoremode.js renderLive draws without this file (no game yet, the
+// last final): today's game live, else the card before it
+function liveCard(el, g) {
+  const isToday = g.date === todayET(), mine = live && live.game === g;
   const V = viewOf(seasonRec(g));
-  const mine = live && live.game === g;
   // livefeed.js didn't load: say so on game day rather than wait for live stats that won't come
   const noFeed = isToday && !LF && !DEMO && !g.final ? NO_LIVEFEED : null;
-  if (!haveLive || !live.feed.Game.HasStarted) return pregameCard(el, V, { today: isToday, waiting: isToday && !!mine && !!live.waiting, error: (mine && live.error) || noFeed });
+  if (!(mine && live.walk) || !live.feed.Game.HasStarted) return pregameCard(el, V, { today: isToday, waiting: isToday && !!mine && !!live.waiting, error: (mine && live.error) || noFeed });
   drawBoard(el, V, live, "liveChart");
 }
 const NO_LIVEFEED = "Live updates didn't load. Pull down to refresh.";
@@ -395,12 +360,19 @@ function drawBoard(el, V, L, chartId) {
 // (and in the label screen readers hear), and each team's short code for the score in its scrub chip
 function chartHtml(id, V, roles = chartRoles(V)) {
   return `${V.mine ? "" : `<p class="cap">The line shows ${esc(V.us)}'s chance to win.</p>`}<canvas class="chart" id="${id}" data-us="${esc(V.us)}" data-them="${esc(V.them)}" ` +
-    `data-ab="${esc(shortOf(V.usId) || "")}|${esc(shortOf(V.themId) || "")}"${roles} role="img" aria-label="${esc(V.us)} win chance through the game"></canvas>`;
+    `data-ab="${esc((shortPair(V) || ["", ""]).join("|"))}"${roles} role="img" aria-label="${esc(V.us)} win chance through the game"></canvas>`;
 }
 // over the play list: whose chance the number after each play is, when no perspective team plays
 const logCap = (V, w) => (!V.mine && w.series.length ? `<p class="cap r">The number after each play is ${esc(V.us)}'s chance to win.</p>` : "");
-// one short code per team (teams.json "short"; the build team's from season.json), else the feed's own
+// one short code per team (teams.json "short": the league's teams each have their own; the build team's from
+// season.json), else the feed's own
 const shortOf = (id, feedAbbr = null) => (teamRow(id) && teamRow(id).short) || (S && id && id === focusId() && persp.short) || feedAbbr || null;
+// the two teams' codes, [us, them], only when both are known and tell the teams apart (a team outside the league
+// has only its feed's code, which can be the other team's); else null and the names are used
+const shortPair = (V, w = null) => {
+  const a = shortOf(V.usId, w && w.abbr && w.abbr.us), b = shortOf(V.themId, w && w.abbr && w.abbr.them);
+  return a && b && a.toUpperCase() !== b.toUpperCase() ? [a, b] : null;
+};
 // the chart's color roles (drawChart): the team color only for the build team's own side when it's this
 // phone's perspective team (the one team whose color the app knows); anyone else's side is neutral
 const chartRoles = (V) => (V.mine && V.usId === focusId() && viewId() === focusId() ? "" : ' data-roles="subject,opp"');
@@ -518,61 +490,6 @@ function noPlays(rec, L) {
   return `<div class="nopbp"><b>The final score, from the official results</b><span>${why}</span></div>`;
 }
 
-// After the last game (no game left on the schedule, playoff slots included): a short season
-// wrap-up above the last final, until next season's schedule is posted.
-function seasonWrap() {
-  const t = todayET();
-  if (demoGame || S.games.some((g) => !g.final && g.status !== "postponed" && g.status !== "canceled" && g.date >= t)) return "";
-  const done = S.games.filter((g) => g.final);
-  if (!done.length || done[done.length - 1].date >= t) return "";
-  const gf = done.reduce((a, g) => a + g.final.us, 0), ga = done.reduce((a, g) => a + g.final.them, 0);
-  const top = topScorer(), tp = top && S.players[top];
-  const name = top ? esc(nameCase((S.roster[top] || "#" + top).replace(/^\w\.\s*/, ""))) : "";
-  const tr = S.track_record && S.track_record.games ? S.track_record : null;
-  return `<div class="wrapup">
-    <div class="between"><h2>Season over</h2><span class="meta">${esc(S.season || "")}</span></div>
-    <div class="stats3">
-      <div class="stat"><b>${record()}</b><small>record</small></div>
-      <div class="stat"><b>${gf}-${ga}</b><small>goals for and against</small></div>
-      ${tp ? `<div class="stat"><b>${(tp.g || 0) + (tp.a || 0)}</b><small>points, ${name} (#${esc(top)})</small></div>` : ""}
-    </div>
-    ${tr ? `<p class="meta" style="margin:8px 0 0">The win chances' track record this season: ${tr.games} league game${tr.games === 1 ? "" : "s"} logged before ${tr.games === 1 ? "it was" : "they were"} played, favorite won ${Math.round(tr.favorite_won * 100)}%.</p>` : ""}
-    <p class="meta" style="margin:8px 0 0">Next season's games show up here as soon as the schedule is posted. <a href="#t/${esc(focusId())}/schedule">Every result</a> · <a href="#t/${esc(focusId())}/players">Player stats</a></p>
-  </div>`;
-}
-
-function renderFinalCard(el, g) {
-  const V = viewOf(seasonRec(g)), f = V.rec.final;
-  el.dataset.sig = "";
-  el.innerHTML = seasonWrap() + `<div class="hero">
-    <div class="between"><h2>Last game, ${esc(dateTxt(g.date))}</h2><span class="pill">Final</span></div>
-    ${scoreboard(V, V.usHome ? f.home : f.away, V.usHome ? f.away : f.home, "Final" + (g.final.ot ? " · OT" : ""))}
-    </div>
-    <div class="row"><a class="more" href="${gameHref(g)}">See the win chance chart and everyone's stats</a>
-    <a class="more" href="?demo=${g.date}">Replay it in the live tracker</a></div>`;
-}
-
-// The two teams and the score (us == null: before the game, the middle shows when the puck drops: clock =
-// "4:00 PM", or null if not set). V: a game's view (viewOf); a build team's season game is shown from its side.
-function scoreboard(V, us, them, clock) {
-  if (!V.rec) V = viewOf(seasonRec(V), focusId());
-  const [hm, ap] = String(clock || "").split(" ");
-  const mid = us == null
-    ? `<div class="score pre">${clock ? `${esc(hm)}<small>${esc(ap || "")}</small>` : "TBA"}</div><div class="clk">${clock ? (V.g ? "Puck drop" : "Puck drop (ET)") : "Time not set"}</div>`
-    : `<div class="score">${us}<span class="dash">–</span>${them}</div><div class="clk">${esc(clock)}</div>`;
-  const fid = S ? focusId() : null;
-  const venue = (home) => (V.rec.neutral ? "Neutral" : home ? "Home" : "Away");
-  const recOf = (id) => (fid && id === fid ? record() : V.g ? (V.g.oppRating ? V.g.oppRating.record : "") : (teamRow(id) || {}).record || "");
-  const rank = (id) => (V.g && V.g.rank && id !== fid ? "#" + V.g.rank + " " : "");
-  const usRec = recOf(V.usId), themRec = recOf(V.themId);
-  // the perspective team (its own name, in its color) on the left; with none, the home team, and both are links
-  return `<div class="sb">
-    <div class="side"><span class="tn${V.mine ? " c-team" : ""}">${rank(V.usId)}${V.mine ? esc(V.us) : teamLink(V.usId, V.us)}</span><span class="ts">${venue(V.usHome)}${usRec ? " · " + esc(usRec) : ""}</span></div>
-    <div class="mid">${mid}</div>
-    <div class="side r"><span class="tn c-opp">${rank(V.themId)}${teamLink(V.themId, V.them)}</span><span class="ts">${V.mine ? esc(themRec) : venue(!V.usHome) + (themRec ? " · " + esc(themRec) : "")}</span></div>
-  </div>`;
-}
-
 // The win chances (V: the game's view). The perspective team's lead, in its color. With no perspective team in the
 // game, both teams' chances side by side at the same size, in the scoreboard's order (the home team plain, the away
 // team in the opponent's ink), so a neutral page never opens on one side's "8% Utica wins"
@@ -628,8 +545,8 @@ function tideTurn(w, V) {
     <span>${esc(who)} took ${esc(V.us)} from ${pct(turn.a)} to ${pct(turn.b)}.</span></div>`;
 }
 
-// whose power plays are whose: " (ABC–XYZ)", one short code per team (shortOf)
-const ppWho = (V, w) => { const a = shortOf(V.usId, w.abbr && w.abbr.us), b = shortOf(V.themId, w.abbr && w.abbr.them); return a && b ? ` (${esc(a)}–${esc(b)})` : ""; };
+// whose power plays are whose: " (ABC–XYZ)", one short code per team (shortPair)
+const ppWho = (V, w) => { const p = shortPair(V, w); return p ? ` (${esc(p[0])}–${esc(p[1])})` : ""; };
 function ppSummary(events) {
   const n = { us: 0, them: 0 };
   for (const e of events) if (e.kind === "pp" && e.team) n[e.team]++;
@@ -960,7 +877,7 @@ function bindChart(cv) {
 // ---------- one game: #g/<id> (and the old #g-<date>, the build team's game that day) ----------
 // its back link (app.js backLink): back through the app's history when the page was reached in the app, else to href
 const gameBack = (href, label) => backLink(href, label).replace("<a ", '<a id="gback" ');
-async function renderGame(r) {
+async function gameRoute(r) {
   const seq = renderSeq, app = $("#app");
   app.insertAdjacentHTML("beforeend", `${gameBack("#scores", "Scores")}<section class="panel" id="gamePanel"><p class="empty">Loading the game…</p></section><section class="panel" id="gameLines" hidden></section>`);
   let id = r.id, sg = null, bg = null;
@@ -1164,7 +1081,7 @@ function drawGamePage(rec) {
   pregameCard(el, V, { today, waiting: !!L.waiting, error: L.error || (today && rec.folder && !LF ? NO_LIVEFEED : null), extra: gameExtras[rec.id] || "" });
 }
 // every second while the game on screen is live (app.js)
-function redrawGame() { if (gameIsLive()) try { drawGamePage(openGame); } catch (e) { console.error(e); } }
-const gameIsLive = () => { const L = openGame && gameStates[openGame.id]; return !!(L && L.feed && L.feed.Game.HasStarted && !L.final && !openGame.final); };
+function redrawOpenGame() { if (openGameLive()) try { drawGamePage(openGame); } catch (e) { console.error(e); } }
+const openGameLive = () => { const L = openGame && gameStates[openGame.id]; return !!(L && L.feed && L.feed.Game.HasStarted && !L.final && !openGame.final); };
 
 window.addEventListener("resize", () => { if (live && live.walk) renderLive(); if (openGame) drawGamePage(openGame); });

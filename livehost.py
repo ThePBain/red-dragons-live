@@ -45,6 +45,13 @@ PAUSE = 1.0          # seconds between requests: at most one a second
 # Sites this project never fetches, by agreement: NCAA's stats site, the conference site, and
 # PrestoSports-hosted sites (Anna Maria's moved there in 2026). A redirect to one is refused too.
 NEVER_FETCH = ("stats.ncaa.org", "sunyacsports.com", "goamcats.com", "prestosports.com")
+# Schools whose own athletics site runs on PrestoSports (their home pages say so: "/landing/index", PrestoSports
+# markup; checked Dec 4, 2026). They're never fetched either: PrestoSports sites turn automated reads away
+# (several answer with a bot check), and they have no Sidearm live stats to find. Curry, Endicott, Suffolk,
+# MCLA, Worcester State, Saint Joseph (Conn.).
+PRESTO_SCHOOLS = ("curryathletics.com", "ecgulls.com", "gosuffolkrams.com", "athletics.mcla.edu", "wsulancers.com",
+                  "usjbluejays.com")
+PRESTO_NOTE = "a PrestoSports site: no Sidearm live stats, and not read automatically"
 FOLDER_RE = re.compile(r'livestats_foldername\s*=\s*"([^"]+)"')
 FEED_URL_RE = re.compile(r"sidearmstats\.com/([A-Za-z0-9_.-]+)/")
 OK_FOLDER = re.compile(r"[A-Za-z0-9_.-]{1,64}")
@@ -68,7 +75,13 @@ def host_of(url):
 def never_fetch(host):
     """True for a host on the never-fetch list, or a subdomain of one."""
     h = host_of(host) or ""
-    return any(h == b or h.endswith("." + b) for b in NEVER_FETCH)
+    return any(h == b or h.endswith("." + b) for b in NEVER_FETCH + PRESTO_SCHOOLS)
+
+
+def never_fetch_note(host):
+    """Why a never-fetch host isn't read, in the words data/live-folders.json keeps."""
+    h = host_of(host) or ""
+    return PRESTO_NOTE if any(h == b or h.endswith("." + b) for b in PRESTO_SCHOOLS) else "on the never-fetch list; not fetched"
 
 
 class _Redirects(urllib.request.HTTPRedirectHandler):
@@ -102,7 +115,7 @@ def check(site, fetch=None, sport=SPORT):
     if not host:
         return "none", None, "no site"
     if never_fetch(host):
-        return "none", None, "on the never-fetch list; not fetched"
+        return "none", None, never_fetch_note(host)
     url = summary_url(site, sport)
     try:
         page, final = fetch(url)
@@ -203,7 +216,7 @@ def resolve_all(hosts, fetch=None, path=None, today=None, force=False, sleep=tim
         old = cache.get(host)
         if force or stale(old, today):
             if never_fetch(host):
-                status, folder, note = "none", None, "on the never-fetch list; not fetched"
+                status, folder, note = "none", None, never_fetch_note(host)
             else:
                 if asked and pause:
                     sleep(pause)

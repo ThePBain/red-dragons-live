@@ -143,6 +143,9 @@ const SPLIT_NOTE = "* Provisional: includes a shootout whose winner isn't known 
 // rows in standings order: most points first (a provisional total counts as it stands), then the given order
 const byPoints = (rows, pts) => rows.map((r, i) => [r, i]).sort((a, b) => ((pts(b[0]) ?? -1) - (pts(a[0]) ?? -1)) || a[1] - b[1]).map((x) => x[0]);
 
+// what the table can't show: conference games missing from our schedule (schedule_gap), members with no season
+const confGaps = (C) => (C.schedule_gap && C.schedule_gap.text ? `<p class="note" id="confgap">${esc(C.schedule_gap.text)}</p>` : "") +
+  (Array.isArray(C.not_playing) ? C.not_playing.filter((x) => x && x.text).map((x) => `<p class="note">${esc(x.text)}${x.source ? ` <a href="${esc(x.source)}" target="_blank" rel="noopener">Source</a>` : ""}</p>`).join("") : "");
 // a conference page from its file: table, race and bracket (when simulated), rules
 function confPage(C, me) {
   const byPts = C.table_order === "points";
@@ -157,7 +160,7 @@ function confPage(C, me) {
   const table = `<section class="panel" id="conftable"><h2>${esc(C.code)} table</h2>
     ${confLabels(C)}${byPts ? "" : `<p class="meta">This conference's points system isn't recorded here, so the table shows W-L-T only.</p>`}
     <div class="tbl"><table><thead><tr><th scope="col">Team</th><th scope="col">W-L-T</th>${byPts ? `<th scope="col" aria-sort="descending">Pts</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">${note}</p>${split}</section>`;
+    <p class="note">${note}</p>${split}${confGaps(C)}</section>`;
   // every conference's rules, a record-ordered one's too (its automatic bid, its tournament format and how each is known)
   return table + (C.race && C.race.teams && C.race.teams.length ? confRace(C) : "") + rulesPanel(C);
 }
@@ -230,7 +233,7 @@ function renderRace() {
   const el = $("#race"), R = S.standings;
   if (!R) { el.remove(); return; }
   const rec = (r) => r.map((x) => (Number.isInteger(x) ? x : x.toFixed(0))).join("-");
-  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const p = pctTxt;
   el.innerHTML = `<div class="between"><h2>${esc(focusConf() || "Conference")} race</h2><span class="meta">${whole(R.games_left)} conference games left</span></div>
     ${raceLabels()}
     <div class="tbl"><table class="tight"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col" aria-sort="descending">Pts</th><th scope="col">Proj.</th><th scope="col">1st</th><th scope="col">Top 2</th></tr></thead><tbody>
@@ -307,7 +310,7 @@ document.addEventListener("scroll", (e) => {
   btns.forEach((b, i) => b.setAttribute("aria-pressed", String(i === on)));
 }, { capture: true, passive: true });
 const npiTxt = (x) => (typeof x === "number" && isFinite(x) ? x.toFixed(1) : "–");
-const pctTxt = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+const pctTxt = (x) => (x == null ? "–" : x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
 // the likeliest team for a spot, its chance to be there, and the next likeliest ("or X 30%")
 function likeliest(teams, chance) {
   const ts = [...new Set(teams)].filter(Boolean).sort((a, b) => (chance(b) || 0) - (chance(a) || 0));
@@ -386,7 +389,7 @@ function renderMatters() {
   const v = viewId();
   if (v && v !== focusId()) { renderMattersFor(v); return; }
   if (!M) { el.remove(); return; }
-  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const p = pctTxt;
   const d = (s) => esc(dateTxt(s, { weekday: "short", month: "short", day: "numeric" }));
   const ord = (n) => whole(n) + (["th", "st", "nd", "rd"][whole(n)] || "th");
   const label = (g, r) => (r === "tie" ? "Tie" : isPersp(r) ? `${persp.name} wins` : g.own ? `${disp(r)} wins` : `${disp(r)} wins`);
@@ -481,7 +484,7 @@ async function renderNcaa() {
   const when = D.selection_day && /^\d{4}-\d\d-\d\d$/.test(D.selection_day) ? dateTxt(D.selection_day, { month: "long" }) : "";
   const year = int(D.year, 0);
   const hostId = typeof D.host === "string" && teamRow(D.host) ? D.host : null;
-  const p = (x) => (x >= 0.995 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%");
+  const p = pctTxt;
   const seedOf = Object.fromEntries(B.seeds.map((s) => [s.team, s.seed]));
   const bid = (t) => (Object.values(B.aq).includes(t) ? "auto bid" : "at-large");
   const P = (k) => (t) => (B.path[t] || {})[k];
@@ -537,6 +540,7 @@ async function renderNcaa() {
         <td>${p(r.field)}</td><td>${p(r.aq)}</td><td>${p(r.at_large)}</td><td>${p(r.bye)}</td><td>${p(r.champion)}</td></tr>`).join("")}
       ${us && !list.includes(us) ? `<tr class="is-perspective"><td>${esc(disp(us.team))}${followMark(us.team)}<small class="meta"> ${esc(us.conf)}</small></td><td>${us.npi_now.toFixed(1)}</td><td>${p(us.field)}</td><td>${p(us.aq)}</td><td>${p(us.at_large)}</td><td>${p(us.bye)}</td><td>${p(us.champion)}</td></tr>` : ""}
     </tbody></table></div>
+    ${Object.values(N.schedule_gaps || {}).filter((g) => g && g.withheld && g.text).map((g) => `<p class="note" data-gap>${esc(g.text)}</p>`).join("")}
     <p class="note">NPI is the NCAA Power Index today, computed with the committee's published formula from every ${DIVISION}game so far. Makes it: chance to make the ${fieldN}-team field; Auto bid: as a conference champion (the automatic qualifier); At-large: as one of the ${atLarge} at-large picks; Bye: a top-${byesN} seed.</p>
     <details><summary>Rules used, checks, and what's approximated</summary><div class="note" style="margin-top:8px">
       <p style="margin:0 0 6px"><b>Field:</b> ${esc(N.rules.field)}</p>

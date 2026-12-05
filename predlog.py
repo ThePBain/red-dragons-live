@@ -4,7 +4,12 @@
 Each site build logs the pregame odds of every game in the next 2 days that isn't logged yet (the
 first odds published for a game are the ones it's judged on). Finished games are scored against
 the official result: win/tie/loss after overtime, shootouts count as ties.
-  data/predlog.json  {"<date>|<home>|<away>": {"at", "p": [home win, tie, away win], "result"}}
+  data/predlog.json  {"<date>|<home>|<away>": {"at", "p": [home win, tie, away win], "r": {"home", "away",
+                     "homeShots", "awayShots"}, "result"}}
+"r" is the pregame rates the same build published for the game (teams.game_records "pre", ratings.pre_rates):
+once the game is final, its record keeps them (pre_source "published"), so every team's finals get a
+puck-drop chance and a chart, as the build team's do from data/predictions.json. Logged with "p", or on
+the next build still before the game for an entry logged before "r" existed (Dec 4, 2026).
 """
 import json
 import math
@@ -15,6 +20,29 @@ from datetime import date, datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 LOG = os.path.join(HERE, "data", "predlog.json")
+
+
+def rates(R, g):
+    """The pregame rates a game record publishes (teams.game_records "pre"), from the home team's side."""
+    import ratings
+    p = ratings.pre_rates(R, g["home"], g["away"], 0.5 if g.get("neutral") else 1.0)
+    return {"home": p["us"], "away": p["them"], "homeShots": p["usShots"], "awayShots": p["themShots"]}
+
+
+def logged_rates(log=None):
+    """{(date, home, away): the rates published before the game} from the log (rates), for teams.game_records."""
+    if log is None:
+        try:
+            with open(LOG) as f:
+                log = json.load(f)
+        except (OSError, ValueError):
+            return {}
+    out = {}
+    for k, v in log.items():
+        if isinstance(v, dict) and isinstance(v.get("r"), dict):
+            day, h, a = k.split("|")
+            out[(day, h, a)] = v["r"]
+    return out
 
 
 def update(played, remaining, R, today=None, days=2):
@@ -33,8 +61,11 @@ def update(played, remaining, R, today=None, days=2):
         early = et.hour < 10
         if (today < g["date"] or (g["date"] == today and early)) and g["date"] <= horizon:
             k = f'{g["date"]}|{g["home"]}|{g["away"]}'
-            if k not in log and g["home"] in R["teams"] and g["away"] in R["teams"]:
-                log[k] = {"at": now, "p": list(teams.odds(S, g["home"], g["away"], g.get("neutral")))}
+            if g["home"] in R["teams"] and g["away"] in R["teams"]:
+                if k not in log:
+                    log[k] = {"at": now, "p": list(teams.odds(S, g["home"], g["away"], g.get("neutral")))}
+                if "r" not in log[k]:
+                    log[k]["r"] = rates(R, g)
     res = lambda g: 1 if g.get("so") or g["gh"] == g["ga"] else 0 if g["gh"] > g["ga"] else 2
     later = []
     for g in played:

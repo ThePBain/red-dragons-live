@@ -110,6 +110,7 @@
   "potsdam",
   "william-smith"
  ],
+ "not_playing": [],
  "race": null,
  "race_source": "standings",
  "rules": [
@@ -211,6 +212,7 @@
    "value": true
   }
  ],
+ "schedule_gap": null,
  "season": "2026-27",
  "table": [
   {

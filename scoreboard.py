@@ -16,7 +16,8 @@ scoreboard.json: {"date", "games", "listing", "prev": {"date", "games", "listing
 prev is yesterday (its finals, for the morning after), next is tomorrow (today's list once the
 clock passes midnight, before the next build). Each game, besides the old fields: "rec" (its game
 record's id, or null for a game against a team outside the league), "listed" (on Sidearm's list
-of games with live stats), "neutral", and "final" ({home, away} from the schedule once it's in,
+of games with live stats), "neutral", "home_name"/"away_name" (the name to show: the registry's
+for a league team, else Sidearm's), and "final" ({home, away} from the schedule once it's in,
 this game's home and away; else null).
   python3 scoreboard.py            # today (Eastern), with the last build's schedule (its team files): no crawl
 """
@@ -50,6 +51,17 @@ def canon(name):
     "Castleton University"), else ratings.canon's guess (a team outside the league)."""
     tid = ids.id_of(name)
     return ids.canon_of(tid) if tid else ratings.canon(name)
+
+
+def shown(tid, raw=None):
+    """A team's name as the app shows it: the registry's name for a league team ("Western Connecticut State",
+    never the pipeline's short canon "Westconn"), else the name Sidearm lists it by."""
+    if tid:
+        try:
+            return ids.entry(tid).get("name") or ids.canon_of(tid)
+        except KeyError:
+            pass
+    return raw
 
 
 def teams_of(home, away):
@@ -128,6 +140,7 @@ def listed_games(day, known, fetch=None):
         out.append({"id": g.get("id"), "start": info.get("datetime_utc"), "time": tidy_time(info.get("datetime_utc"), info.get("time")),
                     "home": home, "away": away, "home_team": canon(home), "away_team": canon(away),
                     "home_id": ids.id_of(home), "away_id": ids.id_of(away),       # registry ids (None: not a league team)
+                    "home_name": shown(ids.id_of(home), home), "away_name": shown(ids.id_of(away), away),
                     "site": site, "neutral": bool(site), "folder": folder, "link": link, "listed": True,
                     "rec": None, "final": None, "_key": key})
     for x in out:
@@ -172,7 +185,7 @@ def merge(day, listed, records):
         if not (x["home_id"] and x["away_id"]):    # the side Sidearm spelled its own way: the record's other team
             side = "away" if x["home_id"] else "home"
             other = r["away"] if one == r["home"] else r["home"]
-            x[side + "_id"], x[side + "_team"] = other, ids.canon_of(other)
+            x[side + "_id"], x[side + "_team"], x[side + "_name"] = other, ids.canon_of(other), shown(other, x[side])
         x["rec"] = r["id"]
         x["start"] = x["start"] or r.get("start_utc")
         x["time"] = x["time"] or tidy_time(r.get("start_utc"), "")
@@ -186,9 +199,11 @@ def merge(day, listed, records):
         if r["id"] in used:
             continue
         h, a = ids.canon_of(r["home"]), ids.canon_of(r["away"])
+        hn, an = shown(r["home"], h), shown(r["away"], a)
         p = r.get("pre")
         out.append({"id": r["id"], "start": r.get("start_utc"), "time": tidy_time(r.get("start_utc"), "") if r.get("start_utc") else "",
-                    "home": h, "away": a, "home_team": h, "away_team": a, "home_id": r["home"], "away_id": r["away"],
+                    "home": hn, "away": an, "home_team": h, "away_team": a, "home_id": r["home"], "away_id": r["away"],
+                    "home_name": hn, "away_name": an,
                     "site": None, "neutral": bool(r.get("neutral")), "folder": r.get("folder"), "link": "", "listed": False,
                     "rec": r["id"], "final": r.get("final"), "playoff": bool(r.get("playoff")),
                     **({"pre": {"us": p["home"], "them": p["away"], "usShots": p["homeShots"], "themShots": p["awayShots"]}} if p else {})})

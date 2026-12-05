@@ -1,7 +1,9 @@
 {
  "box_scores": {
   "games": 9,
-  "have": 3
+  "have": 9,
+  "listed": 9,
+  "unlisted": []
  },
  "conf": "UCHC",
  "conf_record": "3-0-1",
@@ -143,6 +145,7 @@
   "npi_proj": 57.95,
   "semis": 0.068
  },
+ "not_playing": null,
  "npi": 58.32,
  "npi_rank": 13,
  "rating": {
@@ -285,6 +288,7 @@
    "pos": "goalie"
   }
  ],
+ "schedule_gap": null,
  "slug": "elmira",
  "stats": {
   "after_two": {

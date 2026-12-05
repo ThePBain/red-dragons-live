@@ -1,0 +1,50 @@
+# Roll the published site back without the Mac (from a phone: ops/rollback-from-phone.md).
+# GitHub -> Actions -> "Roll back the site" -> Run workflow:
+#   - leave "Publish id" empty to list the recent publishes with their ids (open the run to read the list);
+#   - give one of those ids to put the site back to exactly that publish and hold it there:
+#     update.py --rollback ID, the same as on the Mac. By id, a publish that lands between listing and
+#     rolling back can't shift which one you get (a small number, N publishes back, still works on the Mac).
+#     The old site's files go up as a new commit on gh-pages (history is kept), and a HOLD file on main
+#     stops the cloud job and the Mac from publishing over it until the hold is released.
+# The goal-alert job runs from gh-pages, so it runs the rolled-back copy of the alert code too.
+name: Roll back the site
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish id from the list (empty: just list them)"
+        required: false
+        default: ""
+concurrency:
+  group: rollback               # its own: a running season update never makes it wait (a publish that
+                                # races it backs off: update.py sees the "Roll back" commit and the hold)
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RDL_CLOUD: "1"
+      RDL_TRACKER_DIR: site/alerts
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: main
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: gh-pages
+          path: site
+          fetch-depth: 30       # the recent publishes to choose from
+      - name: Roll back
+        env:
+          P: ${{ github.event.inputs.publish }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          case "$P" in
+            "") python3 update.py --rollback ;;
+            *) python3 update.py --rollback "$P" ;;    # update.py checks it: an id from the list, or a small number
+          esac

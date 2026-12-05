@@ -112,6 +112,35 @@
     return String(G.NcaaGameId || G.SidearmGameId || "");
   }
 
+  // A feed that says it has started but shows nothing played: HasStarted, the 1st period, no score, no play, and
+  // the clock at the period's start or unreadable (schools' feeds flip HasStarted when the scorer opens the game,
+  // often an hour before puck drop). Returns that clock (a number, or null when unreadable) for such a feed,
+  // undefined for any other. A clock off the period's start counts too: it is the moving-clock case (see begun).
+  function idleClock(f) {
+    const G = f && f.Game;
+    if (!G || !G.HasStarted || G.IsComplete || (+G.Period || 1) > 1) return undefined;
+    const [h, a] = scores(f);
+    if (h || a || nPlays(f) > 0 || (G.LastPlays && G.LastPlays.length)) return undefined;
+    const c = G.ClockSeconds == null || G.ClockSeconds === "" ? NaN : +G.ClockSeconds;
+    return Number.isFinite(c) && c >= 0 ? c : null;
+  }
+  // Has this game really begun? A play or a score, the clock seen moving between two copies, or a clock off the
+  // period's start once it is 10 minutes past the scheduled start (or the start isn't known). Remembered per game
+  // (g.begun), so a game that has begun never reads as not started again.
+  function begun(g, f, t) {
+    if (g.begun) return true;
+    const c = idleClock(f);
+    if (c === undefined) return (g.begun = !!(f.Game && f.Game.HasStarted));
+    const R = f.Game.Rules || {}, plen = (+R.PeriodMinutes || 20) * 60;
+    const off = c != null && c !== 0 && c !== plen, was = g.idleClock;
+    g.idleClock = c;
+    const st = g.start ? Date.parse(g.start) : NaN;
+    if (off && ((was != null && was !== c) || !Number.isFinite(st) || t >= st + 10 * MIN)) g.begun = true;
+    return g.begun;
+  }
+  // the copy a listener is handed: as the school sent it, except a game that hasn't begun says so
+  const asSeen = (f, on) => (on || !f.Game.HasStarted ? f : { ...f, Game: { ...f.Game, HasStarted: false } });
+
   // Where a feed's game stands. Sidearm's IsComplete is unreliable (often false on finished games), so the
   // end also shows as: a period end at or past regulation with the scores apart, a shootout's end, a
   // sudden-death goal in overtime, or (light feeds, no plays) the clock at the end of a period.
@@ -266,6 +295,7 @@
       // so a quiet game still reads as quiet and its quiet-time endings (phaseOf) still come
       const s = sig(f), k = full ? "sig" : "sigLight";
       if (s !== g[k]) { g[k] = s; g.changedAt = t; }
+      f = asSeen(f, begun(g, f, t));          // opened by the scorer, nothing played yet: still before the start
       g.feed = f; g.fetchedAt = t; g.status = "ok"; g.feedFull = !!full;
       if (full) { g.fullFeed = f; g.fullAt = t; }
       g.phase = phaseOf(f, t - g.changedAt);

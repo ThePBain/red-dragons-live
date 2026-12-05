@@ -93,6 +93,7 @@
   "st-olaf",
   "st-scholastica"
  ],
+ "not_playing": [],
  "race": {
   "sims": 6000,
   "teams": [
@@ -395,6 +396,7 @@
    "value": true
   }
  ],
+ "schedule_gap": null,
  "season": "2026-27",
  "table": [
   {

@@ -107,6 +107,11 @@ while the ratings are still settling.
   masks of the simulations (`ncaa.SimCounts`), about 1 second for all 79 teams. It draws no random
   numbers, so the build team's numbers are exactly what they were (test_league_pages.py checks this
   byte for byte against a file the earlier code wrote).
+- Games in the next 3 days (`soon`) each carry `sure`: whether a home win and an away win move the team's
+  NCAA or bye chance by more than simulation noise (the same 3.5-standard-error test the key games use),
+  however small the move. A 2-point effect from 6,000 seasons can be real; `sure` says which ones are.
+- Every finished game keeps the rates a build published before it (data/predlog.json `r`, logged with the
+  first published odds), so any team's final has a puck-drop chance and a chart, not just the build team's.
 - A team's "bye" chance is a top finish within its own conference's bye count (`ncaa.FORMATS`: 2 in
   six-team formats, 3 in five-team ones, none in four- and eight-team ones). Conferences with no
   recorded rules (LEC, MASCAC, WIAC, the Independent) get no bye chance, no finish table, no race and
@@ -136,6 +141,25 @@ while the ratings are still settling.
 - Team codes in converted box scores come from the play-by-play itself ("power play for MIDDLEBU"),
   so every power play is credited.
 - At the August 1 turnover, last season's box scores move to `data/boxscores-<season>.json`.
+- Schools whose own sites can't be read automatically (PrestoSports sites, never read by agreement:
+  `livehost.PRESTO_SCHOOLS`; sites that answer with a bot check): their games come from opponents' pages,
+  NCAA.com's results and, for games still ahead between two such schools, NCAA.com's daily scoreboards,
+  which list a day's games ahead of time (`ncaa.ncaa_upcoming`, data/ncaa-upcoming.json; only for those
+  games, since a school we can read is the better source for its own). NCAA.com lists games only a week or
+  two ahead, so on Dec 4, 2026 the MASCAC was missing 23 of its 45 regular-season games (every pair among
+  Framingham State, MCLA, Salem State, Worcester State and Saint Joseph) and the CNE 6 of 56 (Curry,
+  Endicott, Suffolk among themselves).
+- Those gaps are counted, not guessed (`ncaa.schedule_gaps`): how many games each pair plays comes from the
+  pairs where at least one school's page was read (the fewest any of them plays; "at least" when they
+  differ), and a pair of two unreadable schools is short by the difference. The conference page, the
+  team pages and the NCAA page's approximation line say how many are missing. A conference missing more
+  than a fifth of its games (`ncaa.GAP_WITHHOLD` = 0.2) gets no automatic-bid chances (aq null, shown
+  "–"): its table, and so its seeds, would rest on too few games, and the teams missing games would look
+  worse than they are. Below that the chances are shown with the gap said beside them (the CNE's 6 of 56
+  leave Curry, Endicott and Suffolk 4 games short each, so theirs are rougher).
+- A program with no season (`ncaa.NOT_PLAYING`: Anna Maria College closed after its spring 2026 semester)
+  takes no place in that season's tables, tournaments or races. Before Dec 4, 2026 its 0-0 record seeded
+  it above every MASCAC team with a loss and no wins, and it could win the automatic bid in simulations.
 
 ## The NCAA at-large miss was missing games (Dec 4, 2026)
 

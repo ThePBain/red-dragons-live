@@ -29,6 +29,10 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   **off** on this address (`flags.json`, `"web_push": false`): push addresses are tied to the web address,
   so ones made here would be lost at the move to the new one. Making a new pair turns off every phone's
   alerts (they'd have to tap "Turn on" again), so keep it.
+- `PREVIEW_DEPLOY_KEY`: a deploy key that can write only to the preview's own repository (the unlisted preview
+  of `next`, "Preview of next" workflow), with the repository variable `PREVIEW_REPO` naming that repository.
+  GitHub secret only; until both are set the workflow builds the preview as a download and deploys nothing.
+  Setup: ops/preview.md.
 - Database rules live in `supabase/` as numbered SQL files, each run once, in order, in Supabase's SQL
   Editor (only you can; nothing here holds the database password). `supabase/002_hide_accounts_and_limit.sql` hides
   scorers' account ids from readers, limits entries to 30 a minute per account, and takes events off live
@@ -130,16 +134,21 @@ What runs where, and what to do when something looks wrong. Nothing here contain
 **Phone shows an old version**
 - Close the app completely and reopen it. If it still looks old, pull down from the top to refresh.
 
-**Every publish stops with "the name ... isn't cleared for public use"**
-- A full build (every publish, Mac and cloud) refuses to put an uncleared name on the public site.
-  Merging the `next` branch, whose `design/brand.json` carries the working name, stops all publishing
-  until one of these is done in `design/brand.json`:
-  - the name is cleared (a professional trademark clearance): `status` starts with "cleared";
-  - you approve publishing it anyway: `targets.legacy.approved_by_owner` set to `true`;
-  - or the site keeps its current name for now: set `targets.legacy` `name`, `short_name`,
-    `apple_title` and `wordmark` to "Red Dragons Live" (`legacy.name`), which publishes as before.
-- `python3 brand.py` prints the name a build would use and whether a publish is allowed. Previews
-  (`export_site.py --web-only`) build with any name.
+**The app's name: the public address keeps "Red Dragons Live" until you switch it**
+- `design/brand.json` has two builds of the name. `targets.legacy` is what every publish (Mac and cloud)
+  puts on the public address: the site's current names, exactly as `"legacy"` spells them ("Red Dragons
+  Live", "Red Dragons" on the home screen), with the new look. `targets.preview` is the working name,
+  which previews show (`export_site.py --web-only`, the screen tests). So merging `next` doesn't stop
+  publishing and doesn't change the name the family sees.
+- To switch the public address to a new name, make one edit to `targets.legacy` in `design/brand.json`:
+  set its `name`, `short_name`, `apple_title` and `wordmark` to the new name's (`targets.preview` has the
+  working name's) and `approved_by_owner` to `true`. The next publish carries the new name.
+- A publish refuses, and says why, when:
+  - the name isn't the site's current one and isn't approved (`approved_by_owner` must be `true`) or
+    cleared (a professional trademark clearance: `status` starting with "cleared");
+  - a switch is half done: some of the four names still old and some new, approved or not.
+- `python3 brand.py` prints the name a publish would use, whether a publish is allowed, and the name
+  previews build with.
 
 **Moving the app to a new address (decision 0004)**
 - When the new address is live, set `targets.legacy.moved_to` in `design/brand.json` to it (the full
@@ -161,6 +170,9 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   - `python3 test.py --online`: also runs the optional checks of today's real data, with the network on.
     Their result is shown, never counted.
   - `RDL_TEST_SITE=site python3 test_screens.py`: the screens on today's real built site (not part of the gate).
+  - A screen test that times out: `RDL_CHROME_LOG=/tmp/chrome.log python3 test_screens.py` writes how long each
+    page took in Chrome (a render normally takes 1-3 s, up to about 13 s on a very busy Mac; one that hangs is
+    stopped after 25 s and run once more).
   - New data the screens should cover (a new field in the site's files): after a full build on a game day,
     `python3 test_screens.py --freeze` takes a new frozen copy; then run `python3 test_screens.py`: nothing
     may skip, and `test_tools.py` checks the copy holds a game on its own day.

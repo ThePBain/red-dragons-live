@@ -1,29 +1,39 @@
 #!/usr/bin/env python3
-"""Live phone alerts for SUNY Cortland women's hockey.
+"""Live phone alerts for college hockey games.
 
 During each game this watches the home team's Sidearm live stats feed (the
-same data the official "Live Stats" page shows) and pushes goals, period ends
-and the final to ntfy, which forwards them to your phone.
+same data the official "Live Stats" page shows) and sends goals, period ends
+and the final: to the ntfy channel for the team in config.json, and, once app
+alerts are switched on, as Web Push to every phone that turned alerts on for a
+team in the app (any team; see alerts/README.md).
 
   tracker.py run              background loop; what launchd runs
+  tracker.py cloud            one run of the GitHub job (with TRACKER_CHAIN_FILE: the whole game day)
   tracker.py schedule         upcoming games and which feed each one will use
   tracker.py test             send a test notification
   tracker.py replay FEED      replay a finished game and print the alerts it would send
   tracker.py watch FOLDER     follow one school's feed right now (for testing)
+  tracker.py chain-check RUNS RUN_ID   the GitHub job: may the next run be started? (exit 10: no)
 
-Standard library only, so the system /usr/bin/python3 (3.9) runs it.
+Standard library only for the ntfy alerts, so the system /usr/bin/python3 (3.9) runs it. Web Push also
+needs the `cryptography` library (the alert workflow installs one pinned version).
 """
 
 import argparse
+import base64
 import copy
 import fcntl
+import hashlib
+import hmac
 import html
 import json
 import os
 import re
 import subprocess
 import sys
+import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, time as dtime, timedelta, timezone
@@ -37,7 +47,7 @@ FEEDS_DIR = os.path.join(HERE, "feeds")  # one saved stat sheet per game, read b
 LOCK_PATH = os.path.join(HERE, ".tracker.lock")
 
 TZ = ZoneInfo("America/New_York")  # schedule times are Eastern
-UA = "Mozilla/5.0 (Macintosh) cortland-tracker/1.0"
+UA = "Mozilla/5.0 (Macintosh) goal-alerts/1.0"
 SIDES = ("HomeTeam", "VisitingTeam")
 
 LIGHT_POLL = float(os.environ.get("TRACKER_POLL") or 20)   # seconds between feed checks during a game (env: rehearsals)
@@ -83,6 +93,10 @@ def load_config():
         sys.exit(f"Missing or unreadable {CONFIG_PATH}")
     if os.environ.get("NTFY_TOPIC"):          # the cloud keeps the topic in a secret, not in the repo
         cfg["ntfy_topic"] = os.environ["NTFY_TOPIC"]
+    # the followed player's number: the FOCUS_PLAYER repository secret in the cloud, so it's never in the
+    # public repo or the published site; on the Mac, config.json. Unset: no player lines.
+    if (os.environ.get("FOCUS_PLAYER") or "").strip():
+        cfg["focus_player"] = os.environ["FOCUS_PLAYER"].strip()
     if not cfg.get("ntfy_topic"):
         sys.exit("No ntfy topic: set ntfy_topic in config.json or NTFY_TOPIC")
     return cfg
@@ -136,98 +150,249 @@ def send_ntfy(cfg, alert):
 
 
 # ---------------------------------------------------------------- web push (goal alerts from the app)
-# Phones that tapped "Turn on goal alerts" in the app (web/alerts.js) saved a push address in the
-# database (supabase/003). Each alert goes to every address too, after ntfy. Only on GitHub with both
-# secrets set (VAPID_PRIVATE_KEY, the push key; SUPABASE_SECRET_KEY, to read the addresses) and
-# pywebpush installed; otherwise skipped. Never holds up or breaks the ntfy alert.
-PUSH_TEAM = "Cortland"
+# Phones that turned alerts on for a team in the app (web/alerts.js) saved a push address in the database,
+# one row per phone and team (supabase/003 and 004). Each alert for a team's game goes to that team's phones,
+# after ntfy. On only when all of these hold, so it's off by default:
+#   - this build has app alerts switched on (the published season.json carries "push": flags.json web_push),
+#   - the job has the push key (VAPID_PRIVATE_KEY) and the database key (SUPABASE_SECRET_KEY, SUPABASE_URL),
+#   - the `cryptography` library is installed (the workflow installs one pinned version).
+# Never holds up or breaks the ntfy alert. Messages are encrypted and signed here (RFC 8291 and RFC 8292):
+# no other push library, so the only outside code is `cryptography`.
 PUSH_REFRESH = 600        # re-read the addresses this often (s)
 PUSH_WORKERS = 16
 PUSH_PAGE = 1000          # the database answers at most 1,000 rows per read, so read in pages
-PUSH_MAX_PAGES = 100      # a hard stop (100,000 phones; the table holds at most 5,000) so a bad answer can't loop forever
+PUSH_MAX_PAGES = 100      # a hard stop (100,000 phones) so a bad answer can't loop forever
 PUSH_TTL = 3600           # a phone that's off for more than an hour doesn't get old goals
-PUSH_CONTACT = "https://thepbain.github.io"   # who push services contact about us (a bare https://host)
+PUSH_BODY_MAX = 1500      # characters of alert text per push (an encrypted push must stay under 4 KB)
+PUSH_RETRY = (429, 500, 502, 503, 504)   # the push service said "not now" and kept nothing: one more try
+PUSH_RETRY_WAIT = 2.0
+PUSH_URL = "./#today"     # what a tap opens, relative to the app (so it works at any address)
+# real push services only (the database checks the same list): an address anywhere else is never contacted
+PUSH_HOSTS = ("web.push.apple.com", "fcm.googleapis.com", "updates.push.services.mozilla.com", ".notify.windows.com")
 
 
-def _supabase(method, path, key, url=None, timeout=15):
+def _b64u(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def _unb64u(s):
+    s = str(s or "").strip()
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def _hkdf(salt, ikm, info, n):
+    """HKDF-SHA-256 (RFC 5869), one block: all Web Push needs."""
+    prk = hmac.new(salt, ikm, hashlib.sha256).digest()
+    return hmac.new(prk, info + b"\x01", hashlib.sha256).digest()[:n]
+
+
+def push_host_ok(endpoint):
+    """True for an https address at a real push service (PUSH_HOSTS)."""
+    try:
+        u = urllib.parse.urlparse(endpoint or "")
+    except ValueError:
+        return False
+    host = (u.hostname or "").lower()
+    return u.scheme == "https" and any(host == h or (h.startswith(".") and host.endswith(h)) for h in PUSH_HOSTS)
+
+
+def push_encrypt(p256dh, auth, data, salt=None, server_key=None):
+    """One push message body, encrypted for one phone (RFC 8291, aes128gcm). p256dh, auth: the phone's
+    keys as saved (base64url). salt and server_key are for the RFC's test vector only."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    ua, secret = _unb64u(p256dh), _unb64u(auth)
+    if len(ua) != 65 or len(secret) != 16:
+        raise ValueError("the phone's push keys are the wrong size")
+    ua_key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), ua)
+    server_key = server_key or ec.generate_private_key(ec.SECP256R1())
+    as_pub = server_key.public_key().public_bytes(serialization.Encoding.X962,
+                                                  serialization.PublicFormat.UncompressedPoint)
+    ikm = _hkdf(secret, server_key.exchange(ec.ECDH(), ua_key), b"WebPush: info\x00" + ua + as_pub, 32)
+    salt = salt or os.urandom(16)
+    cek = _hkdf(salt, ikm, b"Content-Encoding: aes128gcm\x00", 16)
+    nonce = _hkdf(salt, ikm, b"Content-Encoding: nonce\x00", 12)
+    body = AESGCM(cek).encrypt(nonce, data + b"\x02", None)      # one record: the text, then the last-record mark
+    return salt + (4096).to_bytes(4, "big") + bytes([len(as_pub)]) + as_pub + body
+
+
+class Vapid:
+    """Signs each push with the app's push key (RFC 8292), so push services know it's from us."""
+
+    def __init__(self, pem, contact):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        self.key = serialization.load_pem_private_key(pem.encode() if isinstance(pem, str) else pem, password=None)
+        if not isinstance(self.key, ec.EllipticCurvePrivateKey) or self.key.curve.name != "secp256r1":
+            raise ValueError("the push key isn't a P-256 key")
+        self.public = _b64u(self.key.public_key().public_bytes(serialization.Encoding.X962,
+                                                               serialization.PublicFormat.UncompressedPoint))
+        self.contact = contact
+        self.tokens = {}
+        self.lock = threading.Lock()
+
+    def header(self, endpoint, now=None):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+        u = urllib.parse.urlparse(endpoint)
+        aud = f"{u.scheme}://{u.netloc}"
+        now = int(now if now is not None else time.time())
+        with self.lock:
+            tok, exp = self.tokens.get(aud, (None, 0))
+            if not tok or exp - now < 3600:              # a token lasts 12 hours; renewed with an hour to spare
+                exp = now + 12 * 3600
+                part = lambda d: _b64u(json.dumps(d, separators=(",", ":")).encode())
+                signing = part({"typ": "JWT", "alg": "ES256"}) + "." + part({"aud": aud, "exp": exp, "sub": self.contact})
+                r, s = decode_dss_signature(self.key.sign(signing.encode(), ec.ECDSA(hashes.SHA256())))
+                tok = signing + "." + _b64u(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+                self.tokens[aud] = (tok, exp)
+        return f"vapid t={tok}, k={self.public}"
+
+
+def push_send(sub, payload, vapid, ttl=PUSH_TTL, timeout=10, opener=None):
+    """Send one encrypted push; the push service's HTTP status (201: accepted), or 0 if it never answered."""
+    body = push_encrypt(sub["p256dh"], sub["auth"], payload.encode("utf-8"))
+    req = urllib.request.Request(sub["endpoint"], data=body, method="POST", headers={
+        "TTL": str(ttl), "Urgency": "high", "Content-Encoding": "aes128gcm",
+        "Content-Type": "application/octet-stream", "Authorization": vapid.header(sub["endpoint"]),
+        "User-Agent": UA})
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+            r.read()
+            return getattr(r, "status", None) or r.getcode()
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code
+
+
+def _supabase(method, path, key, url=None, timeout=15, body=None):
     base = (url or os.environ.get("SUPABASE_URL") or "").rstrip("/")
-    req = urllib.request.Request(f"{base}/rest/v1/{path}", method=method,
-                                 headers={"apikey": key, "Accept": "application/json", "User-Agent": UA})
+    headers = {"apikey": key, "Accept": "application/json", "User-Agent": UA}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"{base}/rest/v1/{path}", method=method, data=data, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        body = r.read()
-    return json.loads(body) if body else None
+        raw = r.read()
+    return json.loads(raw) if raw else None
+
+
+def season_path():
+    return os.environ.get("RDL_SEASON") or os.path.join(RINK, "site", "data", "season.json")
+
+
+def push_flag(path=None):
+    """App alerts are switched on for this build: the published season.json carries the app's push settings
+    (export_site.py adds them only when flags.json has web_push)."""
+    return bool(load_json(path or season_path(), {}).get("push"))
+
+
+def build_teams(cfg):
+    """How the push table names the config's team: its id (what the app saves, like "cortland") and, for
+    phones that signed up before supabase/004, its name."""
+    name = str((cfg or {}).get("team_name") or "").strip()
+    tid = str((cfg or {}).get("team_id") or (slug(name) if name else "")).strip()
+    return [x for x in dict.fromkeys([tid, name]) if x]
+
+
+def _team_filter(teams):
+    teams = list(teams)
+    if len(teams) == 1:
+        return "eq." + urllib.parse.quote(teams[0], safe="")
+    return "in.(" + ",".join(urllib.parse.quote('"%s"' % t, safe="") for t in teams) + ")"
+
+
+def alert_mark(pub):
+    """A short fingerprint of what a push says, so the same alert is never pushed twice for a game."""
+    return hashlib.sha1(f"{pub.get('title', '')}\n{pub.get('message', '')}".encode("utf-8")).hexdigest()[:16]
 
 
 class WebPush:
-    def __init__(self, env=None, send=None, db=None, clock=time.monotonic):
+    """Sends alerts to the phones that turned alerts on for `teams`. `skip`: teams whose phones get this game's
+    alerts from another sender (the other side's), so a phone that has both teams gets each alert once."""
+
+    def __init__(self, env=None, send=None, db=None, clock=time.monotonic, teams=(), skip=(), flag=None, allow=None):
         env = os.environ if env is None else env
         self.pem = (env.get("VAPID_PRIVATE_KEY") or "").strip()
         self.key = (env.get("SUPABASE_SECRET_KEY") or "").strip()
-        self.on = bool(self.pem and self.key and env.get("SUPABASE_URL"))
+        self.teams = [t for t in dict.fromkeys(teams or []) if t]
+        self.skip = [t for t in dict.fromkeys(skip or []) if t and t not in self.teams]
+        self.url = (env.get("SUPABASE_URL") or "").strip()
+        keys = bool(self.pem and self.key and self.url)
+        self.on = keys and bool(self.teams) and (push_flag() if flag is None else bool(flag))
         self.send = send            # tests: send(sub, payload) -> HTTP status
         self.db = db or _supabase
         self.clock = clock
+        self.allow = allow or push_host_ok
         self.subs, self.read_at, self.vapid = [], None, None
 
     def _sender(self):
         if self.send:
             return self.send
-        from pywebpush import WebPushException, webpush   # installed by the alert workflow
-        from py_vapid import Vapid
-        self.vapid = self.vapid or Vapid.from_pem(self.pem.encode())
+        if self.vapid is None:
+            contact = os.environ.get("PUSH_CONTACT") or "https://" + urllib.parse.urlparse(SITE_URL).netloc
+            self.vapid = Vapid(self.pem, contact)
+        vapid = self.vapid
+        return lambda sub, payload: push_send(sub, payload, vapid)
 
-        def send(sub, payload):
-            try:
-                r = webpush({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
-                            data=payload, vapid_private_key=self.vapid, ttl=PUSH_TTL, timeout=10,
-                            vapid_claims={"sub": PUSH_CONTACT}, headers={"Urgency": "high"})
-                return getattr(r, "status_code", 201)
-            except WebPushException as e:
-                return getattr(e.response, "status_code", 0) if e.response is not None else 0
-        return send
+    def _read(self, select, teams):
+        q = f"push_subscriptions?select={select}&team={_team_filter(teams)}"
+        rows, offset = {}, 0
+        # a stable order, read until an empty page (works whatever the database's row cap is); keyed by
+        # address, so a phone subscribing mid-read can't get the alert twice
+        for _ in range(PUSH_MAX_PAGES):
+            page = self.db("GET", f"{q}&order=endpoint&limit={PUSH_PAGE}&offset={offset}", self.key, url=self.url) or []
+            if not page:
+                break
+            for s in page:
+                rows[s["endpoint"]] = s
+            offset += len(page)
+        return rows
 
     def addresses(self):
         now = self.clock()
         if self.read_at is None or now - self.read_at > PUSH_REFRESH:
-            q = "push_subscriptions?select=endpoint,p256dh,auth&team=eq." + urllib.parse.quote(PUSH_TEAM)
-            subs, offset = {}, 0
-            # a stable order, read until an empty page (works whatever the database's row cap is);
-            # keyed by address, so a phone subscribing mid-read can't get the alert twice
-            for _ in range(PUSH_MAX_PAGES):
-                page = self.db("GET", f"{q}&order=endpoint&limit={PUSH_PAGE}&offset={offset}", self.key) or []
-                if not page:
-                    break
-                for s in page:
-                    subs[s["endpoint"]] = s
-                offset += len(page)
-            self.subs = list(subs.values())
+            subs = self._read("endpoint,p256dh,auth", self.teams)
+            other = set(self._read("endpoint", self.skip)) if self.skip else set()
+            self.subs = [s for e, s in subs.items() if e not in other and self.allow(e)]
             self.read_at = now
         return self.subs
 
-    def deliver(self, alert):
-        """Send one alert to every saved phone. Returns (sent, gone, failed); never raises."""
+    def deliver(self, alert, seen=None):
+        """Send one alert to the teams' phones. Returns (sent, gone, failed); never raises. seen: this game's
+        list of alerts already pushed (alert_mark): one that's on it isn't sent again."""
         if not self.on:
             return None
         pub = alert.get("push", alert)          # enrich(): the version without the followed player
         if not pub:
             return None
+        mark = alert_mark(pub)
+        if seen is not None and mark in seen:
+            log("web push: this alert already went out; not sending it again")
+            return (0, 0, 0)
         try:
             send = self._sender()
             subs = list(self.addresses())
         except Exception as e:  # noqa: BLE001
             log(f"web push skipped: {e}")
             return None
+        if seen is not None:
+            seen.append(mark)                   # before sending: a stop mid-send never sends it a second time
         if not subs:
             return (0, 0, 0)
-        payload = json.dumps({"title": pub["title"], "body": pub.get("message", ""),
-                              "url": alert.get("click") or SITE_URL})
+        payload = json.dumps({"title": pub["title"], "body": (pub.get("message") or "")[:PUSH_BODY_MAX],
+                              "url": alert.get("push_url") or PUSH_URL})
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=PUSH_WORKERS) as pool:
             codes = list(pool.map(lambda s: self._one(send, s, payload), subs))
         gone = [s for s, c in zip(subs, codes) if c in (404, 410)]    # the phone turned alerts off
         for s in gone:
-            try:
-                self.db("DELETE", "push_subscriptions?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), self.key)
+            try:   # every team's row for that address: the address itself is gone
+                self.db("DELETE", "push_subscriptions?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), self.key,
+                        url=self.url)
             except Exception as e:  # noqa: BLE001
                 log(f"web push: couldn't forget an old address: {e}")
         if gone:
@@ -240,30 +405,55 @@ class WebPush:
 
     @staticmethod
     def _one(send, sub, payload):
-        try:
-            return send(sub, payload)
-        except Exception:  # noqa: BLE001 - one bad phone never stops the rest
-            return 0
+        for attempt in (1, 2):
+            try:
+                code = send(sub, payload)
+            except Exception:  # noqa: BLE001 - one bad phone never stops the rest (and a send that may have
+                return 0       # reached the phone is never repeated)
+            if code not in PUSH_RETRY or attempt == 2:
+                return code
+            time.sleep(PUSH_RETRY_WAIT)
+        return 0
+
+
+def push_team_counts(key, db=None, url=None):
+    """{team id: phones} for every team with app alerts on (supabase/004's push_team_counts)."""
+    rows = (db or _supabase)("POST", "rpc/push_team_counts", key, url=url, body={}) or []
+    return {r["team"]: int(r.get("phones") or 0) for r in rows if isinstance(r, dict) and r.get("team")}
+
+
+def public_text(alert):
+    """What may go in the job's log (the repo's run logs are public): never the followed player's lines."""
+    if alert.get("private"):
+        return "(an alert about the followed player; sent to ntfy only)"
+    pub = alert.get("push")
+    if isinstance(pub, dict):
+        return f"{pub.get('title', '')} | {pub.get('message', '')}"
+    return f"{alert.get('title', '')} | {alert.get('message', '')}"
 
 
 class Notifier:
-    """Sends alerts, holding any that fail so a Wi-Fi blip doesn't lose a goal."""
+    """Sends alerts, holding any that fail so a Wi-Fi blip doesn't lose a goal. ntfy=False: app alerts only
+    (games followed only because phones turned alerts on for a team)."""
 
-    def __init__(self, cfg, dry_run=False, push=None):
+    def __init__(self, cfg, dry_run=False, push=None, ntfy=True):
         self.cfg = cfg
         self.dry_run = dry_run
+        self.ntfy = ntfy
         self.outbox = []
-        self.push = push if push is not None else WebPush()
+        self.push = push if push is not None else WebPush(teams=build_teams(cfg))
+        self.seen = None        # follow_game points this at the game's list of alerts already pushed
 
     def deliver(self, alert):
-        log(f"ALERT {alert['title']} | {alert['message']}")
+        log("ALERT " + (public_text(alert) if CLOUD else f"{alert['title']} | {alert['message']}"))
         if not self.dry_run:
-            self.outbox.append(alert)
-            self.flush()
-            self.push.deliver(alert)       # once, best effort, after ntfy
+            if self.ntfy:
+                self.outbox.append(alert)
+                self.flush()
+            self.push.deliver(alert, seen=self.seen)       # once, best effort, after ntfy
 
     def flush(self):
-        while self.outbox:
+        while self.ntfy and self.outbox:
             try:
                 send_ntfy(self.cfg, self.outbox[0])
             except Exception as e:  # noqa: BLE001 - any network failure: keep it and retry next loop
@@ -445,7 +635,27 @@ def feed_is_game(feed, game_date, team_match):
     except ValueError:
         return False
     names = f"{(g.get('HomeTeam') or {}).get('Name', '')} {(g.get('VisitingTeam') or {}).get('Name', '')}"
+    if isinstance(team_match, (list, tuple)):      # app-alert games: any name either team goes by
+        return d.isoformat() == game_date and any(
+            n and (n.lower() in names.lower() or (norm(n) and norm(n) in norm(names))) for n in team_match)
     return d.isoformat() == game_date and team_match in names.lower()
+
+
+def same_team(a, b):
+    """Two ways of writing a team's name, whole words from the start ("Williams" is "Williams College", not
+    "Roger Williams"; "SUNY Cortland" is "Cortland")."""
+    x, y = norm(clean_name(a)), norm(clean_name(b))
+    return bool(x and y) and (x == y or x.startswith(y + " ") or y.startswith(x + " "))
+
+
+def feed_side(feed, us_names, venue=None):
+    """Which side of a feed a team is on, from its names; when they match neither side or both, the schedule's
+    home/away (the feed is the home school's)."""
+    g = feed.get("Game") or {}
+    hits = [s for s in SIDES if any(same_team(n, (g.get(s) or {}).get("Name")) for n in us_names or [])]
+    if len(hits) == 1:
+        return hits[0]
+    return "VisitingTeam" if venue == "away" else "HomeTeam"
 
 
 def window(game):
@@ -637,7 +847,9 @@ def process(feed, gs, team_match, now):
     reg = int(g.get("PeriodsRegulation") or 3)
     rules = g.get("Rules") or {}
     us = "HomeTeam"
-    if team_match and team_match not in (g["HomeTeam"].get("Name") or "").lower() \
+    if gs.get("side") in SIDES:          # app-alert games: the side follow_game settled on (feed_side)
+        us = gs["side"]
+    elif team_match and team_match not in (g["HomeTeam"].get("Name") or "").lower() \
             and team_match in (g["VisitingTeam"].get("Name") or "").lower():
         us = "VisitingTeam"
     them = "VisitingTeam" if us == "HomeTeam" else "HomeTeam"
@@ -830,11 +1042,23 @@ class KeepAwake:
             self.proc.terminate()
 
 
-def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_path=STATE_PATH):
-    """Find the game's feed and send alerts until it's final or the window closes."""
+def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_path=STATE_PATH, archive=True):
+    """Find the game's feed and send alerts until it's final or the window closes. state_path=None: don't
+    save (app-alert games: the cloud run keeps their state). archive=False: don't keep the stat sheet."""
     sport, team = cfg["sport"], cfg["team_match"]
+    names = game.get("feed_names")       # app-alert games: every name either team goes by (scoreboard.json)
     gst = state.setdefault("games", {}).setdefault(game["id"], {})
     engine = gst.setdefault("engine", {})
+    if getattr(notifier, "push", None) is not None and hasattr(notifier, "seen"):
+        notifier.seen = gst.setdefault("pushed", [])      # what this game already pushed: never twice
+
+    def save():
+        if state_path:
+            save_json(state_path, state)
+
+    def ours(feed):
+        return feed_is_game(feed, game["date"], team) or bool(names and feed_is_game(feed, game["date"], names))
+
     folder = folder or gst.get("folder")
     start = datetime.fromisoformat(game["start"])
     deadline = deadline or window(game)[1]
@@ -850,7 +1074,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
         try:
             if not folder:
                 for f in dict.fromkeys(x for x in (primary, cfg["home_folder"]) if x):
-                    if feed_is_game(fetch_feed(f, sport, "game"), game["date"], team):
+                    if ours(fetch_feed(f, sport, "game")):
                         folder = f
                         break
                 late = game["tba"] or now >= start + timedelta(minutes=10) or primary is None
@@ -866,14 +1090,14 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                     candidates += list(cfg.get("known_folders", {}).values())
                     for f in dict.fromkeys(candidates):
                         try:
-                            if feed_is_game(fetch_feed(f, sport, "game"), game["date"], team):
+                            if ours(fetch_feed(f, sport, "game")):
                                 folder = f
                                 break
                         except Exception:  # noqa: BLE001 - a dead feed shouldn't stop the scan
                             continue
                 if folder:
                     gst["folder"] = folder
-                    save_json(state_path, state)
+                    save()
                     log(f"Found today's game in feed '{folder}'")
                 else:
                     if not game["tba"] and now >= start + MISSING_FEED_WARN and not gst.get("warned"):
@@ -883,29 +1107,34 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                             "message": "Couldn't find a live feed for this game. Still looking; "
                                        "the home team may not be running live stats.",
                             "priority": 2, "tags": ["mag"], "push": False})      # a warning for you: ntfy only
-                        save_json(state_path, state)
+                        save()
                     time.sleep(PREGAME_POLL)
                     continue
 
             light = fetch_feed(folder, sport, "game")
-            if not feed_is_game(light, game["date"], team) or earlier_final(state, game, light, engine):
+            if not ours(light) or earlier_final(state, game, light, engine):
                 time.sleep(PREGAME_POLL)  # feed still shows an older game (or game 1 of a doubleheader)
                 continue
             note_activity(engine, light, time.time())
             header_rate(engine, light, time.time())
             if need_full(light, full) or time.time() - full_at > FULL_REFRESH:
                 full, full_at = fetch_feed(folder, sport, "full"), time.time()
-                archive_feed(game, full)
-            for alert in enrich(process(full, engine, team, time.time()), full, game, cfg) + focus_plays(full, cfg, engine):
+                if archive:
+                    archive_feed(game, full)
+            if names and engine.get("side") not in SIDES:
+                engine["side"] = feed_side(full, game.get("us_names"), game.get("venue"))
+            seen_as = dict(game, side=engine.get("side")) if names else game
+            for alert in enrich(process(full, engine, team, time.time()), full, seen_as, cfg) + focus_plays(full, cfg, engine):
                 notifier.deliver(alert)
-            save_json(state_path, state)
+            save()
             if engine.get("final"):
                 gst["done"] = True
                 gst["final_sig"] = final_sig(light)
-                save_json(state_path, state)
+                save()
                 log(f"Final for {label}")
                 log(header_summary(engine))
-                archive_tail(game, folder, sport, team, label)
+                if archive:
+                    archive_tail(game, folder, sport, team, label)
                 return True
             time.sleep(LIGHT_POLL if light["Game"].get("HasStarted") else PREGAME_POLL)
         except Exception as e:  # noqa: BLE001 - network hiccups: log and keep going
@@ -913,7 +1142,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
             time.sleep(PREGAME_POLL)
     log(f"Window closed for {label} without a final")
     gst["done"] = True
-    save_json(state_path, state)
+    save()
     return False
 
 
@@ -1054,7 +1283,7 @@ def focus_plays(feed, cfg, gs):
             label = period_label(int(p.get("Period") or 1), 3)
             out.append({"title": f"#{me} {pl.get('FirstName', '')} {pl.get('LastName', '')}: penalty".replace("  ", " "),
                         "message": f"{what} · {label}, {clock_text(int(p.get('Period') or 1), int(p.get('ClockSeconds') or 0), {}, 3)}",
-                        "priority": 3, "tags": ["rotating_light"], "push": False})   # yours only (ntfy)
+                        "priority": 3, "tags": ["rotating_light"], "push": False, "private": True})   # yours only (ntfy)
             seen.append(p.get("Id"))
     return out
 
@@ -1091,18 +1320,70 @@ def season_line(number):
     return line
 
 
+def odds_js():
+    """The app's odds model (odds.js): next to the published alert job (alerts/../odds.js), else the repo's."""
+    script = os.environ.get("RDL_LIVE_ODDS") or os.path.join(RINK, "tools", "live_odds.js")
+    for p in (os.environ.get("RDL_ODDS_JS"), os.path.join(os.path.dirname(script), "..", "odds.js"),
+              os.path.join(RINK, "web", "odds.js")):
+        if p and os.path.exists(p):
+            return os.path.abspath(p)
+    return None
+
+
+# app-alert games: the same model as the app, from either team's side (tools/live_odds.js is the build team's)
+PUSH_ODDS_JS = r"""
+const [path, preText, side, playoff] = process.argv.slice(1);
+const O = require(path);
+let buf = "";
+process.stdin.on("data", (d) => (buf += d));
+process.stdin.on("end", () => {
+  const feed = JSON.parse(buf), pre = JSON.parse(preText), po = playoff === "playoff";
+  let st = O.walk(feed, null, pre, { side, playoff: po }).state;
+  if ((feed.Game || {}).IsComplete) st.final = true;
+  st = O.headerClock(feed, st, po);
+  process.stdout.write(JSON.stringify({ p: O.prob(pre, st), period: st.period, left: Math.round(st.left), final: st.final }));
+});
+"""
+
+
+def push_odds(feed, side, pre, playoff=False):
+    """Win/tie/loss chances for the team on `side` of the feed (pre: its pregame expected goals and shots)."""
+    import shutil
+    node = next((n for n in NODES if os.path.exists(n)), None) or shutil.which("node")
+    path = odds_js()
+    if not node or not path or side not in SIDES:
+        return None
+    pre = pre or {"us": 2.6, "them": 2.4}
+    r = subprocess.run([node, "-e", PUSH_ODDS_JS, path, json.dumps(pre), side, "playoff" if playoff else "regular"],
+                       input=json.dumps(feed), capture_output=True, text=True, timeout=10)
+    return json.loads(r.stdout) if r.returncode == 0 and r.stdout else None
+
+
+def game_odds(feed, game):
+    if game.get("app_alerts"):
+        return push_odds(feed, game.get("side"), game.get("pre"), game.get("playoff"))
+    return live_odds(feed, game["date"])
+
+
 def enrich(alerts, feed, game, cfg):
-    """Add Red Dragons Live to alerts: win odds, the followed player's line, a tap-through."""
+    """Add the app to alerts: win chances, the followed player's line, a tap-through."""
     if not alerts:
         return alerts
     try:
-        odds = live_odds(feed, game["date"])
+        odds = game_odds(feed, game)
     except Exception as e:      # odds are a bonus; never block an alert
         log(f"odds unavailable: {e}")
         odds = None
-    me = cfg.get("focus_player", "10")
+    me = str(cfg.get("focus_player") or "")
     g = feed.get("Game", {})
-    them = next((g[x].get("Name") for x in SIDES if cfg["team_match"] not in (g.get(x, {}).get("Name") or "").lower()), None)
+    side = game.get("side") if game.get("side") in SIDES else None
+    if side:                    # app-alert games: the side follow_game settled on
+        mine = (g.get(side) or {}).get("Name")
+        them = (g.get("VisitingTeam" if side == "HomeTeam" else "HomeTeam") or {}).get("Name")
+    else:
+        mine = next((g[x].get("Name") for x in SIDES if cfg["team_match"] in (g.get(x, {}).get("Name") or "").lower()), None)
+        them = next((g[x].get("Name") for x in SIDES if cfg["team_match"] not in (g.get(x, {}).get("Name") or "").lower()), None)
+    us = cfg.get("team_name") or clean_name(mine) or "Us"
     opp = them or game.get("opponent") or "Opponent"          # the feed's own name for them
     out = []
     for a in alerts:
@@ -1116,9 +1397,10 @@ def enrich(alerts, feed, game, cfg):
             if odds.get("left") is not None and odds.get("period"):
                 left = int(odds["left"])
                 when = f" ({period_label(int(odds['period']), 3)}, {left // 60}:{left % 60:02d} left)"
-            extra.append(f"Win odds: Cortland {w:.0%}" + (f" · tie {t:.0%}" if t >= 0.005 else "") + f" · {opp} {l:.0%}" + when)
-            public.append(extra[-1])
-        if final or a["title"].startswith("End of"):
+            chances = f"{us} {w:.0%}" + (f" · tie {t:.0%}" if t >= 0.005 else "") + f" · {opp} {l:.0%}" + when
+            extra.append("Win odds: " + chances)          # the ntfy channel's wording, unchanged
+            public.append("Win chance: " + chances)       # the app's wording
+        if me and (final or a["title"].startswith("End of")):
             pl = player_line(feed, cfg["team_match"], me)
             if pl:
                 extra.append(pl)
@@ -1126,7 +1408,7 @@ def enrich(alerts, feed, game, cfg):
                 sl = season_line(me)
                 if sl:
                     extra.append(sl)
-        if "goal" in a["title"].lower() and not final and not a["title"].startswith(("End of", "Score correction")):
+        if me and "goal" in a["title"].lower() and not final and not a["title"].startswith(("End of", "Score correction")):
             flag, who = focus_goal_flag(feed, cfg)
             if flag:
                 a["title"] = (f"{who} scores! " if flag == "scores" else f"{who} assist! ") + a["title"]
@@ -1157,6 +1439,324 @@ def publish_site():
         log("Started the Red Dragons Live update")
     except OSError as e:
         log(f"couldn't start the site update: {e}")
+
+
+# ---------------------------------------------------------------- app alerts for any team (cloud runs)
+# Alongside the config team's game, a cloud run follows every game of a team whose phones turned app alerts on
+# (from the published scoreboard.json: every league game yesterday, today and tomorrow, with its live feed).
+# Each (game, team) gets its own thread, its own copy of the alert engine and its own push sender; the threads
+# never touch the run's state, which takes their results when they finish (so nothing is shared mid-run).
+PUSH_MAX_GAMES = 24       # games followed at once for app alerts (a busy night has about 30 games in all)
+PUSH_MAX_PICKS = 200      # a hard stop on the games one run considers
+PUSH_SCAN = 300           # re-read which teams have phones this often (s)
+PUSH_TICK = 30            # look for a window that just opened this often (s)
+PUSH_KEEP_DAYS = 3        # app-alert games' state is kept this long
+
+
+def scoreboard_path():
+    return os.environ.get("RDL_SCOREBOARD") or os.path.join(os.path.dirname(season_path()), "scoreboard.json")
+
+
+def _when_utc(s):
+    """A start time from scoreboard.json as an aware datetime (no zone written: UTC), or None."""
+    if not s:
+        return None
+    try:
+        t = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def board_games(board):
+    """(day, game) for every game in scoreboard.json: yesterday's, today's and tomorrow's lists."""
+    out = []
+    board = board or {}
+    for part in (board.get("prev") or {}, board, board.get("next") or {}):
+        for x in part.get("games") or []:
+            if isinstance(x, dict):
+                out.append((part.get("date"), x))
+    return out
+
+
+def board_window(day, x):
+    """A scoreboard game's alert window, like window(): 20 minutes before the start to 5 hours after; with no
+    start time, 10 AM to midnight Eastern on its day. None if neither is known."""
+    t = _when_utc(x.get("start"))
+    if t is not None:
+        t = t.astimezone(TZ)
+        return t - WINDOW_BEFORE, t + WINDOW_AFTER
+    try:
+        d = date.fromisoformat(day or "")
+    except ValueError:
+        return None
+    return datetime.combine(d, dtime(10, 0), TZ), datetime.combine(d, dtime(23, 59), TZ)
+
+
+def _flip(pre):
+    """Pregame rates from the other team's side (scoreboard.json writes them from the home team's)."""
+    if not isinstance(pre, dict):
+        return None
+    out = {"us": pre.get("them"), "them": pre.get("us"), "usShots": pre.get("themShots"), "themShots": pre.get("usShots")}
+    return {k: v for k, v in out.items() if v is not None} or None
+
+
+def pick_push_games(board, counts, now, until, build=(), limit=PUSH_MAX_PICKS):
+    """The (game, team) pairs to follow for app alerts: every game of a team with phones signed up whose window
+    is open at `now` or opens by `until`, most phones first. The config team (build) is left out: its alerts
+    come from the main follower (ntfy and its phones). A game needs a live feed and must not be over already.
+    A phone signed up for both teams of a game gets one side's alerts, always the same side (so a resumed
+    game never switches it): the config team's if it plays, else the home team's. Each pick's `skip` names
+    the teams whose phones the other side covers."""
+    build = [t for t in (build or []) if t]
+    out = []
+    for day, x in board_games(board):
+        w = board_window(day, x)
+        if not w or w[1] <= now or w[0] > until or x.get("final") or not x.get("folder"):
+            continue
+        start = _when_utc(x.get("start"))
+        gdate = start.astimezone(TZ).date().isoformat() if start else day
+        ids = {"home": x.get("home_id"), "away": x.get("away_id")}
+        game = f"{gdate}|{ids['home'] or norm(x.get('home'))}|{ids['away'] or norm(x.get('away'))}"
+        for side in ("home", "away"):
+            tid, other = ids[side], "away" if side == "home" else "home"
+            phones = int((counts or {}).get(tid) or 0) if tid else 0
+            if phones <= 0 or tid in build:
+                continue
+            names = lambda s: [n for n in dict.fromkeys([x.get(f"{s}_name"), x.get(s), x.get(f"{s}_team")]) if n]
+            out.append({
+                "key": f"{game}|{tid}", "game": game, "team": tid, "phones": phones, "date": gdate,
+                "start": (start.astimezone(TZ) if start else w[0]).isoformat(), "tba": start is None, "window": w,
+                "folder": x["folder"], "sport": x.get("sport"), "venue": side,
+                "name": x.get(f"{side}_name") or x.get(side) or tid, "opponent": x.get(f"{other}_name") or x.get(other) or "",
+                "us_names": names(side), "feed_names": names(side) + names(other),
+                "pre": x.get("pre") if side == "home" else _flip(x.get("pre")), "playoff": bool(x.get("playoff")),
+                "skip": list(build) if ids[other] in build else [ids[other]] if side == "away" and ids[other] else [],
+            })
+    out.sort(key=lambda p: (-p["phones"], p["window"][0], p["key"]))       # most phones first when places run short
+    return out[:limit]
+
+
+class AppAlertGames:
+    """The app-alert games of one cloud run: a supervisor thread re-reads which teams have phones, starts a
+    follower thread for each game whose window opens (at most PUSH_MAX_GAMES at once, most phones first), and
+    finish() hands their state to the run."""
+
+    def __init__(self, cfg, state, board, job_end, counts, dry_run=False, push=None, follow=None,
+                 limit=PUSH_MAX_GAMES, clock=time.monotonic):
+        self.cfg, self.board, self.job_end, self.dry_run, self.limit = cfg, board, job_end, dry_run, limit
+        self.build = build_teams(cfg)
+        self.saved = dict(state.get("push") or {})       # earlier runs' state per (game, team)
+        self.counts_fn = counts
+        self.push_fn = push or (lambda team, skip: WebPush(teams=[team], skip=skip, flag=True))
+        self.follow = follow or follow_game
+        self.clock = clock
+        self.picks, self.threads, self.results = {}, {}, {}
+        self.counts, self.counts_at = {}, None
+        self.lock = threading.Lock()
+        self.halt = threading.Event()
+        self.sup = None
+
+    def start(self):
+        self.sup = threading.Thread(target=self._supervise, name="app-alerts", daemon=True)
+        self.sup.start()
+
+    def _supervise(self):
+        while not self.halt.is_set():
+            try:
+                self.scan(datetime.now(TZ))
+            except Exception as e:  # noqa: BLE001 - never stops the config team's alerts
+                log(f"app alerts: {e}")
+            self.halt.wait(PUSH_TICK)
+
+    def done(self, key):
+        st = self.results.get(key) or self.saved.get(key) or {}
+        return bool(((st.get("games") or {}).get(key) or {}).get("done"))
+
+    def scan(self, now):
+        if self.counts_at is None or self.clock() - self.counts_at >= PUSH_SCAN:
+            try:
+                self.counts = self.counts_fn() or {}
+            except Exception as e:  # noqa: BLE001 - keep the last answer
+                log(f"app alerts: couldn't read which teams have phones signed up: {e}")
+            self.counts_at = self.clock()
+        picks = pick_push_games(self.board, self.counts, now, max(self.job_end, now + CHAIN_AHEAD), self.build)
+        with self.lock:
+            for p in picks:
+                self.picks.setdefault(p["key"], p)
+        running = sum(1 for t in self.threads.values() if t.is_alive())
+        for p in picks:
+            if p["key"] in self.threads or self.done(p["key"]) or p["window"][0] > now or now >= self.job_end:
+                continue
+            if running >= self.limit:
+                log(f"app alerts: {self.limit} games at once already; {p['name']} waits for a free place")
+                break
+            t = threading.Thread(target=self._follow, args=(self.picks[p["key"]],), name=f"alerts-{p['team']}", daemon=True)
+            self.threads[p["key"]] = t
+            running += 1
+            t.start()
+
+    def windows(self):
+        """Alert windows of the app-alert games not done yet (for plan_run)."""
+        with self.lock:
+            picks = list(self.picks.values())
+        return [p["window"] for p in picks if not self.done(p["key"])]
+
+    def _follow(self, p):
+        key = p["key"]
+        st = copy.deepcopy(self.saved.get(key) or {})
+        st.setdefault("games", {})
+        st["date"] = p["date"]
+        cfg = {"sport": p.get("sport") or self.cfg.get("sport"), "team_match": (p["name"] or "").lower(),
+               "team_name": p["name"], "home_folder": p["folder"], "known_folders": {}, "focus_player": ""}
+        game = {"id": key, "date": p["date"], "start": p["start"], "tba": p["tba"], "venue": p["venue"],
+                "opponent": p["opponent"], "app_alerts": True, "pre": p["pre"], "playoff": p["playoff"],
+                "feed_names": p["feed_names"], "us_names": p["us_names"]}
+        end = p["window"][1]
+        deadline = min(end, self.job_end)
+        try:
+            notifier = Notifier(cfg, dry_run=self.dry_run, push=self.push_fn(p["team"], p["skip"]), ntfy=False)
+            final = self.follow(cfg, game, st, notifier, folder=p["folder"], deadline=deadline, state_path=None, archive=False)
+            if not final and deadline < end:
+                st["games"].setdefault(key, {})["done"] = False      # the run ran out, not the game: the next run resumes
+        except Exception as e:  # noqa: BLE001
+            log(f"app alerts for {p['name']}: {e}")
+        self.results[key] = st
+
+    def finish(self, state, wait=150):
+        """Stop, wait for the followers (they stop at the run's end), and put their state into the run's."""
+        self.halt.set()
+        if self.sup:
+            self.sup.join(timeout=10)
+        until = self.clock() + wait
+        for t in list(self.threads.values()):
+            t.join(timeout=max(0.1, until - self.clock()))
+        keep = (datetime.now(TZ).date() - timedelta(days=PUSH_KEEP_DAYS)).isoformat()
+        merged = {k: v for k, v in self.saved.items() if str((v or {}).get("date") or "") >= keep}
+        for k, t in self.threads.items():
+            if t.is_alive():
+                log(f"app alerts: {k} hadn't stopped; its progress isn't kept")
+            elif k in self.results:
+                merged[k] = self.results[k]
+        state["push"] = merged
+
+
+# ---------------------------------------------------------------- one game day of cloud runs
+# GitHub's schedule can't be trusted to start the alert job (it fired a handful of times a day in early Dec
+# 2026), so on a game day each run starts the next one itself. A run follows every window it can and waits
+# between them; when its 6-hour limit comes with a game still to follow today, the workflow starts the next
+# run after this one has saved its state (alerts.yml, job "chain"). The first run of a day comes from
+# whichever is first: GitHub's schedule, the season job's nudge, the Mac (cloudwatch.py) or the day before.
+GAME_SPAN = timedelta(hours=3, minutes=30)   # window opening to the final, for nearly every game
+HANDOFF_LEAD = timedelta(minutes=10)         # a game that won't fit in this run: the next run starts this early
+CHAIN_AHEAD = timedelta(hours=13)            # a later window within this: keep the day going (6:38 AM -> 7:30 PM)
+MIN_CHAIN_RUN = timedelta(minutes=10)        # a run shorter than this never starts another (no loop of short runs)
+
+
+def plan_run(windows, now, job_end):
+    """What a cloud run does next, given the alert windows [(start, end)] of the games still to follow:
+      ("follow", None)   a window is open
+      ("wait", until)    nothing open yet; ask again at `until` (the run's own end at the latest)
+      ("chain", why)     end this run and start a fresh one (the time is up, or the next game won't fit)
+      ("stop", why)      nothing more today: end without starting another run"""
+    live = [(s, e) for s, e in windows if e > now]
+    if not live:
+        return "stop", "no game left to follow"
+    nxt = min(s for s, _ in live)
+    if now >= job_end:
+        if nxt <= now + CHAIN_AHEAD:
+            return "chain", "this run's time is up with a game still to follow"
+        return "stop", f"this run's time is up; the next game's alerts start {nxt:%a %b %d %H:%M}"
+    if nxt <= now:
+        return "follow", None
+    if nxt - now > CHAIN_AHEAD:
+        return "stop", f"the next game's alerts start {nxt:%a %b %d %H:%M}, too far ahead to wait for"
+    if nxt + GAME_SPAN <= job_end:
+        return "wait", nxt
+    handoff = nxt - HANDOFF_LEAD
+    if now >= handoff:
+        return "chain", "a fresh run will cover the next game from start to final"
+    return "wait", min(handoff, job_end)
+
+
+def chain_decision(step, why, ran, dry_run=False):
+    """(start the next run?, why) at the end of a run."""
+    if step != "chain":
+        return False, str(why)
+    if dry_run:
+        return False, "a dry run never starts another"
+    if ran < MIN_CHAIN_RUN:
+        return False, (f"this run lasted only {int(ran.total_seconds() // 60)} min, so it doesn't start another "
+                       f"(a guard against a loop of short runs); the schedule and the Mac still can ({why})")
+    return True, str(why)
+
+
+def other_active_runs(runs, own_id):
+    """Alert runs other than this one that are queued or running (gh run list --json databaseId,status)."""
+    return [r for r in runs or [] if isinstance(r, dict) and str(r.get("databaseId")) != str(own_id)
+            and r.get("status") not in ("completed", None)]
+
+
+def cloud_day(cfg, args, chain_file, now_fn=None, sleep=None, hub=None):
+    """A cloud run that covers the game day (cmd_cloud with TRACKER_CHAIN_FILE): follows every alert window it
+    can, waits between them, and writes whether the workflow should start the next run."""
+    now_fn = now_fn or (lambda: datetime.now(TZ))
+    sleep = sleep or (lambda s: time.sleep(s))
+    started = now_fn()
+    job_end = started + timedelta(minutes=args.max_minutes)
+    notifier = Notifier(cfg, dry_run=args.dry_run)
+    state = load_json(STATE_PATH, {})
+    state.setdefault("games", {})
+    try:
+        state["schedule"] = load_schedule(cfg)
+        state["schedule_at"] = time.time()
+    except Exception as e:  # noqa: BLE001 - the cached schedule, if any
+        log(f"schedule refresh failed: {e}")
+    if hub is None and notifier.push.on:
+        board = load_json(scoreboard_path(), {})
+        hub = AppAlertGames(cfg, state, board, job_end, counts=lambda: push_team_counts(notifier.push.key, url=notifier.push.url),
+                            dry_run=args.dry_run)
+        log("App alerts are on: every team with phones signed up gets its games followed too")
+    if hub is not None:
+        hub.start()
+    step, why, said = "stop", "no game left to follow", None
+    try:
+        while True:
+            now = now_fn()
+            main = [g for g in state.get("schedule") or [] if not state["games"].get(g["id"], {}).get("done")
+                    and playable(g) and window(g)[1] > now]
+            step, why = plan_run([window(g) for g in main] + (hub.windows() if hub is not None else []), now, job_end)
+            if step == "follow":
+                opened = [g for g in main if window(g)[0] <= now]
+                if opened:
+                    game = min(opened, key=lambda g: window(g)[0])
+                    end = window(game)[1]
+                    deadline = min(end, job_end)
+                    final = follow_game(cfg, game, state, notifier, deadline=deadline)
+                    if not final and deadline < end:
+                        state["games"][game["id"]]["done"] = False     # the run ran out, not the game: resumed next run
+                        log("Job time limit reached; the next run picks the game back up")
+                    notifier.flush()
+                    save_json(STATE_PATH, state)
+                else:
+                    sleep(max(1.0, min(PUSH_TICK, (job_end - now).total_seconds())))   # app-alert games only
+                continue
+            if step == "wait":
+                if said != why:
+                    log(f"Waiting until {why:%H:%M} for the next game's alerts")
+                    said = why
+                sleep(max(1.0, min(60.0, (why - now).total_seconds())))
+                continue
+            break
+    finally:
+        if hub is not None:
+            hub.finish(state)
+        notifier.flush()
+        save_json(STATE_PATH, state)
+    chain, reason = chain_decision(step, why, now_fn() - started, args.dry_run)
+    save_json(chain_file, {"chain": chain, "why": reason, "at": now_fn().isoformat()})
+    log(("Starting the next run: " if chain else "Not starting another run: ") + reason)
+    return chain
 
 
 # ---------------------------------------------------------------- commands
@@ -1203,7 +1803,10 @@ def cmd_run(cfg, args):
 def cmd_cloud(cfg, args):
     """One pass for a scheduled cloud job: follow a game whose alert window is open or about to
     open, else exit. The job runs every 15 minutes; state (which games are done, the alert
-    engine) is carried between runs by the workflow's cache."""
+    engine) is carried between runs by the workflow's cache. With TRACKER_CHAIN_FILE set (the
+    current workflow), the run covers the whole game day instead (cloud_day)."""
+    if os.environ.get("TRACKER_CHAIN_FILE"):
+        return cloud_day(cfg, args, os.environ["TRACKER_CHAIN_FILE"])
     notifier = Notifier(cfg, dry_run=args.dry_run)
     state = load_json(STATE_PATH, {})
     state.setdefault("games", {})
@@ -1266,13 +1869,29 @@ def cmd_schedule(cfg, args):
 
 def cmd_test(cfg, args):
     send_ntfy(cfg, {"title": f"{cfg['team_name']} tracker connected",
-                    "message": "Goals, period ends and finals for Cortland women's hockey will show up here.",
+                    "message": f"Goals, period ends and finals for {cfg['team_name']} games will show up here.",
                     "priority": 3, "tags": ["white_check_mark"]})
     print("Sent a test notification to the ntfy topic in the settings")
-    r = WebPush().deliver({"title": f"{cfg['team_name']} alerts are on",
-                           "message": "Goals, period ends and finals will show up here.", "click": SITE_URL})
+    # app alerts: the config team's phones only (a test never reaches other teams' fans)
+    r = WebPush(teams=build_teams(cfg)).deliver({"title": f"{cfg['team_name']} alerts are on",
+                                                "message": "Goals, period ends and finals will show up here."})
     if r is not None:
         print(f"Web push: {r[0]} phones reached, {r[1]} turned off, {r[2]} failed")
+
+
+def cmd_chain_check(args):
+    """0: start the next alert run; 10: another one is already queued or running, so don't. A run list that
+    can't be read starts one anyway (GitHub's concurrency group still keeps it to one run at a time)."""
+    runs = load_json(args.runs, None)
+    if not isinstance(runs, list):
+        print("Couldn't read the list of alert runs; starting the next one anyway")
+        return 0
+    other = other_active_runs(runs, args.run_id)
+    if other:
+        print(f"Another alert run is already {other[0].get('status')}; it carries on, so not starting one")
+        return 10
+    print("No other alert run is waiting; starting the next one")
+    return 0
 
 
 def snapshots(feed):
@@ -1369,7 +1988,12 @@ def main():
     p.add_argument("--hours", type=float, default=5)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--fresh", action="store_true", help="forget earlier progress on this watch")
+    p = sub.add_parser("chain-check", help="the cloud job: may the next run be started? exit 0 yes, 10 no")
+    p.add_argument("runs", help="gh run list -w alerts.yml --json databaseId,status, saved to a file")
+    p.add_argument("run_id", help="this run's id (GITHUB_RUN_ID)")
     args = ap.parse_args()
+    if args.cmd == "chain-check":        # needs no settings (the chain job has only this file)
+        sys.exit(cmd_chain_check(args))
     cfg = load_config()
     {"run": cmd_run, "schedule": cmd_schedule, "test": cmd_test, "replay": cmd_replay, "cloud": cmd_cloud,
      "watch": cmd_watch}.get(args.cmd or "run", cmd_run)(cfg, args if args.cmd else ap.parse_args(["run"]))

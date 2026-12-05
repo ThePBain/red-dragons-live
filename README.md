@@ -3,8 +3,9 @@
 A phone web app for following college hockey live: scores, live win-chance charts, standings, NCAA
 tournament projections and goal alerts, for whichever teams you follow. It began as "Red Dragons Live"
 for SUNY Cortland women's hockey (NCAA Division III) and is being made general, so nothing should be
-specific to one team, division, gender or sport. The app's name lives only in `design/brand.json` (a
-working name, not cleared yet: docs/decisions/0001-name.md). Coverage today is NCAA D3 women's hockey,
+specific to one team, division, gender or sport. The app's name lives only in `design/brand.json`: the
+public address keeps "Red Dragons Live" until the owner switches it (one edit, RUNBOOK.md), and previews
+show the working name, which isn't cleared yet (docs/decisions/0001-name.md). Coverage today is NCAA D3 women's hockey,
 built from the official live-stats feeds and box scores that schools already publish, plus a tool for
 tracking one player's ice time and puck possession from the game video.
 

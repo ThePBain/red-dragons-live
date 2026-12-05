@@ -1,0 +1,588 @@
+#!/usr/bin/env python3
+"""The health check's rules (cloud/health.py), with GitHub, the site and the alert channel faked: what gets
+told and when (once, then weekly; new problems at once; one checker's message counts for the other), the
+game-day note (90 to 60 minutes before puck drop, never "ready" after it), the Mac's hourly cadence, and
+nothing tied to one team. No network.
+    python3 test_cloud_health.py
+"""
+import importlib.util
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def fresh_health():
+    spec = importlib.util.spec_from_file_location("health_under_test", os.path.join(HERE, "cloud", "health.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def at(s):
+    return datetime.fromisoformat(s).astimezone(timezone.utc)
+
+
+SEASON = {"team": "Plattsburgh", "games": [
+    {"id": "g1", "date": "2026-12-04", "start": "2026-12-04T16:00:00-05:00", "opponent": "Utica",
+     "folder": "utica", "pre": {"win": 0.6}},
+    {"id": "g0", "date": "2026-11-20", "start": "2026-11-20T19:00:00-05:00", "opponent": "Elmira", "final": True}]}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.h = fresh_health()
+        self.tmp = tempfile.mkdtemp(prefix="rdl-health-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        os.environ["HEALTH_STATE"] = os.path.join(self.tmp, "state.json")
+        self.addCleanup(os.environ.pop, "HEALTH_STATE", None)
+        self.sent = []
+        self.history = []          # what the channel holds (the other checker's messages)
+        self.runs = {}
+        self.season = json.loads(json.dumps(SEASON))
+        self.health = {"checks": []}
+        h = self.h
+        h.TOPIC = "fake"
+        h.send = lambda title, msg, priority=3, tags=(): self.sent.append((title, msg, priority))
+        h.ntfy_recent = lambda: list(self.history)
+        h._runs = lambda wf, n: self.runs.get(wf, [])
+        h.hold = lambda: None
+        h.published = lambda: (None, None)
+        self.known = []            # ops/known-problems.txt
+        h.known_problems = lambda now=None: list(self.known)
+        self.naps = []
+        h.SLEEP = self.naps.append                              # the wait before sending (settle), not slept
+
+        def no_github(path):
+            raise AssertionError(f"a test asked GitHub for {path}")
+        h.api = no_github
+        files = {"data/season.json": lambda: self.season, "data/health.json": lambda: self.health,
+                 "manifest.json": lambda: {"name": "Rinkside"}, "version.json": lambda: {"v": "x", "built": None}}
+        h.load = lambda rel, default=None: files[rel]() if rel in files else default
+
+    def check(self, when, **kw):
+        return self.h.run(now=at(when), **kw)
+
+    def titles(self):
+        return [t for t, _m, _p in self.sent]
+
+
+class Noise(Base):
+    MISSING = {"name": "Missing scores", "ok": False,
+               "detail": "1 game more than 2 days old with no score anywhere: 2026-10-24 Beloit at Lake Forest"}
+
+    def test_a_known_problem_is_told_once_then_weekly(self):
+        self.health["checks"] = [self.MISSING]
+        self.check("2026-12-01T08:15:00-05:00")
+        self.assertEqual(self.titles(), ["Rinkside needs a look"])
+        for day in range(2, 9):                                  # the same problem every day: quiet
+            self.check(f"2026-12-{day:02d}T08:15:00-05:00")
+        self.assertEqual(len(self.sent), 1)
+        self.check("2026-12-09T08:15:00-05:00")                  # 8 days on (GitHub's reminder)
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("weekly reminder", self.sent[-1][0])
+        self.assertIn("(since Dec 1)", self.sent[-1][1])
+        self.assertEqual(self.sent[-1][2], 3)                    # a reminder is quieter than news
+
+    def test_changing_numbers_dont_make_it_new(self):
+        self.health["checks"] = [{"name": "Team ratings", "ok": False, "detail": "110 box scores, refit 3 day(s) ago"}]
+        self.check("2026-12-01T08:15:00-05:00")
+        self.health["checks"] = [{"name": "Team ratings", "ok": False, "detail": "110 box scores, refit 4 day(s) ago"}]
+        self.check("2026-12-02T08:15:00-05:00")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_a_new_problem_goes_out_at_once_with_the_old_one_below(self):
+        self.health["checks"] = [self.MISSING]
+        self.check("2026-12-01T08:15:00-05:00")
+        self.health["checks"] = [self.MISSING, {"name": "D3 scoreboard", "ok": False, "detail": "no games read"}]
+        self.check("2026-12-01T09:15:00-05:00")
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("D3 scoreboard", self.sent[1][1])
+        self.assertNotIn("Beloit", self.sent[1][1])              # the known one isn't repeated
+        self.assertEqual(self.sent[1][2], 4)
+
+    def test_a_fixed_problem_that_comes_back_is_new(self):
+        self.health["checks"] = [self.MISSING]
+        self.check("2026-12-01T08:15:00-05:00")
+        self.health["checks"] = []
+        self.check("2026-12-02T08:15:00-05:00")
+        self.health["checks"] = [self.MISSING]
+        self.check("2026-12-03T08:15:00-05:00")
+        self.assertEqual(len(self.sent), 2)
+
+    def test_the_other_checker_telling_counts(self):
+        # the Mac sent it this morning; GitHub's daily run (with no memory of it) stays quiet
+        self.health["checks"] = [self.MISSING]
+        self.history = [(at("2026-12-01T07:02:00-05:00"), "Rinkside needs a look",
+                         "• Missing scores: 1 game more than 2 days old with no score anywhere: 2026-10-24 Beloit at Lake Forest")]
+        self.check("2026-12-01T08:15:00-05:00")
+        self.assertEqual(self.sent, [])
+        self.history = []                                        # and its memory now starts from the Mac's message
+        self.check("2026-12-08T08:00:00-05:00")
+        self.assertEqual(self.sent, [])
+        self.check("2026-12-09T08:15:00-05:00")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_the_mac_reminds_a_day_before_github(self):
+        self.h.MODE = "mac"
+        self.health["checks"] = [self.MISSING]
+        self.check("2026-12-01T08:00:00-05:00")
+        self.check("2026-12-08T08:00:00-05:00")
+        self.assertEqual(len(self.sent), 2)
+
+    def test_a_hold_is_told_instead_of_a_stuck_deploy(self):
+        self.h.hold = lambda: "2026-12-04 10:00 rolled back to abc1234"
+        self.h.published = lambda: self.fail("a held site isn't compared with Pages")
+        found = self.h.problems(at("2026-12-04T10:30:00-05:00"), self.season, {"checks": []}, {"v": "x"})
+        self.assertEqual(len(found), 1)
+        self.assertIn("on hold", found[0])
+        self.assertIn("rolled back to abc1234", found[0])
+
+    def test_quiet_schedules_read_the_same_way(self):
+        now = at("2026-12-03T16:00:00+00:00")
+        runs = [{"event": "workflow_dispatch", "created_at": "2026-12-03T15:56:00Z"},
+                {"event": "schedule", "created_at": "2026-12-02T18:39:00Z"}]
+        self.assertAlmostEqual(self.h.quiet_hours(runs, now), 21.35, places=1)
+        self.runs["season.yml"] = runs
+        self.assertTrue(any("season update job on its schedule in 21 hours" in p
+                            for p in self.h.problems(now, self.season, {"checks": []}, {})))
+        self.h.MODE = "mac"                                       # the Mac leaves these two to cloudwatch.py
+        self.assertFalse(any("season update" in p for p in self.h.problems(now, self.season, {"checks": []}, {})))
+
+
+class GameDay(Base):
+    def setUp(self):
+        super().setUp()
+        self.h.alert_job_on = lambda now=None: "on"
+
+    def test_alert_job_off_is_not_ready(self):
+        self.h.alert_job_on = lambda now=None: "off"
+        self.check("2026-12-04T15:00:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM, not ready"])
+        self.assertIn("Goal alerts: no alert run is waiting for the game yet", self.sent[0][1])
+
+    def test_unknown_alerts_are_never_said_to_be_on(self):
+        self.h.alert_job_on = lambda now=None: None             # GitHub couldn't be asked
+        self.check("2026-12-04T14:35:00-05:00", game_day_only=True)
+        self.assertNotIn("alerts on", self.sent[0][1])
+        self.assertIn("couldn't ask GitHub", self.sent[0][1])
+
+    def test_ready_note_goes_out_before_puck_drop(self):
+        self.check("2026-12-04T08:15:00-05:00")                  # the morning: no note yet
+        self.assertEqual(self.sent, [])
+        self.check("2026-12-04T14:35:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM"])
+        self.assertEqual(self.sent[0][1], "Live stats feed found, win chances ready, alerts on.")
+        self.check("2026-12-04T14:50:00-05:00", game_day_only=True)
+        self.assertEqual(len(self.sent), 1)                      # once
+
+    def test_never_says_ready_after_puck_drop(self):
+        self.check("2026-12-04T16:12:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM: no check before puck drop"])
+        self.assertIn("12 minutes after puck drop", self.sent[0][1])
+        self.assertEqual(self.sent[0][2], 4)
+        self.check("2026-12-04T16:30:00-05:00", game_day_only=True)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_late_but_before_puck_drop_says_so(self):
+        self.check("2026-12-04T15:40:00-05:00", game_day_only=True)
+        self.assertIn("20 minutes before puck drop (later than planned)", self.sent[0][1])
+
+    def test_not_ready_waits_for_the_planned_hour_then_says_what(self):
+        self.season["games"][0]["folder"] = None
+        self.assertEqual(self.check("2026-12-04T14:31:00-05:00", game_day_only=True), "waiting")
+        self.assertEqual(self.sent, [])
+        self.season["games"][0]["folder"] = "utica"              # found by the next build: plain "ready"
+        self.check("2026-12-04T14:45:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM"])
+        self.sent.clear()
+        self.season["games"][0].update(id="g2", start="2026-12-04T19:00:00-05:00", folder=None)
+        self.check("2026-12-04T18:00:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 7:00 PM, not ready"])
+        self.assertIn("Live stats feed: not found yet", self.sent[0][1])
+
+    def test_the_morning_check_lists_what_isnt_ready(self):
+        self.season["games"][0]["pre"] = None
+        self.check("2026-12-04T08:15:00-05:00")
+        self.assertEqual(self.titles(), ["Rinkside needs a look"])
+        self.assertIn("Game day: Plattsburgh vs Utica at 4:00 PM: win chances missing", self.sent[0][1])
+
+    def test_one_note_between_github_and_the_mac(self):
+        self.history = [(at("2026-12-04T14:31:00-05:00"), "Game day: Plattsburgh vs Utica at 4:00 PM", "ready")]
+        self.check("2026-12-04T14:40:00-05:00", game_day_only=True)
+        self.assertEqual(self.sent, [])
+
+
+class BesideTheTracker(Base):
+    """The note's job in a goal-alert run (alerts.yml): it looks each minute while the run's tracker runs
+    and stops with it, so it never holds a finished run open; elsewhere (health.yml) it looks once."""
+
+    def setUp(self):
+        super().setUp()
+        self.h.alert_job_on = lambda now=None: "on"
+        os.environ["GITHUB_WORKFLOW_REF"] = "o/r/.github/workflows/alerts.yml@refs/heads/main"
+        os.environ["GITHUB_RUN_ID"] = "77"
+        self.addCleanup(os.environ.pop, "GITHUB_WORKFLOW_REF", None)
+        self.addCleanup(os.environ.pop, "GITHUB_RUN_ID", None)
+        self.clock = [0.0]
+        self.slept = []
+        self.states = ["on"]
+
+        def tracker(run_id, now=None):
+            self.assertEqual(run_id, "77")
+            return self.states.pop(0) if len(self.states) > 1 else self.states[0]
+        self.h.tracker_state = tracker
+
+    def nap(self, s):
+        self.slept.append(s)
+        self.clock[0] += s
+
+    def go(self, when, wait=340):
+        self.clock[0] = at(when).timestamp()
+        return self.h.game_day_run(wait, now=lambda: self.clock[0], sleep=self.nap)
+
+    def test_waits_with_the_tracker_then_sends_in_the_window(self):
+        r = self.go("2026-12-04T13:00:00-05:00")
+        self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertTrue(all(s <= 60 for s in self.slept))      # a look every minute
+        self.assertEqual(self.clock[0], at("2026-12-04T14:30:00-05:00").timestamp())
+
+    def test_stops_with_the_tracker_and_never_holds_the_run(self):
+        # the tracker had nothing to follow and stopped: the note's job ends within one short look
+        self.states = ["starting", "off"]
+        self.assertIsNone(self.go("2026-12-04T13:00:00-05:00"))
+        self.assertEqual(self.slept, [15])
+        self.assertEqual(self.sent, [])
+
+    def test_tracker_stopping_in_the_window_is_said_at_once(self):
+        self.h.alert_job_on = lambda now=None: "off"
+        self.states = ["off"]
+        r = self.go("2026-12-04T14:35:00-05:00")                 # 85 minutes before: not waiting for 3:00
+        self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM, not ready")
+        self.assertEqual(self.slept, [])
+
+    def test_outside_an_alert_run_it_looks_once(self):
+        os.environ.pop("GITHUB_WORKFLOW_REF")
+        self.h.tracker_state = lambda *a: self.fail("only an alert run looks at its own tracker")
+        self.assertIsNone(self.go("2026-12-04T13:00:00-05:00", wait=0))
+        self.assertEqual((self.slept, self.sent), ([], []))
+        self.assertEqual(self.go("2026-12-04T14:35:00-05:00", wait=0), "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+
+
+class TrackerState(Base):
+    """Whether an alert job is on is read from its tracker step, never from a run being "in progress"."""
+    NOW = "2026-12-04T19:00:00+00:00"
+
+    def jobs(self, step_status, started="2026-12-04T18:50:00Z", job_status="in_progress"):
+        return {"jobs": [{"name": "alerts", "status": job_status, "started_at": "2026-12-04T18:49:00Z", "steps": [
+                    {"name": "Set up job", "status": "completed"},
+                    {"name": "Follow today's games", "status": step_status, "started_at": started}]},
+                {"name": "game-day-note", "status": "in_progress", "steps": []}]}
+
+    def answer(self, by_run):
+        def api(path):
+            for rid, body in by_run.items():
+                if f"/runs/{rid}/jobs" in path:
+                    if isinstance(body, Exception):
+                        raise body
+                    return body
+            raise AssertionError(path)
+        self.h.api = api
+
+    def test_a_note_in_a_run_whose_tracker_stopped_isnt_told_alerts_are_on(self):
+        # the skeptic's case: a run started too early, its tracker stopped at once, the note's job still going
+        os.environ["GITHUB_WORKFLOW_REF"] = "o/r/.github/workflows/alerts.yml@refs/heads/main"
+        os.environ["GITHUB_RUN_ID"] = "5"
+        self.addCleanup(os.environ.pop, "GITHUB_WORKFLOW_REF", None)
+        self.addCleanup(os.environ.pop, "GITHUB_RUN_ID", None)
+        self.runs["alerts.yml"] = [{"id": 5, "status": "in_progress"}]
+        self.answer({5: self.jobs("completed")})
+        self.assertEqual(self.h.alert_job_on(at(self.NOW)), "off")
+
+    def test_a_tracker_running_past_its_first_minute_is_on(self):
+        self.runs["alerts.yml"] = [{"id": 6, "status": "in_progress"}, {"id": 4, "status": "completed"}]
+        self.answer({6: self.jobs("in_progress")})
+        self.assertEqual(self.h.alert_job_on(at(self.NOW)), "on")
+
+    def test_just_started_or_queued_is_only_starting(self):
+        self.runs["alerts.yml"] = [{"id": 6, "status": "in_progress"}]
+        self.answer({6: self.jobs("in_progress", started="2026-12-04T18:59:40Z")})
+        self.assertEqual(self.h.alert_job_on(at(self.NOW)), "starting")
+        self.runs["alerts.yml"] = [{"id": 7, "status": "queued"}]
+        self.assertEqual(self.h.alert_job_on(at(self.NOW)), "starting")
+
+    def test_no_runs_is_off_and_unreadable_is_unknown(self):
+        self.runs["alerts.yml"] = [{"id": 4, "status": "completed"}]
+        self.assertEqual(self.h.alert_job_on(at(self.NOW)), "off")
+        self.h._runs = lambda wf, n: None
+        self.assertIsNone(self.h.alert_job_on(at(self.NOW)))
+        self.h._runs = lambda wf, n: [{"id": 6, "status": "in_progress"}]
+        self.answer({6: RuntimeError("HTTP Error 502")})
+        self.assertIsNone(self.h.alert_job_on(at(self.NOW)))
+
+
+class OneMessageBetweenTwoCheckers(unittest.TestCase):
+    """The Mac and GitHub aim at the same minutes; each reads the channel again just before sending."""
+
+    def checker(self, mode, channel, other=None):
+        h = fresh_health()
+        h.MODE, h.TOPIC = mode, "fake"
+        h.send = lambda title, msg, priority=3, tags=(): channel.append((at("2026-12-04T14:30:30-05:00"), title, msg))
+        h.ntfy_recent = lambda: list(channel)
+        h.alert_job_on = lambda now=None: "on"
+        h.hold, h.published, h.known_problems = (lambda: None), (lambda: (None, None)), (lambda now=None: [])
+        h._runs = lambda wf, n: []
+        files = {"data/season.json": json.loads(json.dumps(SEASON)), "manifest.json": {"name": "Rinkside"},
+                 "data/health.json": {"checks": [{"name": "D3 scoreboard", "ok": False, "detail": "no games read"}]},
+                 "version.json": {"v": "x"}}
+        h.load = lambda rel, default=None: files.get(rel, default)
+        h.SLEEP = lambda s: None
+        if other:                  # the other one sends just after this one first reads the channel
+            done = []
+
+            def recent():
+                seen = list(channel)
+                if not done:
+                    done.append(1)
+                    other()
+                return seen
+            h.ntfy_recent = recent
+        return h
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rdl-health-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def state(self, name):
+        os.environ["HEALTH_STATE"] = os.path.join(self.tmp, name)
+
+    def test_the_game_day_note_goes_out_once(self):
+        channel = []
+        now = at("2026-12-04T14:30:00-05:00")
+
+        def mac_now():
+            self.state("mac.json")
+            mac.run(game_day_only=True, now=now)
+            self.state("cloud.json")
+        mac = self.checker("mac", channel)
+        cloud = self.checker("cloud", channel, other=mac_now)
+        self.state("cloud.json")
+        self.addCleanup(os.environ.pop, "HEALTH_STATE", None)
+        cloud.run(game_day_only=True, now=now)
+        self.assertEqual([t for _w, t, _m in channel], ["Game day: Plattsburgh vs Utica at 4:00 PM"])
+
+    def test_a_new_problem_goes_out_once(self):
+        channel = []
+        now = at("2026-12-04T09:00:00-05:00")
+
+        def mac_now():
+            self.state("mac.json")
+            mac.run(now=now)
+            self.state("cloud.json")
+        mac = self.checker("mac", channel)
+        cloud = self.checker("cloud", channel, other=mac_now)
+        self.state("cloud.json")
+        self.addCleanup(os.environ.pop, "HEALTH_STATE", None)
+        cloud.run(now=now)
+        self.assertEqual([t for _w, t, _m in channel], ["Rinkside needs a look"])
+
+    def test_the_mac_always_goes_first(self):
+        h = fresh_health()
+        self.assertLess(h.CLAIM["mac"][1], h.CLAIM["cloud"][0])
+
+
+class KnownProblems(Base):
+    MISSING = Noise.MISSING
+
+    def test_a_known_problem_is_never_told_again(self):
+        self.known = ["Beloit at Lake Forest"]
+        self.health["checks"] = [self.MISSING]
+        for day in range(1, 30):
+            self.check(f"2026-12-{day:02d}T08:15:00-05:00")
+        self.assertEqual(self.sent, [])
+
+    def test_until_a_date_then_told(self):
+        h = fresh_health()
+        h.MODE, h.ROOT = "mac", self.tmp
+        os.makedirs(os.path.join(self.tmp, "ops"))
+        with open(os.path.join(self.tmp, "ops", "known-problems.txt"), "w") as f:
+            f.write("# notes\n\nuntil 2026-12-05: Beloit at Lake Forest\nD3 scoreboard\n")
+        self.assertEqual(h.known_problems(at("2026-12-05T12:00:00-05:00")), ["Beloit at Lake Forest", "D3 scoreboard"])
+        self.assertEqual(h.known_problems(at("2026-12-06T12:00:00-05:00")), ["D3 scoreboard"])
+
+    def test_github_reads_the_list_from_main(self):
+        import base64
+        h = fresh_health()
+        asked = []
+        h.api = lambda path: asked.append(path) or {"content": base64.b64encode(b"Beloit\n").decode()}
+        self.assertEqual(h.known_problems(), ["Beloit"])
+        self.assertEqual(asked, ["repos/{repo}/contents/ops/known-problems.txt?ref=main"])
+
+
+class SendFails(Base):
+    MISSING = Noise.MISSING
+
+    def failing(self):
+        def send(*a, **k):
+            raise self.h.SendFailed("HTTP Error 500")
+        self.h.send = send
+
+    def test_the_mac_backs_off_and_counts_nothing_as_told(self):
+        self.h.MODE = "mac"
+        self.health["checks"] = [self.MISSING]
+        self.failing()
+        self.check("2026-12-04T09:00:00-05:00")                  # no crash
+        s = self.h.load_state()
+        self.assertEqual(s.get("problems", {}), {})
+        self.assertIsNone(self.h.mac_due(at("2026-12-04T09:05:00-05:00"), s, {"games": []}))
+        self.assertEqual(self.h.mac_due(at("2026-12-04T09:10:00-05:00"), s, {"games": []}), "full")
+        self.h.send = lambda title, msg, priority=3, tags=(): self.sent.append((title, msg, priority))
+        self.check("2026-12-04T09:10:00-05:00")
+        self.assertEqual(self.titles(), ["Rinkside needs a look"])
+
+    def test_github_fails_the_run(self):
+        self.health["checks"] = [self.MISSING]
+        self.failing()
+        with self.assertRaises(SystemExit):
+            self.check("2026-12-04T09:00:00-05:00")
+
+    def test_a_note_that_didnt_go_out_isnt_counted_as_sent(self):
+        self.h.alert_job_on = lambda now=None: "on"
+        self.failing()
+        self.check("2026-12-04T14:35:00-05:00", game_day_only=True)
+        self.h.send = lambda title, msg, priority=3, tags=(): self.sent.append((title, msg, priority))
+        self.check("2026-12-04T14:36:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM"])
+
+
+class MacCadence(Base):
+    def test_hourly_and_every_minute_of_the_note_window(self):
+        s = {}
+        self.assertEqual(self.h.mac_due(at("2026-12-04T09:00:00-05:00"), s, self.season), "full")
+        s["full_check"] = self.h._iso(at("2026-12-04T09:00:00-05:00"))
+        self.assertIsNone(self.h.mac_due(at("2026-12-04T09:30:00-05:00"), s, self.season))
+        self.assertEqual(self.h.mac_due(at("2026-12-04T10:00:00-05:00"), s, self.season), "full")
+        s["full_check"] = self.h._iso(at("2026-12-04T14:20:00-05:00"))
+        self.assertIsNone(self.h.mac_due(at("2026-12-04T14:29:00-05:00"), s, self.season))
+        self.assertEqual(self.h.mac_due(at("2026-12-04T14:31:00-05:00"), s, self.season), "game")
+        s["game_notes"] = {"g1": self.h._iso(at("2026-12-04T14:31:00-05:00"))}
+        self.assertIsNone(self.h.mac_due(at("2026-12-04T14:32:00-05:00"), s, self.season))
+
+
+class ChannelDown(Base):
+    def test_the_mac_tries_again_in_ten_minutes_not_every_minute(self):
+        self.h.MODE = "mac"
+        self.h.ntfy_recent = lambda: None
+        self.check("2026-12-04T09:00:00-05:00")
+        s = self.h.load_state()
+        self.assertIsNone(self.h.mac_due(at("2026-12-04T09:05:00-05:00"), s, {"games": []}))
+        self.assertEqual(self.h.mac_due(at("2026-12-04T09:10:00-05:00"), s, {"games": []}), "full")
+
+    def test_github_fails_the_run_so_it_emails(self):
+        self.h.ntfy_recent = lambda: None
+        with self.assertRaises(SystemExit):
+            self.check("2026-12-04T09:00:00-05:00")
+
+
+class AnyTeam(unittest.TestCase):
+    def test_no_team_or_address_in_the_code(self):
+        with open(os.path.join(HERE, "cloud", "health.py")) as f:
+            code = f.read()
+        for word in ("Cortland", "cortland", "Red Dragons", "thepbain", "red-dragons-live"):
+            self.assertNotIn(word, code)
+
+    def test_site_address_from_the_repository(self):
+        h = fresh_health()
+        os.environ["GITHUB_REPOSITORY"] = "SomeOne/rink-app"
+        self.addCleanup(os.environ.pop, "GITHUB_REPOSITORY", None)
+        self.assertEqual(h.site_url(), "https://someone.github.io/rink-app/")
+
+    def test_team_named_from_the_schedule(self):
+        h = fresh_health()
+        g, start = h.todays_game(SEASON, at("2026-12-04T12:00:00-05:00"))
+        self.assertEqual(h.game_label(SEASON, g, start), "Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertEqual(h.game_label({"games": []}, g, start), "Game day: Utica at 4:00 PM")
+
+
+class PhoneErrors(Base):
+    CFG = {"url": "https://x.supabase.co", "key": "pub"}
+
+    def reports(self, rows):
+        """Phones' reports as the database's summary gives them (urlopen faked)."""
+        import urllib.request
+        from unittest import mock
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return json.dumps(rows).encode()
+        seen = {}
+
+        def fake(req, timeout=None):
+            seen["url"] = req.full_url
+            return Resp()
+        p = mock.patch.object(urllib.request, "urlopen", fake)
+        p.start()
+        self.addCleanup(p.stop)
+        return seen
+
+    def test_off_until_set_up(self):
+        self.assertEqual(self.h.client_errors({}), [])
+
+    def test_errors_become_problems(self):
+        seen = self.reports([{"message": "TypeError: x is undefined", "source": "game.js", "line": 120, "hits": 7}])
+        out = self.h.client_errors({"errors": self.CFG})
+        self.assertEqual(out, ["Phones hit a script error 7 time(s) in the last day: TypeError: x is undefined (game.js:120)"])
+        self.assertTrue(seen["url"].endswith("/rest/v1/rpc/client_error_summary"))
+        self.assertEqual(self.h.key(out[0]), self.h.key(out[0].replace("7 time", "9 time")))
+
+    def test_one_bug_is_one_problem_whatever_the_version(self):
+        # the version changes with every publish: the same game.js:565 error over 4 publishes is told once
+        self.season["errors"] = self.CFG
+        for i, v in enumerate(["1234567abcde", "a9876543210f", "0f0f0f0f0f0f", "abcdefabcdef"]):
+            rows = [{"message": "TypeError: S.games is undefined", "source": "game.js", "line": 565,
+                     "version": v, "hits": 3 + i}]
+            self.reports(rows)
+            self.check(f"2026-12-04T{9 + i:02d}:00:00-05:00")
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.sent[0][1].count("game.js:565"), 1)
+
+    def test_a_phones_text_is_plain_and_never_a_link(self):
+        self.reports([{"message": "Win big at spam.example.com now http://x.example/y www.z.example mail me@ex.co "
+                                  "5551234567 ‮\u0007" + "x" * 200, "source": "app.js", "line": 3, "hits": 1}])
+        line = self.h.client_errors({"errors": self.CFG})[0]
+        for bad in ("spam.example.com", "http", "www.", "@", "5551234567", "‮", "\u0007"):
+            self.assertNotIn(bad, line)
+        self.assertIn("spam․example․com", line)          # still readable, never a link
+        self.assertLessEqual(len(line.split(": ", 1)[1].rsplit(" (", 1)[0]), 100)
+
+    def test_a_file_that_isnt_the_apps_isnt_shown(self):
+        self.reports([{"message": "boom", "source": "evil.example/x", "line": 1, "hits": 1}])
+        self.assertEqual(self.h.client_errors({"errors": self.CFG}),
+                         ["Phones hit a script error 1 time(s) in the last day: boom"])
+
+    def test_a_flood_is_said_as_such_not_listed(self):
+        rows = [{"message": f"junk {chr(97 + i % 26)}{i}", "source": "app.js", "line": i + 1, "hits": 50 - i,
+                 "kinds": 140} for i in range(20)]
+        self.reports(rows)
+        out = self.h.client_errors({"errors": self.CFG})
+        self.assertEqual(len(out), 3)
+        self.assertIn("also reported 138 other kinds of script error", out[2])
+        self.assertIn("made-up reports", out[2])
+
+    def test_news_made_only_of_phone_reports_comes_at_normal_priority(self):
+        self.season["errors"] = self.CFG
+        self.reports([{"message": "TypeError: x", "source": "game.js", "line": 1, "hits": 2}])
+        self.check("2026-12-04T09:00:00-05:00")
+        self.assertEqual(self.sent[-1][2], 3)
+        self.health["checks"] = [{"name": "D3 scoreboard", "ok": False, "detail": "no games read"}]
+        self.check("2026-12-04T10:00:00-05:00")
+        self.assertEqual(self.sent[-1][2], 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

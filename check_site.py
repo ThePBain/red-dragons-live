@@ -47,6 +47,15 @@ def rule_problems(rel, rules):
             if m:
                 P.append(f"{rel}: rule {r.get('rule')} {k} has a code name in it ({m.group(0)!r}): say it in plain words")
     return P
+
+
+def kb(n):
+    """A size for a message, to one decimal and rounded up, so a file over its budget never reads as the
+    budget itself ("40.1 KB (budget 40 KB)", not "40 KB (budget 40 KB)"). A whole number of KB drops the ".0"."""
+    x = math.ceil(n / 100) / 10
+    return f"{x:.0f} KB" if x == int(x) else f"{x:.1f} KB"
+
+
 # every script the page loads (export_site.SCRIPTS) needs one, and only those: a new script without a
 # budget, or a budget left behind for a retired one, is a problem
 SCRIPT_BUDGET = {"look.js": 10_000, "store.js": 20_000, "odds.js": 60_000, "livefeed.js": 30_000, "scorer.js": 30_000, "app.js": 60_000, "today.js": 40_000,
@@ -233,7 +242,7 @@ def check(site, refs=False):
     for rel, cap in list(BUDGET.items()) + [(s, SCRIPT_BUDGET[s]) for s in scripts if s in SCRIPT_BUDGET]:
         p = os.path.join(site, rel)
         if os.path.exists(p) and os.path.getsize(p) > cap:
-            P.append(f"{rel} is {os.path.getsize(p) // 1000} KB (budget {cap // 1000} KB): slow on a phone")
+            P.append(f"{rel} is {kb(os.path.getsize(p))} (budget {kb(cap)}): slow on a phone")
     P += team_file_sizes(site)
     P += unbudgeted_data(site)
     return P
@@ -290,11 +299,11 @@ def team_file_sizes(site):
         if not os.path.isdir(d):
             continue
         sizes = {f: os.path.getsize(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".json")}
-        P += [f"{rel}/{f} is {n // 1000} KB (budget {each // 1000} KB): slow on a phone"
+        P += [f"{rel}/{f} is {kb(n)} (budget {kb(each)}): slow on a phone"
               for f, n in sorted(sizes.items()) if n > each]
         total = sum(sizes.values())
         if total > all_:
-            P.append(f"{rel}/ is {total // 1000} KB in all (budget {all_ // 1000} KB): every build republishes it")
+            P.append(f"{rel}/ is {kb(total)} in all (budget {kb(all_)}): every build republishes it")
     return P
 
 

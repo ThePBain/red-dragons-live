@@ -1,7 +1,9 @@
 {
  "box_scores": {
   "games": 10,
-  "have": 2
+  "have": 10,
+  "listed": 10,
+  "unlisted": []
  },
  "conf": "UCHC",
  "conf_record": "2-2-0",
@@ -141,6 +143,7 @@
   "npi_proj": 51.08,
   "semis": 0.0
  },
+ "not_playing": null,
  "npi": 49.74,
  "npi_rank": 43,
  "rating": {
@@ -294,6 +297,7 @@
    "pos": "goalie"
   }
  ],
+ "schedule_gap": null,
  "slug": "utica",
  "stats": {
   "after_two": {

@@ -135,6 +135,70 @@ function game(o = {}) {
     assert.strictEqual(W.calls.length, n, `${what}: no more fetches once it's over`);
   }
 
+  // 6. a feed the scorer has opened but nothing has happened in (HasStarted, 1st period, 0-0, no plays, the clock at
+  //    the period's start or unreadable: 6 of "8 live" at 6:25 PM one night) is not started: phase "pre", the copy
+  //    handed out says HasStarted false (no clock, no "Live 1st · 20:00 left", no Watch), until a play, a score, the
+  //    clock seen moving, or a clock off the period's start 10 minutes past the scheduled start
+  {
+    const idle = (o = {}) => {
+      const x = game({ started: true, plays: 0, ...o, clock: o.clock === undefined ? 1200 : o.clock });
+      if (o.clock === null || o.clock === "") for (const f of [x.full, x.light]) f.Game.ClockSeconds = o.clock;
+      return x;
+    };
+    const start = "2026-12-03T20:00:00Z";            // T0 is 19:00: an hour before puck drop
+    const watch = (W, full) => { const a = rec(); W.LF.subscribe("hill", a, { date: "2026-12-03", start, full, every: 15000 }); return a; };
+    const pre = (s, what) => {
+      assert.strictEqual(s.phase, "pre", what + ": phase");
+      assert.strictEqual(s.feed && s.feed.Game.HasStarted, false, what + ": handed out as not started");
+      assert.strictEqual(LF.clockOf(s.feed), null, what + ": no clock to show");
+    };
+    for (const [what, o] of [["clock at 20:00", {}], ["clock at 0:00", { clock: 0 }], ["clock unreadable", { clock: null }],
+                             ["clock blank", { clock: "" }], ["clock counting down", { dir: "Down" }]]) {
+      const W = world();
+      W.feeds.hill = idle(o);
+      const a = watch(W, false), b = watch(W, "changes");
+      await W.advance(0);
+      pre(a.last(), what);
+      await W.advance(75 * 60 * 1000);               // to 20:15, a quarter hour past the start: the clock never moved
+      pre(a.last(), what + " (past the start)");
+      assert.strictEqual(W.full(), 0, what + ": no plays asked for before it starts");
+      assert.strictEqual(b.last().feed, null, what + ": a panel still has nothing to weigh");
+    }
+    // a play or a score: on at once, whatever the time
+    for (const [what, o] of [["a play", { plays: 1, clock: 1180 }], ["a score", { hs: 1, clock: 900 }]]) {
+      const W = world();
+      W.feeds.hill = idle();
+      const a = watch(W, false);
+      await W.advance(30 * 1000);
+      pre(a.last(), what + " (before)");
+      W.feeds.hill = idle(o);
+      await W.advance(6 * 60 * 1000);                // (an hour out: the 5-minute pace)
+      assert.strictEqual(a.last().phase, "live", what);
+      assert.strictEqual(a.last().feed.Game.HasStarted, true, what);
+    }
+    {
+      const W = world();
+      W.feeds.hill = idle({ clock: 1150 });          // one copy off the period's start, an hour early: not yet
+      const a = watch(W, false);
+      await W.advance(0);
+      pre(a.last(), "one early copy with the clock off its start");
+      W.feeds.hill = idle({ clock: 1140 });          // the next copy: the clock is running
+      await W.advance(6 * 60 * 1000);
+      assert.strictEqual(a.last().phase, "live", "the clock seen moving");
+      W.feeds.hill = idle({ clock: 1200 });          // and once on, it stays on (a header that jumps back)
+      await W.advance(60 * 1000);
+      assert.strictEqual(a.last().feed.Game.HasStarted, true, "begun once, begun for good");
+    }
+    {
+      const W = world();
+      W.t = Date.parse("2026-12-03T20:11:00Z");      // 11 minutes past the start, the clock off its start
+      W.feeds.hill = idle({ clock: 900 });
+      const a = watch(W, false);
+      await W.advance(0);
+      assert.strictEqual(a.last().phase, "live", "past the start + 10 minutes with the clock off its start");
+    }
+  }
+
   // 4. clockOf: the clock a row can show, from the header and the newest play
   {
     const C = (o) => LF.clockOf(game(o).light), Cf = (o) => LF.clockOf(game(o).full);

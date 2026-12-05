@@ -146,6 +146,35 @@ class Registry(unittest.TestCase):
         # ids.py --draft rebuilds from today's sources for review; it must keep the committed ids
         d = ids.draft()
         self.assertEqual({t["canon"]: t["id"] for t in d["teams"]}, ids.by_canon())
+        # ...and the committed abbreviations (before Dec 4, 2026 it went back to the most-used box-score code,
+        # which five pairs of teams share)
+        self.assertEqual({t["id"]: t["short"] for t in d["teams"]}, {t["id"]: t["short"] for t in self.teams})
+
+    def test_each_abbreviation_names_one_team(self):
+        # two teams under one code can't be told apart on a chart or a score line: the registry had Anna Maria and
+        # Albertus Magnus both AMC, Hamline and Hamilton HAM, Williams and Wilkes WIL, Trinity and Trine TRI,
+        # Concordia (Minn.) and Connecticut College CON
+        shorts = [t["short"] for t in self.teams if t["short"]]
+        self.assertEqual(len(shorts), len(set(shorts)), sorted(s for s in shorts if shorts.count(s) > 1))
+        by = {t["id"]: t["short"] for t in self.teams}
+        self.assertEqual([by[k] for k in ("anna-maria", "albertus-magnus", "hamilton", "hamline", "wilkes", "williams",
+                                          "trine", "trinity", "connecticut-col", "concordia-moorhead")],
+                         ["AMC", "ALB", "HAM", "HU", "WIL", "WC", "TRI", "TC", "CON", "CC"])
+        # a new team's code never takes one already in use
+        from collections import Counter
+        old = {t["canon"]: t for t in self.teams}
+        self.assertEqual(ids._free_code(Counter({"AMC": 9, "AMA": 2}), old), "AMA")
+        self.assertIsNone(ids._free_code(Counter({"HAM": 9}), old))
+        # and the build refuses a duplicate rather than publish it
+        import teams
+        saved = ids.entry("williams")["short"]
+        try:
+            ids.entry("williams")["short"] = "WIL"
+            with self.assertRaises(ValueError):
+                teams.short_names()
+        finally:
+            ids.entry("williams")["short"] = saved
+        self.assertEqual(len(set(teams.short_names().values())), len(teams.short_names()))
 
 
 class Scoreboard(unittest.TestCase):

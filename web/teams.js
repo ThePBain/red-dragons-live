@@ -41,25 +41,26 @@ function drawTeamResults() {
   const box = $("#tres");
   if (!box) return;
   const q = teamQuery.trim().toLowerCase();
-  // a team: its page, and a Follow toggle beside it (a button can't sit inside the link)
-  const teamRow = (t) => `<div class="trow"><a class="tgo" href="#t/${t.slug}"><span><b>${esc(disp(t.team))}${followMark(t.team)}</b><small>${esc(confFull(t.conf))} · ${esc(t.record)}</small></span>
+  // a team: its page, and a Follow toggle beside it (a button can't sit inside the link). Under its conference's
+  // heading (grouped) a row says only the record; in search results, the conference too
+  const teamRow = (t, grouped) => `<div class="trow"><a class="tgo" href="#t/${t.slug}"><span><b>${esc(disp(t.team))}${followMark(t.team)}</b><small>${grouped ? "" : esc(confFull(t.conf)) + " · "}${esc(t.record)}</small></span>
     <span class="r">${t.npi_rank ? `#${t.npi_rank}<small>NPI</small>` : ""}</span></a>${followBtn(t.slug, disp(t.team), " sm")}</div>`;
   if (!q) {
     const by = {};
     for (const t of TEAMS.teams) (by[t.conf] = by[t.conf] || []).push(t);
     const order = TEAMS.conferences.filter((c) => by[c]);
     box.innerHTML = `<p class="note">Tap Follow to put a team on My teams. Grouped by conference, each ranked by the NCAA Power Index (NPI), the ranking the NCAA uses to pick at-large teams for its tournament.</p>
-      ${order.map((c) => `<h4 class="grp">${esc(confLabel(c))}</h4><div class="tlist">${by[c].map(teamRow).join("")}</div>`).join("")}`;
+      ${order.map((c) => `<h4 class="grp">${esc(confLabel(c))}</h4><div class="tlist">${by[c].map((t) => teamRow(t, true)).join("")}</div>`).join("")}`;
     return;
   }
   const hit = searchHit(q);
   const teams = matchTeams(q);
   const bySlug = Object.fromEntries(TEAMS.teams.map((t) => [t.slug, t]));
   const people = (PLAYERS || []).filter(([n, num, s]) => hit(`${n} ${(bySlug[s] || {}).team || ""}`) || q === "#" + num && false).slice(0, 25);
-  box.innerHTML = `${teams.length ? `<h4 class="grp">Teams</h4><div class="tlist">${teams.map(teamRow).join("")}</div>` : ""}
+  box.innerHTML = `${teams.length ? `<h4 class="grp">Teams</h4><div class="tlist">${teams.map((t) => teamRow(t)).join("")}</div>` : ""}
     ${people.length ? `<h4 class="grp">Players</h4><div class="tlist">${people.map(([n, num, s]) => {
       const href = `#t/${s}/players/${encodeURIComponent(num)}`;
-      return `<a class="trow" href="${href}" data-num="${esc(num)}" data-team="${esc(s)}"><span><b>${esc(nameCase(n))}</b><small>#${esc(num)} · ${esc(disp((bySlug[s] || {}).team || s))}</small></span><span class="r">→</span></a>`;
+      return `<a class="trow" href="${href}" data-num="${esc(num)}" data-team="${esc(s)}"><span><b>${esc(pname(n))}</b><small>#${esc(num)} · ${esc(disp((bySlug[s] || {}).team || s))}</small></span><span class="r">→</span></a>`;
     }).join("")}</div>` : ""}
     ${!teams.length && !people.length ? `<p class="empty">Nothing matches “${esc(teamQuery)}”.</p>` : ""}`;
   box.querySelectorAll(`a[data-team="${CSS.escape(focusId())}"]`).forEach((a) => (a.onclick = () => {

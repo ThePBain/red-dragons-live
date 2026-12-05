@@ -31,7 +31,7 @@ Worked through one at a time, in this order. Check off as each lands.
     topic) and the alerts workflow pass it, then drop it from `PUBLISHED_ALERT_KEYS` in export_site.py.
 14. [ ] **Per-phone limit on push sign-ups before Web Push goes on**: run supabase/004_push_signup_limits.sql
     (docs/decisions/0006-push-signup-limits.md); until then the 5,000-address cap can be filled by fakes.
-15. [ ] **Pick the published name** (before merging `next`: until then every publish stops): design/brand.json's
-    name isn't cleared, so a publish build stops until it is, until targets.legacy.approved_by_owner is set
-    to true for the name chosen, or while targets.legacy keeps the current name, "Red Dragons Live"
-    (brand.py; RUNBOOK.md).
+15. [ ] **Pick the published name** (doesn't block merging `next`): the public address keeps "Red Dragons Live"
+    (design/brand.json targets.legacy) with the new look, and previews show the working name (targets.preview,
+    not cleared for trademark use). To switch: one edit of targets.legacy, its four names set to the new name's
+    and approved_by_owner true (RUNBOOK.md, "The app's name"). A half-done switch never publishes.

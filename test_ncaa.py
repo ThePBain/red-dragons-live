@@ -841,5 +841,190 @@ class RatingUncertainty(unittest.TestCase):
             ncaa.MINIS[:] = minis
 
 
+def _g(day, h, a, conf=True, gh=None, ga=None):
+    out = {"date": day, "home": h, "away": a, "conf": conf, "post": False, "neutral": False}
+    if gh is not None:
+        out.update(gh=gh, ga=ga, ot=False, so=False)
+    return out
+
+
+class ScheduleGaps(unittest.TestCase):
+    """Conference games between two schools whose sites can't be read automatically aren't in the schedule until
+    NCAA.com lists them: the gap is counted, said on the conference and team pages and the NCAA page, and a
+    conference missing too many games gets no automatic-bid chances (ncaa.GAP_WITHHOLD)."""
+
+    MASCAC_DARK = ["Framingham St", "Mass Liberal Arts", "Salem St", "Worcester St", "Saint Joseph"]
+
+    def season(self):
+        """2026-27's MASCAC as it stood on Dec 4, 2026: Rivier (read) plays each of the others 3 times; among the
+        5 others only 7 games are known (NCAA.com results); the CNE missing all 6 games among Curry, Endicott and
+        Suffolk, every other pair playing twice."""
+        games = []
+        for i, t in enumerate(self.MASCAC_DARK):
+            games += [_g("2027-01-%02d" % (10 + i), "Rivier", t), _g("2027-01-%02d" % (20 + i), t, "Rivier"),
+                      _g("2027-02-%02d" % (1 + i), "Rivier", t)]
+        known = [("Worcester St", "Framingham St"), ("Framingham St", "Salem St"), ("Salem St", "Saint Joseph"),
+                 ("Salem St", "Worcester St"), ("Framingham St", "Mass Liberal Arts"), ("Saint Joseph", "Worcester St"),
+                 ("Mass Liberal Arts", "Salem St")]
+        games += [_g("2026-11-%02d" % (10 + i), h, a, True, 2, 1) for i, (h, a) in enumerate(known)]
+        cne = ncaa.CONFERENCES["CNE"]
+        dark = {"Curry", "Endicott", "Suffolk"}
+        for i, h in enumerate(cne):
+            for j, a in enumerate(cne):
+                if i < j and not {h, a} <= dark:
+                    games += [_g("2027-01-15", h, a), _g("2027-01-16", a, h)]
+        played = [x for x in games if "gh" in x]
+        return played, [x for x in games if "gh" not in x]
+
+    def gaps(self):
+        played, remaining = self.season()
+        return ncaa.schedule_gaps(played, remaining, self.MASCAC_DARK + ["Curry", "Endicott", "Suffolk", "Anna Maria"], "2026-27")
+
+    def test_the_missing_games_are_counted(self):
+        g = self.gaps()
+        self.assertEqual(set(g), {"MASCAC", "CNE"})
+        m = g["MASCAC"]
+        # 6 playing members (Anna Maria has no season), 3 games a pair: 45; 10 dark pairs should hold 30, 7 are known
+        self.assertEqual((m["missing"], m["games"], m["exact"], m["withheld"]), (23, 45, True, True))
+        self.assertEqual(m["teams"], {"Framingham St": 9, "Mass Liberal Arts": 10, "Salem St": 8, "Worcester St": 9, "Saint Joseph": 10})
+        self.assertNotIn("Rivier", m["teams"])
+        self.assertEqual(m["of"]["Salem St"], 15)
+        self.assertEqual(m["dark"], self.MASCAC_DARK)
+        c = g["CNE"]
+        self.assertEqual((c["missing"], c["games"], c["withheld"]), (6, 56, False))      # 6 of 56: shown, with the note
+        self.assertEqual(c["teams"], {"Curry": 4, "Endicott": 4, "Suffolk": 4})
+
+    def test_uneven_pairs_give_a_lower_bound(self):
+        played, remaining = self.season()
+        remaining.append(_g("2027-02-20", "Rivier", "Salem St"))           # one pair plays 4: "at least"
+        g = ncaa.schedule_gaps(played, remaining, self.MASCAC_DARK, "2026-27")["MASCAC"]
+        self.assertFalse(g["exact"])
+        self.assertTrue(ncaa.gap_sentence("MASCAC", g).startswith("At least 23 of"))
+
+    def test_nothing_missing_says_nothing(self):
+        played, remaining = self.season()
+        self.assertEqual(ncaa.schedule_gaps(played, remaining, [], "2026-27"), {})
+        self.assertEqual(ncaa.schedule_gaps(played, remaining, ["Curry"], "2026-27"), {})    # one dark school: its games are on others' pages
+
+    def test_the_pages_say_it_and_withhold_the_bid_chances(self):
+        g = self.gaps()
+        out = {"table": [{"team": "Rivier", "conf": "MASCAC", "aq": 0.6, "field": 0.6}, {"team": "Curry", "conf": "CNE", "aq": 0.3, "field": 0.3}],
+               "conference_champions": {"MASCAC": {"Rivier": 0.6}, "CNE": {"Curry": 0.3}}}
+        out = ncaa.disclose_gaps(out, g)
+        rows = {r["team"]: r for r in out["table"]}
+        self.assertIsNone(rows["Rivier"]["aq"])                       # MASCAC: 23 of 45 missing, withheld
+        self.assertEqual(rows["Rivier"]["field"], 0.6)
+        self.assertEqual(rows["Curry"]["aq"], 0.3)                    # CNE: shown
+        self.assertNotIn("MASCAC", out["conference_champions"])
+        sg = out["schedule_gaps"]
+        self.assertIn("23 of the 45 MASCAC regular-season games aren't in our schedule", sg["MASCAC"]["text"])
+        self.assertIn("automatic-bid chances aren't shown for the MASCAC", sg["MASCAC"]["text"])
+        self.assertIn("Framingham State, MCLA, Salem State, Worcester State, Saint Joseph (Conn.)", sg["MASCAC"]["text"])
+        self.assertIn("rougher for those teams", sg["CNE"]["text"])
+        self.assertEqual(sg["CNE"]["teams"]["Curry"]["text"],
+                         "4 of Curry's 14 conference games aren't in our schedule because the school's site can't be read "
+                         "automatically, and neither can the opponents' in those games.")
+        line = out["rules"]["approximations"][-1]
+        self.assertIn("6 of the CNE's 56 conference games and 23 of the MASCAC's 45 (its automatic-bid chances aren't shown)", line)
+        self.assertFalse(any("about one in seven" in a for a in out["rules"]["approximations"]))   # no hand-written count
+        self.assertIn("no conference is missing games", ncaa.disclose_gaps({"table": []}, {})["rules"]["approximations"][-1])
+
+    def test_only_games_between_two_unread_schools_come_from_the_upcoming_list(self):
+        ahead = [_g("2026-12-11", "Mass Liberal Arts", "Salem St", None), _g("2026-12-11", "Framingham St", "Rivier", None),
+                 _g("2026-12-11", "Curry", "Colby", None)]
+        self.assertEqual(ncaa.dark_games(ahead, self.MASCAC_DARK + ["Curry"]), ahead[:1])
+
+
+class NotPlaying(unittest.TestCase):
+    def test_anna_maria_has_no_2026_27_season(self):
+        self.assertTrue(ncaa.not_playing("Anna Maria", "2026-27"))
+        self.assertIsNone(ncaa.not_playing("Anna Maria", "2025-26"))
+        self.assertNotIn("Anna Maria", ncaa.members("MASCAC", "2026-27"))
+        self.assertIn("Anna Maria", ncaa.members("MASCAC", "2025-26"))
+        self.assertTrue(ncaa.NOT_PLAYING["Anna Maria"]["source"].startswith("https://"))
+        self.assertLessEqual(set(ncaa.NOT_PLAYING), ncaa.KNOWN_NO_GAMES)
+
+    def test_a_team_without_a_season_takes_no_seed(self):
+        """Before Dec 4, 2026 Anna Maria, 0-0 in 2026-27, was seeded into the MASCAC tournament above every team
+        with a loss and no wins, and could win the automatic bid in the simulations."""
+        # 2025-26 without Anna Maria's games: a season it doesn't play, as in 2026-27
+        season = [g for g in games("2025-26") if "Anna Maria" not in (g["home"], g["away"])]
+        played = [g for g in season if g["date"] < "2026-01-20"]
+        remaining = [{k: g[k] for k in ("date", "home", "away", "conf", "neutral", "post")} for g in season if g["date"] >= "2026-01-20"]
+        import json as _j
+        R = _j.load(open(os.path.join(HERE, "fixtures", "ncaa", "ratings.json")))
+        saved, minis, fields = dict(ncaa.NOT_PLAYING["Anna Maria"]), list(ncaa.MINIS), dict(ncaa.FIELDS)
+        ncaa.MINIS[:] = []
+        ncaa.FIELDS["2025-26"] = ncaa.FIELDS["2026-27"]          # the MASCAC's automatic bid, on a season Anna Maria played
+        try:
+            base = {r["team"]: r for r in ncaa.simulate(played, remaining, R, sims=150, seed=3, today="2026-01-20")["table"]}
+            ncaa.NOT_PLAYING["Anna Maria"]["from"] = "2025-26"
+            gone = {r["team"]: r for r in ncaa.simulate(played, remaining, R, sims=150, seed=3, today="2026-01-20")["table"]}
+        finally:
+            ncaa.NOT_PLAYING["Anna Maria"] = saved
+            ncaa.MINIS[:] = minis
+            ncaa.FIELDS.clear()
+            ncaa.FIELDS.update(fields)
+        self.assertGreater(base["Anna Maria"]["aq"], 0)
+        self.assertEqual(gone["Anna Maria"]["aq"], 0)
+
+
+class UpcomingFromNCAA(unittest.TestCase):
+    PAGE = ('<script>{"__typename":"Contest","gameState":"P","statusCodeDisplay":"pre","finalMessage":"","startTimeEpoch":1797033600,'
+            '"hasStartTime":true,"tba":false,"teams":[{"isHome":true,"nameShort":"MCLA"},{"isHome":false,"nameShort":"Salem St."}]}'
+            '{"__typename":"Contest","gameState":"P","statusCodeDisplay":"postponed","finalMessage":"","startTimeEpoch":1797033600,'
+            '"hasStartTime":true,"tba":false,"teams":[{"isHome":true,"nameShort":"Curry"},{"isHome":false,"nameShort":"Endicott"}]}'
+            '{"__typename":"Contest","gameState":"F","statusCodeDisplay":"final","finalMessage":"FINAL","startTimeEpoch":1797033600,'
+            '"hasStartTime":true,"tba":false,"teams":[{"isHome":true,"nameShort":"Rivier","score":"3"},{"isHome":false,"nameShort":"Worcester St.","score":"1"}]}'
+            '{"__typename":"Contest","gameState":"P","statusCodeDisplay":"pre","finalMessage":"","startTimeEpoch":null,'
+            '"hasStartTime":false,"tba":true,"teams":[{"isHome":true,"nameShort":"Framingham St."},{"isHome":false,"nameShort":"Saint Joseph (CT)"}]}</script>')
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.mkdtemp()
+        self.saved = ncaa.UPCOMING_PATH
+        ncaa.UPCOMING_PATH = os.path.join(self.tmp, "up.json")
+        self.asked = []
+
+    def tearDown(self):
+        import shutil
+        ncaa.UPCOMING_PATH = self.saved
+        shutil.rmtree(self.tmp, True)
+
+    def fetch(self, url):
+        self.asked.append(url)
+        return self.PAGE if "2026/12/21" in url else '<script>{"__typename":"Scoreboard"}</script>'
+
+    def test_reads_games_ahead_and_keeps_them(self):
+        up = lambda today: ncaa.ncaa_upcoming("2026-12-20", "2026-12-22", fetch=self.fetch, today=today, pause=0)
+        got = up("2026-12-04")
+        self.assertEqual(len(self.asked), 3)
+        self.assertEqual([(g["date"], g["home"], g["away"], g["start_utc"], g["src"]) for g in got],
+                         [("2026-12-21", "Mass Liberal Arts", "Salem St", "2026-12-12T00:00:00Z", "ncaa"),
+                          ("2026-12-21", "Framingham St", "Saint Joseph", None, "ncaa")])     # no postponed, no final
+        # read again: days more than UPCOMING_NEAR ahead once a week, nearer ones once a day; past days are dropped
+        self.asked.clear()
+        up("2026-12-04")
+        up("2026-12-06")
+        self.assertEqual(self.asked, [])                                 # far ahead, read 2 days ago
+        up("2026-12-11")
+        self.assertEqual(len(self.asked), 3)                             # a week old
+        self.asked.clear()
+        up("2026-12-12")
+        self.assertEqual(self.asked, [])
+        up("2026-12-21")
+        self.assertEqual(len(self.asked), 2)                             # Dec 21 and 22 are near; Dec 20 is past
+        with open(ncaa.UPCOMING_PATH) as f:
+            self.assertEqual(sorted(json.load(f)), ["2026-12-21", "2026-12-22"])
+
+    def test_a_page_that_cant_be_read_keeps_what_was_saved(self):
+        ncaa.ncaa_upcoming("2026-12-21", "2026-12-21", fetch=self.fetch, today="2026-12-04", pause=0)
+
+        def blocked(url):
+            return "<html>Access denied</html>"
+        got = ncaa.ncaa_upcoming("2026-12-21", "2026-12-21", fetch=blocked, today="2026-12-20", pause=0)
+        self.assertEqual(len(got), 2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -1,7 +1,69 @@
-#!/bin/sh
-# Headless Chrome for the screen tests (test_screens.py runs every Chrome through this), with no way out to
-# the network: every host name but this computer's fails to resolve, and anything that still tries (an
-# address by number, Chrome's own background calls) goes to a proxy on a closed local port. Pages served
-# by the tests' local server (127.0.0.1, localhost) load as usual. RDL_REAL_CHROME is the real browser.
-exec "$RDL_REAL_CHROME" --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1" \
-  --proxy-server="http://127.0.0.1:9" --proxy-bypass-list="localhost;127.0.0.1" "$@"
+#!/usr/bin/env python3
+"""Headless Chrome for the screen tests (test_screens.py runs every Chrome through this).
+
+No way out to the network: every host name but this computer's fails to resolve
+(--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"), and anything that still
+tries (an address by number, Chrome's own background calls) goes to a proxy on a closed local port. Pages
+served by the tests' local server (127.0.0.1, localhost) load as usual. RDL_REAL_CHROME is the real browser.
+
+A render that hangs is stopped and run once more: under heavy load headless Chrome now and then never writes
+its page (--dump-dom) and never exits, which failed a test that had nothing wrong with it. Each try gets
+RDL_CHROME_TRY seconds (default 25: a render takes 1-10 s, even on a busy computer), so two tries fit in the
+tests' own 60 s limit. Chrome and every process it started are stopped together, and only a finished try's
+page reaches the test (its output goes to files, never a pipe a leftover helper could hold open). RDL_CHROME_LOG=<file> appends one line per try (seconds, how it ended, the page) for
+hunting slow renders.
+"""
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+NO_NETWORK = ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
+              "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=localhost;127.0.0.1"]
+TRIES = 2
+
+
+def log(line):
+    path = os.environ.get("RDL_CHROME_LOG")
+    if path:
+        with open(path, "a") as f:
+            f.write(line + "\n")
+
+
+def main(args):
+    limit = float(os.environ.get("RDL_CHROME_TRY") or 25)
+    cmd = [os.environ["RDL_REAL_CHROME"], *NO_NETWORK, *args]
+    page = next((a for a in reversed(args) if not a.startswith("--")), "")
+    for n in range(1, TRIES + 1):
+        t0 = time.monotonic()
+        # files, not pipes: a helper Chrome leaves running (its crash reporter) can hold a pipe open after Chrome
+        # is stopped, and waiting for that pipe to close was itself a hang
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            p = subprocess.Popen(cmd, stdout=out, stderr=err, start_new_session=True)
+            try:
+                code = p.wait(timeout=limit)
+            except subprocess.TimeoutExpired:
+                log(f"{time.monotonic() - t0:.1f}s timeout try {n} {page}")
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)       # Chrome and its helpers
+                except ProcessLookupError:
+                    pass
+                try:
+                    p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+                print(f"testenv/chrome: no page after {limit:.0f} s (try {n} of {TRIES}): {page}", file=sys.stderr)
+                continue
+            log(f"{time.monotonic() - t0:.1f}s exit {code} try {n} {page}")
+            out.seek(0)
+            err.seek(0)
+            sys.stdout.buffer.write(out.read())
+            sys.stderr.buffer.write(err.read())
+            return code
+    return 124
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

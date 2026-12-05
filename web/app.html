@@ -114,7 +114,14 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(
 .sb{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
 .side{display:flex;flex-direction:column;gap:2px;min-width:0}
 .side.r{text-align:right}
-.tn{font:700 1.45rem/1.05 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.nw{white-space:nowrap}
+#live[aria-busy="true"],#gameWait[aria-busy="true"]{min-height:240px}    /* a game card while game.js loads (scoremode.js waitForGame) */
+/* a team name never breaks inside a word ("Plattsburg" / "h" at 320 px): its size is --tn, unless its longest word
+   (--ch letters, set on its side by scoremode.js scoreboard) wouldn't fit its side of the scoreboard; then smaller,
+   to fit. --k: the font's width per letter, capitals (look.css: the new look's is lower). Only a name too long even
+   at the smallest size wraps */
+.sb .side{container-type:inline-size}
+.tn{--tn:1.45rem;--k:.5;font:700 min(var(--tn),max(.58rem,calc(100cqw / (var(--ch,4) * var(--k)))))/1.05 var(--display);text-transform:uppercase;overflow-wrap:break-word}
 .ts{font-size:.76rem;color:var(--muted)}
 .mid{text-align:center;font-family:var(--display)}
 .score{font-size:3rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -145,7 +152,8 @@ canvas.chart{width:100%;height:160px;display:block;touch-action:pan-y;-webkit-us
 .stats3:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:520px){.stats3:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
 .stat{background:var(--sunk);border-radius:8px;padding:8px 10px;min-width:0}
-.stat b{display:block;font:700 1.35rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.stat b{display:block;font:700 1.35rem/1.1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:360px){.stat{padding:8px 7px}.stat b{font-size:1.1rem}}    /* "4.3–1.2" on one line at 320 px */
 .stat small{font-size:.72rem;color:var(--muted)}
 .ppline{font-weight:600;font-size:.9rem}
 
@@ -225,7 +233,7 @@ table.tight th{font-size:.62rem;letter-spacing:.03em}
 .empty{color:var(--muted);font-size:.9rem;margin:0}
 .back{align-self:flex-start;text-decoration:none;font-weight:600;color:var(--muted)}
 details summary{cursor:pointer;font-weight:600}
-@media (max-width:460px){.big span{font-size:3.4rem}.score{font-size:2.3rem}.tn{font-size:1.05rem}.smalls b{font-size:1.4rem}.smalls{gap:12px}}
+@media (max-width:460px){.big span{font-size:3.4rem}.score{font-size:2.3rem}.tn{--tn:1.05rem}.smalls b{font-size:1.4rem}.smalls{gap:12px}}
 
 /* tabs along the bottom, like a phone app */
 body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
@@ -335,7 +343,7 @@ nav.seg a.on{background:var(--panel);color:var(--accent);box-shadow:0 1px 0 var(
 .hero::after{content:"";position:absolute;left:50%;top:34px;width:168px;height:168px;transform:translateX(-50%);border:2px solid rgba(140,196,242,.1);border-radius:50%;pointer-events:none}
 .hero>*{position:relative;z-index:1}
 .hero .score{font-size:3.6rem;color:#fff}
-.hero .tn{font-size:1.55rem}
+.hero .tn{--tn:1.55rem}
 .hero .tn.c-team,.hero .tn.c-cor{color:var(--team)}
 .hero .c-opp,.hero .tn.c-opp,.hero .smalls b.c-opp{color:var(--opp)}
 .hero .clk{color:rgba(225,236,246,.8)}
@@ -390,9 +398,10 @@ details.how summary::before{content:"+ ";color:var(--accent);font-weight:700}
 details.how[open] summary::before{content:"\2212  "}
 details.how .note{margin-top:8px}
 .tile{border-left:3px solid var(--accent)}
-@media (max-width:460px){.hero .score{font-size:2.9rem}.hero .big span{font-size:3.7rem}.hero .tn{font-size:1.15rem}.pagehead h2{font-size:1.85rem}}
+@media (max-width:460px){.hero .score{font-size:2.9rem}.hero .big span{font-size:3.7rem}.hero .tn{--tn:1.15rem}.pagehead h2{font-size:1.85rem}}
 .hero .score.pre{font-size:2.7rem}
 @media (max-width:460px){.hero .score.pre{font-size:2.2rem}}
+@media (max-width:360px){.hero .score.pre{font-size:1.9rem}}    /* the start time leaves the team names room at 320 px */
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 /* a tablet, a Mac, a phone on its side: two columns, the game card on the left; single-section pages stay readable */
 @media (min-width:760px){
@@ -466,7 +475,7 @@ td a.tl::after,th a.tl::after{inset:-5px -3px}
   .pagehead h2{font-size:1.5rem}
   .hero .score,.hero .score.pre{font-size:2.3rem}
   .hero .big span{font-size:2.8rem}
-  .hero .tn{font-size:1.05rem}
+  .hero .tn{--tn:1.05rem}
   .hero .sb{gap:6px}
   .hero::before{height:110px}
   .back{min-height:44px}
@@ -569,7 +578,8 @@ nav.confs a.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 <script src="scorer.js"></script>
 <script src="app.js"></script>
 <script src="today.js"></script>
-<script src="game.js"></script>
+<!-- game.js loads the first time it is needed (scoremode.js needGame) -->
+<template id="later"><script src="game.js"></script></template>
 <script src="scoremode.js"></script>
 <script src="hub.js"></script>
 <script src="teams.js"></script>

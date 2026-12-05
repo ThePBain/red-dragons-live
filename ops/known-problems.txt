@@ -1,0 +1,7 @@
+# Problems you know about and can't fix: the health check (cloud/health.py) doesn't tell you about them
+# again. One per line; any part of the problem's words is enough, in any case. Put "until YYYY-MM-DD: "
+# in front to keep it quiet only through that date. Lines starting with # are notes and do nothing.
+# Take a line out and the problem is told again the next time it's seen. (ops/monitoring.md)
+#
+# For example (remove the # to use it):
+# Beloit at Lake Forest

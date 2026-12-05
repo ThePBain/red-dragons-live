@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date, timedelta
 
@@ -184,6 +185,17 @@ class SiteCheck(unittest.TestCase):
         self.assertIn("nope.json", problems)
         self.assertIn("later round likelier", problems)
         self.assertIn("venue", problems)
+
+    def test_a_file_just_over_its_budget_says_by_how_much(self):
+        # never "40 KB (budget 40 KB)": the size has one decimal, rounded up
+        import check_site
+        cap = check_site.SCRIPT_BUDGET["today.js"]
+        with open(os.path.join(self.tmp, "today.js"), "w") as f:
+            f.write("x" * (cap + 1))
+        msg = [p for p in check_site.check(self.tmp) if p.startswith("today.js is")]
+        self.assertEqual(msg, [f"today.js is {cap / 1000 + 0.1:.1f} KB (budget {cap // 1000} KB): slow on a phone"])
+        self.assertEqual([check_site.kb(n) for n in (40_000, 40_001, 40_100, 40_101, 999)],
+                         ["40 KB", "40.1 KB", "40.1 KB", "40.2 KB", "1 KB"])
 
     def test_catches_nan(self):
         import check_site
@@ -661,9 +673,46 @@ class HermeticGate(unittest.TestCase):
             self.assertEqual(chrome, os.path.join(HERE, "testenv", "chrome"))
             with open(chrome) as f:
                 wrapper = f.read()
-            self.assertIn('--host-resolver-rules="MAP * ~NOTFOUND', wrapper)
-            self.assertIn("--proxy-server=", wrapper)
+            self.assertIn('"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"', wrapper)
+            self.assertIn('"--proxy-server=http://127.0.0.1:9"', wrapper)
             self.assertTrue(os.access(chrome, os.X_OK))
+
+    def test_a_chrome_that_hangs_is_tried_once_more(self):
+        # testenv/chrome: a render that never finishes (headless Chrome under load, now and then) is stopped with
+        # everything it started and run again; only a finished try's page reaches the test. A fake Chrome here:
+        # its first run hangs (a helper process too), its second prints the page and the arguments it got
+        tmp = tempfile.mkdtemp(prefix="chrome-try-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        fake = os.path.join(tmp, "fake-chrome")
+        with open(fake, "w") as f:
+            # (the hung try also leaves a helper outside Chrome's process group holding its output open, as
+            # Chrome's crash reporter can: waiting for that output to close was a hang of its own)
+            f.write("#!/bin/sh\nif [ ! -e \"$TRIED\" ]; then touch \"$TRIED\"; echo partial; sleep 30 &\n"
+                    f"  {sys.executable} -c 'import os, time; os.setsid(); time.sleep(30)' &\n  sleep 30; fi\n"
+                    "echo \"<html>page</html>\"; echo \"$@\" > \"$ARGS\"\n")
+        os.chmod(fake, 0o755)
+        env = dict(os.environ, RDL_REAL_CHROME=fake, RDL_CHROME_TRY="2", TRIED=os.path.join(tmp, "tried"),
+                   ARGS=os.path.join(tmp, "args"), RDL_CHROME_LOG=os.path.join(tmp, "log"))
+        t0 = time.monotonic()
+        r = subprocess.run([os.path.join(HERE, "testenv", "chrome"), "--dump-dom", "http://localhost:1/x.html"],
+                           env=env, capture_output=True, text=True, timeout=20)
+        self.assertLess(time.monotonic() - t0, 10)
+        self.assertEqual((r.returncode, r.stdout), (0, "<html>page</html>\n"))      # not the hung try's "partial"
+        self.assertIn("try 1 of 2", r.stderr)
+        with open(env["ARGS"]) as f:
+            args = f.read()
+        self.assertIn("--host-resolver-rules=MAP * ~NOTFOUND", args)
+        self.assertTrue(args.rstrip().endswith("--dump-dom http://localhost:1/x.html"))
+        with open(env["RDL_CHROME_LOG"]) as f:
+            self.assertEqual([ln.split()[1] for ln in f.read().splitlines()], ["timeout", "exit"])
+        # a Chrome that never answers: two tries, then a failure the test sees (never a hang)
+        os.remove(env["TRIED"])
+        with open(fake, "w") as f:
+            f.write("#!/bin/sh\nsleep 30\n")
+        r = subprocess.run([os.path.join(HERE, "testenv", "chrome"), "--dump-dom", "x"], env=env, capture_output=True,
+                           text=True, timeout=20)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
 
     def test_the_frozen_site_has_every_state_the_screens_need(self):
         # a frozen copy taken in a dead week would make tests skip, which fails the gate: it must hold finished
@@ -937,6 +986,49 @@ class SiteBuild(unittest.TestCase):
         self.ex.publish_web(empty)
         self.assertEqual(self.ex.prune_site(empty), [])
 
+    def test_a_first_build_into_a_new_or_empty_folder(self):
+        # export_site.build writes data/ before the app: a new or empty --out must still build (the folder was
+        # checked before anything was written), and a folder that isn't a site still stops it before it writes
+        from unittest import mock
+        import ratings
+
+        def write_data(out, R):
+            for rel, text in {"data/season.json": '{"games": [], "players": {}}', "data/teams/cortland.json": "{}"}.items():
+                os.makedirs(os.path.dirname(os.path.join(out, rel)), exist_ok=True)
+                with open(os.path.join(out, rel), "w") as f:
+                    f.write(text)
+            return {"games": [], "players": {}}
+        real_load = self.ex.load
+        tmp = tempfile.mkdtemp(prefix="first-build-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        os.makedirs(os.path.join(tmp, "empty"))
+        mine = os.path.join(tmp, "mine")
+        os.makedirs(mine)
+        with open(os.path.join(mine, "essay.docx"), "w") as f:
+            f.write("mine")
+        with mock.patch.object(self.ex, "load", lambda p, d=None: {"teams": {}} if p == ratings.OUT else real_load(p, d)), \
+                mock.patch.object(self.ex, "write_data", side_effect=write_data) as wrote, \
+                mock.patch.object(self.ex, "sync_alerts", lambda out: None):
+            for name in ("new", "empty"):
+                out = os.path.join(tmp, name)
+                self.ex.build(out)
+                files = self.ex.site_files(out)
+                for rel in ("index.html", "sw.js", "manifest.json", "version.json", "data/season.json", "data/teams/cortland.json"):
+                    self.assertIn(rel, files, name)
+                self.ex.build(out)                                   # and the next build into it
+            # a first build that stopped after its data: the next one finishes it
+            os.remove(os.path.join(tmp, "new", "index.html"))
+            for rel in self.ex.site_files(os.path.join(tmp, "new")):
+                if not rel.startswith("data/"):
+                    os.remove(os.path.join(tmp, "new", rel))
+            self.ex.build(os.path.join(tmp, "new"))
+            self.assertIn("index.html", self.ex.site_files(os.path.join(tmp, "new")))
+            calls = wrote.call_count
+            with self.assertRaises(RuntimeError):
+                self.ex.build(mine)
+            self.assertEqual(wrote.call_count, calls)               # refused before writing any data
+        self.assertEqual(self.ex.site_files(mine), ["essay.docx"])
+
     def test_a_worktrees_git_file_stays(self):
         with open(os.path.join(self.out, ".git"), "w") as f:
             f.write("gitdir: /somewhere/.git/worktrees/site\n")
@@ -992,6 +1084,11 @@ class SiteBuild(unittest.TestCase):
         self.assertTrue(any(".gitignore" in p for p in check_site.stray_files(self.out)))
 
 
+def export_site_season():
+    import ratings
+    return ratings.SEASON
+
+
 class LeagueFile(unittest.TestCase):
     """league.json's tournament rules link the source that says what they say (export_site.league_data)."""
 
@@ -1012,6 +1109,18 @@ class LeagueFile(unittest.TestCase):
         self.assertEqual(T["field_size"], len(ncaa.AQ_CONFERENCES) + ncaa.AT_LARGE)
         self.assertEqual(rules["field_size"]["source_url"], ncaa.source_url(ncaa.AQ_SOURCE))
         self.assertIn(f"{len(ncaa.AQ_CONFERENCES)} conference champions", rules["field_size"]["text"])
+
+    def test_this_seasons_field_is_9_plus_4_from_the_coaches_connect_minutes(self):
+        # 2026-27: 9 automatic bids and 4 at-large, as the NCAA's Coaches Connect minutes (a PDF) say
+        import ncaa
+        f = ncaa.field_rules("2026-27")
+        self.assertEqual((len(f["aq"]), f["at_large"]), (9, 4))
+        self.assertRegex(ncaa.source_url(f["source"]), r"^https://ncaaorg\.s3\.amazonaws\.com/.*2026-27D3WIH_CoachConnectReport\.pdf$")
+        if ncaa.field_rules(export_site_season()) is f:
+            rules, T = self.league()
+            self.assertEqual((T["field_size"], T["automatic_bids"], T["at_large"]), (13, 9, 4))
+            self.assertEqual((rules["field_size"]["value"], rules["field_size"]["status"]), (13, "sourced"))
+            self.assertEqual(rules["field_size"]["sources"], [ncaa.source_url(f["source"])])
 
     def test_selection_day_is_sourced_only_when_the_source_gives_that_day(self):
         import ncaa
@@ -1110,12 +1219,13 @@ class HomeScreen(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(os.path.join(HERE, "site", "manifest.json")), "the built site isn't available")
     def test_the_built_manifest_has_the_brand_name(self):
-        # what a phone installs: the built manifest (filled in by export_site.py), not the template in web/
-        with open(os.path.join(HERE, "design", "brand.json")) as f:
-            name = json.load(f)["targets"]["legacy"]["name"]
+        # what a phone installs: the built manifest (filled in by export_site.py), not the template in web/: the
+        # public build's name (targets.legacy) or, after a preview build (--web-only), the preview's
+        import brand
+        names = {brand.load()["name"], brand.load(brand.preview_target())["name"]}
         with open(os.path.join(HERE, "site", "manifest.json")) as f:
             man = json.load(f)
-        self.assertEqual(man["name"], name)
+        self.assertIn(man["name"], names)
         self.assertEqual((man["id"], man["start_url"], man["scope"]), ("./", "./", "./"))
         self.assertNotIn("%BRAND_", json.dumps(man))
 

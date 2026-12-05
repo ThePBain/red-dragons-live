@@ -152,13 +152,19 @@
       if (neutral && document.querySelector("#gameLines tr.is-selected")) bad("a picked player row is bolded on a neutral phone");
       // a phone with no team: no team color on a game's board
       if (window.Store && !window.Store.persp() && document.querySelector("#gamePanel .c-team, #live .c-team")) bad("team color on a phone with no team");
-      // the pregame card isn't rebuilt when nothing changed (an open Scouting section stays open)
+      // the pregame card isn't rebuilt when nothing changed (an open Scouting section stays open). It is drawn
+      // once first: something that arrived since the last draw (a team file the Scouting note counts from) is
+      // a real change, which the app's own redraw would show. The two draws then run back to back, with
+      // nothing able to change in between, so the check can't race the page's loading
+      const redraw = (sel) => { if (sel === "#live") renderLive(); else if (typeof openGame !== "undefined" && openGame) drawGamePage(openGame); };
       for (const sel of ["#live", "#gamePanel"]) {
         const el = document.querySelector(sel);
         if (!el || el.dataset.sig !== "pregame") continue;
+        redraw(sel);
+        if (el.dataset.sig !== "pregame") continue;
         const first = el.firstElementChild, d = el.querySelector("details");
         if (d) d.open = true;
-        if (sel === "#live") renderLive(); else if (typeof openGame !== "undefined" && openGame) drawGamePage(openGame);
+        redraw(sel);
         if (el.firstElementChild !== first || (d && !(d.isConnected && d.open))) bad(`${sel}: the pregame card was rebuilt with nothing changed`);
       }
       // the build team's game is followed live only while something uses it

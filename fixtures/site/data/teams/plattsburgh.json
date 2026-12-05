@@ -1,7 +1,9 @@
 {
  "box_scores": {
   "games": 8,
-  "have": 1
+  "have": 8,
+  "listed": 8,
+  "unlisted": []
  },
  "conf": "SUNYAC",
  "conf_record": "4-0-0",
@@ -128,6 +130,7 @@
   "npi_proj": 60.39,
   "semis": 0.323
  },
+ "not_playing": null,
  "npi": 61.33,
  "npi_rank": 6,
  "rating": {
@@ -259,6 +262,7 @@
    "pos": "goalie"
   }
  ],
+ "schedule_gap": null,
  "slug": "plattsburgh",
  "stats": {
   "after_two": {

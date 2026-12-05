@@ -302,6 +302,12 @@
   "folder": "hilbert",
   "status": "ok"
  },
+ "hiramterriers.com": {
+  "checked": "2026-12-04",
+  "confirmed": "2026-12-04",
+  "folder": "hiram",
+  "status": "ok"
+ },
  "hoodathletics.com": {
   "checked": "2026-12-03",
   "confirmed": "2026-12-03",
@@ -392,6 +398,12 @@
   "folder": "canton",
   "status": "ok"
  },
+ "rwuhawks.com": {
+  "checked": "2026-12-04",
+  "confirmed": "2026-12-04",
+  "folder": "rwu",
+  "status": "ok"
+ },
  "sabreathletics.com": {
   "checked": "2026-12-03",
   "confirmed": "2026-12-03",
@@ -447,6 +459,12 @@
   "folder": "dubuque",
   "status": "ok"
  },
+ "usjbluejays.com": {
+  "checked": "2026-12-04",
+  "folder": null,
+  "note": "a PrestoSports site: no Sidearm live stats, and not read automatically",
+  "status": "none"
+ },
  "uwrfsports.com": {
   "checked": "2026-12-03",
   "confirmed": "2026-12-03",
@@ -465,10 +483,22 @@
   "folder": "lawrenceuni",
   "status": "ok"
  },
+ "westconnathletics.com": {
+  "checked": "2026-12-04",
+  "confirmed": "2026-12-04",
+  "folder": "westconn",
+  "status": "ok"
+ },
  "wnegoldenbears.com": {
   "checked": "2026-12-03",
   "confirmed": "2026-12-03",
   "folder": "wneu",
   "status": "ok"
+ },
+ "wsulancers.com": {
+  "checked": "2026-12-04",
+  "folder": null,
+  "note": "a PrestoSports site: no Sidearm live stats, and not read automatically",
+  "status": "none"
  }
 }

@@ -152,6 +152,7 @@ async function boot() {
   // the build team's games get their league-wide ids (links to #g/<id>); until then they link by date
   focusLoading = loadTeam(focusId()).then((T) => { mapSeasonIds(T); return T; });
   render();
+  checkVersion();      // opened from the phone's saved copy: a newer version loads now, not at the 2-minute check
   try { sessionStorage.removeItem("rdl-tried-boot"); } catch (e) {}     // it started: a later miss may try again
   offlineNote();
   movedNote();
@@ -747,8 +748,7 @@ document.addEventListener("click", (e) => {
 const homeHref = () => (ST.follows().length ? "#home" : "#scores");
 const backHome = () => backLink(homeHref(), ST.follows().length ? "My teams" : "Scores");
 
-// ---------- stay current: reload when a new version is published ----------
-// The Mac publishes changes within a minute or two; GitHub serves them within a few more.
+// ---------- stay current: reload when a new version is published (checked at start, every 2 minutes, on return) ----------
 const VERSION = (document.querySelector('meta[name="rdl-version"]') || {}).content;
 async function checkVersion() {
   if (!VERSION) return;

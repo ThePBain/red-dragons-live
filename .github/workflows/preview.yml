@@ -1,0 +1,69 @@
+# The preview of next: on every push to next (and by hand), run the strict gate the way a publish does,
+# then build the unlisted preview site (tools/preview_publish.py: the working name, no goal alerts, no
+# Web Push sign-up, no error reports, hidden from search engines) and keep it as a download on the run.
+# It goes on its own web address only once the owner has set that up (ops/preview.md): the repository
+# variable PREVIEW_REPO (owner/name of the preview's own repository, in another account or organization so
+# it never shares the published site's web address; preview_publish.py refuses one that would), optionally
+# PREVIEW_DOMAIN (the preview's own domain instead), and the secret PREVIEW_DEPLOY_KEY (a deploy key with
+# write access to that repository only). Until then, no deploy.
+# Never pushes to this repository: its gh-pages (the published site) and the alerts are untouched.
+name: Preview of next
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+concurrency:
+  group: preview-next
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: America/New_York
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      # the published site, as a publish has it in site/: today's data for the gate's data and screen checks
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: gh-pages
+          path: site
+          persist-credentials: false
+      - name: next's app over today's data (in this run only; nothing is pushed)
+        run: python3 export_site.py --web-only --out site
+      - name: The strict gate (as before every publish)
+        run: python3 test.py --strict
+      - name: Build the preview
+        run: python3 tools/preview_publish.py --build-only --data site --out preview-build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: preview-${{ github.sha }}
+          path: preview-build
+          include-hidden-files: true
+          retention-days: 14
+      - name: Put the preview on its own address (only once the owner has set it up)
+        if: ${{ vars.PREVIEW_REPO != '' }}
+        env:
+          PREVIEW_REPO: ${{ vars.PREVIEW_REPO }}
+          PREVIEW_DOMAIN: ${{ vars.PREVIEW_DOMAIN }}
+          PREVIEW_DEPLOY_KEY: ${{ secrets.PREVIEW_DEPLOY_KEY }}
+        run: |
+          if [ -z "$PREVIEW_DEPLOY_KEY" ]; then echo "PREVIEW_DEPLOY_KEY isn't set: not deploying"; exit 0; fi
+          case "$PREVIEW_REPO" in */*) ;; *) echo "PREVIEW_REPO must be owner/name"; exit 1 ;; esac
+          mkdir -p ~/.ssh
+          printf '%s\n' "$PREVIEW_DEPLOY_KEY" > ~/.ssh/preview_key
+          chmod 600 ~/.ssh/preview_key
+          # GitHub's published host key (docs.github.com, "GitHub's SSH key fingerprints")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/preview_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          set -- --data site --out preview-push --push "git@github.com:${PREVIEW_REPO}.git"
+          if [ -n "$PREVIEW_DOMAIN" ]; then set -- "$@" --domain "$PREVIEW_DOMAIN"; fi
+          python3 tools/preview_publish.py "$@" --yes
+          rm -f ~/.ssh/preview_key

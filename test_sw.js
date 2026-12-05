@@ -18,6 +18,7 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms / SPEED));
 class Res {
   constructor(body, status = 200) { this.body = body; this.status = status; this.ok = status >= 200 && status < 300; }
   clone() { return new Res(this.body, this.status); }
+  async text() { return String(this.body); }
   static error() { return new Res("", 0); }
 }
 const strip = (u) => { const x = new URL(u); return x.origin + x.pathname; };
@@ -39,9 +40,13 @@ function phone() {
   const store = new Cache();
   const net = { delay: 50, offline: false, calls: [], body: (u) => `fresh ${new URL(u).pathname}${new URL(u).search}` };
   const listeners = {};
+  const told = [];                                  // what the worker told the open pages (postMessage), and when
+  const t0 = now();
+  const page = { postMessage: (m) => told.push({ m, at: now() - t0 }) };
   const ctx = {
-    self: { addEventListener: (t, f) => { listeners[t] = f; }, skipWaiting() {}, clients: { claim: async () => {} },
-            registration: { scope: BASE } },
+    self: { addEventListener: (t, f) => { listeners[t] = f; }, skipWaiting() {},
+            clients: { claim: async () => {}, matchAll: async () => [page] }, registration: { scope: BASE } },
+    Request: class { constructor(url) { this.url = url; this.method = "GET"; this.cache = "default"; } },
     caches: { open: async () => store, keys: async () => ["rdl-v2"], delete: async () => true },
     fetch: (req) => {
       net.calls.push(req.url);
@@ -68,7 +73,7 @@ function phone() {
   };
   const has = async (rel) => { const r = await store.match({ url: new URL(rel, BASE).href }); return r && r.body; };
   const put = (rel, body) => store.m.set(new URL(rel, BASE).href, new Res(body));
-  return { get, net, has, put };
+  return { get, net, has, put, told, t0 };
 }
 
 const tests = [];
@@ -126,22 +131,66 @@ test("a script or style whose exact version is saved is used with no network at 
   assert.deepStrictEqual(p.net.calls, []);
 });
 
-test("a saved page that is behind (signal answering in 1.2 s): its data still comes from the network", async () => {
-  // the page opens from the saved copy after half a second and asks for data at its own old ?v=;
-  // that data's saved copy is not taken as final, so today's scores arrive as soon as the network does
+// a built page as the site serves it: its version (a hash) in <meta name="rdl-version">
+const V1 = "0a1b2c3d4e5f", V2 = "9f8e7d6c5b4a";
+const built = (v, what = "page") => `<head><meta name="rdl-version" content="${v}"></head>${what}`;
+
+test("a saved page that is behind (signal answering in 1.2 s): it moves to the new page and data together", async () => {
+  // The page opens from the saved copy after half a second and asks for its first data at its own old ?v=,
+  // which is the saved copy too (the old page with its own old data, never the old page with half-new data).
+  // When the fresh page arrives (1.2 s) the worker sees the site has a new version: it saves the new version's
+  // first data and then tells the page, which moves to the new page and data at once (app.js) instead of
+  // keeping the old ones until its next version check, minutes later
   const p = phone();
-  p.put("./", "saved page V1");
-  p.put("data/season.json?v=V1", "saved season V1");
-  p.put("data/scoreboard.json?v=V1", "saved board V1");
+  p.put("./", built(V1, "saved page"));
+  p.put(`data/season.json?v=${V1}`, "saved season V1");
+  p.put(`data/teams.json?v=${V1}`, "saved teams V1");
+  p.put(`data/scoreboard.json?v=${V1}`, "saved board V1");
   p.net.delay = 1200;
+  p.net.body = (u) => (new URL(u).pathname === "/app/" ? built(V2, "fresh page") : `fresh ${new URL(u).pathname}${new URL(u).search}`);
   let r = await p.get("./");
-  assert.strictEqual(r.res.body, "saved page V1");
-  r = await p.get("data/scoreboard.json?v=V1");
-  assert.strictEqual(r.res.body, "fresh /app/data/scoreboard.json?v=V1");
-  p.net.delay = 300;
-  r = await p.get("data/season.json?v=V1");
-  assert.strictEqual(r.res.body, "fresh /app/data/season.json?v=V1");
-  assert.ok(p.net.calls.some((u) => u.endsWith("data/season.json?v=V1")), "the season data never asked the network");
+  assert.strictEqual(r.res.body, built(V1, "saved page"));
+  assert.ok(r.ms < 1000, `the page took ${r.ms} ms`);
+  const pageSaved = r.saved;
+  r = await p.get(`data/season.json?v=${V1}`);
+  assert.strictEqual(r.res.body, "saved season V1");          // the old page's own data, at once
+  assert.ok(r.ms < 1000, `the season took ${r.ms} ms`);
+  r = await p.get(`data/scoreboard.json?v=${V1}`);              // other data: today's, as soon as the network answers
+  assert.strictEqual(r.res.body, `fresh /app/data/scoreboard.json?v=${V1}`);
+  await pageSaved;                                            // the worker's work after the fresh page (waitUntil)
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(p.told.map((t) => t.m))), [{ type: "new-version", v: V2 }]);   // (made in the worker's own context)
+  // told once the new page and its data are both saved: about two network answers after opening, not minutes
+  assert.ok(p.told[0].at < 3500, `told after ${p.told[0].at} ms`);
+  assert.strictEqual(await p.has("./"), built(V2, "fresh page"));
+  for (const f of ["season", "teams", "league", "players"]) {
+    assert.strictEqual(await p.has(`data/${f}.json?v=${V2}`), `fresh /app/data/${f}.json?v=${V2}`, f);
+    assert.strictEqual(await p.has(`data/${f}.json?v=${V1}`), undefined, `${f}: one copy per file`);
+  }
+  // the move: the new page by its version, then its data, all from what was just saved, on the same slow signal
+  r = await p.get(`data/season.json?v=${V2}`);
+  assert.strictEqual(r.res.body, `fresh /app/data/season.json?v=${V2}`);
+  assert.ok(r.ms < 1000, `the new season took ${r.ms} ms`);
+});
+
+test("a saved page that is current, or a page that came from the network, is never told to move", async () => {
+  for (const delay of [1200, 100]) {
+    const p = phone();
+    p.put("./", built(V1, "saved page"));
+    p.net.delay = delay;
+    p.net.body = (u) => (new URL(u).pathname === "/app/" ? built(V1, "fresh page") : "fresh data");
+    const r = await p.get("./");
+    await r.saved;
+    assert.deepStrictEqual(p.told, [], `delay ${delay}`);
+    assert.ok(!p.net.calls.some((u) => u.includes("season.json")), `delay ${delay}: fetched data for nothing`);
+  }
+  const p = phone();                                          // fresh from the network: nothing shown was behind
+  p.put("./", built(V1, "saved page"));
+  p.net.delay = 100;
+  p.net.body = () => built(V2, "fresh page");
+  const r = await p.get("./");
+  await r.saved;
+  assert.strictEqual(r.res.body, built(V2, "fresh page"));
+  assert.deepStrictEqual(p.told, []);
 });
 
 test("a script whose version changed is fetched; offline, the previous version beats a stuck app", async () => {

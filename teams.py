@@ -5,8 +5,10 @@
   site/data/teams/<slug>.json   one team: results, upcoming games with odds, team stats, every
                                 skater and goalie, conference table, NCAA outlook, games vs Cortland;
                                 games[] (neutral game records, the same in every file listing a game),
-                                roster[], every player's per-game lines, box-score coverage and
-                                whether its school runs live stats (docs/data-contracts.md sections 2-3)
+                                roster[], every player's per-game lines, box-score coverage,
+                                whether its school runs live stats, players' full names where its roster
+                                page can be read (rosters.py), conference games missing from the schedule
+                                and a season it doesn't play (docs/data-contracts.md sections 2-3)
 
 <slug> is the team's frozen id from the registry (ids.py, registry/d3-womens-hockey/teams.json).
 
@@ -64,19 +66,17 @@ def conference_names():
     return {c: CONFERENCE_NAMES[c][0] for c in ncaa.CONFERENCES}
 
 
-# The registry's "short" is the team code its box scores use most (ids.draft), which five pairs of teams share.
-# Where two share one, the team that box scores call that more often keeps it and the other gets the code box
-# scores use for it next most (counted in data/pbp* on Dec 4, 2026): Anna Maria AMC 15 / Albertus Magnus 10
-# (then ALB 8); Concordia (Minn.) and Connecticut College CON 32 each (Concordia then CC 13, Connecticut College
-# CC 3); Hamline HAM 51 / Hamilton 41 (Hamilton has no other; Hamline HU 6); Trine TRI 62 / Trinity 26 (then TC
-# 13); Wilkes WIL 56 / Williams 17 (then WC 4).
-SHORT_FIX = {"albertus-magnus": "ALB", "concordia-moorhead": "CC", "hamline": "HU", "trinity": "TC", "williams": "WC"}
-
-
 def short_names():
-    """{team id: its abbreviation}: one per team, no two the same, for every screen (teams.json rows' "short")."""
-    out = {tid: SHORT_FIX.get(tid) or ids.entry(tid).get("short") for tid in ids.all_ids()}
+    """{team id: its abbreviation}: the registry's "short", one per team, no two the same, for every screen
+    (teams.json rows' "short"). The registry keeps them unique (ids.draft, test_registry); a duplicate there
+    stops the build here rather than show two teams under one code."""
+    out = {tid: ids.entry(tid).get("short") for tid in ids.all_ids()}
     out = {tid: s for tid, s in out.items() if s}
+    seen = {}
+    for tid, s in sorted(out.items()):
+        if s in seen:
+            raise ValueError(f"short name {s!r} is used by both {seen[s]} and {tid} (registry/d3-womens-hockey/teams.json)")
+        seen[s] = tid
     return out
 
 
@@ -145,7 +145,8 @@ def box_lines(team, feeds):
         if not us:
             continue
         k = len(seen) + 1
-        seen.append((feedread.date_of(f), slug(ratings.canon(f["Game"][feedread.other(us)]["Name"])), k))
+        opp = f["Game"][feedread.other(us)]["Name"]
+        seen.append((feedread.date_of(f), slug(ratings.canon(opp)), k, opp))
         groups = f["Stats"][us]["PlayerGroups"]
         for r in groups["Skaters"]["Values"]:
             rows["skaters"].setdefault((r["Name"], r["Uni"]), []).append(
@@ -174,14 +175,8 @@ def season_players(team, feeds, games=()):
         return None, None
     seen, raw = box_lines(team, feeds)
     order = sorted(seen, key=lambda x: (x[0], x[2]))          # date order (a doubleheader: as given)
-    index = {k: i for i, (_, _, k) in enumerate(order)}
-    lines = {"games": []}
-    left = [i for i, g in enumerate(games) if g.get("final")]
-    for day, opp, _ in order:                # the game record each box score is: same day, same opponent
-        i = next((i for i in left if games[i]["date"] == day and opp in (games[i]["home"], games[i]["away"])), None)
-        if i is not None:
-            left.remove(i)
-        lines["games"].append(i)
+    index = {x[2]: i for i, x in enumerate(order)}
+    lines = {"games": match_box_scores(order, games)}
     for grp, key in (("skaters", lambda s: (-(s["g"] + s["a"]), -s["g"], -s["sog"], s["name"])), ("goalies", lambda k: -k["gp"])):
         for r in stats[grp]:
             r["lines"] = raw[grp].get((r["name"], r["num"]), [])
@@ -193,6 +188,37 @@ def season_players(team, feeds, games=()):
                 cells[index[l[0]]] = " ".join(map(str, l[1:])) if any(l[1:]) else "0"
             lines[grp][r["num"] or r["name"]] = ",".join(cells).rstrip(",")
     return stats, lines
+
+
+def match_box_scores(order, games):
+    """For each box score (box_lines' (date, opponent id, k, ...), in order), the index in `games` (game_records)
+    of the finished game it is (same day, same opponent), or None when it isn't one of them."""
+    out, left = [], [i for i, g in enumerate(games) if g.get("final")]
+    for day, opp, *_ in order:
+        i = next((i for i in left if games[i]["date"] == day and opp in (games[i]["home"], games[i]["away"])), None)
+        if i is not None:
+            left.remove(i)
+        out.append(i)
+    return out
+
+
+def box_coverage(team, feeds, games, results):
+    """data/teams/<id>.json "box_scores" (docs/data-contracts.md section 3): how much of the season the team's
+    stats, roster and lines come from, counted the way they are, every box score, league or not.
+      have:     every box score of the team's (stats "gp", the length of lines "games")
+      games:    the finished games we know it played: its results[] plus the box-scored games not among them
+                (against a team outside the league), so have <= games and "have of games" is true
+      listed:   how many of its results[] have a box score (lines "games" says which: an index into games[])
+      unlisted: the box-scored games that aren't in results[]: [{"date", "id" (a league team's id, else null),
+                "name" (the opponent as the box score names it)}]"""
+    order = sorted(box_lines(team, feeds)[0], key=lambda x: (x[0], x[2])) if feeds else []
+    idx = match_box_scores(order, games)
+    known = set(ids.all_ids())
+    shown = lambda n: DISPLAY.get(ratings.canon(n), ratings.canon(n))
+    unlisted = [{"date": d, "id": o if o in known else None, "name": shown(n) if o in known else n}
+                for (d, o, _, n), i in zip(order, idx) if i is None]
+    return {"have": len(order), "games": len(results) + len(unlisted), "listed": len(order) - len(unlisted),
+            "unlisted": unlisted}
 
 
 def slug(name):
@@ -234,7 +260,7 @@ def live_status(cache=None):
     return out
 
 
-def game_records(played, remaining, R, known=None, folders=None):
+def game_records(played, remaining, R, known=None, folders=None, logged=None):
     """Every game between two league teams as one neutral record, from the home team's side
     (docs/data-contracts.md section 2), sorted by date and start time. The same game is the same
     record in every team's file.
@@ -245,7 +271,9 @@ def game_records(played, remaining, R, known=None, folders=None):
     before it, else "rebuilt" afterwards), its live-feed folder and exact start.
     folders: {team id: live-stats folder} (default: live_folders()). A game's folder is the focus
     schedule's if it has one, else the home team's (the home team runs live stats); a neutral-site game
-    with no known folder gets none, since the rink's school, not the listed home team, runs its stats."""
+    with no known folder gets none, since the rink's school, not the listed home team, runs its stats.
+    logged: {(date, home, away): rates} the builds published before each game (predlog.logged_rates): a
+    finished game the focus schedule doesn't cover keeps them as its "pre" (pre_source "published")."""
     known = known or {}
     folders = live_folders() if folders is None else folders
     rated = R.get("teams", {})
@@ -267,6 +295,14 @@ def game_records(played, remaining, R, known=None, folders=None):
                        "awayShots": p["themShots"] if us_home else p["usShots"]}
                 # only rates known to have gone out before the game count as published
                 pre_source = "published" if k.get("pre_source") == "published" else "rebuilt"
+            else:
+                r = (logged or {}).get((g["date"], g["home"], g["away"]))
+                flip = (logged or {}).get((g["date"], g["away"], g["home"]))      # logged the other way round
+                if r:
+                    pre = {key: r[key] for key in ("home", "away", "homeShots", "awayShots")}
+                elif flip:
+                    pre = {"home": flip["away"], "away": flip["home"], "homeShots": flip["awayShots"], "awayShots": flip["homeShots"]}
+                pre_source = "published" if pre else None
         elif g["home"] in rated and g["away"] in rated:
             p = ratings.pre_rates(R, g["home"], g["away"], 0.5 if g.get("neutral") else 1.0)
             pre = {"home": p["us"], "away": p["them"], "homeShots": p["usShots"], "awayShots": p["themShots"]}
@@ -321,6 +357,22 @@ def _bare(name):
     return re.sub(r"^[\s.]+", "", name or "").strip()
 
 
+def add_full_names(stats, rows, players):
+    """Every player's full name ("full") from her school's roster page (rosters.full_name; players: the roster
+    read for the team, [[num, first, last]]), on the stats rows (skaters, goalies, top) and the roster rows,
+    where one matches; the rest keep the box score's initials. Returns how many players got one."""
+    import rosters
+    if not players:
+        return 0
+    got = set()
+    for r in [x for k in ("skaters", "goalies", "top") for x in (stats or {}).get(k) or []] + list(rows or []):
+        full = rosters.full_name(r.get("name"), r.get("num"), players)
+        if full:
+            r["full"] = full
+            got.add((r.get("num"), full))
+    return len(got)
+
+
 def roster(stats):
     """One row per player in the season's box scores (after merge_players): skaters, then goalies.
     A goalie who also shows up as a skater (a backup dressed as a skater, a box score listing her
@@ -351,7 +403,7 @@ def conf_table(conf, played):
     Unknown shootouts: the team's tied games after which the conference plays a shootout whose winner no
     source gives (data/manual.json can settle one with "so_winner"); their points are split for now, so
     the total is provisional (ncaa.conference_table)."""
-    members = ncaa.CONFERENCES[conf]
+    members = ncaa.members(conf)          # this season's: a team with no season (ncaa.NOT_PLAYING) has no row
     m = set(members)
     cg = [g for g in played if g["home"] in m and g["away"] in m and g.get("conf")]
     recs = {t: [0, 0, 0] for t in members}
@@ -373,7 +425,7 @@ def table_row(base, so_unknown):
     return dict(base, so_unknown=so_unknown) if so_unknown else base
 
 
-def conference_page(conf, played, race=None, season=None, updated=None):
+def conference_page(conf, played, race=None, season=None, updated=None, gap=None):
     """data/conferences/<conf>.json (docs/data-contracts.md section 6): members, the rules with where
     each comes from, labels saying how sure they are, the table, and for conferences with rules the
     tournament and its bracket by seed; `race` (ncaa.race, from the projection's simulations) for the
@@ -386,7 +438,10 @@ def conference_page(conf, played, race=None, season=None, updated=None):
     fmt = ncaa.CONF_RULES.get(conf, {}).get("format")
     return {
         "id": conf.lower(), "code": conf, "season": season, "updated": updated,
-        "members": [slug(t) for t in ncaa.CONFERENCES[conf]],
+        "members": [slug(t) for t in ncaa.members(conf, season)],
+        # members with no season this year, and why (ncaa.NOT_PLAYING): [{"id", "text", "source"}]
+        "not_playing": [{"id": slug(t), "text": ncaa.not_playing(t, season)["text"], "source": ncaa.not_playing(t, season)["source"]}
+                        for t in ncaa.CONFERENCES[conf] if ncaa.not_playing(t, season)],
         "automatic_bid": conf in ncaa.AQ_CONFERENCES,
         "labels": ncaa.rule_labels(conf, rules), "rules": rules,
         "table_order": "points" if conf in ncaa.CONF_RULES else "record",
@@ -394,6 +449,10 @@ def conference_page(conf, played, race=None, season=None, updated=None):
                   (conf_table(conf, played) if conf != "Independent" else [])],
         "tournament": ncaa.conference_tournament_descriptor(conf, season),
         "bracket": ncaa.bracket_template(fmt) if fmt else None,
+        # its regular-season games missing from our schedule (ncaa.disclose_gaps), or null: {"missing", "games",
+        # "exact", "withheld" (no automatic-bid chances shown), "teams": {id: missing}, "text"}
+        "schedule_gap": dict({k: gap[k] for k in ("missing", "games", "exact", "withheld", "text")},
+                             teams={slug(t): v["missing"] for t, v in gap["teams"].items()}) if gap else None,
         "race_source": "standings" if own_race else "simulated" if race and fmt else None,
         "race": {"sims": race["sims"], "teams": [dict({k: v for k, v in r.items() if k != "team"}, id=slug(r["team"]))
                                                  for r in race["teams"]]} if race and fmt and not own_race else None,
@@ -441,7 +500,8 @@ def write_league_pages(out_dir, played, ncaa_out=None, updated=None):
     races, matters = nc.get("races") or {}, nc.get("matters") or {}
     rows = {r["team"]: r for r in nc.get("table") or []}
     written = []
-    for sub, pages in (("conferences", {c.lower(): conference_page(c, played, races.get(c), updated=updated)
+    gaps = nc.get("schedule_gaps") or {}
+    for sub, pages in (("conferences", {c.lower(): conference_page(c, played, races.get(c), updated=updated, gap=gaps.get(c))
                                         for c in ncaa.CONFERENCES}),
                        ("matters", {slug(t): matters_page(t, m, rows.get(t), nc.get("sims"), updated=updated)
                                     for t, m in matters.items() if m})):
@@ -472,7 +532,8 @@ def record(games):
     return f"{w}-{l}-{len(games) - w - l}"
 
 
-def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=None, today=None, known=None):
+def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=None, today=None, known=None, logged=None,
+          names=None):
     import random
     from datetime import date
     today = today or date.today().isoformat()
@@ -485,7 +546,12 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
     folders = live_folders()
     live = live_status()
     shorts = short_names()
-    for r in game_records(played, remaining, R, known, folders):
+    import rosters
+    roster_names = rosters.load() if names is None else names
+    if logged is None:                  # the rates published before each game (data/predlog.json)
+        import predlog
+        logged = predlog.logged_rates()
+    for r in game_records(played, remaining, R, known, folders, logged):
         records.setdefault(r["home"], []).append(r)
         records.setdefault(r["away"], []).append(r)
     S = ncaa.Season(R, random.Random(1))
@@ -495,6 +561,7 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
     strength = {t: r["attack"] + r["defence"] for t, r in rated.items() if t in ncaa.CONF}
     str_rank = {t: i + 1 for i, t in enumerate(sorted(strength, key=lambda t: -strength[t]))}
     outlook = {r["team"]: r for r in (ncaa_out or {}).get("table", [])}
+    gap_of = {t: v for g in ((ncaa_out or {}).get("schedule_gaps") or {}).values() for t, v in g["teams"].items()}
     conf_tables = {c: [table_row({"team": t, "slug": slug(t), "pts": p, "rec": rec}, n) for t, p, rec, n in conf_table(c, played)]
                    for c in ncaa.CONFERENCES if c != "Independent"}
 
@@ -519,6 +586,9 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
                              "venue": "neutral" if g.get("neutral") else "home" if home else "away",
                              "win": hw if home else aw, "tie": t, "loss": aw if home else hw, "conf": bool(g.get("conf"))})
         stats, lines = season_players(team, by_team.get(team, []), records.get(slug(team), []))
+        roster_rows = roster(stats)
+        # full names from the school's roster page where it can be read (rosters.py; data/rosters.json)
+        add_full_names(stats, roster_rows, rosters.names_for(slug(team), roster_names))
         conf = ncaa.CONF[team]
         o = outlook.get(team)
         r = rated.get(team)
@@ -533,24 +603,29 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             "stats": stats,
             "vs_cortland": [g for g in mine if g["opp"] == focus.TEAM] if team != focus.TEAM else [],   # vs the focus team
             "games": records.get(slug(team), []),     # neutral game records, the same in every file listing the game
-            "roster": roster(stats),
+            "roster": roster_rows,
             "lines": lines,           # every player's line in each box score (season_players)
-            # how many of its finished games (results[]) have a box score here: those its lines map to, so never
-            # more than games (a box score against a team outside the league isn't one of them)
-            "box_scores": {"have": sum(i is not None for i in lines["games"]) if lines else 0, "games": len(mine)},
+            # every box score its stats, roster and lines come from, out of every finished game we know it played
+            # (box_coverage: league and outside games alike, and which box scores aren't among results[])
+            "box_scores": box_coverage(team, by_team.get(team, []), records.get(slug(team), []), mine),
             # can its home games be followed live (live_status): true / false / null (not known yet)
             "live_stats": live.get(slug(team)),
+            # its conference games missing from our schedule (ncaa.disclose_gaps): {"missing", "text"}, or null
+            "schedule_gap": gap_of.get(team),
+            # no games this season, and why (ncaa.NOT_PLAYING): {"text", "source"}, or null
+            "not_playing": ({k: ncaa.not_playing(team)[k] for k in ("text", "source")} if ncaa.not_playing(team) else None),
         }
         with open(os.path.join(out_dir, "data", "teams", f"{slug(team)}.json"), "w") as f:
             json.dump(page, f, separators=(",", ":"), sort_keys=True)
         index.append({"team": team, "slug": slug(team), "conf": conf, "record": page["record"], "npi": page["npi"],
                       "npi_rank": page["npi_rank"], "field": o["field"] if o else None, "live_stats": page["live_stats"],
                       "short": shorts.get(slug(team))})
+        # the search list: full names where the roster page gave one, so a search for a first name finds her
         for s in (stats or {}).get("skaters", []):
-            people.append([s["name"], s["num"], slug(team)])
+            people.append([s.get("full") or s["name"], s["num"], slug(team)])
         for k in (stats or {}).get("goalies", []):
-            if not any(p[0] == k["name"] and p[2] == slug(team) for p in people):
-                people.append([k["name"], k["num"], slug(team)])
+            if not any(p[0] in (k["name"], k.get("full")) and p[2] == slug(team) for p in people):
+                people.append([k.get("full") or k["name"], k["num"], slug(team)])
     index.sort(key=lambda x: (x["npi_rank"] or 999, x["team"]))
     out = {"teams": index, "conferences": list(ncaa.CONFERENCES), "display": DISPLAY, "conference_names": conference_names()}
     with open(os.path.join(out_dir, "data", "teams.json"), "w") as f:

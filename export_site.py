@@ -235,11 +235,20 @@ def site_folder_problem(out_dir, built=True):
         return None if not built and not os.path.exists(out_dir) else f"{out_dir} isn't a folder"
     if not built and not [f for f in os.listdir(out_dir) if f not in (".git", ".DS_Store")]:
         return None
+    if not built and unfinished_build(out_dir):
+        return None
     missing = [f for f in SITE_SHAPE if not os.path.isfile(os.path.join(out_dir, f))]
     if missing:
         return (f"{out_dir} doesn't look like a built site (no {', '.join(missing)}); a build removes files it "
                 "doesn't recognize, so it only writes into an empty folder or an earlier build")
     return None
+
+
+def unfinished_build(out_dir):
+    """A first build that stopped before writing the app (it writes data/ first): only data files a build
+    writes (site_role), nothing else, so writing the app into it can't hide or remove anything of yours."""
+    files = [f for f in site_files(out_dir) if f != ".DS_Store"]
+    return bool(files) and all(f.startswith("data/") and site_role(f) for f in files)
 
 
 def prune_site(out_dir):
@@ -268,12 +277,13 @@ def file_version(path):
         return hashlib.sha1(fh.read()).hexdigest()[:12]
 
 
-def stamp(out_dir):
+def stamp(out_dir, b=None):
     """Version the site so open phones notice an update. version.json and the page's rdl-version hold a
     hash of everything phones load (site_role "app": the scripts, style, data, icons and fonts, plus the
     page's source and the brand); the alert job's files and the health file aren't in it, so a change
     only they see never reloads a phone. Each script and the style load with ?v=<a hash of that file>,
-    and the season data with ?v=<the site version>, the exact URL app.js asks for."""
+    and the season data with ?v=<the site version>, the exact URL app.js asks for. b: the brand the build
+    used (publish_web's answer); else a preview's (brand.preview_target)."""
     import hashlib
     h = hashlib.sha1()
     for rel in site_files(out_dir):
@@ -283,7 +293,7 @@ def stamp(out_dir):
             h.update(rel.encode() + fh.read())
     with open(os.path.join(HERE, "web", "app.html")) as fh:
         h.update(fh.read().encode())
-    h.update(json.dumps(brand.load(), sort_keys=True).encode())   # a name-only change still reloads open phones
+    h.update(json.dumps(b or brand.load(brand.preview_target()), sort_keys=True).encode())   # a name-only change still reloads open phones
     v = h.hexdigest()[:12]
     page_path = os.path.join(out_dir, "index.html")
     with open(page_path) as fh:
@@ -311,15 +321,18 @@ def fill_brand(text, b, escape):
     return re.sub(r"%BRAND_([A-Z_]+)%", lambda m: escape(b[m.group(1).lower()]) if m.group(1).lower() in b else m.group(0), text)
 
 
-def publish_web(out_dir, root=HERE, publish=False):
+def publish_web(out_dir, root=HERE, publish=False, checked=False):
     """Write the app's files into out_dir: the scripts, the page (web/app.html -> index.html), the look,
     the service worker, the manifest, icons and fonts, and remove files the site no longer uses.
     The name and wording come from brand.load() (design/brand.json), filled into the page, the service
     worker and the manifest. Fails closed: no brand, or a %BRAND_ placeholder left over, raises before
     anything is written. publish: a build that will be published, which also needs the name cleared or
-    approved by the owner for this target (brand.load); a preview (--web-only) doesn't."""
-    b = brand.load(root=root, publish=publish)
-    problem = site_folder_problem(out_dir, built=False)
+    approved by the owner for this target (brand.load); a preview (--web-only) doesn't, and builds the
+    preview target (brand.json targets.preview, the working name) where the publish builds targets.legacy.
+    Refuses an out_dir that isn't missing, empty or an earlier build (site_folder_problem), unless the caller
+    checked it before writing anything of its own there (checked: build(), which writes data/ first)."""
+    b = brand.load(None if publish else brand.preview_target(root), root=root, publish=publish)
+    problem = None if checked else site_folder_problem(out_dir, built=False)
     if problem:
         raise RuntimeError(problem + "; not writing the app into it")
     web = os.path.join(root, "web")
@@ -799,6 +812,16 @@ def estimate_toi(sheets, skaters):
     return out
 
 
+def finish_site(out_dir):
+    """The last steps of a full build, once its data is written: the app's files (the published name), the
+    alert job's copy, removing what the site no longer uses, and the version stamp. build() checked the
+    folder before writing its data (a first build into a new folder has only data/ by now)."""
+    b = publish_web(out_dir, publish=True, checked=True)
+    sync_alerts(out_dir)
+    prune_site(out_dir)
+    return stamp(out_dir, b)
+
+
 def build(out_dir):
     brand.load(publish=True)    # no name chosen, or one not cleared or approved: stop now, before the crawl
     problem = site_folder_problem(out_dir, built=False)      # a mistyped --out: stop before writing into it
@@ -808,6 +831,17 @@ def build(out_dir):
     if not R:
         sys.exit("no ratings.json yet: run  python3 ratings.py crawl && python3 ratings.py fit")
     os.makedirs(os.path.join(out_dir, "data", "games"), exist_ok=True)
+    season = write_data(out_dir, R)
+    finish_site(out_dir)
+    played = [g for g in season["games"] if g.get("final")]
+    print(f"season.json: {len(season['games'])} games ({len(played)} played), {len(season['players'])} players, "
+          f"{sum(1 for g in played if g.get('video', {}).get('tags'))} with tags")
+    return season
+
+
+def write_data(out_dir, R):
+    """Everything a full build puts in out_dir/data (season.json last), from the ratings R and the crawl.
+    Returns season.json's content."""
     import ncaa as _crawl
     _crawl.reuse_crawls()           # one read of every school's schedule for the rest of this build
     try:            # this season's games, read now: the schedule's playoff flags use them
@@ -959,13 +993,6 @@ def build(out_dir):
         season["updated"] = old["updated"]
     with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
         json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
-    publish_web(out_dir, publish=True)
-    sync_alerts(out_dir)
-    prune_site(out_dir)
-    stamp(out_dir)
-    played = [g for g in season["games"] if g.get("final")]
-    print(f"season.json: {len(season['games'])} games ({len(played)} played), {len(totals)} players, "
-          f"{sum(1 for g in played if g.get('video', {}).get('tags'))} with tags")
     return season
 
 
@@ -977,9 +1004,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     try:
         if a.web_only:
-            publish_web(a.out)          # a preview: any target's name builds, cleared or not
+            b = publish_web(a.out)      # a preview: the preview target's name (brand.load), cleared or not
             prune_site(a.out)
-            print(f"web files published to {a.out}, version {stamp(a.out)}")
+            print(f"web files published to {a.out} ({b['name']}), version {stamp(a.out, b)}")
         else:
             build(a.out)
     except brand.BrandError as e:

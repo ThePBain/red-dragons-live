@@ -69,7 +69,11 @@ class BuildTeamUnchanged(unittest.TestCase):
     def test_what_matters_is_byte_identical_to_before(self):
         with open(os.path.join(FIX, "what-matters-head.json")) as f:
             want = f.read().strip()
-        got = json.dumps(out()["what_matters"], separators=(",", ":"), sort_keys=True)
+        w = json.loads(json.dumps(out()["what_matters"]))
+        # the one field added since (Dec 4, 2026): "sure" on every soon[] game; everything else is unchanged
+        for g in w["soon"]:
+            self.assertIsInstance(g.pop("sure"), bool, g)
+        got = json.dumps(w, separators=(",", ":"), sort_keys=True)
         self.assertEqual(got, want)
 
     def test_per_team_flag_changes_nothing_in_season_json(self):
@@ -90,6 +94,48 @@ class BuildTeamUnchanged(unittest.TestCase):
         rename = lambda g: dict(g, **{"if": [{("bye" if k == "top2" else k): v for k, v in r.items()} for r in g["if"]]})
         self.assertEqual([rename(g) for g in w["games"]], m["games"][:len(w["games"])])
         self.assertEqual([rename(g) for g in w["soon"]], m["soon"])
+
+
+class SureEffects(unittest.TestCase):
+    """soon[] "sure": a home win and an away win really move the team's chances (the 3.5-standard-error gap
+    test the key games use), however small the move, so the app can follow a 2-point game as a real one."""
+
+    @staticmethod
+    def outcomes(n=100000, seed=5):
+        import random
+        rnd = random.Random(seed)
+        todo = [{"date": "2027-01-21", "home": "A", "away": "B"}, {"date": "2027-01-21", "home": "C", "away": "D"},
+                {"date": "2027-01-22", "home": "X", "away": "E"}]
+        rows = []
+        for _ in range(n):
+            r1, r2, r3 = rnd.choice((0, 0, 1, 2, 2)), rnd.choice((0, 0, 1, 2, 2)), rnd.choice((0, 0, 1, 2, 2))
+            # game 1 (A-B) moves X's chance 2 points (51% after A wins, 49% after B wins); game 2 (C-D) not at all
+            p = 0.50 + (0.01 if r1 == 0 else -0.01 if r1 == 2 else 0)
+            rows.append((bytes([r1, r2, r3]), {"field": rnd.random() < p, "aq": False, "seed": None, "wins": 0}))
+        return todo, rows
+
+    def test_a_small_real_effect_is_sure_and_noise_is_not(self):
+        todo, rows = self.outcomes()
+        m = ncaa.what_matters(todo, rows, "X", "2027-01-21", byes=0)
+        soon = {(g["home"], g["away"]): g for g in m["soon"]}
+        self.assertEqual(set(soon), {("A", "B"), ("C", "D"), ("X", "E")})
+        self.assertTrue(all(isinstance(g["sure"], bool) for g in m["soon"]))
+        self.assertLess(soon[("A", "B")]["swing"], 0.03)             # under 3 points...
+        self.assertTrue(soon[("A", "B")]["sure"])                     # ...and still real
+        self.assertFalse(soon[("C", "D")]["sure"])                    # no effect: noise only
+        self.assertFalse(soon[("A", "B")]["clear"])                   # not one of the key games (under 3 points)
+
+    def test_the_matters_page_carries_it(self):
+        todo, rows = self.outcomes()
+        m = ncaa.what_matters(todo, rows, "Cortland", "2027-01-21", byes=0)
+        bye = lambda g: dict(g, **{"if": [{("bye" if k == "top2" else k): v for k, v in r.items()} for r in g["if"]]})
+        m = dict(m, games=[bye(g) for g in m["games"]], soon=[bye(g) for g in m["soon"]])     # data/matters' key
+        page = teams.matters_page("Cortland", m)
+        want = {(teams.slug(g["home"]), teams.slug(g["away"])): g["sure"] for g in m["soon"]}
+        self.assertTrue(page["soon"])
+        self.assertEqual({(g["home"], g["away"]): g["sure"] for g in page["soon"]},
+                         {k: want[k] for k in ((g["home"], g["away"]) for g in page["soon"])})
+        self.assertIn(True, [g["sure"] for g in page["soon"]])
 
 
 class AnyBuildTeam(unittest.TestCase):
@@ -337,7 +383,12 @@ class Pages(unittest.TestCase):
             p = self.page("conferences", c.lower())
             self.assertEqual((p["id"], p["code"]), (c.lower(), c))
             self.assertTrue(p["labels"], c)
-            self.assertEqual(p["members"], [teams.slug(t) for t in ncaa.CONFERENCES[c]])
+            # this season's members: a team with no season (ncaa.NOT_PLAYING: Anna Maria closed in 2026) is listed
+            # apart, with why, and has no table row (before Dec 4, 2026 it sat in the MASCAC table at 0-0-0)
+            self.assertEqual(p["members"], [teams.slug(t) for t in ncaa.CONFERENCES[c] if not ncaa.not_playing(t)])
+            self.assertEqual([x["id"] for x in p["not_playing"]], ["anna-maria"] if c == "MASCAC" else [])
+            for x in p["not_playing"]:
+                self.assertTrue(x["text"] and x["source"].startswith("https://"))
             if c in race:
                 self.assertEqual(p["race_source"], "simulated")
                 self.assertEqual(len(p["race"]["teams"]), len(ncaa.CONFERENCES[c]))
@@ -547,12 +598,18 @@ class PlayerLines(unittest.TestCase):
             with open(os.path.join(tmp, "data", "teams", f"{t}.json")) as f:
                 return json.load(f)
         co, wo = load("cortland"), load("worcester-st")
-        # 2 of its 3 games have a box score here: the third box score (Jan 20) is against a team outside the league,
-        # and isn't one of the games (before Dec 4, 2026 it counted: "3 of 3", and a page could say "7 of 5")
-        self.assertEqual(co["box_scores"], {"have": 2, "games": 3})
+        # every box score counts, as the stats and lines count them: 3 box scores, 2 of its 3 listed games plus Jan 20
+        # against a team outside the league, which isn't one of the listed games; so "3 of 4 games" (before Dec 4,
+        # 2026 it said "2 of 3" next to stats from 3 games; earlier still "3 of 3", and a page could say "7 of 5")
+        self.assertEqual(co["box_scores"], {"have": 3, "games": 4, "listed": 2,
+                                            "unlisted": [{"date": "2027-01-20", "id": None, "name": "Example Tech"}]})
+        self.assertEqual(co["box_scores"]["have"], co["stats"]["gp"])
+        self.assertEqual(co["box_scores"]["have"], len(co["lines"]["games"]))
+        self.assertEqual(co["box_scores"]["listed"], sum(i is not None for i in co["lines"]["games"]))
+        self.assertEqual(co["box_scores"]["games"], len(co["results"]) + len(co["box_scores"]["unlisted"]))
         self.assertEqual([co["games"][i]["id"] if i is not None else None for i in co["lines"]["games"]],
                          ["2026-12-05-utica-cortland", "2027-01-09-utica-cortland", None])
-        self.assertEqual((wo["box_scores"], wo["lines"]), ({"have": 0, "games": 1}, None))
+        self.assertEqual((wo["box_scores"], wo["lines"]), ({"have": 0, "games": 1, "listed": 0, "unlisted": []}, None))
         folders = teams.live_folders()
         self.assertTrue(folders and set(folders) != set(teams.ids.all_ids()))        # some have live stats, some don't
         with open(os.path.join(tmp, "data", "teams.json")) as f:
@@ -605,6 +662,112 @@ class PlayerLines(unittest.TestCase):
                 worst = max(worst, size(lines) / len(lines["games"]))
         if feeds:
             self.assertLessEqual(worst * 30, 8000)
+
+
+class FullNames(unittest.TestCase):
+    """Players' full names from the schools' roster pages (rosters.py), on saved pages: no network."""
+
+    @staticmethod
+    def page():
+        with open(os.path.join(HERE, "fixtures", "rosters", "cortland-roster.html")) as f:
+            return f.read()
+
+    def test_a_sidearm_roster_page_gives_numbers_and_names(self):
+        import rosters
+        # four players; the coach's card (same layout, a /roster/coaches/ link) is left out
+        self.assertEqual(rosters.parse(self.page()), [["1", "Isabelle", "Deutz"], ["2", "Gillian", "Dinsmore"],
+                                                      ["4", "Rian", "Faery"], ["5", "Bella", "Jayme"]])
+        self.assertEqual(rosters.parse(""), [])
+
+    def test_box_score_names_map_to_the_roster(self):
+        import rosters
+        players = rosters.parse(self.page()) + [["7", "Ava", "Van Dyke"], ["8", "Ann", "Smith"], ["9", "Amy", "Smith"]]
+        f = rosters.full_name
+        self.assertEqual(f("I. DEUTZ", "1", players), "Isabelle Deutz")
+        self.assertEqual(f(". Isabelle Deutz", "1", players), "Isabelle Deutz")
+        self.assertEqual(f("DEUTZ, ISABELLE", "", players), "Isabelle Deutz")        # no number: the one Deutz
+        self.assertEqual(f("R. FAERY", "14", players), "Rian Faery")                 # number changed, name unique
+        self.assertEqual(f("A. VAN DYKE", "7", players), "Ava Van Dyke")
+        self.assertEqual(f("A. SMITH", "8", players), "Ann Smith")                   # two A. Smiths: the number decides
+        self.assertIsNone(f("A. SMITH", "", players))                                # ...and without one, nobody
+        self.assertIsNone(f("B. DEUTZ", "1", players))                               # another initial: not her
+        self.assertIsNone(f("Z. NOBODY", "99", players))
+        self.assertIsNone(f("I. DEUTZ", "1", []))
+
+    def test_team_files_carry_full_names_where_a_roster_was_read(self):
+        import rosters
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        feeds = PlayerLines.feeds()
+        # the fixture box score's Cortland skater #7 and goalie #30, on a made-up Cortland roster page
+        stats, _ = teams.season_players("Cortland", feeds, [])
+        sk = next(r for r in stats["skaters"] if r["num"] == "7")
+        gk = next(r for r in stats["goalies"] if r["num"] == "30")
+        first = lambda n: teams.name_key(n)[0] + "ara"
+        last = lambda n: teams.name_key(n)[1].title()
+        names = {"season": "2026-27", "teams": {"cortland": {"read": "2026-12-04", "url": None, "players": [
+            ["7", first(sk["name"]), last(sk["name"])], ["30", first(gk["name"]), last(gk["name"])]]}}}
+        g = lambda d, h, a, gh, ga: {"date": d, "home": h, "away": a, "neutral": False, "post": False, "conf": False,
+                                     "gh": gh, "ga": ga, "ot": False, "so": False}
+        teams.build(tmp, played=[g("2027-01-09", "Utica", "Cortland", 1, 2)], remaining=[], R=ratings_fixture(),
+                    feeds=feeds, today="2027-01-21", names=names, logged={})
+        with open(os.path.join(tmp, "data", "teams", "cortland.json")) as f:
+            co = json.load(f)
+        with open(os.path.join(tmp, "data", "teams", "utica.json")) as f:
+            ut = json.load(f)
+        want = f"{first(sk['name'])} {last(sk['name'])}"
+        self.assertEqual(next(r for r in co["stats"]["skaters"] if r["num"] == "7")["full"], want)
+        self.assertEqual(next(r for r in co["roster"] if r["num"] == "7")["full"], want)
+        self.assertEqual(next(r for r in co["stats"]["goalies"] if r["num"] == "30")["full"], f"{first(gk['name'])} {last(gk['name'])}")
+        self.assertTrue(all("full" not in r for r in co["roster"] if r["num"] not in ("7", "30")))      # the rest keep initials
+        self.assertTrue(all("full" not in r for r in ut["roster"]))                                    # no roster read: initials
+        with open(os.path.join(tmp, "data", "players.json")) as f:
+            people = json.load(f)
+        self.assertIn([want, "7", "cortland"], people)
+        self.assertEqual(check_site.team_file_sizes(tmp), [])
+
+    def test_sites_never_read_are_skipped(self):
+        import rosters
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            return self.page() if "cortlandreddragons" in url else ""
+        data = rosters.refresh(fetch=fetch, path=os.path.join(tmp, "r.json"), today="2026-12-04", sleep=lambda s: None)
+        self.assertFalse([u for u in asked if teams.ids.entry("curry")["site"].split("//")[1] in u])         # PrestoSports
+        self.assertFalse([u for u in asked if "goamcats" in u])
+        self.assertEqual(data["teams"]["cortland"]["players"][0], ["1", "Isabelle", "Deutz"])
+        self.assertNotIn("curry", data["teams"])
+        # read again within a week: nothing is fetched; a page that stops reading keeps the names read before
+        asked.clear()
+        rosters.refresh(fetch=fetch, path=os.path.join(tmp, "r.json"), today="2026-12-06", sleep=lambda s: None)
+        self.assertEqual(asked, [])
+        data = rosters.refresh(fetch=lambda u: "", path=os.path.join(tmp, "r.json"), today="2026-12-12", sleep=lambda s: None)
+        self.assertEqual(data["teams"]["cortland"]["players"][0], ["1", "Isabelle", "Deutz"])
+
+    def test_the_committed_names_are_well_formed(self):
+        import rosters
+        data = rosters.load()
+        if not data:
+            self.skipTest("no data/rosters.json here")
+        for tid, v in data["teams"].items():
+            self.assertIn(tid, teams.ids.all_ids())
+            import livehost
+            self.assertFalse(livehost.never_fetch(teams.ids.entry(tid)["site"]), tid)
+            for p in v["players"]:
+                self.assertEqual(len(p), 3, (tid, p))
+                self.assertTrue(p[0] == "" or p[0].isdigit(), (tid, p))
+
+
+class LiveStatusChecked(unittest.TestCase):
+    def test_every_school_has_been_checked(self):
+        # before Dec 4, 2026 Hiram, Roger Williams, Saint Joseph, Westconn and Worcester State were null (not checked)
+        status = teams.live_status()
+        self.assertEqual([t for t, v in status.items() if v is None], [])
+        self.assertEqual((status["hiram"], status["roger-williams"], status["westconn"]), (True, True, True))
+        self.assertEqual((status["saint-joseph"], status["worcester-st"]), (False, False))      # PrestoSports sites
 
 
 if __name__ == "__main__":

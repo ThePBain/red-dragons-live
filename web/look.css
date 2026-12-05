@@ -61,6 +61,7 @@
 /* type: the scoreboard face for titles and numbers, sentence case */
 :root[data-look="tide"] h2{font:700 1.45rem/1.1 var(--display);letter-spacing:.005em}
 :root[data-look="tide"] h3,:root[data-look="tide"] .tn,:root[data-look="tide"] .clk,:root[data-look="tide"] .sccol h3{text-transform:none}
+:root[data-look="tide"] .tn{--k:.41}        /* sentence case is narrower: a long name steps down later (app.html .tn) */
 :root[data-look="tide"] .pagehead h2{font:800 2.3rem/1 var(--display)}
 :root[data-look="tide"] .score,:root[data-look="tide"] .big span,:root[data-look="tide"] .smalls b,:root[data-look="tide"] .stat b,
 :root[data-look="tide"] .tile b,:root[data-look="tide"] .game .r,:root[data-look="tide"] .trow .r{font-family:var(--display);font-weight:800}

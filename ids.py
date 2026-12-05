@@ -197,6 +197,17 @@ def observed_names():
     return seen
 
 
+def _free_code(counts, old):
+    """A new team's abbreviation: the code its box scores use most that no team in the registry has yet
+    ("short" is one per team: two teams under one code can't be told apart on screen). Where two teams
+    shared one (Dec 4, 2026), the one box scores call that more often kept it and the other got its next
+    most-used code: Anna Maria AMC 15 / Albertus Magnus 10 (then ALB 8); Concordia (Minn.) and Connecticut
+    College CON 32 each (Concordia then CC 13); Hamline HAM 51 / Hamilton 41 (Hamline then HU 6); Trine TRI
+    62 / Trinity 26 (then TC 13); Wilkes WIL 56 / Williams 17 (then WC 4), counted in data/pbp*."""
+    taken = {t.get("short") for t in old.values()}
+    return next((c for c, _ in counts.most_common() if c not in taken), None)
+
+
 def draft():
     """A registry built from today's sources (ncaa.CONFERENCES, teams.DISPLAY, data/d3-sites.json,
     ratings.ALIASES, the names the pipeline has seen, the feeds' team codes, focus.json), with the
@@ -240,7 +251,8 @@ def draft():
         al = {a for a in aliases[team] | {norm(team), norm(teams.DISPLAY.get(team, team))} if a and a not in NOT_ALIASES}
         focus_team = team == focus.TEAM
         out.append({"id": tid, "canon": team, "name": teams.DISPLAY.get(team, team),
-                    "short": focus.SHORT if focus_team else (codes[team].most_common(1)[0][0] if codes[team] else None),
+                    "short": focus.SHORT if focus_team else (old[team].get("short") if old.get(team, {}).get("short") else
+                                                             _free_code(codes[team], old)),
                     "nickname": focus.NICKNAME if focus_team else None,
                     "conference": ncaa.CONF[team],
                     "site": sites.get(team) or (focus.SITE if focus_team else None),

@@ -9,6 +9,10 @@
 //    (at a rink with bad signal the app opens in about half a second instead of waiting it out). When
 //    the app asks for the page by a new version (?v= after an update, ?r= after a pull to refresh) it
 //    waits for the network as before, up to 2.5 s, so an update or a refresh really brings the new copy;
+//  - a saved page shown that way is checked when the fresh one arrives: if the site has a new version
+//    since (its rdl-version differs), the new version's first data is saved right away and the open page
+//    is told ({type: "new-version", v}), so it moves to the new page and data together (app.js reloads,
+//    or offers to during a game) instead of pairing an old page with old data until its next check;
 //  - other data (scoreboard, team pages): network first, the saved copy if the network hasn't answered
 //    within 2.5 s;
 //  - scripts, fonts and images not asked for by version: the saved copy at once, refreshed in the background.
@@ -54,9 +58,11 @@ async function save(cache, req, res) {
 
 // The page gets its answer first and the fresh copy is saved after: settle() hands that save to
 // waitUntil, so the phone doesn't stop the worker halfway through it (iOS does) and keep an old copy.
-function fetchAndSave(req, cache, settle) {
+// after(res): more work with the fresh copy (a copy of its own), kept alive the same way.
+function fetchAndSave(req, cache, settle, after) {
   return fetch(req).then((res) => {
-    settle(res.ok ? save(cache, req, res.clone()) : null);
+    const saving = res.ok ? save(cache, req, res.clone()) : null;
+    settle(res.ok && after ? Promise.all([saving, after(res.clone())]) : saving);
     return res;
   }, (err) => { settle(null); throw err; });
 }
@@ -72,14 +78,37 @@ async function exactCopy(req, url, cache) {
 function networkWithin(wait) {
   return async (req, settle) => {
     const cache = await caches.open(CACHE);
-    const network = fetchAndSave(req, cache, settle);
+    const url = new URL(req.url);
+    let shown;                                     // the saved page this answer used, when it used one
+    const shownP = new Promise((resolve) => { shown = resolve; });
+    // a page: once the fresh copy is here, catch the open page up if the saved one it got is behind
+    const after = isPage(url) ? (fresh) => shownP.then((old) => old && catchUp(old, fresh, cache)) : null;
+    const network = fetchAndSave(req, cache, settle, after);
     const timeout = new Promise((resolve) => setTimeout(resolve, wait, null));
     const first = await Promise.race([network.catch(() => null), timeout]);
-    if (first) return first;
+    if (first) { shown(null); return first; }
     network.catch(() => {});                       // answered later or never: the save above still happens
     const saved = await cache.match(req, { ignoreSearch: true });
+    shown(saved ? saved.clone() : null);
     return saved || network;                       // nothing saved yet: wait for the network after all
   };
+}
+
+// the version a page was built as (<meta name="rdl-version">), or "" when it has none
+const versionOf = (page) => (/<meta name="rdl-version" content="([0-9a-f]+)"/.exec(page) || [])[1] || "";
+
+// The saved page shown (old) and the network's fresh one: if the site has a new version since, save the new
+// version's first data (the addresses the new page asks for: data/<file>?v=<its version>) and then tell the
+// open pages, which move to it (app.js). A page that's current, or a fresh copy that can't be read, changes nothing.
+async function catchUp(old, fresh, cache) {
+  const [was, now] = await Promise.all([old.text(), fresh.text()]).then((t) => t.map(versionOf), () => ["", ""]);
+  if (!was || !now || was === now) return;
+  await Promise.allSettled(FIRST_DATA.map(async (f) => {
+    const r = new Request(new URL(`${f}?v=${now}`, self.registration.scope).href);
+    const res = await fetch(r);
+    if (res.ok) await save(cache, r, res);
+  }));
+  for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "new-version", v: now });
 }
 
 async function savedFirst(req, settle) {

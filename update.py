@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One step that brings everything up to date and publishes the phone site.
 
-  1. stat sheets for every played Cortland game (box scores; the live-feed copy wins when saved)
+  1. stat sheets for every played game of the build's team (focus.json; box scores, the live-feed copy wins when saved)
   2. crawl new box scores for the ratings, refit
   3. clock-sync any home replay on Hudl that doesn't have a clock map yet
   4. rebuild site/ (season.json, game sheets, app files)
@@ -10,12 +10,14 @@
 Run by hand, by the daily LaunchAgent, and by the goal-alert tracker after each final.
   python3 update.py [--no-push] [--no-video] [--quiet]
   python3 update.py --dry-run        build a copy and show what would change; publishes nothing
-  python3 update.py --rollback [N]   put the site back N publishes and hold it there (no N: list them)
+  python3 update.py --rollback [ID]  put the site back to that publish (its id from the list, or how
+                                     many back) and hold it there (nothing after it: list them)
   python3 update.py --release        end a hold and publish normally again
 """
 import argparse
 import datetime
 import json
+import re
 import os
 import subprocess
 import sys
@@ -28,6 +30,22 @@ LOG = os.path.join(HERE, "update.log")
 HOLD = os.path.join(HERE, "HOLD")      # while this file exists (it's committed, so the cloud sees it too), nothing publishes
 os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")
 sys.path.insert(0, HERE)
+
+
+def app_name():
+    """The app's name for messages to the owner, as the published site shows it (design/brand.json);
+    "The app" if it can't be read."""
+    try:
+        import brand
+        return brand.load()["name"]
+    except Exception:
+        return "The app"
+
+
+def home_path(p):
+    """A path as the owner would type it (~/... for one in the home folder)."""
+    home = os.path.expanduser("~")
+    return "~" + p[len(home):] if p == home or p.startswith(home + os.sep) else p
 
 
 def log(msg):
@@ -465,9 +483,9 @@ def backup():
             git("reset", "-q")                               # unstage everything; nothing is committed
             log(f"backup of {name} STOPPED: what looks like {', '.join(sorted({w for _, w in hits}))} in "
                 f"{', '.join(sorted({f for f, _ in hits}))[:200]}. Nothing committed; remove it and run again.")
-            all_ok &= streak("secret-" + name, False, "Red Dragons Live: backup stopped",
+            all_ok &= streak("secret-" + name, False, f"{app_name()}: backup stopped",
                              f"The Mac found what looks like a secret in {', '.join(sorted({f for f, _ in hits}))[:150]} "
-                             f"and won't back up or publish until it's gone (the repo is public). See ~/rink-tracker/update.log.")
+                             f"and won't back up or publish until it's gone (the repo is public). See {home_path(LOG)}.")
             continue
         if git("diff", "--cached", "--quiet").returncode != 0:
             git("commit", "-q", "-m", describe(git))
@@ -544,8 +562,8 @@ def offsite(now=None):
             log(f"offsite copy: FAILED ({(r.stderr or '').strip()[:200]})")
             if os.path.exists(tmp):
                 os.remove(tmp)
-            return streak("offsite", False, "Red Dragons Live: weekly copy failing",
-                          "The Mac couldn't make its weekly copy outside GitHub 3 times in a row. See ~/rink-tracker/update.log.")
+            return streak("offsite", False, f"{app_name()}: weekly copy failing",
+                          f"The Mac couldn't make its weekly copy outside GitHub 3 times in a row. See {home_path(LOG)}.")
         os.replace(tmp, bundle)
         tags = sorted(glob.glob(os.path.join(HERE, "games", "*", "shifts-*.json")) + glob.glob(os.path.join(HERE, "games", "*", "ocr.jsonl")))
         if tags:
@@ -566,9 +584,9 @@ def offsite(now=None):
         overdue = now.timestamp() - since >= 2 * OFFSITE_DAYS * 86400
         log("offsite copy: waiting for a run from Terminal (macOS keeps background jobs out of iCloud Drive)")
         if overdue and not state.get("offsite_told"):
-            notify("Red Dragons Live: weekly copy overdue",
+            notify(f"{app_name()}: weekly copy overdue",
                    "No copy outside GitHub in two weeks: macOS keeps the Mac's background updates out of iCloud "
-                   "Drive. Run `python3 update.py --quick` in Terminal in ~/rink-tracker to make one.")
+                   f"Drive. Run `python3 update.py --quick` in Terminal in {home_path(HERE)} to make one.")
             state["offsite_told"] = True
         _save_state(state)
         return True
@@ -601,9 +619,9 @@ def _backup_result(repo, ok):
     name = os.path.basename(repo)
     if ok:
         streak("secret-" + name, True, "", "")       # a clean run ends a secret-found streak too
-    return streak(name, ok, "Red Dragons Live: Mac backup failing",
+    return streak(name, ok, f"{app_name()}: Mac backup failing",
                   f"The Mac couldn't back up {name} to GitHub 3 times in a row, so the cloud job isn't getting "
-                  f"your code or data. See ~/rink-tracker/update.log.")
+                  f"your code or data. See {home_path(LOG)}.")
 
 
 def ops_topic():
@@ -661,20 +679,39 @@ def _hold(on, reason=""):
     return True
 
 
-def rollback(n):
-    """Put the published site back to how it was n publishes ago, then hold it there."""
+def rollback(which):
+    """Put the published site back to an earlier publish, then hold it there. which: a publish's id from the
+    list (exact, so a publish landing in between can't shift it), or a count of publishes back; None lists
+    the recent publishes."""
     git = lambda *a: subprocess.run(["git", "-C", SITE, *a], capture_output=True, text=True)
     git("fetch", "-q", "origin")
     git("reset", "-q", "--hard", f"origin/{SITE_BRANCH}")
-    commits = git("log", "--format=%h|%ad|%s", "--date=format:%a %b %d %-I:%M %p", "-15").stdout.strip().splitlines()
-    if n is None:
-        print("Recent publishes (newest first). python3 update.py --rollback N puts the site back N of them:")
-        for i, c in enumerate(commits):
-            h, when, msg = c.split("|", 2)
-            print(f"  {i:2d}  {when}  {msg[:90]}")
+    commits = git("log", "--format=%h|%H|%ad|%s", "--date=format:%a %b %d %-I:%M %p", "-30").stdout.strip().splitlines()
+    if which is None:
+        print("Recent publishes (newest first; 0 is what's live now). To put the site back to one of them:\n"
+              "  python3 update.py --rollback ID   (its id from this list: exact, even if another publish lands first)")
+        for i, c in enumerate(commits[:15]):
+            h, _full, when, msg = c.split("|", 3)
+            print(f"  {i:2d}  {h}  {when}  {msg[:80]}")
         return True
-    if not 1 <= n < len(commits):
-        print(f"pick 1-{len(commits) - 1}")
+    which = str(which).strip()
+    if re.fullmatch(r"\d{1,3}", which):
+        n = int(which)
+        if not 1 <= n < min(len(commits), 15):
+            print(f"pick 1-{min(len(commits), 15) - 1}, or a publish's id from the list")
+            return False
+    elif re.fullmatch(r"[0-9a-fA-F]{7,40}", which):
+        full = [c.split("|")[1] for c in commits]
+        hits = [i for i, f in enumerate(full) if f.startswith(which.lower())]
+        if not hits:
+            print(f"{which} isn't one of the last {len(commits)} publishes: run --rollback with nothing after it for the list")
+            return False
+        n = hits[0]
+        if n == 0:
+            print(f"{which} is what's live now: pick an earlier publish from the list")
+            return False
+    else:
+        print("give a publish's id from the list (or how many publishes back)")
         return False
     target = commits[n].split("|")[0]
     git("reset", "-q", "--hard", target)            # that version's files...
@@ -782,12 +819,13 @@ def _main():
     ap.add_argument("--cloud", action="store_true", help="GitHub Actions: sheets, ratings, publish (no video/backup)")
     ap.add_argument("--all", action="store_true", help="on the Mac: also refresh sheets and ratings")
     ap.add_argument("--dry-run", action="store_true", help="build a copy, check it, show what would change; publish nothing")
-    ap.add_argument("--rollback", nargs="?", type=int, const=-1, default=None, metavar="N",
-                    help="put the site back N publishes and hold it (no N: list recent publishes)")
+    ap.add_argument("--rollback", nargs="?", const="", default=None, metavar="ID",
+                    help="put the site back to a publish (its id from the list, or how many back) and hold it; "
+                         "nothing after it: list recent publishes")
     ap.add_argument("--release", action="store_true", help="end a hold and publish normally")
     a = ap.parse_args()
     if a.rollback is not None:
-        return rollback(None if a.rollback == -1 else a.rollback)
+        return rollback(a.rollback or None)
     if a.dry_run:
         return dry_run()
     if a.release:
@@ -829,8 +867,8 @@ def _main():
     if ok and not a.no_push:
         ok = step("publish", push)
         if not a.cloud:
-            streak("publish", ok, "Red Dragons Live: Mac can't publish",
-                   "The Mac's last 3 tries to publish the site failed. See ~/rink-tracker/update.log.")
+            streak("publish", ok, f"{app_name()}: Mac can't publish",
+                   f"The Mac's last 3 tries to publish the site failed. See {home_path(LOG)}.")
     if not a.cloud and not a.no_push:
         step("offsite copy", offsite)
     if a.cloud and FAILED:

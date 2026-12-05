@@ -1,7 +1,9 @@
 {
  "box_scores": {
   "games": 9,
-  "have": 2
+  "have": 9,
+  "listed": 9,
+  "unlisted": []
  },
  "conf": "SUNYAC",
  "conf_record": "3-1-0",
@@ -168,6 +170,7 @@
   "npi_proj": 57.29,
   "semis": 0.046
  },
+ "not_playing": null,
  "npi": 58.0,
  "npi_rank": 14,
  "rating": {
@@ -310,6 +313,7 @@
    "pos": "goalie"
   }
  ],
+ "schedule_gap": null,
  "slug": "cortland",
  "stats": {
   "after_two": {

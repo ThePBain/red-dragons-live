@@ -14,6 +14,10 @@ alerts/live_odds.js (tools/live_odds.js with its require rewritten to ../odds.js
   odds.js         loads under node as CommonJS, with side / walk / prob and the rest the script uses
   legacy          manifest id/scope, the service worker's cache name and alert tap-through, the version
                   meta, the require rewrite and the two workflows
+  workflows       the alert job keeps the family's ntfy alerts (secret, schedule, one run at a time, saved
+                  state), starts its next run only from a job that may do nothing else, and hands the app-alert
+                  keys over only behind the WEB_PUSH switch; the backup's database key never sits with the
+                  right to push
 
 A deliberate model or output change: look at the diff, then refreeze with
    python3 test_alert_contract.py --freeze           (rewrites the golden file only)
@@ -41,6 +45,8 @@ LIVE_ODDS_JS = os.path.join(HERE, "tools", "live_odds.js")
 TRACKER_DIR = os.path.join(HERE, "alerts")
 EXPORT = os.path.join(HERE, "export_site.py")
 WORKFLOWS = os.path.join(HERE, ".github", "workflows")
+# (AlertWorkflows reads another folder's copies when this is set: how its checks were shown to fail on old ones)
+WORKFLOWS_UNDER_TEST = os.environ.get("ALERT_WORKFLOWS_DIR") or WORKFLOWS
 NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), None) \
     or shutil.which("node")
 
@@ -471,6 +477,99 @@ class Legacy(unittest.TestCase):
         wf = self.read(".github", "workflows", "alerts.yml")
         self.assertRegex(wf, r"RDL_LIVE_ODDS: alerts/live_odds\.js")
         self.assertRegex(wf, r"RDL_SEASON: data/season\.json")
+
+
+def workflow_jobs(text):
+    """A workflow's jobs as {name: its lines}, cut at the two-space-indented job names under jobs:."""
+    body = text[text.index("\njobs:") + 6:]
+    parts = re.split(r"(?m)^  ([A-Za-z_][\w-]*):\s*(?:#.*)?$", body)
+    return {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
+
+
+def workflow_top(text):
+    """The workflow's lines above jobs: (its triggers, concurrency and default permissions)."""
+    return text[:text.index("\njobs:")]
+
+
+class AlertWorkflows(unittest.TestCase):
+    """The workflows the alerts run in: what the family's ntfy alerts need, and what keeps keys apart."""
+
+    def read(self, name):
+        with open(os.path.join(WORKFLOWS_UNDER_TEST, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_ntfy_alerts_keep_what_they_need(self):
+        wf = self.read("alerts.yml")
+        top = workflow_top(wf)
+        self.assertRegex(top, r'cron: "\*/15 \* \* \* \*"')
+        self.assertRegex(top, r"group: game-alerts\s+cancel-in-progress: false")
+        job = workflow_jobs(wf)["alerts"]
+        self.assertRegex(job, r"NTFY_TOPIC: \$\{\{ secrets\.NTFY_TOPIC \}\}")
+        self.assertRegex(job, r"alerts/tracker\.py cloud")
+        for step in ("restore", "save"):     # the saved state: same file, same keys, so nothing is sent twice
+            self.assertRegex(job, r"actions/cache/%s@[0-9a-f]{40}[^\n]*\n\s+(?:if: [^\n]+\n\s+)?with:\n"
+                                  r"\s+path: alerts-state\.json\n\s+key: alerts-state-\$\{\{ github\.run_id \}\}" % step)
+
+    def test_no_team_or_date_written_in(self):
+        wf = self.read("alerts.yml")
+        self.assertNotRegex(wf.lower(), r"cortland")
+        self.assertNotRegex(wf, r"20\d\d-\d\d-\d\d")
+
+    def test_app_alert_keys_only_behind_the_switch(self):
+        wf = self.read("alerts.yml")
+        for key in ("VAPID_PRIVATE_KEY", "SUPABASE_SECRET_KEY"):
+            lines = [l for l in wf.splitlines() if "secrets." + key in l]
+            for l in lines:
+                self.assertRegex(l, r"\$\{\{ vars\.WEB_PUSH == 'on' && secrets\.%s \|\| '' \}\}" % key, l)
+
+    def test_the_next_run_starts_from_its_own_job(self):
+        wf = self.read("alerts.yml")
+        top, jobs = workflow_top(wf), workflow_jobs(wf)
+        self.assertNotRegex(top, r"actions: write")
+        self.assertRegex(top, r"permissions:\n  contents: read\s*$")
+        self.assertNotRegex(jobs["alerts"], r"actions: write")
+        self.assertNotIn("gh workflow run", jobs["alerts"])
+        chain = jobs.get("chain", "")
+        self.assertRegex(chain, r"needs: alerts")
+        self.assertRegex(chain, r"if: needs\.alerts\.result == 'success' && needs\.alerts\.outputs\.chain == 'yes'")
+        self.assertRegex(chain, r"permissions:\n\s+actions: write[^\n]*\n\s+contents: read\n")
+        self.assertNotRegex(chain, r"secrets\.")
+        # it asks first whether another run is already queued or running (tracker.py chain-check, 10 = yes)
+        self.assertLess(chain.index("tracker.py chain-check"), chain.index("gh workflow run alerts.yml"))
+        self.assertRegex(chain, r'if \[ "\$rc" = "10" \]; then exit 0; fi')
+        # and only after the run above saved its state
+        self.assertRegex(jobs["alerts"], r"cache/save@[0-9a-f]{40}[^\n]*\n\s+if: always\(\)")
+
+    def test_checkouts_keep_no_token(self):
+        for name in ("alerts.yml", "supabase-backup.yml"):
+            for job, text in workflow_jobs(self.read(name)).items():
+                if "contents: write" in text:
+                    continue                 # (the backup's save job pushes with it)
+                for m in re.finditer(r"actions/checkout@[0-9a-f]{40}[^\n]*\n((?:\s{8,}[^\n]*\n)*)", text):
+                    self.assertRegex(m.group(1), r"persist-credentials: false", "%s: %s" % (name, job))
+
+    def test_season_nudge_checks_for_a_running_alert_run(self):
+        wf = self.read("season.yml")
+        i = wf.index("gh workflow run alerts.yml")
+        self.assertIn("gh run list", wf[:i][-800:])
+        self.assertRegex(wf, r"gh workflow run alerts\.yml -R \"\$GITHUB_REPOSITORY\" --ref main -f mode=cloud")
+
+    def test_backup_key_never_meets_the_push_right(self):
+        wf = self.read("supabase-backup.yml")
+        self.assertNotRegex(workflow_top(wf), r"contents: write")
+        jobs = workflow_jobs(wf)
+        keyed = [j for j, t in jobs.items() if "secrets.SUPABASE_SECRET_KEY" in t]
+        self.assertTrue(keyed)
+        for j in keyed:
+            self.assertNotRegex(jobs[j], r"contents: write", j)
+            self.assertRegex(jobs[j], r"permissions:\n\s+contents: read\n", j)
+        for j, t in jobs.items():
+            if "contents: write" in t:
+                self.assertNotRegex(t, r"secrets\.", j)
+                self.assertNotRegex(t, r"python3? ", j)          # runs none of the repo's code
+        # the key reaches only the step that uses it
+        for j in keyed:
+            self.assertNotRegex(jobs[j], r"(?m)^    env:\n(?:      .*\n)*      SUPABASE_SECRET_KEY", j)
 
 
 if __name__ == "__main__":

@@ -111,6 +111,22 @@ class Scoreboard(unittest.TestCase):
         sb = self.build(fetch=lambda d: lst if d == DAY else [], records=recs)
         self.assertEqual(len(sb["games"]), 2)
 
+    def test_every_game_carries_the_names_to_show(self):
+        # the registry's name for a league team ("Western Connecticut State", never the pipeline's short "Westconn"),
+        # whether the game is listed, found from a team Sidearm spells its own way, or on the schedule alone; a team
+        # outside the league keeps the name Sidearm lists it by
+        recs = [record("2026-12-04", "keene-st", "westconn", "2026-12-04T19:00:00Z", folder="keenestate"),
+                record("2026-12-04", "westconn", "norwich", "2026-12-04T23:00:00Z")]
+        lst = [listing("Keene State College", "Westconn Example Spelling", "2026-12-04T19:05:00Z", gid=7),
+               listing("Elmira College", "Example Tech", "2026-12-05T00:00:00Z", "https://sidearmstats.com/elmira/whockey/", gid=8)]
+        sb = self.build(fetch=lambda d: lst if d == DAY else [], records=recs)
+        got = {(g["home_id"], g["away_id"]): (g["home_name"], g["away_name"]) for g in sb["games"]}
+        self.assertEqual(got[("keene-st", "westconn")], ("Keene State", "Western Connecticut State"))
+        self.assertEqual(got[("westconn", "norwich")], ("Western Connecticut State", "Norwich"))
+        self.assertEqual(got[("elmira", None)], ("Elmira", "Example Tech"))
+        sched = next(g for g in sb["games"] if g["home_id"] == "westconn")
+        self.assertEqual(sched["home"], "Western Connecticut State", "a schedule-only game's names are the shown ones too")
+
     def test_yesterday_and_tomorrow(self):
         sb = self.build()
         self.assertEqual(sb["prev"]["date"], "2026-12-03")

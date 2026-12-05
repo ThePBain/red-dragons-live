@@ -36,7 +36,9 @@ import standings   # noqa: E402
 SIMS = 6000
 SITES = os.path.join(HERE, "data", "d3-sites.json")
 # checked by hand: links on other schools' pages pointed these at the wrong school
-SITE_FIXES = {"Endicott": "https://ecgulls.com", "Worcester St": None}
+# (Worcester State and Saint Joseph: Rivier's 2026-27 schedule links them, Dec 4, 2026; both are PrestoSports
+# sites, which are never read: livehost.PRESTO_SCHOOLS)
+SITE_FIXES = {"Endicott": "https://ecgulls.com", "Worcester St": "https://wsulancers.com", "Saint Joseph": "https://www.usjbluejays.com"}
 
 # 2025-26 regional alignment (pre-championship manual, Appendix B): every eligible team; plus the programs
 # that began varsity play in 2026-27, each in the conference its own or its rivals' schedule pages mark
@@ -112,6 +114,9 @@ def name(raw):
 def schedule_page(site, season, max_age=6 * 3600):
     """The team's schedule page for that season, or "" if the site can't give that season
     (some sites quietly serve the current season for any URL, so the title has to match)."""
+    import livehost
+    if livehost.never_fetch(site):        # a site this project never reads (PrestoSports, the NCAA's stats site)
+        return ""
     slug = re.sub(r"[^a-z0-9]", "", site.lower())
     long = f"{season[:4]}-{int(season[:4]) + 1}"
     for path in ratings.PATHS:
@@ -475,6 +480,17 @@ def season_games(season, sites=None, verbose=False):
             copies += ncaa_results(first, (_d.today() - timedelta(days=0)).isoformat())
         except Exception as e:
             print(f"  NCAA.com scoreboard unavailable: {e}", file=sys.stderr)
+        # ...and the games still ahead between two schools whose own pages gave nothing (no page of ours lists
+        # them: before Dec 4, 2026 every remaining MASCAC game not involving Rivier was missing). Only those: a
+        # school we can read is the better source for its own games, and a game it dropped stays dropped.
+        if len(UNREAD) >= 2 and not given and season == season_of(_d.today().isoformat()):
+            try:
+                ahead = [c["date"] for c in copies if "gh" not in c]
+                last = min(max(ahead, default=_d.today().isoformat()), selection_day(first),
+                           (_d.today() + timedelta(days=120)).isoformat())
+                copies += dark_games(ncaa_upcoming(_d.today().isoformat(), last), UNREAD)
+            except Exception as e:
+                print(f"  NCAA.com upcoming games unavailable: {e}", file=sys.stderr)
     merged = []
     by_pair = {}
     # exact-date copies first, then ones a day apart (so a Fri/Sat series pairs up correctly)
@@ -564,6 +580,9 @@ def season_games(season, sites=None, verbose=False):
     remaining = sorted((g for g in merged if "gh" not in g), key=lambda g: g["date"])
     if keep and fresh != saved:
         _save_schedules(season, fresh)
+    if season == ratings.SEASON and not given:
+        GAPS.clear()
+        GAPS.update(schedule_gaps(played, remaining, UNREAD, season))
     if season == ratings.SEASON:
         LAST_RUN.update(played=played, remaining=remaining)
         SAVED_SCHEDULES.clear()
@@ -735,7 +754,99 @@ def reuse_crawls(on=True):
 
 
 LAST_RUN = {}           # this season's (played, remaining) from the last season_games run, for the health check
-KNOWN_NO_GAMES = {"Anna Maria"}   # Dec 2026: site moved to PrestoSports and shows a maintenance page; no opponent lists them
+GAPS = {}               # schedule_gaps of the last season_games run for this season (conference pages, NCAA note)
+# A conference whose missing regular-season games (schedule_gaps) are more than this share of its schedule gets
+# no automatic-bid chances: its table, and so its tournament seeds, would rest on too few of its games (the
+# teams missing games would look worse than they are). Below it the chances are shown, with the gap said
+# beside them. Dec 4, 2026: the MASCAC is missing 23 of 45 (withheld), the CNE 6 of 56 (shown, with the note).
+GAP_WITHHOLD = 0.2
+
+
+def schedule_gaps(played, remaining, unread, season=None):
+    """{conference: gap} for each conference missing regular-season conference games from our schedule: games
+    between two of its schools whose own pages we can't read (`unread`, UNREAD), which no page of ours lists
+    and NCAA.com hasn't listed yet. How many each pair of members should play comes from the pairs where at
+    least one school's page was read (every such pair lists all of its games): the fewest any of them plays,
+    exact when they all play the same number. A gap:
+      {"missing": games missing, "games": the conference's regular-season games in all (expected),
+       "exact": bool (False: "at least"), "teams": {team: its missing games}, "of": {team: its conference games
+       in all}, "dark": [members whose pages we can't read], "withheld": bool (automatic-bid chances withheld:
+       missing > GAP_WITHHOLD of games)}"""
+    from itertools import combinations
+    unread = set(unread or ())
+    out = {}
+    for conf in CONFERENCES:
+        if conf == "Independent":
+            continue
+        m = members(conf, season)
+        n = Counter(frozenset((g["home"], g["away"])) for g in list(played) + list(remaining or [])
+                    if g["home"] in m and g["away"] in m and g.get("conf") and not g.get("post"))
+        pairs = [frozenset(p) for p in combinations(m, 2)]
+        known = [n[p] for p in pairs if not p <= unread]
+        dark = [p for p in pairs if p <= unread]
+        if not dark or not known or not min(known):
+            continue
+        k = min(known)
+        miss = {p: max(0, k - n[p]) for p in dark}
+        total = sum(miss.values())
+        if not total:
+            continue
+        teams_ = {t: sum(v for p, v in miss.items() if t in p) for t in m}
+        of = {t: sum(max(n[p], k) for p in pairs if t in p) for t in m}
+        games = sum(max(n[p], k) for p in pairs)
+        out[conf] = {"missing": total, "games": games, "exact": len(set(known)) == 1,
+                     "teams": {t: v for t, v in teams_.items() if v}, "of": {t: of[t] for t in teams_ if teams_[t]},
+                     "dark": [t for t in m if t in unread], "withheld": total > GAP_WITHHOLD * games}
+    return out
+
+
+def gap_sentence(conf, gap, team=None):
+    """A schedule gap in plain words: for the conference page, or (team: its canonical name) for that team's page."""
+    import teams
+    show = lambda t: teams.DISPLAY.get(t, t)
+    some = "" if gap["exact"] else "At least "
+    if team is not None:
+        return (f"{some}{gap['teams'][team]} of {show(team)}'s {gap['of'][team]} conference games aren't in our schedule "
+                f"because the school's site can't be read automatically, and neither can the opponents' in those games.")
+    text = (f"{some}{gap['missing']} of the {gap['games']} {conf} regular-season games aren't in our schedule: they're "
+            f"between schools whose sites can't be read automatically ({', '.join(show(t) for t in gap['dark'])}), and "
+            f"NCAA.com doesn't list them yet. They're added once NCAA.com does.")
+    if gap["withheld"]:
+        text += f" With that many missing, automatic-bid chances aren't shown for the {conf}."
+    else:
+        text += " Automatic-bid chances leave those games out, so they're rougher for those teams."
+    return text
+
+
+def gaps_approximation(gaps):
+    """The NCAA page's approximation line on schedule gaps, from schedule_gaps (never hand-written)."""
+    base = "Schedules come from each school's website and NCAA.com's scoreboards. Some schools' sites can't be read automatically, so their games come from opponents' pages and NCAA.com"
+    if not gaps:
+        return base + "; no conference is missing games because of it."
+    parts = [f"{'at least ' if not g['exact'] else ''}{g['missing']} of the {c}'s {g['games']}" + (" conference games" if not i else "")
+             + (" (its automatic-bid chances aren't shown)" if g["withheld"] else "") for i, (c, g) in enumerate(gaps.items())]
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return base + ". Games between two such schools are missing until NCAA.com lists them: " + listed + "."
+# Programs in CONFERENCES that play no games in a season, with why (a source for the reason): their team page says
+# so, and they take no place in that season's conference table, tournament or race.
+NOT_PLAYING = {
+    "Anna Maria": {"from": "2026-27",
+                   "text": "Anna Maria College closed at the end of its spring 2026 semester, so its women's hockey team "
+                           "has no 2026-27 season. Its last games were in the 2026 MASCAC tournament.",
+                   "source": "https://thehockeynews.com/womens/college/ncaas-anna-maria-college-to-close-leaving-womens-hockey-players-without-a-school-or-team"},
+}
+KNOWN_NO_GAMES = set(NOT_PLAYING)   # the health check expects no games from these
+
+
+def not_playing(team, season=None):
+    """NOT_PLAYING's entry for a team that has no games in `season` (default: this one), else None."""
+    e = NOT_PLAYING.get(team)
+    return e if e and (season or ratings.SEASON) >= e["from"] else None
+
+
+def members(conf, season=None):
+    """A conference's teams that play in `season` (default: this one), in CONFERENCES order."""
+    return [t for t in CONFERENCES[conf] if not not_playing(t, season)]
 MINIS = []              # tiebreaker mini-games of the last season_games run (decide a series, nothing else)
 UNREAD = []             # teams whose own schedule page gave nothing in the last season_games run
 DISAGREEMENTS = []      # (date, home, away, [(source, "h-a"), ...]) found by the last season_games run
@@ -895,6 +1006,83 @@ def ncaa_results(first, last, verbose=False):
     UNMATCHED.update(unknown)
     if verbose and unknown:
         print("  NCAA.com names not matched (non-D3 or new aliases):", ", ".join(sorted(unknown))[:400], file=sys.stderr)
+    return out
+
+
+UPCOMING_PATH = None                  # tests point this elsewhere; None = data/ncaa-upcoming.json
+UPCOMING_NEAR = 7                     # days ahead read again every day; later days once a week
+
+
+def _day_upcoming(page):
+    """Every game still to be played (or under way) on one NCAA.com scoreboard page: {"h", "a", "t" (start, epoch
+    seconds, or None when NCAA.com has no time)}, names as NCAA.com writes them. Postponed and canceled games
+    are left out."""
+    out = []
+    for c in _contests(page):
+        if c.get("gameState") not in ("P", "I") or len(c.get("teams") or []) != 2:
+            continue
+        if re.search(r"cancel|postpon|suspend", str(c.get("statusCodeDisplay") or "") + str(c.get("finalMessage") or ""), re.I):
+            continue
+        h = next((t for t in c["teams"] if t.get("isHome")), c["teams"][0])
+        a = next(t for t in c["teams"] if t is not h)
+        t = c.get("startTimeEpoch") if c.get("hasStartTime") and not c.get("tba") else None
+        out.append({"h": h["nameShort"], "a": a["nameShort"], "t": int(t) if str(t or "").isdigit() else None})
+    return out
+
+
+def dark_games(games, unread):
+    """The games between two teams whose own schedule pages gave nothing (UNREAD): the only ones NCAA.com's
+    upcoming list adds."""
+    dark = set(unread)
+    return [g for g in games if g["home"] in dark and g["away"] in dark]
+
+
+def ncaa_upcoming(first, last, fetch=None, today=None, pause=1.0, verbose=False):
+    """Games still to be played, first..last (YYYY-MM-DD), from NCAA.com's daily scoreboards, which list a day's
+    games ahead of time: the one source we have for games between two schools whose own sites can't be read
+    automatically (season_games uses them only for those). Each day read is kept in data/ncaa-upcoming.json
+    ({day: {"read": "YYYY-MM-DD", "games": [...]}}, committed, so the cloud doesn't read them all again): the
+    next UPCOMING_NEAR days are read again once a day, later ones once a week; past days are dropped.
+    At most one request a `pause` seconds; a day that can't be read keeps what was saved."""
+    from datetime import date as _d, datetime, timezone
+    import time
+    fetch = fetch or ratings.get
+    today = _d.fromisoformat(today) if today else _d.today()
+    path = UPCOMING_PATH or os.path.join(HERE, "data", "ncaa-upcoming.json")
+    try:
+        with open(path) as f:
+            store = json.load(f)
+    except (OSError, ValueError):
+        store = {}
+    store = {k: v for k, v in store.items() if k >= today.isoformat()}
+    out, day, end, asked = [], max(_d.fromisoformat(first), today), _d.fromisoformat(last), False
+    while day <= end:
+        key = day.isoformat()
+        saved = store.get(key)
+        age = (today - _d.fromisoformat(saved["read"])).days if saved and saved.get("read") else None
+        due = age is None or age >= (1 if (day - today).days < UPCOMING_NEAR else 7)
+        if due:
+            url = f"https://www.ncaa.com/scoreboard/icehockey-women/d3/{day:%Y/%m/%d}/all-conf"
+            try:
+                if asked and pause:
+                    time.sleep(pause)
+                asked = True
+                page = fetch(url)
+                games = _day_upcoming(page)
+                if games or "__typename" in page or not saved:       # a page with no contests at all is a real empty day
+                    store[key] = saved = {"read": today.isoformat(), "games": games}
+            except Exception as e:
+                if verbose:
+                    print(f"  NCAA.com {key}: {e}", file=sys.stderr)
+        for r in (saved or {}).get("games", []):
+            th, ta = ratings.canon(r["h"]), ratings.canon(r["a"])
+            if th in CONF and ta in CONF:
+                out.append({"date": key, "home": th, "away": ta, "neutral": False, "post": False, "conf": None, "src": "ncaa",
+                            "start_utc": (datetime.fromtimestamp(r["t"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                                          if r.get("t") else None), "live": None})
+        day += timedelta(days=1)
+    with open(path, "w") as f:
+        json.dump(store, f, separators=(",", ":"), sort_keys=True)
     return out
 
 
@@ -1471,9 +1659,7 @@ RULES = {
         "The WIAC tournament (no automatic bid) isn't simulated; its games would move NPI a little. The LEC and MASCAC "
         "have automatic bids from 2026-27 but no points system recorded here: their tournaments are simulated in their "
         "2026 formats with the seeds in order of conference record, which is our assumption.",
-        "Schedules come from each school's website; a few block automated reads (Curry, Suffolk, Endicott, "
-        "Albertus Magnus, Concordia Moorhead, MASCAC schools), so their games come from opponents' pages. Games "
-        "between two of them are missing: about one in seven CNE conference games.",
+        # (build adds the schedule-gap line, from this run's schedule_gaps: gaps_approximation)
     ],
     "checks": [],
     "sources": [
@@ -1540,8 +1726,11 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
     counts = SimCounts(todo, sims)
     place = {c: {t: [0] * len(CONFERENCES[c]) for t in CONFERENCES[c]} for c in ruled}   # finishes, for the races
     pts_sum = Counter()
-    in_conf = lambda g, members: g["home"] in members and g["away"] in members and g.get("conf")
-    played_conf = {c: [g for g in played if in_conf(g, set(CONFERENCES[c]))] for c in aq_confs}   # once, not every sim
+    in_conf = lambda g, mem: g["home"] in mem and g["away"] in mem and g.get("conf")
+    # a team with no season (NOT_PLAYING) takes no seed: before Dec 4, 2026 Anna Maria, 0-0, was seeded above
+    # every team with a loss and no wins in the MASCAC tournament
+    playing = {c: members(c, season_of(today)) for c in aq_confs}
+    played_conf = {c: [g for g in played if in_conf(g, set(playing[c]))] for c in aq_confs}   # once, not every sim
     # conference tournament games already played (before NCAA selection: later meetings are NCAA games)
     sel = selection_day(played[0]["date"] if played else today)
     minis = [m for m in MINIS if played and m["date"] >= played[0]["date"]] if played else []
@@ -1559,8 +1748,8 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
         season += sim_games
         aq = {}
         for c in ruled:
-            members = set(CONFERENCES[c])
-            cg = played_conf[c] + [g for g in sim_games if in_conf(g, members)]
+            mem = set(CONFERENCES[c])
+            cg = played_conf[c] + [g for g in sim_games if in_conf(g, mem)]
             order, pts = conference_table(c, cg)
             for i, t in enumerate(order):
                 counts.seed[t][s_i] = i + 1
@@ -1572,14 +1761,14 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
             champs[c][champ] += 1
             season += pg
         for c in by_record:
-            members = CONFERENCES[c]
-            rec = {t: [0, 0] for t in members}
-            for g in played_conf[c] + [g for g in sim_games if in_conf(g, set(members))]:
+            members_ = playing[c]
+            rec = {t: [0, 0] for t in members_}
+            for g in played_conf[c] + [g for g in sim_games if in_conf(g, set(members_))]:
                 if g["gh"] != g["ga"]:
                     w, l = (g["home"], g["away"]) if g["gh"] > g["ga"] else (g["away"], g["home"])
                     rec[w][0] += 1
                     rec[l][1] += 1
-            order = sorted(members, key=lambda t: (-rec[t][0], rec[t][1], rnd.random()))
+            order = sorted(members_, key=lambda t: (-rec[t][0], rec[t][1], rnd.random()))
             fmt = (AQ_FORMATS.get(c) or {}).get("format")
             if fmt:
                 champ, pg = conference_tournament(c, order[:FORMATS[fmt]["teams"]], S, played_post[c], fmt=fmt)
@@ -2008,6 +2197,24 @@ class SimCounts:
             return {r: [popcount(M), popcount(M & F), popcount(M & T) if T is not None else None]
                     for r, M in self.game(i).items()}
         ratio = lambda a, c: round(a / c, 3) if a is not None else None
+
+        def gap(a, na, b_, nb):
+            """(difference, significant?) between two shares a/na and b_/nb: only differences well beyond
+            simulation noise count (3.5 standard errors: about 150 games get tested, so a looser bar
+            lets flukes through)."""
+            if a is None or not na or not nb:
+                return 0, False
+            pa, pb = a / na, b_ / nb
+            se = math.sqrt(max(pa * (1 - pa), 1e-4) / na + max(pb * (1 - pb), 1e-4) / nb)
+            return abs(pa - pb), abs(pa - pb) > 3.5 * se
+
+        def sure(by):
+            """Whether a home win and an away win really differ for the team (its NCAA chance or its bye
+            chance), however small the difference: the gap test above, on the simulations themselves."""
+            if 0 not in by or 2 not in by:
+                return False
+            (n1, f1, t1), (n2, f2, t2) = by[0], by[2]
+            return bool(gap(f1, n1, f2, n2)[1] or gap(t1, n1, t2, n2)[1])
         games = []
         for i, g in enumerate(todo):
             if g["date"] > horizon:
@@ -2017,16 +2224,8 @@ class SimCounts:
             rows = {r: {"chance": c / n, "field": ratio(fl, c), key: ratio(t2, c)} for r, (c, fl, t2) in by.items() if c >= 0.03 * n}
             if 0 not in by or 2 not in by or by[0][0] < 0.08 * n or by[2][0] < 0.08 * n:
                 continue
-            # home win vs away win, and only differences well beyond simulation noise (3.5 standard errors:
-            # about 150 games get tested, so a looser bar lets flukes through)
+            # home win vs away win, and only differences well beyond simulation noise (gap above)
             (n1, f1, t1), (n2, f2, t2) = by[0], by[2]
-
-            def gap(a, na, b_, nb):
-                if a is None:
-                    return 0, False
-                pa, pb = a / na, b_ / nb
-                se = math.sqrt(max(pa * (1 - pa), 1e-4) / na + max(pb * (1 - pb), 1e-4) / nb)
-                return abs(pa - pb), abs(pa - pb) > 3.5 * se
             (sw_f, ok_f), (sw_t, ok_t) = gap(f1, n1, f2, n2), gap(t1, n1, t2, n2)
             swing = max(sw_f if ok_f else 0, sw_t if ok_t else 0)
             if not own and swing < 0.03:
@@ -2038,7 +2237,9 @@ class SimCounts:
                                  for r, v in sorted(rows.items())]})
         games.sort(key=lambda x: (-x["swing"], x["date"]))
         # every game in the next 3 days, effects and all (small ones flagged), so the app can follow
-        # tonight's games live and combine them into the team's chances as they stand
+        # tonight's games live and combine them into the team's chances as they stand. "sure": a home win
+        # and an away win move the team's NCAA or bye chance by more than simulation noise (the 3.5-SE gap
+        # test), however small the move, so the app can tell a small real effect from noise
         soon_to = (_d.fromisoformat(today) + timedelta(days=3)).isoformat()
         soon = []
         for i, g in enumerate(todo):
@@ -2057,7 +2258,7 @@ class SimCounts:
             spread_f = max(r["field"] for r in rows) - min(r["field"] for r in rows)
             soon.append({"date": g["date"], "home": g["home"], "away": g["away"], "own": own, "conf": bool(g.get("conf")),
                          "neutral": bool(g.get("neutral")), "clear": bool(big) or own,
-                         "swing": big["swing"] if big else round(spread_f, 3), "if": rows})
+                         "swing": big["swing"] if big else round(spread_f, 3), "sure": sure(by), "if": rows})
         soon.sort(key=lambda x: (x["date"], -x["clear"], -x["swing"]))
         seeds = bytes(self.seed[team])
         by_finish = []
@@ -2154,7 +2355,24 @@ def build(R=None, per_team=False):
     R = R or json.load(open(ratings.OUT))
     played, remaining = season_games(ratings.SEASON)
     out = simulate(played, remaining, R, per_team=per_team)
-    out["rules"] = dict(RULES, checks=rules_checks())
+    return disclose_gaps(out, GAPS)
+
+
+def disclose_gaps(out, gaps):
+    """The projection with its schedule gaps said (schedule_gaps): the approximation line on the NCAA page, the
+    gaps themselves ("schedule_gaps": {conference: {"missing", "games", "exact", "withheld", "teams": {team:
+    {"missing", "text"}}, "text"}}), and no automatic-bid chance (aq null) for the teams of a conference whose gap is too big to
+    trust one (GAP_WITHHOLD)."""
+    out["rules"] = dict(RULES, checks=rules_checks(), approximations=RULES["approximations"] + [gaps_approximation(gaps)])
+    out["schedule_gaps"] = {c: {"missing": g["missing"], "games": g["games"], "exact": g["exact"], "withheld": g["withheld"],
+                                "teams": {t: {"missing": n, "text": gap_sentence(c, g, t)} for t, n in g["teams"].items()},
+                                "text": gap_sentence(c, g)} for c, g in gaps.items()}
+    held = {c for c, g in gaps.items() if g["withheld"]}
+    for r in out.get("table", []):
+        if r["conf"] in held:
+            r["aq"] = None
+    for c in held:
+        (out.get("conference_champions") or {}).pop(c, None)
     return out
 
 

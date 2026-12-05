@@ -92,7 +92,7 @@ lists the game. It replaces the focus-team view in season.json `games[]` (`oppon
 | `neutral` | bool | played at a neutral site (no home ice in the model: hf 0.5) | `false` |
 | `playoff` | bool | conference or NCAA tournament game, where overtime runs until a goal (`ncaa.postseason`) | `false` |
 | `folder` | string or null | the Sidearm live-stats folder that will carry the game (usually the home team's `live_host`) | `null` |
-| `pre` | object or null | pregame expected goals and shots per 60, home side's view: `{home, away, homeShots, awayShots}`. For a game still to play, the current rates. For a finished game, season.json's `preThen` (the focus team's games only); `null` if none were recorded | `{"home": 1.513, "away": 2.879, "homeShots": 20.93, "awayShots": 35.12}` |
+| `pre` | object or null | pregame expected goals and shots per 60, home side's view: `{home, away, homeShots, awayShots}`. For a game still to play, the current rates. For a finished game, season.json's `preThen` for the focus team's games; for any other finished game, the rates the builds logged before it started (`predlog.logged_rates`, `pre_source` "published"); `null` if none were recorded | `{"home": 1.513, "away": 2.879, "homeShots": 20.93, "awayShots": 35.12}` |
 | `pre_source` | string or null | *additive.* Where `pre` comes from: `"published"`, rates that went out before the game (a finished game whose season.json `preThenSource` says it was published before the game, or a game still to play: today's rates); `"rebuilt"`, a finished game's rates worked out afterwards from the games before it (`preThenSource` "rebuilt from ..."), which were never shown before puck drop. `null` exactly when `pre` is `null`. A screen that calls a pick "called before the game" uses only `"published"` | `"published"` |
 | `final` | object or null | final score `{home, away}` (goals after overtime; a shootout doesn't add a goal). `null` until the game is final | `{"home": 4, "away": 3}` |
 
@@ -120,8 +120,8 @@ uses the home team's view, as `us`/`them`.
 | `roster` | object[] | one row per player seen in this season's box scores, after `teams.merge_players()`: `{num: string, name: string, pos: "skater" or "goalie", gp: int}`. Box scores only separate skaters from goalies, so `pos` has no finer positions. Rows follow the order of `stats.skaters` and then `stats.goalies`. `(num, name)` is unique: a goalie a box score also lists as a skater is one row, the goalie's, with the larger `gp`. Names have no leading "." (some box scores write ". Jane Doe") |
 
 | `lines` | object or null | *additive.* Every player's line in each of the team's box scores, for **every** team (not only the build team; season.json `lines` stays for the build team's own player card). `null` without a box score. From `teams.season_players()`; the shape is kept small so a full season of 30 games stays within 8 KB a team (test_league_pages.py `PlayerLines`; Dec 4: at most 255 bytes per box score, 177 on average). See below |
-| `box_scores` | `{have, games}` | *additive.* How many of the team's finished games have a box score here (`have`, the games `stats`, `roster` and `lines` come from) out of its finished games (`games`, the length of `results[]`). So a page can say "from 2 of 6 games" | `{"have": 2, "games": 6}` |
-| `live_stats` | bool | *additive.* The team's school runs Sidearm live stats we can follow (its registry `site` has a folder in data/live-folders.json, `teams.live_folders()`). `false`: its games have no live play-by-play here, only the final score from the schedule pages (14 of 83 teams on Dec 4, Hiram, Curry, Endicott and Worcester St among them). Also in the teams.json index | `true` |
+| `box_scores` | `{have, games, listed, unlisted}` | *additive.* How much of the season the team's `stats`, `roster` and `lines` come from (`teams.box_coverage`), counted the way they are. `have`: every box score of the team's (stats `gp`, the length of `lines.games`). `games`: the finished games we know it played, its `results[]` plus box-scored games not among them (against a team outside the league), so `have` ≤ `games` and a page can say "from 2 of 6 games". `listed`: how many of its `results[]` have a box score. `unlisted`: the box-scored games that aren't in `results[]`, `[{date, id, name}]` (`id` a league team's id, else null; `name` the opponent as shown) | `{"have": 2, "games": 6, "listed": 2, "unlisted": []}` |
+| `live_stats` | bool or null | *additive.* Whether the team's home games can be followed live (`teams.live_status()`; a game's live stats come from its home team). `true`: its school runs Sidearm live stats with a folder in data/live-folders.json. `false`: its site was checked and has none, or turns automated reads away (status "none"): its games have no live play-by-play here, only the final score from the schedule pages (14 of 83 teams on Dec 4, Hiram, Curry, Endicott and Worcester St among them). `null`: not known yet (never checked, or the last check failed): screens say nothing rather than guess. Also in the teams.json index | `true` |
 
 The fixtures' `games[]` lists only games among the four sample teams. A real file lists every game.
 
@@ -215,7 +215,7 @@ Saint Joseph (Conn.) and Western Connecticut State), so any team someone follows
 | `by_finish[]` | `{seed, chance, field, aq}` | chance of each conference finish (1 = first) and the NCAA field / automatic-bid chance given it. Finishes under 1% are left out. **Empty** for conferences whose standings aren't simulated (no rules) |
 | `by_wins[]` | `{wins, chance, field}` | the same by wins in the games left |
 | `games[]` | object | key games in the next `days` days, biggest `swing` first: `{date, home, away, conf, own, swing, if: [{result, chance, field, bye}]}`. `result` is a team id or `"tie"`; `field`/`bye` are the chances given that result (`bye` null as in `base`). `swing` is the gap between the home-win and away-win results, counted only when it's beyond simulation noise (own games always). **Trimmed:** the team's own key games (the 8 soonest; 2025-26 never had more) plus the 4 biggest swings elsewhere |
-| `soon[]` | object | games in the next 3 days, by date: the `games[]` shape plus `neutral` and `clear` (the effect is beyond noise, or it's the team's own game). Non-own results are pulled toward `base` in proportion to how rare they are. **Trimmed:** the team's own games plus other games up to 5 in all, clear ones first, then by swing. Rows rounded to 3 places |
+| `soon[]` | object | games in the next 3 days, by date: the `games[]` shape plus `neutral`, `clear` (the effect is beyond noise, or it's the team's own game) and `sure` (a home win and an away win move the team's NCAA or bye chance apart by more than simulation noise, the 3.5-standard-error test, however small the move: a small real effect, not noise). Non-own results are pulled toward `base` in proportion to how rare they are. **Trimmed:** the team's own games plus other games up to 5 in all, clear ones first, then by swing. Rows rounded to 3 places |
 
 Changed from the C0 draft: `top2` became `bye`, counted with each conference's own bye count
 (SUNYAC/UCHC 2, MIAC/CNE 3, others none) instead of always "top 2"; added `sims`, `conference`,
@@ -247,7 +247,8 @@ Changed from the C0 draft: `top2` became `bye`, counted with each conference's o
 | `id` | string | lowercase code; also the file name | `"uchc"` |
 | `code` | string | code as written in `ncaa.CONFERENCES` and the registry's `conference` | `"UCHC"` |
 | `season`, `updated` | string | | |
-| `members` | string[] | team ids | `["albertus-magnus", ...]` |
+| `members` | string[] | team ids of this season's members (a team with no season this year is left out, see `not_playing`) | `["albertus-magnus", ...]` |
+| `not_playing` | object[] | *additive.* Members with no season this year, and why: `[{id, text, source}]` (`ncaa.NOT_PLAYING`; `source` a link). Empty for most conferences | `[{"id": "anna-maria", "text": "Anna Maria College closed ...", "source": "https://..."}]` |
 | `automatic_bid` | bool | the champion gets an NCAA automatic bid (the `automatic_bid` rule says where from) | `true` |
 | `labels` | string[] | **never empty.** How sure the rules are, for the page header: `["rules not recorded"]` (WIAC, Independent: no rules of theirs are recorded here, which doesn't mean they publish none); `["points not recorded", "format inferred"]` (LEC, MASCAC: automatic-bid conferences from 2026-27, whose tournament format is worked out from their 2026 tournaments but whose points system isn't recorded); otherwise `"<rule> <status>"` for each of points / shootout points / tiebreak / format that isn't sourced (`["points inferred", "shootout points inferred", "tiebreak assumed"]`), or `["rules sourced"]` | `["format inferred"]` |
 | `rules[]` | rule[] | the rules standings and simulations use, each with where it comes from (below) | |
@@ -385,12 +386,17 @@ Store.adoptLegacy(team)    -> a legacy visitor with no follows yet follows `team
                               season.json has loaded, with the build's own team)
 Store.player(team, season) / Store.setPlayer(team, season, num)
 Store.persistent           -> false when storage doesn't keep anything (the app then skips tips)
-Store.theme()              -> "light" or "dark" when one was chosen, else null (the phone's own setting)
+Store.theme()              -> "light" or "dark" when one was chosen, else null: nothing chosen, or "system"
+                              chosen (both mean the phone's own setting)
 Store.setTheme(t)          -> stores "light", "dark", or "system" for anything else (look.js applies it)
 Store.exportCode()         -> this phone's teams, player picks and appearance as a handoff code (below)
 Store.parseCode(code)      -> {follows, players: [{team, season, num}], theme}, or null if it isn't a code
+                              (not version 1, not a string, or over 2,000 characters)
 Store.importCode(code)     -> brings a code in once: {added, asked, players, theme}, or null (not a code,
-                              or brought in before)
+                              or brought in before). added: the team ids newly followed, in the code's
+                              order; asked: how many teams the code named (after the 30-team cap);
+                              players: how many player picks it set; theme: the appearance it set, or null
+                              when it set none (the code had none, or this phone had already chosen one)
 Store.imported             -> what the page's own #import=<code> brought in as it loaded (importCode's
                               answer), or null
 ```
@@ -422,14 +428,18 @@ URL-encoded in the address:
 1;f=<id>,<id>;p=<team>:<season>:<num>,...;t=<light|dark>
 ```
 
-`1` is the format version. `f`: the teams followed, in order (the first is the main team), at most 30.
+`1` is the format version. `f`: the teams followed, in order (the first is the main team): at most 30, so a
+code naming more brings the first 30 and leaves the rest out.
 `p`: the player picked on each team's pages, per season. `t`: the appearance, left out for the phone's
 own setting. Anything that isn't a team id, a season (`2026-27`), a jersey number (1-3 digits) or a
 known appearance is dropped when the code is written and when it's read. Bringing a code in: teams
 already followed stay first, in their order, and new ones go after them; a player already picked and
-an appearance already chosen stay; the same code twice changes nothing (`imported`). A team id that
-isn't in the league's team list (a cut-off or mistyped link) is followed by store.js and unfollowed
-again by app.js once teams.json has loaded (`dropUnknownImports`), and the note says so.
+an appearance already chosen (including "system", the phone's own setting, once picked) stay; the same
+code twice changes nothing (`imported`). A team id that isn't in the league's team list (a cut-off or
+mistyped link) is followed by store.js and unfollowed again by app.js once teams.json has loaded
+(`dropUnknownImports`), and the note says so. The address is read with `decodeURIComponent`; a link cut
+off in the middle of a `%`-escape ("…%2") drops the broken escape and keeps what came before it, so a
+link shortened by a message app still brings the teams it got as far as.
 
 **Migration from the old keys.** The migration copies and never deletes, and a `migrated` marker
 makes it run once. The `rdl-*` keys stay where they are, so a rollback to the old app still reads
@@ -471,10 +481,11 @@ Keys the Store never touches, which stay raw (read and written directly, as toda
     says the conference's tiebreaker isn't published anywhere we could find. The rule labels on the
     conference page (section 6) say the same in short: SUNYAC "tiebreak assumed".
 - `site/data/teams.json` and `site/data/players.json`: `teams.build()`. The index (`team`, `slug`,
-  `conf`, `record`, `npi`, `npi_rank`, `field`, `live_stats`, `short`: one abbreviation per team, no two
-  the same, teams.short_names) plus `conferences`, `display` and `conference_names` ({code: full name},
-  each from the conference's own site or the article that links it: teams.CONFERENCE_NAMES); the search
-  list `[name, num, slug]`.
+  `conf`, `record`, `npi`, `npi_rank`, `field`, `live_stats` (true, false or null, as in section 3),
+  `short`: the registry's abbreviation, one per team and no two the same (teams.short_names stops the
+  build on a duplicate)) plus `conferences`, `display` and `conference_names` ({code: full name}, each
+  from the conference's own site or the article that links it: teams.CONFERENCE_NAMES); the search list
+  `[name, num, slug]`.
 - `site/data/teams/<id>.json`: `teams.build()`; see section 3.
 - `site/data/scoreboard.json`: `scoreboard.build()`. Today's games, plus yesterday's and tomorrow's:
   `{date, games, listing, prev: {date, games, listing}, next: {date, games, listing}}`.
@@ -482,14 +493,22 @@ Keys the Store never touches, which stay raw (read and written directly, as toda
     schedules (the season's game records, so a game is listed whether or not its school runs live
     stats), and Sidearm's list of games with live stats, which adds each game's live-stats folder and
     exact start, and games against teams outside the league.
+  - The join (`scoreboard.merge`) makes each game one entry with one id. A listed game with both teams
+    in the league is their game record that day (a doubleheader's by the nearer start). When Sidearm
+    spells one team its own way (only one is named), it's the named team's record at the same rink
+    (the same live-stats folder) or starting within 30 minutes of the listing, which then names the
+    other team too, so the game isn't shown twice. A record no listing matched is still a game
+    (`listed` false, the schedule's folder); a listing no record matched is a game against a team
+    outside the league (`rec` null).
   - `listing`: false when Sidearm's list didn't load for that day (the games are then the schedule's alone).
   - `prev` is yesterday (its finals, for the morning after); `next` is tomorrow (today's list once the
     clock passes midnight, before the next build). `prev`'s games have no `pre` (file size).
-  - Each game: `{id, start, time, home, away, home_team, away_team, home_id, away_id, site, neutral,
+  - Each game: `{id, start, time, home, away, home_team, away_team, home_id, away_id, home_name, away_name, site, neutral,
     folder, link, listed, rec, final, playoff, pre?}`. `id` is Sidearm's game id (the game record's id
     for a game only the schedule has); `start` is the UTC start. `home`/`away` are as listed, and
     `home_team`/`away_team` the canonical names; `home_id`/`away_id` are registry ids (null: a team
-    outside the league). `site` is set for a neutral site as Sidearm lists it, and `neutral` is true
+    outside the league); `home_name`/`away_name` the names to show (the registry's for a league team,
+    else Sidearm's). `site` is set for a neutral site as Sidearm lists it, and `neutral` is true
     for any neutral-site game. `listed`: on Sidearm's list of games with live stats. `rec`: its game
     record's id (section 2), or null for a game against a team outside the league. `final`:
     `{home, away}` goals from the schedule once the result is in (this game's home and away), else

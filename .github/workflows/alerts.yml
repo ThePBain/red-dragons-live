@@ -1,21 +1,24 @@
-# Game-day alerts for Cortland women's hockey, on GitHub's servers (no Mac needed).
-# Every 15 minutes a short job checks the schedule; when a game's window opens (20 min before
-# the start) it stays on and polls the home team's live stats feed every 20 s through the final,
-# sending goal / period / final alerts to ntfy with the live win odds.
-# The ntfy topic is the repository secret NTFY_TOPIC. The code runs from the published site
-# (branch gh-pages: alerts/, odds.js, data/season.json), which the build copies from alerts/ here.
+# Game-day goal alerts, on GitHub's servers (no Mac needed). alerts/README.md has the whole story.
+# A run follows every game whose alert window is open (20 minutes before the start through the final),
+# polling the home team's live stats feed every 20 s and sending goal / period / final alerts: to the ntfy
+# channel of the team in alerts/config.json (the topic is the NTFY_TOPIC secret) and, once app alerts are
+# switched on, as Web Push to the phones signed up for either team.
+# GitHub's schedule can't be trusted, so on a game day each run starts the next: when a run's time is up with
+# a game still to follow today, job "chain" starts a new run after this one has saved its state. The first
+# run of a day comes from whichever is first: the schedule below, the season job's nudge, the Mac
+# (cloudwatch.py) or the day before's last run. The code runs from the published site (branch gh-pages:
+# alerts/, odds.js, data/), which the build copies from alerts/ here.
 name: Game alerts
 # (Dec 3, 2026: edited so GitHub registers the schedule again after its Dec 2 Actions incident)
 on:
   schedule:
     - cron: "*/15 * * * *"
-  # the season job also starts a pass after every cloud publish; on game days it publishes a marker
-  # a couple of hours ahead, so a late or skipped schedule can't miss a game
   workflow_dispatch:
     inputs:
       mode:
-        description: "cloud = normal pass, test = send a test alert, dry = cloud pass that logs instead of sending, check = compute odds on the latest feed"
+        description: "cloud = normal run, test = send a test alert, dry = one pass that logs instead of sending, check = compute odds on the latest feed"
         default: cloud
+# one run at a time: a run started while another is going waits for it (and reads the state it saved)
 concurrency:
   group: game-alerts
   cancel-in-progress: false
@@ -24,36 +27,113 @@ permissions:
 jobs:
   alerts:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 355            # the tracker stops itself at 340 minutes (--max-minutes)
+    outputs:
+      chain: ${{ steps.handover.outputs.chain }}
     env:
-      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      # No Web Push keys here on purpose: this job sends only to the ntfy channel. Alerts from the app
-      # stay off on this address (flags.json); the new alert worker will send them after the move.
       TRACKER_CLOUD: "1"
       TRACKER_CONFIG: alerts/config.json
       TRACKER_STATE: alerts-state.json
+      TRACKER_CHAIN_FILE: alerts-chain.json
       RDL_LIVE_ODDS: alerts/live_odds.js
       RDL_SEASON: data/season.json
+      RDL_SCOREBOARD: data/scoreboard.json
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
-          ref: gh-pages            # the published site: alerts/, odds.js, data/season.json
+          ref: gh-pages            # the published site: alerts/, odds.js, data/
+          persist-credentials: false
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: alerts-state.json
           key: alerts-state-${{ github.run_id }}
           restore-keys: alerts-state-
-      - name: Follow today's game
+      # App alerts (Web Push) need the cryptography library: one pinned version, checked by hash, in its own
+      # folder. Only while the WEB_PUSH repository variable is "on"; if it fails, app alerts are skipped and the
+      # ntfy alerts carry on.
+      - name: App alerts library
+        if: vars.WEB_PUSH == 'on'
+        continue-on-error: true
         run: |
-          case "${{ github.event.inputs.mode || 'cloud' }}" in
-            test) python3 alerts/tracker.py test ;;
-            dry)  python3 alerts/tracker.py cloud --dry-run ;;
-            check) python3 -c "import sys; sys.path.insert(0, 'alerts'); import tracker; f = tracker.fetch_feed('cortland', 'whockey', 'full'); print('odds on the latest Cortland feed:', tracker.live_odds(f, '2026-11-21'))" ;;
-            *)    python3 alerts/tracker.py cloud --lookahead 75 ;;
+          python3 -m venv "$RUNNER_TEMP/push"
+          cat > "$RUNNER_TEMP/push-requirements.txt" <<'REQ'
+          cryptography==45.0.7 \
+            --hash=sha256:577470e39e60a6cd7780793202e63536026d9b8641de011ed9d8174da9ca5339 \
+            --hash=sha256:16ede8a4f7929b4b7ff3642eba2bf79aa1d71f24ab6ee443935c0d269b6bc513 \
+            --hash=sha256:b6a0e535baec27b528cb07a119f321ac024592388c5681a5ced167ae98e9fff3 \
+            --hash=sha256:3994c809c17fc570c2af12c9b840d7cea85a9fd3e5c0e0491f4fa3c029216d59 \
+            --hash=sha256:b04f85ac3a90c227b6e5890acb0edbaf3140938dbecf07bff618bf3638578cf1 \
+            --hash=sha256:f3df7b3d0f91b88b2106031fd995802a2e9ae13e02c36c1fc075b43f420f3a17
+          cffi==2.0.0 \
+            --hash=sha256:61d028e90346df14fedc3d1e5441df818d095f3b87d286825dfcbd6459b7ef63 \
+            --hash=sha256:fc7de24befaeae77ba923797c7c87834c73648a05a4bde34b3b7e5588973a453 \
+            --hash=sha256:8941aaadaf67246224cee8c3803777eed332a19d909b47e29c9842ef1e79ac26 \
+            --hash=sha256:3e17ed538242334bf70832644a32a7aae3d83b57567f9fd60a26257e992b79ba \
+            --hash=sha256:c8d3b5532fc71b7a77c09192b4a5a200ea992702734a2e9279a37f2478236f26 \
+            --hash=sha256:afb8db5439b81cf9c9d0c80404b60c3cc9c3add93e114dcae767f1477cb53775
+          pycparser==2.23 \
+            --hash=sha256:e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934
+          REQ
+          "$RUNNER_TEMP/push/bin/pip" install --quiet --disable-pip-version-check --only-binary=:all: \
+            --require-hashes -r "$RUNNER_TEMP/push-requirements.txt"
+      - name: Follow today's games
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          FOCUS_PLAYER: ${{ secrets.FOCUS_PLAYER }}      # the followed player's number (ntfy only); unset: none
+          # app alerts: the keys reach the tracker only while WEB_PUSH is "on" (decision 0004: off at the old address)
+          VAPID_PRIVATE_KEY: ${{ vars.WEB_PUSH == 'on' && secrets.VAPID_PRIVATE_KEY || '' }}
+          SUPABASE_SECRET_KEY: ${{ vars.WEB_PUSH == 'on' && secrets.SUPABASE_SECRET_KEY || '' }}
+          SUPABASE_URL: ${{ vars.WEB_PUSH == 'on' && 'https://smhjhbckbfynuugoykkt.supabase.co' || '' }}
+          MODE: ${{ github.event.inputs.mode || 'cloud' }}
+        run: |
+          PY=python3
+          if "$RUNNER_TEMP/push/bin/python" -c "import cryptography" 2>/dev/null; then PY="$RUNNER_TEMP/push/bin/python"; fi
+          case "$MODE" in
+            test) "$PY" alerts/tracker.py test ;;
+            dry)  TRACKER_CHAIN_FILE= "$PY" alerts/tracker.py cloud --dry-run ;;   # one pass; never starts another run
+            check) "$PY" -c 'import json, sys; sys.path.insert(0, "alerts"); import tracker
+          c = json.load(open("alerts/config.json")); f = tracker.fetch_feed(c["home_folder"], c["sport"], "full")
+          m, d, y = f["Game"]["Date"].split("/"); day = "%s-%02d-%02d" % (y, int(m), int(d))
+          print("odds on the latest feed of", c["team_name"], day, tracker.live_odds(f, day))' ;;
+            *)    "$PY" alerts/tracker.py cloud --lookahead 75 ;;
           esac
+      - name: Hand over to a next run?
+        id: handover
+        if: success() && (github.event.inputs.mode || 'cloud') == 'cloud'
+        run: |
+          if [ -f alerts-chain.json ] && python3 -c "import json, sys; sys.exit(0 if json.load(open('alerts-chain.json')).get('chain') is True else 1)"; then
+            echo "chain=yes" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         if: always()
         with:
           path: alerts-state.json
           key: alerts-state-${{ github.run_id }}
+
+  # The next run of a game day, started only after the run above has saved its state (so nothing is sent twice),
+  # and only if no other alert run is already queued or running (tracker.py chain-check; exit 10 = one is).
+  chain:
+    needs: alerts
+    if: needs.alerts.result == 'success' && needs.alerts.outputs.chain == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write               # start the next run; nothing else
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: gh-pages
+          sparse-checkout: alerts/tracker.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list -R "$GITHUB_REPOSITORY" -w alerts.yml -L 30 --json databaseId,status > runs.json || echo "unreadable" > runs.json
+          rc=0
+          python3 alerts/tracker.py chain-check runs.json "$GITHUB_RUN_ID" || rc=$?
+          if [ "$rc" = "10" ]; then exit 0; fi
+          gh workflow run alerts.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=cloud
