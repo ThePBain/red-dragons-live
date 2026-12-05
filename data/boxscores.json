@@ -8953,6 +8953,70 @@
     "Norwich",
     "VTSU Castleton"
    ]
+  },
+  "potsdambears.com/sports/womens-ice-hockey/stats/2026-27/chatham/boxscore/14072": {
+   "date": "2026-12-04",
+   "home": "Chatham",
+   "away": "Potsdam",
+   "gh": 0,
+   "ga": 8,
+   "sh": 29,
+   "sa": 53,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Chatham",
+    "SUNY Potsdam"
+   ]
+  },
+  "gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/19170": {
+   "date": "2026-12-04",
+   "home": "Williams",
+   "away": "Plattsburgh",
+   "gh": 1,
+   "ga": 2,
+   "sh": 27,
+   "sa": 32,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Plattsburgh St."
+   ]
+  },
+  "ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/plattsburgh-state/boxscore/18141": {
+   "date": "2026-12-04",
+   "home": "Williams",
+   "away": "Plattsburgh",
+   "gh": 1,
+   "ga": 2,
+   "sh": 27,
+   "sa": 32,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Plattsburgh St."
+   ]
+  },
+  "athletics.amherst.edu/sports/womens-ice-hockey/stats/2026-27/hamilton-college/boxscore/15035": {
+   "date": "2026-12-04",
+   "home": "Amherst",
+   "away": "Hamilton",
+   "gh": 3,
+   "ga": 0,
+   "sh": 29,
+   "sa": 30,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Amherst",
+    "Hamilton"
+   ]
   }
  },
  "skip": [
