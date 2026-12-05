@@ -5,46 +5,48 @@
 // Loaded after app.js (its helpers and shared state); every script on the page shares the same names.
 
 // ---------- game.js, loaded when it's first needed ----------
-// A game's page, the live board, the chart and the play list (game.js: about a fifth of the app's code) aren't on the
-// first screen of most visits, so the page doesn't load them up front: app.html keeps game.js's address (with its
-// version) in <template id="later">. The functions below are what the other scripts call; each draws what it can
-// without game.js, else loads it and hands over to game.js's own (liveCard, gameRoute, liveTick...). The service
-// worker saves game.js at install like every script, and once the app is up this version's copy is saved too
-// (warmGame), so a game opens with no signal even if none was opened while there was one.
+// A game's page, the live board and the chart (game.js) aren't on most visits' first screen: app.html keeps the
+// address of each script that loads later in <template id="later">, and needScript(name, ready) loads one (ready:
+// is it running yet?). The functions below draw what they can without game.js, else load it and hand over to its own
+// (liveCard, gameRoute, liveTick...). sw.js saves every script at install, and warmLater this version's copy, so a
+// game opens with no signal.
 const gameReady = () => typeof liveCard === "function";
-let gameLoad = null, gameFailed = 0;       // gameFailed: when it last couldn't load (no signal, and no saved copy)
-const gameSrc = () => { const t = document.getElementById("later"), s = t && t.content.querySelector('script[src^="game.js"]'); return s ? s.getAttribute("src") : null; };
-function needGame() {
-  if (gameReady()) return Promise.resolve();
-  if (!gameLoad) {
-    gameLoad = new Promise((resolve, reject) => {
-      const src = gameSrc();
-      if (!src) { reject(new Error("game.js isn't on the page")); return; }
+let gameFailed = 0;                        // when game.js last couldn't load (no signal, and no saved copy)
+const laterSrcs = () => { const t = document.getElementById("later"); return t ? [...t.content.querySelectorAll("script[src]")].map((s) => s.getAttribute("src")) : []; };
+const scriptLoads = {};                    // name: its load, while under way
+function needScript(name, ready) {
+  if (ready()) return Promise.resolve();
+  if (!scriptLoads[name]) {
+    scriptLoads[name] = new Promise((resolve, reject) => {
+      const src = laterSrcs().find((s) => s.split("?")[0] === name);
+      if (!src) { reject(new Error(`${name} isn't on the page`)); return; }
       const el = document.createElement("script");
       el.src = src;
-      el.onload = () => (gameReady() ? resolve() : reject(new Error("game.js didn't start")));
-      el.onerror = () => { el.remove(); reject(new Error("game.js didn't load")); };
+      el.onload = () => (ready() ? resolve() : reject(new Error(`${name} didn't start`)));
+      el.onerror = () => { el.remove(); reject(new Error(`${name} didn't load`)); };
       document.body.appendChild(el);
-    }).catch((e) => { gameLoad = null; gameFailed = Date.now(); throw e; });         // a later need tries again
+    }).catch((e) => { delete scriptLoads[name]; throw e; });         // a later need tries again
   }
-  return gameLoad;
+  return scriptLoads[name];
 }
-function warmGame() {
-  const src = gameSrc();
-  if (src && !gameReady() && navigator.serviceWorker && navigator.serviceWorker.controller) fetch(src).catch(() => {});
+const needGame = () => needScript("game.js", gameReady).catch((e) => { gameFailed = Date.now(); throw e; });
+function warmLater() {
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) for (const src of laterSrcs()) fetch(src).catch(() => {});
 }
-window.addEventListener("load", () => setTimeout(warmGame, 4000));
-// a card that needs game.js, while it loads: room kept for it (app.html: the page below barely moves when it fills
-// in), "Loading" only if it takes a while, then the card, or why not and a way to try again
-function waitForGame(el, draw) {
+window.addEventListener("load", () => setTimeout(warmLater, 4000));
+// a panel that needs a script still loading (load: needGame, or () => needScript(...)): room kept for it (app.html:
+// the page below barely moves when it fills in), "Loading" only if it takes a while, then draw(), or why not and a
+// way to try again. what: [while loading, if it fails], as in ["the game", "this game"]
+function waitForScript(el, load, draw, what) {
   if (el.dataset.sig === "wait") return;
   el.dataset.sig = "wait";
   el.setAttribute("aria-busy", "true");
   el.innerHTML = "";
-  const slow = setTimeout(() => { if (el.dataset.sig === "wait") el.innerHTML = `<p class="empty">Loading the game…</p>`; }, 800);
-  needGame().then(() => { clearTimeout(slow); el.removeAttribute("aria-busy"); el.dataset.sig = ""; draw(); },
-    () => { clearTimeout(slow); el.removeAttribute("aria-busy"); el.dataset.sig = ""; el.innerHTML = loadFailed("this game"); });
+  const slow = setTimeout(() => { if (el.dataset.sig === "wait") el.innerHTML = `<p class="empty">Loading ${esc(what[0])}…</p>`; }, 800);
+  load().then(() => { clearTimeout(slow); el.removeAttribute("aria-busy"); el.dataset.sig = ""; draw(); },
+    () => { clearTimeout(slow); el.removeAttribute("aria-busy"); el.dataset.sig = ""; el.innerHTML = loadFailed(what[1]); });
 }
+const waitForGame = (el, draw) => waitForScript(el, needGame, draw, ["the game", "this game"]);
 // #g/<id>, #g-<date>, #live/<id> (app.js render)
 function renderGame(r) {
   if (gameReady()) return gameRoute(r);
@@ -87,8 +89,11 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // (every second, app.js, and as a page with the player card draws, hub.js)
 function syncFocusSub() {
   if (gameReady()) syncLiveSub();
-  else if (S && !gameLoad && Date.now() - gameFailed > POLL_IDLE && focusNeedsGame(focusGame())) tickLive();
+  else if (S && !scriptLoads["game.js"] && Date.now() - gameFailed > POLL_IDLE && focusNeedsGame(focusGame())) tickLive();
 }
+// Is the build team's card following its game today (game.js focusSubOn)? Never before game.js is here: today.js
+// asks it for each followed team's card, and until then (or if game.js can't load) that card says the changes
+function focusSubNeeded(g) { return gameReady() && focusSubOn(g); }
 function redrawGame() { if (gameReady()) redrawOpenGame(); }
 function gameIsLive() { return gameReady() && openGameLive(); }
 function startDemo(date) { needGame().then(() => demoReplay(date), () => renderLive()); }

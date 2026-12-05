@@ -20,31 +20,42 @@ function keyBytes(b64) {
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 }
 
+// an error whose words say it all (the database's own reason, or what to do): shown without "check your connection"
+function plainError(msg) { const e = new Error(msg); e.own = true; return e; }
+
 // the app's service worker (sw.js); if it never starts (it failed to install), say so instead of waiting forever
 function worker(ms = 4000) {
   return Promise.race([navigator.serviceWorker.ready,
-    new Promise((_, no) => setTimeout(() => no(new Error("the app's offline helper isn't running; close and reopen the app")), ms))]);
+    new Promise((_, no) => setTimeout(() => no(plainError("the app's offline helper isn't running; close and reopen the app")), ms))]);
 }
 
+// the phone's push address: its subscription, null when it has none, or undefined when the phone didn't say (a
+// slow start of the app's helper at the rink): then nothing is changed on its account
 async function currentSub() {
-  try { const reg = await worker(); return await reg.pushManager.getSubscription(); } catch (e) { return null; }
+  try { const reg = await worker(); return await reg.pushManager.getSubscription(); } catch (e) { return undefined; }
 }
 
-// ---- what this phone turned on: { endpoint, teams: [ids] }, kept on the phone ----
+// ---- what this phone turned on: { endpoint, teams: [ids], check?: true }, kept on the phone ----
+// check: the database couldn't say which teams this phone had when one was turned on, so the database may hold
+// more; the page asks it again on each visit until it answers.
 function alertRecord() {
   const r = ST.get("alerts", null);
   if (!r || typeof r !== "object") return null;
   const teams = Array.isArray(r.teams) ? r.teams.filter((t, i, a) => typeof t === "string" && ALERT_ID.test(t) && a.indexOf(t) === i) : [];
-  return { endpoint: typeof r.endpoint === "string" ? r.endpoint : "", teams };
+  return { endpoint: typeof r.endpoint === "string" ? r.endpoint : "", teams, check: r.check === true };
 }
 const alertTeams = () => (alertRecord() || { teams: [] }).teams;
-function keepRecord(endpoint, teams) { ST.set("alerts", { endpoint: endpoint || "", teams: teams.slice() }); }
+function keepRecord(endpoint, teams, check = false) {
+  const r = { endpoint: endpoint || "", teams: teams.slice() };
+  if (check && r.endpoint) r.check = true;
+  ST.set("alerts", r);
+}
 
 // what the database said, in its own words when it gave some (the sign-up limits explain themselves)
 async function dbError(r) {
   let msg = "";
   try { const j = await r.json(); msg = j && typeof j.message === "string" ? j.message : ""; } catch (e) {}
-  return new Error(msg && msg.length < 120 ? msg : `the database said ${r.status}`);
+  return msg && msg.length < 120 ? plainError(msg) : new Error(`the database said ${r.status}`);
 }
 function dbHeaders() {
   return { apikey: S.push.key, Authorization: `Bearer ${S.push.key}`, "Content-Type": "application/json", Prefer: "return=minimal" };
@@ -69,6 +80,23 @@ async function dropSub(sub, team) {
     body: JSON.stringify({ p_endpoint: j.endpoint, p_auth: j.keys.auth, p_team: team }),
   });
   if (!r.ok) throw await dbError(r);
+}
+
+// The teams the database has for this phone (supabase/004's push_my_teams; only this phone can ask, with its own
+// secret), or null if it can't say. For a phone whose record here is missing (storage cleared) or lost.
+async function savedTeams(sub) {
+  try {
+    const j = sub.toJSON(), h = dbHeaders();
+    delete h.Prefer;
+    const r = await fetch(`${S.push.url}/rest/v1/rpc/push_my_teams`, {
+      method: "POST", headers: h, body: JSON.stringify({ p_endpoint: j.endpoint, p_auth: j.keys.auth }),
+    });
+    if (!r.ok) return null;
+    const v = await r.json();
+    if (!Array.isArray(v)) return null;
+    return v.map((x) => (typeof x === "string" ? x : x && x.team))
+      .filter((t, i, a) => typeof t === "string" && ALERT_ID.test(t) && a.indexOf(t) === i);
+  } catch (e) { return null; }
 }
 
 // the teams this phone can switch alerts for: the ones it follows, then any still on that it stopped following
@@ -112,18 +140,26 @@ function drawHomeScreen() {
       <li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li></ol>`}`;
 }
 
-// Bring the phone's record in line with its push address: no address -> nothing is on; a phone signed up before
-// alerts went team by team (an address, no record) -> the build team's, all it could have then; a new address
-// (the browser renewed it) -> each team saved again under it (the alert job drops the old one when it's refused).
+// Bring the phone's record in line with its push address: the phone didn't say (undefined) -> nothing changes; no
+// address -> nothing is on; a new address (the browser renewed it) -> each team saved again under it (the alert job
+// drops the old one when it's refused); an address with no teams on record here, or a record the database
+// couldn't confirm (check) -> the database says which.
 async function syncRecord(sub) {
+  if (sub === undefined) return;
   const rec = alertRecord();
   if (!sub) { if (rec && rec.teams.length) keepRecord("", []); return; }
-  if (!rec) { const id = focusId(); keepRecord(sub.endpoint, ALERT_ID.test(id) ? [id] : []); return; }
-  if (rec.endpoint !== sub.endpoint && rec.teams.length) {
+  if (rec && rec.endpoint === sub.endpoint && !rec.check) return;
+  if (rec && rec.endpoint !== sub.endpoint && rec.teams.length) {
     for (const t of rec.teams) await saveSub(sub, t);
-    keepRecord(sub.endpoint, rec.teams);
+    keepRecord(sub.endpoint, rec.teams, rec.check);
+    return;
   }
+  const teams = await savedTeams(sub);
+  if (teams) keepRecord(sub.endpoint, teams);          // can't say: asked again on the next visit
 }
+// the phone's subscription for a tap, or an error that says why it can't be had
+async function phoneSub() { const reg = await worker(); return reg.pushManager.getSubscription(); }
+const alertFailed = (what, e) => `Couldn't turn alerts ${what} (${(e && e.message) || e}).${e && e.own ? "" : " Check your connection and try again."}`;
 
 async function drawAlerts(note = "") {
   const el = $("#alertsp");
@@ -171,32 +207,40 @@ async function drawAlerts(note = "") {
       if (p !== "granted") return drawAlerts(p === "denied" ? "" : "Alerts stay off until you allow notifications.");
       const reg = await worker();
       if (!el.isConnected) return;
-      const s = (await reg.pushManager.getSubscription()) ||
-        await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(S.push.vapid_public_key) });
-      // once the phone has an address, save it even if the page has gone: an address the database doesn't have
-      // would read as "On" next time with no alerts ever coming
-      if (!alertRecord()) keepRecord(s.endpoint, []);
-      await syncRecord(s);
+      const had = await reg.pushManager.getSubscription();
+      const s = had || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(S.push.vapid_public_key) });
+      // any record of this phone brought in line with its address first (a renewed address saved again; with no
+      // record here, the database says which teams it has), so turning one team on never forgets the others. A
+      // brand-new address has nothing in the database yet.
+      const before = alertRecord();
+      if (!had && !(before && before.teams.length)) keepRecord(s.endpoint, []);
+      else await syncRecord(s);
+      const rec = alertRecord(), mine = rec && rec.endpoint === s.endpoint;
       await saveSub(s, id);
-      const teams = alertTeams();
+      // the database couldn't say which teams this phone has: it's answering now, so ask again; if it still
+      // can't, the record is marked to be checked on the next visit (never taken as the whole list)
+      let teams = mine && !rec.check ? rec.teams.slice() : await savedTeams(s);
+      const check = !teams;
+      if (!teams) teams = mine ? rec.teams.slice() : [];
       if (teams.indexOf(id) < 0) teams.push(id);
-      keepRecord(s.endpoint, teams);
+      keepRecord(s.endpoint, teams, check);
       if (el.isConnected) drawAlerts(`Done: alerts for ${nameOf(id)} games are on for this phone.`);
     } catch (e) {
-      if (el.isConnected) drawAlerts(`Couldn't turn alerts on (${e.message || e}). Check your connection and try again.`);
+      if (el.isConnected) drawAlerts(alertFailed("on", e));
     }
   }
 
   async function turnOff(id) {
     lock();
-    const left = alertTeams().filter((t) => t !== id);
+    const rec = alertRecord(), left = alertTeams().filter((t) => t !== id);
     try {
-      if (sub) await dropSub(sub, left.length ? id : null);     // the last team: every row of this phone goes
-      if (sub && !left.length) { try { await sub.unsubscribe(); } catch (e) {} }
-      keepRecord(left.length && sub ? sub.endpoint : "", left);
+      const s = sub === undefined ? await phoneSub() : sub;   // the page's look timed out: ask again, now
+      if (s) await dropSub(s, left.length ? id : null);       // the last team: every row of this phone goes
+      if (s && !left.length) { try { await s.unsubscribe(); } catch (e) {} }
+      keepRecord(left.length && s ? s.endpoint : "", left, !!(rec && rec.check));
       if (el.isConnected) drawAlerts(`Turned off for ${nameOf(id)} games.`);
     } catch (e) {
-      if (el.isConnected) drawAlerts(`Couldn't turn alerts off (${e.message || e}). Check your connection and try again.`);
+      if (el.isConnected) drawAlerts(alertFailed("off", e));
     }
   }
 }

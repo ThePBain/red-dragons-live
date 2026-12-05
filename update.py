@@ -512,8 +512,26 @@ BACKUP_STATE = os.path.join(HERE, ".backup-state.json")
 
 # A copy outside GitHub, once a week (GitHub holds the code, the data and the site; if the account or
 # the service went away, this is what's left): iCloud Drive on this Mac, the last OFFSITE_KEEP weeks.
-OFFSITE = os.environ.get("RDL_OFFSITE") or os.path.expanduser(
-    "~/Library/Mobile Documents/com~apple~CloudDocs/Red Dragons Live backups")
+ICLOUD = os.path.expanduser("~/Library/Mobile Documents/com~apple~CloudDocs")
+
+
+def offsite_dir(root=HERE, icloud=ICLOUD):
+    """iCloud Drive's "<app name> backups" folder: the one this Mac already has, under the app's earlier
+    name (design/brand.json "legacy") or its current one, so a rename never strands the older copies; a Mac
+    with neither starts one under the current name."""
+    try:
+        with open(os.path.join(root, "design", "brand.json")) as f:
+            b = json.load(f)
+    except (OSError, ValueError):
+        b = {}
+    names = [n.strip() for n in ((b.get("legacy") or {}).get("name"), b.get("name")) if isinstance(n, str) and n.strip()]
+    for n in names:
+        if os.path.isdir(os.path.join(icloud, f"{n} backups")):
+            return os.path.join(icloud, f"{n} backups")
+    return os.path.join(icloud, f"{names[-1] if names else 'App'} backups")
+
+
+OFFSITE = os.environ.get("RDL_OFFSITE") or offsite_dir()
 OFFSITE_DAYS, OFFSITE_KEEP = 7, 8
 
 
@@ -641,13 +659,23 @@ def ops_topic():
 
 
 def notify(title, message):
-    """A push to the private ops channel (ops_topic), from the Mac."""
+    """A push to the private ops channel (ops_topic), from the Mac. A plain-ASCII title goes in ntfy's
+    headers, to the channel's own address, as it always has; any other (an app or team name with an
+    accent or a curly apostrophe) goes as JSON (ntfy's "publish as JSON"), since an HTTP header can't
+    carry it, so it arrives as written instead of the message failing."""
     try:
         import urllib.request
         topic = ops_topic()
-        if topic:
-            urllib.request.urlopen(urllib.request.Request(f"https://ntfy.sh/{topic}", data=message.encode(),
-                                   headers={"Title": title, "Priority": "4", "Tags": "warning"}), timeout=20).read()
+        if not topic:
+            return
+        if title.isascii():
+            req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=message.encode("utf-8"),
+                                         headers={"Title": title, "Priority": "4", "Tags": "warning"})
+        else:
+            body = {"topic": topic, "title": title, "message": message, "priority": 4, "tags": ["warning"]}
+            req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode("utf-8"),
+                                         headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=20).read()
     except Exception as e:
         log(f"couldn't send the alert ({e})")
 

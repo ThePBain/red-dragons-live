@@ -1,7 +1,7 @@
 # The preview site for next
 
 A second, unlisted copy of the app on its own web address, for trying next before it replaces the
-published site. It runs next's app on the published site's data, under the working name
+published site. It runs next's app on next's own build of today's data, under the working name
 (design/brand.json `targets.preview`), and it is built so it can't affect anyone using the real app:
 
 - no goal alerts: no alert job files, no Web Push sign-up, no ntfy channel;
@@ -24,8 +24,14 @@ Entries typed into the preview's scorer mode are real entries.
 
 - `python3 tools/preview_publish.py --build-only` builds it into a temp folder on the Mac (data from
   `site/`). Nothing leaves the computer.
-- On GitHub, every push to `next` runs `.github/workflows/preview.yml`: the strict gate, the same one
-  every publish runs, and then the preview build, kept as a download on the run for 14 days.
+- On GitHub, every push to `next` runs `.github/workflows/preview.yml` on a macOS machine (the Mac's
+  Python 3.9 and Google Chrome): next's build of today's site over the published one (it reads every
+  school's schedule, so it takes a while), the strict gate, the same one every publish runs, and then the
+  preview build, kept as a download on the run for 14 days. A red gate means no preview.
+- `python3 tools/preview_rehearse.py` runs the same thing on the Mac first, in a clean copy that holds
+  only what a commit would (no data/cache, no alerts/config.json, no Mac-only files), with the published
+  site as the Mac last fetched it. Nothing is pushed. `--suites "tools,site data"` runs only some suites;
+  `--keep` keeps the copy to look at.
 - It goes onto its own address only after the one-time setup below. Until then the workflow stops after
   the download.
 

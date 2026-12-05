@@ -40,14 +40,15 @@ jobs:
           git config --global user.name "ThePBain"
           git config --global user.email "ThePBain@users.noreply.github.com"
           python3 update.py --cloud
-      # The nudge: one of the starters of a game day's alert runs (alerts/README.md). Skipped when an alert run is
-      # already queued or running: that run covers the day and starts the next one itself.
+      # The nudge: one of the starters of a game day's alert runs (alerts/README.md). Skipped when a game-day alert
+      # run is already queued or running: that run covers the day and starts the next one itself. A test, dry or
+      # check run (alerts.yml names them "Game alerts (test)" and so on) doesn't count: it never starts the next.
       - name: Start a goal-alert run (on game days it follows the games)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          active=$(gh run list -R "$GITHUB_REPOSITORY" -w alerts.yml -L 30 --json status --jq '[.[] | select(.status != "completed")] | length' || echo "")
+          active=$(gh run list -R "$GITHUB_REPOSITORY" -w alerts.yml -L 30 --json status,displayTitle --jq '[.[] | select(.status != "completed" and ((.displayTitle // "") | test("[(] *(test|dry|check) *[)] *$"; "i") | not))] | length' || echo "")
           if [ -n "$active" ] && [ "$active" != "0" ]; then echo "an alert run is already going; it covers today's games"; exit 0; fi
           gh workflow run alerts.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=cloud || echo "couldn't start the alert run; the 15-minute schedule and the Mac will"
       - name: Save new data back to this repo

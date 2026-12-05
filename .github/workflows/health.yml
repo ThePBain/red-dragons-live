@@ -1,68 +1,113 @@
 # Health check of the published app: a push to the private ops channel only when something is wrong (told
 # once, then a weekly reminder while it lasts). Runs alerts/health.py from the published site (gh-pages),
 # copied there from cloud/health.py. Two kinds of run:
-#   - the daily check (8:15 AM Eastern, or by hand): everything;
-#   - game-day looks, every 20 minutes from 10 AM to 10:45 PM Eastern: only the game-day note (90 to 60
-#     minutes before puck drop). On a day with no game, or outside the note's window, a look ends in
-#     seconds and sends nothing.
-# GitHub's schedule can be hours late or skip runs, so these aren't the only ones: the Mac runs the same
-# check every hour and through the note's window (watch.py), and each goal-alert run can send the note
-# beside its tracker (alerts.yml). They read the channel before sending, and again just before, so one of
-# them telling you counts for all.
+#   - the daily check (8:15 AM Eastern, or by hand): everything. On a game day it also starts a game-day
+#     look (below) if none is waiting for today's note.
+#   - game-day looks, every 20 minutes from 7:05 AM to 10:45 PM Eastern (8:05 AM to 11:45 PM in summer
+#     time), or started by the daily check or by the look before: only the game-day note (88 to 58 minutes
+#     before puck drop), and its "ready now" follow-up if the note said something wasn't ready.
+# GitHub's schedule is often late or skips runs, so nothing here counts on a later run landing in time:
+# the first look (or daily check) that GitHub does start on a game day leads to one look that waits for the
+# note's window, up to 340 minutes. When that look's time is up with the note or its follow-up still due
+# before puck drop, it starts the next look itself. Every other look ends in seconds, and so does every
+# look on a day with no game. (Free on a public repository; a private one pays for the waiting minutes.)
+# These aren't the only senders: the Mac runs the same check every hour and every minute of the note's
+# window (watch.py), and each goal-alert run sends the note beside its tracker (alerts.yml, its
+# game-day-note job; alert runs start each other on game days). They read the channel before sending, and
+# again just before, so one of them telling you counts for all.
 name: Health check
+run-name: ${{ (inputs.kind == 'game' || contains(github.event.schedule, '5,25,45')) && 'Game-day look' || 'Health check' }}   # health.py's LOOK
 on:
   schedule:
     - cron: "15 13 * * *"           # the daily check: 8:15 AM Eastern (9:15 in summer time)
-    - cron: "5,25,45 15-23 * * *"   # game-day looks: 10 AM to 6:45 PM Eastern...
-    - cron: "5,25,45 0-3 * * *"     # ...and 7 PM to 10:45 PM (an hour later in summer time)
+    - cron: "5,25,45 12-23 * * *"   # game-day looks: 7:05 AM to 6:45 PM Eastern (8:05 AM to 7:45 PM in summer
+                                    # time; an 11 AM game's note is due from 9:32)...
+    - cron: "5,25,45 0-3 * * *"     # ...and 7:05 PM to 10:45 PM (8:05 PM to 11:45 PM in summer time)
   workflow_dispatch:
+    inputs:
+      kind:
+        description: "daily = the full check; game = a game-day look (waits for today's note)"
+        type: choice
+        options: [daily, game]
+        default: daily
+      after:
+        description: "Leave empty (the look that starts this one puts its run number here)"
+        type: string
+        default: ""
 permissions:
   contents: read
-  actions: read                     # reads the alert runs (is a tracker waiting for the game?)
-concurrency:
-  group: health-check-${{ contains(github.event.schedule, '5,25,45') && 'game' || 'daily' }}
+concurrency:                        # daily checks one at a time; each game-day look on its own (a look that
+                                    # finds an earlier one waiting ends at once, so none piles up or is cancelled)
+  group: health-check-${{ (inputs.kind == 'game' || contains(github.event.schedule, '5,25,45')) && github.run_id || 'daily' }}
   cancel-in-progress: false
 jobs:
   health:
+    if: ${{ !(inputs.kind == 'game' || contains(github.event.schedule, '5,25,45')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write                # reads the alert and health runs; starts a game-day look; nothing else
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       NTFY_OPS_TOPIC: ${{ secrets.NTFY_OPS_TOPIC }}    # the private ops channel; empty until set (falls back)
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HEALTH_STATE: health-state.json                  # what's been told and when (kept between daily runs below)
-      KIND: ${{ contains(github.event.schedule, '5,25,45') && 'game' || 'daily' }}
+      HEALTH_CHAIN_FILE: look-chain.json               # written when a game-day look should start
       TZ: America/New_York      # build times in version.json are Eastern
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-        if: env.KIND == 'daily'
         with:
           ref: gh-pages
           persist-credentials: false
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-        if: env.KIND == 'game'      # a game-day look needs only the check, the schedule and the app's name
-        with:
-          ref: gh-pages
-          persist-credentials: false
-          sparse-checkout: |
-            alerts/health.py
-            data/season.json
-            manifest.json
-          sparse-checkout-cone-mode: false
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
-        if: env.KIND == 'daily'
         with:
           path: health-state.json
           key: health-state-${{ github.run_id }}
           restore-keys: health-state-
       - name: Check
-        if: env.KIND == 'daily'
         run: python3 alerts/health.py
-      - name: Game-day note (only 90 to 60 minutes before a game; otherwise nothing)
-        if: env.KIND == 'game'
-        run: python3 alerts/health.py --game-day
+      - name: Start a game-day look (a game today, and no look waiting for its note)
+        if: ${{ !cancelled() && hashFiles('look-chain.json') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run health.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f kind=game -f after="$GITHUB_RUN_ID"
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
-        if: always() && env.KIND == 'daily'
+        if: always()
         with:
           path: health-state.json
           key: health-state-${{ github.run_id }}
+
+  look:
+    if: ${{ inputs.kind == 'game' || contains(github.event.schedule, '5,25,45') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350            # health.py --wait 340, then a minute to start the next look
+    permissions:
+      contents: read
+      actions: write                # reads the alert runs and the other looks; starts the next look; nothing else
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      NTFY_OPS_TOPIC: ${{ secrets.NTFY_OPS_TOPIC }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HEALTH_STATE: health-state.json
+      HEALTH_CHAIN_FILE: look-chain.json               # written when this look's time is up and the note is still due
+      HEALTH_AFTER: ${{ inputs.after }}                # the look that started this one (it may still be finishing)
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:                       # only the check, the schedule, the app's name and address (a look that
+          ref: gh-pages             # waits reads the schedule again from the live site)
+          persist-credentials: false
+          sparse-checkout: |
+            alerts/health.py
+            data/season.json
+            manifest.json
+            CNAME
+          sparse-checkout-cone-mode: false
+      - name: Game-day note (88 to 58 minutes before a game; waits for it, up to 340 minutes)
+        run: python3 alerts/health.py --game-day --wait 340
+      - name: Start the next look (this one's time is up and the note or its follow-up is still due)
+        if: ${{ !cancelled() && hashFiles('look-chain.json') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run health.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f kind=game -f after="$GITHUB_RUN_ID"

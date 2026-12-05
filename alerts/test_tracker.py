@@ -240,8 +240,8 @@ class Enrich(unittest.TestCase):
                               {"title": "End of 3rd: Cortland 4, Potsdam 1", "message": "Shots"}], feed, game, cfg)
         # a tap opens the app on the game (#today), not the bare address: in a browser with nothing stored (an
         # iPhone's Safari, apart from the home-screen app) that is a neutral first open with no card for this game
-        self.assertEqual(out[0]["click"], tracker.SITE_URL + "#today")
-        self.assertEqual(out[1]["click"], tracker.SITE_URL + "#today")
+        self.assertEqual(out[0]["click"], tracker.site_url() + "#today")
+        self.assertEqual(out[1]["click"], tracker.site_url() + "#today")
         self.assertEqual(out[0]["actions"][0]["url"], "https://stats")
         self.assertIn("#7 F. ANEBORN: 3G 0A", out[1]["message"])
         # the app's alerts (everyone) leave the followed player out; the rest is the same
@@ -416,6 +416,40 @@ class WebPushAlerts(unittest.TestCase):
                 else:
                     os.environ["RDL_SEASON"] = saved
 
+    def test_the_database_is_the_one_the_published_app_uses(self):
+        # no deployment's database written into the workflow: the address comes from the published season.json
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "season.json")
+            saved = os.environ.get("RDL_SEASON"), os.environ.pop("SUPABASE_URL", None)
+            os.environ["RDL_SEASON"] = path
+            try:
+                keys = {"VAPID_PRIVATE_KEY": "pem", "SUPABASE_SECRET_KEY": "k"}
+                json.dump({"games": [], "push": {"url": "https://fan-db.example", "key": "k", "vapid_public_key": "B"}}, open(path, "w"))
+                wp = tracker.WebPush(env=keys, teams=["cortland"])
+                self.assertEqual((wp.url, wp.on), ("https://fan-db.example", True))
+                self.assertEqual(tracker.push_db_url(), "https://fan-db.example")
+                calls = []
+                tracker.push_team_counts("k", db=lambda *a, **kw: calls.append(kw.get("url")) or [], url=wp.url)
+                self.assertEqual(calls, ["https://fan-db.example"])
+                # a setting wins; an address that isn't https, or none at all, leaves app alerts off
+                self.assertEqual(tracker.WebPush(env=dict(keys, SUPABASE_URL="https://other.example"), teams=["x"]).url,
+                                 "https://other.example")
+                for push in ({"url": "http://fan-db.example", "key": "k", "vapid_public_key": "B"},
+                             {"key": "k", "vapid_public_key": "B"}):
+                    json.dump({"games": [], "push": push}, open(path, "w"))
+                    wp = tracker.WebPush(env=keys, teams=["cortland"])
+                    self.assertEqual((wp.url, wp.on), ("", False))
+                json.dump([], open(path, "w"))
+                self.assertEqual(tracker.push_db_url(), "")
+            finally:
+                if saved[0] is None:
+                    os.environ.pop("RDL_SEASON", None)
+                else:
+                    os.environ["RDL_SEASON"] = saved[0]
+                if saved[1] is not None:
+                    os.environ["SUPABASE_URL"] = saved[1]
+
     def test_every_phone_gets_the_alert(self):
         wp, calls, sent, _ = self.make(201)
         self.assertEqual(wp.deliver({"title": "Cortland goal", "message": "1-0", "click": "https://site/#today"}), (3, 0, 0))
@@ -446,6 +480,30 @@ class WebPushAlerts(unittest.TestCase):
         t[0] = 700
         wp.deliver({"title": "c", "message": ""})
         self.assertEqual(sum(c[0] == "GET" and "offset=0" in c[1] for c in calls), 2)
+
+    def test_a_failed_reread_keeps_sending_to_the_last_list(self):
+        # a database hiccup at the 10-minute re-read must not cost every phone the next goal
+        wp, calls, sent, t = self.make(201)
+        self.assertEqual(wp.deliver({"title": "goal 1", "message": ""}), (3, 0, 0))
+        good = wp.db
+        wp.db = lambda method, path, key, **kw: (_ for _ in ()).throw(RuntimeError("HTTP 503"))
+        t[0] = 700
+        self.assertEqual(wp.deliver({"title": "goal 2", "message": ""}), (3, 0, 0))
+        self.assertEqual([x[1]["title"] for x in sent].count("goal 2"), 3)
+        wp.db = good
+        n = sum(c[0] == "GET" and "offset=0" in c[1] for c in calls)
+        t[0] = 730                                                  # under a minute later: not asked again yet
+        wp.deliver({"title": "goal 3", "message": ""})
+        self.assertEqual(sum(c[0] == "GET" and "offset=0" in c[1] for c in calls), n)
+        t[0] = 761                                                  # a minute later: read again
+        wp.deliver({"title": "goal 4", "message": ""})
+        self.assertEqual(sum(c[0] == "GET" and "offset=0" in c[1] for c in calls), n + 1)
+
+    def test_with_no_list_yet_a_failed_read_skips_the_alert(self):
+        wp, calls, sent, t = self.make(201)
+        wp.db = lambda method, path, key, **kw: (_ for _ in ()).throw(RuntimeError("HTTP 503"))
+        self.assertIsNone(wp.deliver({"title": "goal", "message": ""}))
+        self.assertEqual(sent, [])
 
     def test_every_page_of_phones_is_read(self):
         # the database answers at most 1,000 rows per read; 2,345 phones must all get the alert
@@ -591,11 +649,28 @@ class ChainPlan(unittest.TestCase):
             open(path, "w").write("gh: HTTP 502")                          # unreadable: start one anyway
             self.assertEqual(tracker.cmd_chain_check(types.SimpleNamespace(runs=path, run_id="5")), 0)
 
+    def test_a_waiting_test_dry_or_check_run_is_not_cover(self):
+        # those runs end without starting another, so a waiting one must not stop the game day's chain
+        import tempfile, types
+        for mode in ("test", "dry", "check"):
+            runs = [{"databaseId": 5, "status": "in_progress", "displayTitle": "Game alerts (cloud)"},
+                    {"databaseId": 6, "status": "queued", "displayTitle": f"Game alerts ({mode})"}]
+            self.assertEqual(tracker.other_active_runs(runs, 5), [], mode)
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "runs.json")
+                json.dump(runs, open(path, "w"))
+                self.assertEqual(tracker.cmd_chain_check(types.SimpleNamespace(runs=path, run_id="5")), 0, mode)
+        for title in ("Game alerts (Test)", "Game alerts ( dry ) "):          # however it came to be spelled
+            self.assertEqual(tracker.other_active_runs([{"databaseId": 6, "status": "queued", "displayTitle": title}], 5), [])
+        cloud = [{"databaseId": 6, "status": "queued", "displayTitle": "Game alerts (cloud)"},
+                 {"databaseId": 7, "status": "queued", "displayTitle": "Game alerts"}]       # titled before the change
+        self.assertEqual([r["databaseId"] for r in tracker.other_active_runs(cloud, 5)], [6, 7])
+
 
 class CloudDay(unittest.TestCase):
     """cloud_day (cmd_cloud with TRACKER_CHAIN_FILE) on a simulated clock: no network, no waiting."""
 
-    def day(self, games, start, max_minutes=340, dry=False, state=None, hub=None, game_length=2.5):
+    def day(self, games, start, max_minutes=340, dry=False, state=None, hub=None, game_length=2.5, schedule=None):
         import tempfile, types
         clock = [et(start)]
         follows = []
@@ -616,7 +691,8 @@ class CloudDay(unittest.TestCase):
                      log=tracker.log)
         with tempfile.TemporaryDirectory() as tmp:
             try:
-                tracker.load_schedule = lambda cfg: [dict(g) for g in games]
+                tracker.load_schedule = (lambda cfg: [dict(g) for g in schedule(clock[0])]) if schedule else \
+                    (lambda cfg: [dict(g) for g in games])
                 tracker.follow_game = fake_follow
                 tracker.STATE_PATH = os.path.join(tmp, "state.json")
                 if state:
@@ -656,6 +732,34 @@ class CloudDay(unittest.TestCase):
         follows, chain, state, _ = self.day(games, "2026-12-04T20:31", state=state)
         self.assertEqual([f[0] for f in follows], ["g1"])
         self.assertFalse(chain["chain"])
+
+    def test_a_game_moved_earlier_while_a_run_waits_is_followed(self):
+        # a run at noon waits for a 7 PM game; at 1 PM the game moves to 4 PM. The waiting run holds the
+        # alert group (the Mac and the schedule can't step in), so it must see the change itself.
+        at7, at4 = [self.game("g1", "2026-12-04T19:00")], [self.game("g1", "2026-12-04T16:00")]
+        moved = lambda now: at7 if now < et("2026-12-04T13:00") else at4
+        follows, chain, state, end = self.day(None, "2026-12-04T12:00", schedule=moved)
+        self.assertTrue(chain["chain"], chain)                  # the 4 PM game won't fit in this run (ends 5:40)
+        self.assertEqual(end, et("2026-12-04T15:30"))           # handed over 10 min before its window, not at 5:40
+        follows, chain, state, _ = self.day(None, "2026-12-04T15:31", schedule=moved, state=state)
+        self.assertEqual(follows, [("g1", et("2026-12-04T15:40"))])     # followed from its window's start
+        # moved to start in 20 minutes (its window already open): the run notices within 10 minutes, not 30
+        now = lambda now: at7 if now < et("2026-12-04T12:05") else [self.game("g1", "2026-12-04T12:25")]
+        follows, _, _, _ = self.day(None, "2026-12-04T12:00", schedule=now)
+        self.assertEqual(follows, [("g1", et("2026-12-04T12:10"))])
+        self.assertLessEqual(tracker.DAY_REFRESH, tracker.timedelta(minutes=10))
+        # moved to a time this run can cover: it follows it itself
+        soon = lambda now: at7 if now < et("2026-12-04T13:00") else [self.game("g1", "2026-12-04T13:50")]
+        follows, _, _, _ = self.day(None, "2026-12-04T12:00", schedule=soon)
+        self.assertEqual(follows, [("g1", et("2026-12-04T13:30"))])
+
+    def test_a_failed_schedule_reread_keeps_the_schedule(self):
+        def flaky(now):
+            if et("2026-12-04T12:20") < now < et("2026-12-04T14:00"):
+                raise RuntimeError("athletics site down")
+            return [self.game("g1", "2026-12-04T14:00")]
+        follows, chain, _, _ = self.day(None, "2026-12-04T12:00", schedule=flaky)
+        self.assertEqual(follows, [("g1", et("2026-12-04T13:40"))])
 
     def test_no_game_today_ends_without_starting_another(self):
         follows, chain, _, end = self.day([self.game("g1", "2026-12-06T19:00")], "2026-12-04T10:00")
@@ -780,6 +884,44 @@ class AppAlertPicks(unittest.TestCase):
             t.join(5)
         self.assertEqual([f[1] for f in followed], ["Castleton", "Norwich", "Williams"])
         self.assertEqual(followed[2][-1], BUILD)
+
+    def test_a_reread_scoreboard_moves_a_game_not_started_yet(self):
+        # the run re-reads the scoreboard every 30 minutes (refresh_day); a game that moved takes its new time
+        hub = tracker.AppAlertGames({"team_name": "Cortland", "sport": "whockey"}, {}, BOARD, et("2026-12-04T23:30"),
+                                    counts=lambda: {"castleton": 4}, follow=lambda *a, **k: True,
+                                    push=lambda team, skip: tracker.WebPush(env={}, teams=[team], skip=skip))
+        hub.scan(et("2026-12-04T12:00"))
+        self.assertEqual([w[0] for w in hub.windows()], [et("2026-12-04T17:40")])
+        moved = copy.deepcopy(BOARD)
+        moved["games"][1]["start"] = "2026-12-04T20:00:00Z"                 # 6 PM -> 3 PM
+        hub.board = moved
+        hub.scan(et("2026-12-04T12:30"))
+        self.assertEqual([w[0] for w in hub.windows()], [et("2026-12-04T14:40")])
+        gone = copy.deepcopy(BOARD)
+        del gone["games"][1]                                                  # off the scoreboard (postponed)
+        hub.board = gone
+        hub.scan(et("2026-12-04T13:00"))
+        self.assertEqual(hub.windows(), [])
+
+    def test_refresh_day_rereads_the_schedule_and_the_scoreboard(self):
+        import types
+        hub = types.SimpleNamespace(board={"games": []})
+        state = {"schedule": [{"id": "g1", "start": "2026-12-04T19:00:00-05:00"}]}
+        saved = (tracker.load_schedule, tracker.load_board, tracker.log)
+        try:
+            tracker.load_schedule = lambda cfg: [{"id": "g1", "start": "2026-12-04T16:00:00-05:00"}]
+            tracker.load_board = lambda fresh=False: {"games": [1]} if fresh else None
+            tracker.log = lambda m: None
+            tracker.refresh_day({}, state, hub)
+            self.assertEqual(state["schedule"][0]["start"], "2026-12-04T16:00:00-05:00")
+            self.assertEqual(hub.board, {"games": [1]})
+            tracker.load_schedule = lambda cfg: (_ for _ in ()).throw(RuntimeError("down"))
+            tracker.load_board = lambda fresh=False: None                     # unreadable: keep what the run has
+            tracker.refresh_day({}, state, hub)
+            self.assertEqual(state["schedule"][0]["start"], "2026-12-04T16:00:00-05:00")
+            self.assertEqual(hub.board, {"games": [1]})
+        finally:
+            tracker.load_schedule, tracker.load_board, tracker.log = saved
 
     def test_a_job_that_runs_out_mid_game_resumes_it(self):
         def follow(cfg, game, st, notifier, folder=None, deadline=None, state_path=None, archive=True):
@@ -943,6 +1085,169 @@ class AppAlertDelivery(unittest.TestCase):
             return [{"team": "williams", "phones": 3}, {"team": "norwich", "phones": "2"}, {"phones": 1}]
         self.assertEqual(tracker.push_team_counts("k", db=db), {"williams": 3, "norwich": 2})
         self.assertEqual(calls, [("POST", "rpc/push_team_counts", {})])
+
+
+class BuildTeamId(unittest.TestCase):
+    """The config team's push id is its league id (what the app saves and scoreboard.json uses), not its name's slug."""
+    TEAMS = {"teams": [{"team": "Keene St", "slug": "keene-st"}, {"team": "Jwu", "slug": "jwu"},
+                       {"team": "Cortland", "slug": "cortland"}, {"team": "Concordia Moorhead", "slug": "concordia-moorhead"},
+                       {"team": "Concordia Wisconsin", "slug": "concordia-wisconsin"}],
+             "display": {"Keene St": "Keene State", "Jwu": "Johnson & Wales", "Concordia Moorhead": "Concordia (Minn.)",
+                         "Concordia Wisconsin": "Concordia (Wis.)"}}
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = os.path.join(self.tmp.name, "teams.json")
+        with open(self.path, "w") as f:
+            json.dump(self.TEAMS, f)
+        saved = os.environ.get("RDL_TEAMS")
+        os.environ["RDL_TEAMS"] = self.path
+        self.addCleanup(lambda: os.environ.__setitem__("RDL_TEAMS", saved) if saved is not None else os.environ.pop("RDL_TEAMS", None))
+
+    def test_the_league_id_not_the_names_slug(self):
+        self.assertEqual(tracker.build_teams({"team_name": "Keene State"}), ["keene-st", "Keene State"])
+        self.assertEqual(tracker.build_teams({"team_name": "Johnson & Wales"}), ["jwu", "Johnson & Wales"])
+        self.assertEqual(tracker.build_teams({"team_name": "Keene St"})[0], "keene-st")
+        self.assertEqual(tracker.build_teams({"team_name": "Concordia (Wis.)"})[0], "concordia-wisconsin")
+        self.assertEqual(tracker.build_teams({"team_name": "Cortland"}), ["cortland", "Cortland"])
+        self.assertEqual(tracker.build_teams({"team_name": "Nowhere Tech"})[0], "nowhere-tech")     # not listed: its slug
+        self.assertEqual(tracker.build_teams({"team_name": "Keene State", "team_id": "x-y"})[0], "x-y")
+
+    def test_only_a_name_that_fits_exactly_one_team(self):
+        # two league teams the app shows as "Saint Mary's": the id of neither is guessed; the name's slug, logged
+        teams = {"teams": [{"team": "St Marys Mn", "slug": "st-marys-mn"}, {"team": "Saint Marys In", "slug": "saint-marys-in"}],
+                 "display": {"St Marys Mn": "Saint Mary's", "Saint Marys In": "Saint Mary's"}}
+        with open(self.path, "w") as f:
+            json.dump(teams, f)
+        said = []
+        saved = tracker.log
+        tracker.log = said.append
+        try:
+            tid = tracker.team_id_of("Saint Mary's")
+            self.assertEqual(tid, tracker.slug("Saint Mary's"))
+            self.assertNotIn(tid, ("st-marys-mn", "saint-marys-in"))
+            self.assertTrue(any("2 teams match it" in m and "team_id" in m for m in said), said)
+            self.assertEqual(tracker.team_id_of("St Marys Mn"), "st-marys-mn")      # its own name: one team
+        finally:
+            tracker.log = saved
+
+    def test_a_name_not_in_the_team_list_is_logged(self):
+        said = []
+        saved = tracker.log
+        tracker.log = said.append
+        try:
+            self.assertEqual(tracker.team_id_of("SUNY Cortland"), "suny-cortland")
+            self.assertTrue(any("'suny-cortland'" in m and "isn't in the published team list" in m for m in said), said)
+            said.clear()
+            self.assertEqual(tracker.team_id_of("Keene State"), "keene-st")
+            self.assertEqual(said, [])                                             # a clean match says nothing
+        finally:
+            tracker.log = saved
+
+
+    def test_the_test_alert_and_the_main_follower_reach_the_teams_phones(self):
+        cfg = {"team_name": "Keene State"}
+        self.assertIn("keene-st", tracker.WebPush(env=WebPushAlerts.ENV, teams=tracker.build_teams(cfg), flag=True).teams)
+        # its game isn't followed a second time as another team's app-alert game
+        board = {"date": "2026-12-04", "games": [
+            {"start": "2026-12-05T00:00:00Z", "home": "Keene St", "away": "Plymouth St", "home_id": "keene-st",
+             "away_id": "plymouth-st", "folder": "keene", "final": None}]}
+        picks = tracker.pick_push_games(board, {"keene-st": 4, "plymouth-st": 2}, et("2026-12-04T18:00"),
+                                        et("2026-12-05T06:00"), tracker.build_teams(cfg))
+        self.assertEqual([(p["team"], p["skip"]) for p in picks], [("plymouth-st", ["keene-st", "Keene State"])])
+
+
+class SiteAddress(unittest.TestCase):
+    """An alert's tap and the app-alert contact go to this deployment's own address, not one written in the code."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        os.makedirs(os.path.join(self.tmp.name, "site", "data"))
+        keep = {k: os.environ.get(k) for k in ("RDL_SITE_URL", "RDL_SEASON", "GITHUB_REPOSITORY")}
+        def restore():
+            for k, v in keep.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.addCleanup(restore)
+        for k in keep:
+            os.environ.pop(k, None)
+        os.environ["RDL_SEASON"] = os.path.join(self.tmp.name, "site", "data", "season.json")
+        saved = tracker.RINK
+        tracker.RINK = self.tmp.name                 # no brand.json, no git origin
+        self.addCleanup(setattr, tracker, "RINK", saved)
+
+    def write(self, rel, text):
+        path = os.path.join(self.tmp.name, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+
+    def test_the_repositorys_pages_address_on_github(self):
+        os.environ["GITHUB_REPOSITORY"] = "SomeFan/hockey-live"
+        self.assertEqual(tracker.site_url(), "https://somefan.github.io/hockey-live/")
+
+    def test_a_custom_domain_and_a_setting_come_first(self):
+        os.environ["GITHUB_REPOSITORY"] = "SomeFan/hockey-live"
+        self.write("site/CNAME", "scores.example.org\n")
+        self.assertEqual(tracker.site_url(), "https://scores.example.org/")
+        os.environ["RDL_SITE_URL"] = "https://elsewhere.example/app"
+        self.assertEqual(tracker.site_url(), "https://elsewhere.example/app/")
+
+    def test_on_the_mac_the_brand_files_address(self):
+        self.write("design/brand.json", json.dumps({"legacy": {"url": "https://fan.github.io/old-name/"}, "targets": {"legacy": {}}}))
+        self.assertEqual(tracker.site_url(), "https://fan.github.io/old-name/")
+        self.write("design/brand.json", json.dumps({"legacy": {"url": "https://fan.github.io/old-name/"},
+                                                    "targets": {"legacy": {"moved_to": "https://newname.example/"}}}))
+        self.assertEqual(tracker.site_url(), "https://newname.example/")
+
+    def test_last_the_git_origins_pages_address(self):
+        # a copy on a Mac with no brand.json: the Pages address of the repository it was cloned from
+        import shutil
+        import subprocess
+        git = shutil.which("git")
+        if not git:
+            self.skipTest("no git")
+        subprocess.run([git, "init", "-q", self.tmp.name], check=True)
+        self.assertEqual(tracker.site_url(), "")                            # no origin: nothing known
+        subprocess.run([git, "-C", self.tmp.name, "remote", "add", "origin", "git@github.com:SomeFan/hockey-live.git"], check=True)
+        self.assertEqual(tracker.site_url(), "https://somefan.github.io/hockey-live/")
+        subprocess.run([git, "-C", self.tmp.name, "remote", "set-url", "origin", "https://github.com/SomeFan/hockey-live"], check=True)
+        self.assertEqual(tracker.site_url(), "https://somefan.github.io/hockey-live/")
+        self.write("design/brand.json", json.dumps({"legacy": {"url": "https://fan.github.io/old-name/"}}))
+        self.assertEqual(tracker.site_url(), "https://fan.github.io/old-name/")     # brand.json comes first
+
+    def tap(self):
+        saved = tracker.live_odds
+        tracker.live_odds = lambda *a: None
+        try:
+            return tracker.enrich([{"title": "Cortland goal! Cortland 1, Potsdam 1", "message": "x", "click": "https://stats"}],
+                                  sample("cortland-potsdam-2026-02-25.json"), {"date": "2026-02-25"}, {"team_match": "cortland"})[0]
+        finally:
+            tracker.live_odds = saved
+
+    def test_taps_and_the_contact_use_it(self):
+        os.environ["RDL_SITE_URL"] = "https://scores.example.org/"
+        self.assertEqual(self.tap()["click"], "https://scores.example.org/#today")
+        seen = []
+        saved = tracker.Vapid
+        tracker.Vapid = lambda pem, contact: seen.append(contact)
+        try:
+            tracker.WebPush(env=WebPushAlerts.ENV, teams=["x"], flag=True)._sender()
+        finally:
+            tracker.Vapid = saved
+        self.assertEqual(seen, ["https://scores.example.org"])
+        with open(tracker.__file__, encoding="utf-8") as f:
+            self.assertNotIn("red-dragons-live", f.read())                  # no deployment's address in the code
+        os.environ.pop("RDL_SITE_URL")
+        out = self.tap()
+        self.assertNotIn("click", out)                                      # nowhere known: no tap rather than a wrong one
+        self.assertEqual(out["actions"][0]["url"], "https://stats")
 
 
 class FollowedPlayer(unittest.TestCase):

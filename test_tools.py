@@ -714,6 +714,33 @@ class HermeticGate(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(r.stdout, "")
 
+    def test_a_render_with_no_page_is_tried_again_then_fails_saying_so(self):
+        # test_screens.Screens.render: a Chrome that gave no page at all (testenv/chrome stopped two hung tries)
+        # is run once more; if that also gives none, the test fails saying Chrome gave no page, never handing an
+        # empty page to a test that would then report the page's content as missing
+        from unittest import mock
+        import test_screens
+        tmp = tempfile.mkdtemp(prefix="render-try-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        fake = os.path.join(tmp, "fake-chrome")
+        with open(fake, "w") as f:
+            f.write("#!/bin/sh\nif [ ! -e \"$TRIED\" ]; then touch \"$TRIED\"; echo 'no page after 25 s' >&2; exit 124; fi\n"
+                    "echo '<html><body>page</body></html>'\n")
+        os.chmod(fake, 0o755)
+
+        class Case(unittest.TestCase):
+            def runTest(self):
+                pass
+        case = Case()
+        case.port = 1                                   # (no server: the fake Chrome never asks for the page)
+        with mock.patch.object(test_screens, "CHROME", fake), mock.patch.dict(os.environ, {"TRIED": os.path.join(tmp, "tried")}):
+            self.assertEqual(test_screens.Screens.render(case, "x.html").strip(), "<html><body>page</body></html>")
+            with open(fake, "w") as f:
+                f.write("#!/bin/sh\necho 'no page after 25 s' >&2\nexit 124\n")
+            with self.assertRaises(AssertionError) as e:
+                test_screens.Screens.render(case, "x.html")
+        self.assertIn("x.html: Chrome gave no page (exit 124): no page after 25 s", str(e.exception))
+
     def test_the_frozen_site_has_every_state_the_screens_need(self):
         # a frozen copy taken in a dead week would make tests skip, which fails the gate: it must hold finished
         # games and a build-team game on its own day (the live card, alerts, Tonight panels)
@@ -911,10 +938,14 @@ class WebPushSwitch(unittest.TestCase):
             self.assertEqual("push" in json.load(f), bool(on))
 
     def test_the_old_alert_job_has_no_push_keys(self):
+        # the alert job gets the push keys only behind the WEB_PUSH repository variable (off at this address,
+        # decision 0004): every use of either secret is "vars.WEB_PUSH == 'on' && secrets.X || ''", never bare
+        import re
         with open(os.path.join(HERE, ".github", "workflows", "alerts.yml")) as f:
             wf = f.read()
         for s in ("VAPID_PRIVATE_KEY", "SUPABASE_SECRET_KEY"):
-            self.assertNotIn(f"secrets.{s}", wf)
+            gated = len(re.findall(r"vars\.WEB_PUSH == 'on' && secrets\." + s + r" \|\| ''", wf))
+            self.assertEqual(wf.count(f"secrets.{s}"), gated, f"{s} reaches the alert job without the WEB_PUSH switch")
 
 
 class SiteBuild(unittest.TestCase):

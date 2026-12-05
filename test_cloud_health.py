@@ -20,6 +20,7 @@ def fresh_health():
     spec = importlib.util.spec_from_file_location("health_under_test", os.path.join(HERE, "cloud", "health.py"))
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
+    m.ROOT = os.path.join(tempfile.gettempdir(), "rdl-health-test-root")   # never this copy's update.log or files
     return m
 
 
@@ -155,8 +156,10 @@ class Noise(Base):
 
 
 class GameDay(Base):
+    """On the Mac's schedule (90 and 60 minutes before); GitHub's is 2 minutes later (the last test)."""
     def setUp(self):
         super().setUp()
+        self.h.MODE = "mac"
         self.h.alert_job_on = lambda now=None: "on"
 
     def test_alert_job_off_is_not_ready(self):
@@ -170,6 +173,8 @@ class GameDay(Base):
         self.check("2026-12-04T14:35:00-05:00", game_day_only=True)
         self.assertNotIn("alerts on", self.sent[0][1])
         self.assertIn("couldn't ask GitHub", self.sent[0][1])
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM, alerts not confirmed"])
+        self.assertEqual(self.sent[0][2], 3)                     # not the quiet "all ready" note
 
     def test_ready_note_goes_out_before_puck_drop(self):
         self.check("2026-12-04T08:15:00-05:00")                  # the morning: no note yet
@@ -216,6 +221,21 @@ class GameDay(Base):
         self.check("2026-12-04T14:40:00-05:00", game_day_only=True)
         self.assertEqual(self.sent, [])
 
+    def test_github_comes_two_minutes_after_the_mac(self):
+        # the Mac and GitHub would otherwise both look at exactly 90 (and 60) minutes before puck drop
+        self.h.MODE = "cloud"
+        self.assertIsNone(self.check("2026-12-04T14:30:00-05:00", game_day_only=True))    # the Mac's minute
+        self.assertIsNone(self.check("2026-12-04T14:31:00-05:00", game_day_only=True))
+        self.assertEqual(self.sent, [])
+        self.check("2026-12-04T14:32:00-05:00", game_day_only=True)                       # the Mac was off
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM"])
+        self.sent.clear()
+        self.season["games"][0].update(id="g2", start="2026-12-04T19:00:00-05:00", folder=None)
+        self.assertEqual(self.check("2026-12-04T18:00:00-05:00", game_day_only=True), "waiting")   # the Mac's 60
+        self.check("2026-12-04T18:02:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 7:00 PM, not ready"])
+        self.assertNotIn("later than planned", self.sent[0][1])
+
 
 class BesideTheTracker(Base):
     """The note's job in a goal-alert run (alerts.yml): it looks each minute while the run's tracker runs
@@ -248,8 +268,8 @@ class BesideTheTracker(Base):
     def test_waits_with_the_tracker_then_sends_in_the_window(self):
         r = self.go("2026-12-04T13:00:00-05:00")
         self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
-        self.assertTrue(all(s <= 60 for s in self.slept))      # a look every minute
-        self.assertEqual(self.clock[0], at("2026-12-04T14:30:00-05:00").timestamp())
+        self.assertTrue(all(s <= 30 for s in self.slept))      # a look every half minute
+        self.assertEqual(self.clock[0], at("2026-12-04T14:32:00-05:00").timestamp())   # GitHub: 88 minutes before
 
     def test_stops_with_the_tracker_and_never_holds_the_run(self):
         # the tracker had nothing to follow and stopped: the note's job ends within one short look
@@ -264,6 +284,16 @@ class BesideTheTracker(Base):
         r = self.go("2026-12-04T14:35:00-05:00")                 # 85 minutes before: not waiting for 3:00
         self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM, not ready")
         self.assertEqual(self.slept, [])
+
+    def test_hours_ahead_it_waits_with_the_tracker_and_never_starts_a_look(self):
+        chain = os.path.join(self.tmp, "look-chain.json")
+        os.environ["HEALTH_CHAIN_FILE"] = chain
+        self.addCleanup(os.environ.pop, "HEALTH_CHAIN_FILE", None)
+        self.assertEqual(self.go("2026-12-04T09:40:00-05:00"), "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertTrue(all(s <= 30 for s in self.slept))
+        self.assertIsNone(self.go("2026-12-05T07:00:00-05:00"))   # no game that day
+        self.go("2026-12-04T07:00:00-05:00", wait=60)            # time up before the window: alerts.yml chains itself
+        self.assertFalse(os.path.exists(chain))
 
     def test_outside_an_alert_run_it_looks_once(self):
         os.environ.pop("GITHUB_WORKFLOW_REF")
@@ -582,6 +612,351 @@ class PhoneErrors(Base):
         self.health["checks"] = [{"name": "D3 scoreboard", "ok": False, "detail": "no games read"}]
         self.check("2026-12-04T10:00:00-05:00")
         self.assertEqual(self.sent[-1][2], 4)
+
+
+
+class ReadyNow(Base):
+    """After a "not ready" or "alerts not confirmed" note, one "ready now" once all of it is, before puck
+    drop, from whichever checker sees it first."""
+    LABEL = "Game day: Plattsburgh vs Utica at 4:00 PM"
+
+    def setUp(self):
+        super().setUp()
+        self.h.MODE = "mac"
+        self.on_from = None                                      # alerts are on from this moment
+        self.h.alert_job_on = lambda now=None: "on" if self.on_from and now >= at(self.on_from) else "off"
+
+    def test_ready_now_follows_a_not_ready_note_once(self):
+        self.check("2026-12-04T15:00:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), [self.LABEL + ", not ready"])
+        self.assertEqual(self.sent[0][2], 4)
+        self.assertIn('"ready now" note follows', self.sent[0][1])
+        self.check("2026-12-04T15:05:00-05:00", game_day_only=True)          # still off: nothing
+        self.on_from = "2026-12-04T15:10:00-05:00"
+        self.assertEqual(self.check("2026-12-04T15:10:00-05:00", game_day_only=True), "sent: " + self.LABEL + ": ready now")
+        self.assertEqual(self.titles(), [self.LABEL + ", not ready", self.LABEL + ": ready now"])
+        self.assertEqual(self.sent[1][2], 3)
+        self.assertIn("alerts on", self.sent[1][1])
+        self.check("2026-12-04T15:20:00-05:00", game_day_only=True)
+        self.assertEqual(len(self.sent), 2)                                 # once
+
+    def test_nothing_after_puck_drop_and_the_mac_stops_looking(self):
+        self.check("2026-12-04T15:00:00-05:00", game_day_only=True)
+        s = self.h.load_state()
+        self.assertEqual(self.h.mac_due(at("2026-12-04T15:30:00-05:00"), dict(s, full_check=self.h._iso(at("2026-12-04T15:00:00-05:00"))),
+                                        self.season), "game")                # keeps looking for the follow-up
+        self.on_from = "2026-12-04T16:01:00-05:00"
+        self.check("2026-12-04T16:01:00-05:00", game_day_only=True)
+        self.assertEqual(len(self.sent), 1)                                 # the earlier note stands
+        s = self.h.load_state()
+        self.assertEqual(s.get("game_followups"), {})
+        self.assertIsNone(self.h.mac_due(at("2026-12-04T16:02:00-05:00"), dict(s, full_check=self.h._iso(at("2026-12-04T15:30:00-05:00"))),
+                                         self.season))
+
+    def test_the_other_checkers_notes_count(self):
+        self.history = [(at("2026-12-04T15:02:00-05:00"), self.LABEL + ", not ready", "• Goal alerts: no alert run")]
+        self.on_from = "2026-12-04T15:10:00-05:00"
+        self.check("2026-12-04T15:10:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), [self.LABEL + ": ready now"])
+        self.sent.clear()
+        self.h.save_state({})
+        self.history.append((at("2026-12-04T15:10:00-05:00"), self.LABEL + ": ready now", "ok"))
+        self.check("2026-12-04T15:12:00-05:00", game_day_only=True)
+        self.assertEqual(self.sent, [])
+
+    def test_alerts_not_confirmed_then_confirmed(self):
+        self.h.alert_job_on = lambda now=None: None if now < at("2026-12-04T14:50:00-05:00") else "on"
+        self.check("2026-12-04T14:35:00-05:00", game_day_only=True)
+        self.check("2026-12-04T14:50:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), [self.LABEL + ", alerts not confirmed", self.LABEL + ": ready now"])
+
+    def test_a_ready_note_has_no_follow_up(self):
+        self.on_from = "2026-12-04T14:00:00-05:00"
+        self.check("2026-12-04T14:35:00-05:00", game_day_only=True)
+        self.check("2026-12-04T15:00:00-05:00", game_day_only=True)
+        self.assertEqual(self.titles(), [self.LABEL])
+
+
+class AnyName(Base):
+    """A team or opponent with any character in its name: the note arrives as written, and a title another
+    sender or reader mangled still counts as sent."""
+    NAME = "St. John’s Café Łódź"
+
+    def setUp(self):
+        super().setUp()
+        self.h.MODE = "mac"
+        self.h.alert_job_on = lambda now=None: "on"
+        self.season["games"][0]["opponent"] = self.NAME
+
+    def test_goes_out_as_written(self):
+        import urllib.request
+        from unittest import mock
+        h = fresh_health()
+        h.TOPIC = "fake-topic"
+        sent = []
+
+        class Resp:
+            def read(self):
+                return b"{}"
+        with mock.patch.object(urllib.request, "urlopen", lambda req, timeout=None: sent.append(req) or Resp()):
+            h.send(f"Game day: Plattsburgh vs {self.NAME} at 4:00 PM", "Live stats feed found.", priority=2,
+                   tags=("white_check_mark",))
+        req = sent[0]
+        self.assertEqual(req.full_url, "https://ntfy.sh/")
+        body = json.loads(req.data.decode("utf-8"))
+        self.assertEqual(body["title"], f"Game day: Plattsburgh vs {self.NAME} at 4:00 PM")
+        self.assertEqual((body["topic"], body["priority"], body["tags"]), ("fake-topic", 2, ["white_check_mark"]))
+        for k, v in req.header_items():
+            v.encode("ascii")                                           # nothing outside plain ASCII in a header
+
+    def test_a_mangled_title_still_counts_as_sent(self):
+        label = f"Game day: Plattsburgh vs {self.NAME} at 4:00 PM"
+        for seen in (label.encode("utf-8").decode("latin-1"),            # read as Latin-1
+                     label.encode("latin-1", "replace").decode("latin-1"),   # "?" for each odd character
+                     label.encode("ascii", "ignore").decode()):        # dropped
+            self.sent.clear()
+            self.h.save_state({})
+            self.history = [(at("2026-12-04T14:30:00-05:00"), seen, "ready")]
+            self.check("2026-12-04T14:35:00-05:00", game_day_only=True)
+            self.assertEqual(self.sent, [], seen)
+
+    def test_a_header_encoded_title_reads_as_written(self):
+        import base64
+        label = f"Game day: Plattsburgh vs {self.NAME} at 4:00 PM"
+        enc = "=?UTF-8?B?" + base64.b64encode(label.encode("utf-8")).decode() + "?="
+        self.assertEqual(self.h._decoded(enc), label)
+        self.assertEqual(self.h._decoded("Plain title"), "Plain title")
+
+
+class WaitingLook(Base):
+    """health.yml's game-day looks: GitHub's schedule is often late or skips runs, so one look that GitHub
+    starts on a game day waits for the note's window (and starts the next look when its own time is up);
+    later looks end at once."""
+
+    def setUp(self):
+        super().setUp()
+        self.h.alert_job_on = lambda now=None: "on"
+        os.environ["GITHUB_WORKFLOW_REF"] = "o/r/.github/workflows/health.yml@refs/heads/main"
+        os.environ["GITHUB_RUN_ID"] = "90"
+        self.chain = os.path.join(self.tmp, "look-chain.json")
+        os.environ["HEALTH_CHAIN_FILE"] = self.chain
+        for k in ("GITHUB_WORKFLOW_REF", "GITHUB_RUN_ID", "HEALTH_CHAIN_FILE", "HEALTH_AFTER"):
+            self.addCleanup(os.environ.pop, k, None)
+        self.h.tracker_state = lambda *a: self.fail("only an alert run looks at its own tracker")
+        self.clock = [0.0]
+        self.slept = []
+
+    def nap(self, s):
+        self.slept.append(s)
+        self.clock[0] += s
+
+    def go(self, when, wait=340):
+        self.clock[0] = at(when).timestamp()
+        return self.h.game_day_run(wait, now=lambda: self.clock[0], sleep=self.nap)
+
+    def chained(self):
+        return os.path.exists(self.chain)
+
+    def test_one_look_hours_ahead_waits_for_the_window(self):
+        r = self.go("2026-12-04T11:05:00-05:00")
+        self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertEqual(self.clock[0], at("2026-12-04T14:32:00-05:00").timestamp())   # GitHub: 88 minutes before
+        self.assertTrue(all(s <= 600 for s in self.slept))      # naps, not one long sleep
+        self.assertFalse(self.chained())
+
+    def test_a_look_whose_time_runs_out_starts_the_next(self):
+        # 7:05 AM for a 4 PM game: its 340 minutes end at 12:45, before the window (2:32)
+        self.assertIsNone(self.go("2026-12-04T07:05:00-05:00"))
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.clock[0], at("2026-12-04T12:45:00-05:00").timestamp())
+        self.assertTrue(self.chained())
+        # the look it starts carries on, though the one that started it is still finishing
+        os.remove(self.chain)
+        os.environ.update(GITHUB_RUN_ID="95", HEALTH_AFTER="90")
+        self.runs["health.yml"] = [{"id": 95, "status": "in_progress", "display_title": "Game-day look"},
+                                   {"id": 90, "status": "in_progress", "display_title": "Game-day look"}]
+        self.assertEqual(self.go("2026-12-04T12:46:00-05:00"), "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertFalse(self.chained())
+
+    def test_time_up_with_the_follow_up_still_due_starts_the_next(self):
+        self.h.alert_job_on = lambda now=None: "off"           # not ready at the planned hour (3:02)
+        self.go("2026-12-04T12:05:00-05:00", wait=180)         # ends 3:05, before puck drop
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM, not ready"])
+        self.assertTrue(self.chained())
+
+    def test_no_next_look_when_all_is_said(self):
+        self.go("2026-12-04T14:00:00-05:00", wait=40)          # sent at 2:32, nothing follows
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM"])
+        self.assertFalse(self.chained())
+        self.season["games"][0]["start"] = "2026-12-05T16:00:00-05:00"   # no game today
+        self.assertIsNone(self.go("2026-12-04T07:05:00-05:00"))
+        self.assertFalse(self.chained())
+
+    def test_a_channel_that_fails_once_is_tried_again_in_the_window(self):
+        answers = [None]                                         # ntfy doesn't answer the first time
+
+        def recent():
+            return answers.pop(0) if answers else list(self.history)
+        self.h.ntfy_recent = recent
+        r = self.go("2026-12-04T13:05:00-05:00")
+        self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertEqual(self.clock[0], at("2026-12-04T14:33:00-05:00").timestamp())   # a minute later
+
+    def test_a_note_the_channel_doesnt_take_is_sent_again(self):
+        tries = []
+
+        def send(title, msg, priority=3, tags=()):
+            tries.append(title)
+            if len(tries) < 3:
+                raise self.h.SendFailed("HTTP Error 502")
+            self.sent.append((title, msg, priority))
+        self.h.send = send
+        r = self.go("2026-12-04T13:05:00-05:00")
+        self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertEqual(len(tries), 3)
+        self.assertEqual(self.clock[0], at("2026-12-04T14:34:00-05:00").timestamp())
+
+    def test_a_check_that_raises_is_tried_again(self):
+        calls = []
+
+        def alerts(now=None):
+            calls.append(now)
+            if len(calls) == 1:
+                raise ValueError("GitHub said something odd")
+            return "on"
+        self.h.alert_job_on = alerts
+        self.assertEqual(self.go("2026-12-04T13:05:00-05:00"), "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+        self.assertEqual(len(calls), 2)
+
+    def test_the_daily_check_starts_a_look_on_a_game_day(self):
+        h = self.h
+        self.assertTrue(h.look_wanted(at("2026-12-04T08:15:00-05:00")))
+        self.assertTrue(h.start_next_look("today's game-day note is still ahead"))
+        self.assertTrue(self.chained())
+        # not when a look is already waiting (or queued), after puck drop, once said, or with no game
+        self.runs["health.yml"] = [{"id": 99, "status": "queued", "display_title": "Game-day look"}]
+        self.assertFalse(h.look_wanted(at("2026-12-04T08:15:00-05:00")))
+        self.runs["health.yml"] = []
+        self.assertFalse(h.look_wanted(at("2026-12-04T16:05:00-05:00")))
+        h.save_state({"game_notes": {"g1": "2026-12-04T19:31:00+00:00"}})
+        self.assertFalse(h.look_wanted(at("2026-12-04T14:40:00-05:00")))
+        self.assertFalse(h.look_wanted(at("2026-12-05T08:15:00-05:00")))
+        os.environ.pop("HEALTH_CHAIN_FILE")                     # anywhere but health.yml: nothing to start
+        self.assertFalse(h.start_next_look("x"))
+
+    def test_the_daily_run_asks_for_a_look_before_its_own_check(self):
+        h = self.h
+        h.look_wanted = lambda now=None: True
+        seen = []
+        h.run = lambda **k: seen.append(self.chained())
+        h.main([])
+        self.assertEqual(seen, [True])                          # asked for before the check (which may fail the run)
+        os.remove(self.chain)
+        h.look_wanted = lambda now=None: False
+        h.main([])
+        self.assertFalse(self.chained())
+        os.environ.pop("HEALTH_CHAIN_FILE")                     # the Mac, or a check by hand: GitHub isn't asked
+        h.look_wanted = lambda now=None: self.fail("asked GitHub outside health.yml")
+        h.main([])
+
+    def test_only_the_earliest_look_waits(self):
+        self.runs["health.yml"] = [{"id": 90, "status": "in_progress", "display_title": "Game-day look"},
+                                   {"id": 80, "status": "in_progress", "display_title": "Game-day look"}]
+        self.assertIsNone(self.go("2026-12-04T12:05:00-05:00"))
+        self.assertEqual((self.slept, self.sent), ([], []))
+        # the daily check running at the same time, or an earlier look that has ended, doesn't count
+        self.runs["health.yml"] = [{"id": 80, "status": "in_progress", "display_title": "Health check"},
+                                   {"id": 70, "status": "completed", "display_title": "Game-day look"},
+                                   {"id": 95, "status": "in_progress", "display_title": "Game-day look"}]
+        self.assertEqual(self.go("2026-12-04T12:05:00-05:00"), "sent: Game day: Plattsburgh vs Utica at 4:00 PM")
+
+    def test_after_a_not_ready_note_it_stays_for_the_follow_up(self):
+        self.h.alert_job_on = lambda now=None: "on" if now >= at("2026-12-04T15:20:00-05:00") else "off"
+        r = self.go("2026-12-04T12:05:00-05:00")
+        self.assertEqual(self.titles(), ["Game day: Plattsburgh vs Utica at 4:00 PM, not ready",
+                                         "Game day: Plattsburgh vs Utica at 4:00 PM: ready now"])
+        self.assertEqual(r, "sent: Game day: Plattsburgh vs Utica at 4:00 PM: ready now")
+        self.assertLessEqual(self.clock[0], at("2026-12-04T15:21:00-05:00").timestamp())
+
+    def test_github_is_never_asked_inside_the_test_gate(self):
+        import subprocess
+        from unittest import mock
+        h = fresh_health()
+        with mock.patch.dict(os.environ, {"RDL_TEST_OFFLINE": "1", "GITHUB_REPOSITORY": "o/r"}), \
+                mock.patch.object(subprocess, "run", lambda *a, **k: self.fail("ran gh")):
+            with self.assertRaises(RuntimeError):
+                h.api("repos/{repo}/actions/workflows/alerts.yml/runs")
+
+
+class HealthWorkflow(unittest.TestCase):
+    """health.yml as health.py expects it: looks named LOOK, a look's wait inside its job's time, and the
+    step that starts the next look (or the daily check's look) wired to HEALTH_CHAIN_FILE and HEALTH_AFTER."""
+
+    def setUp(self):
+        with open(os.path.join(HERE, ".github", "workflows", "health.yml")) as f:
+            self.wf = f.read()
+        self.h = fresh_health()
+
+    def job(self, name):
+        import re
+        m = re.search(r"^  " + name + r":\n(.*?)(?=^  \S|\Z)", self.wf, re.S | re.M)
+        self.assertIsNotNone(m, name)
+        return m.group(1)
+
+    def test_looks_are_named_as_health_py_looks_for_them(self):
+        self.assertIn(f"&& '{self.h.LOOK}' ||", self.wf.split("run-name:", 1)[1].split("\n", 1)[0])
+
+    def test_a_look_waits_inside_its_time_and_starts_the_next(self):
+        import re
+        look = self.job("look")
+        wait = int(re.search(r"--game-day --wait (\d+)", look).group(1))
+        timeout = int(re.search(r"timeout-minutes: (\d+)", look).group(1))
+        self.assertGreaterEqual(wait, 300)                       # hours, not a lucky 30-minute landing
+        self.assertGreater(timeout, wait)                        # GitHub doesn't cut it off before the hand-over
+        for name in ("look", "health"):
+            j = self.job(name)
+            self.assertIn("HEALTH_CHAIN_FILE: look-chain.json", j)
+            self.assertIn("hashFiles('look-chain.json')", j)
+            self.assertIn("gh workflow run health.yml", j)
+            self.assertIn('-f kind=game -f after="$GITHUB_RUN_ID"', j)
+            self.assertIn("actions: write", j)
+        self.assertIn("HEALTH_AFTER: ${{ inputs.after }}", look)
+
+
+class FreshData(unittest.TestCase):
+    """A look that stays for hours reads the live site each time, so a build published meanwhile counts."""
+
+    def setUp(self):
+        self.h = fresh_health()
+        self.h.ROOT = tempfile.mkdtemp(prefix="rdl-health-root-")
+        self.addCleanup(shutil.rmtree, self.h.ROOT, ignore_errors=True)
+        os.makedirs(os.path.join(self.h.ROOT, "data"))
+        with open(os.path.join(self.h.ROOT, "data", "season.json"), "w") as f:
+            json.dump({"from": "checkout"}, f)
+        os.environ["RDL_SITE_URL"] = "https://site.example/app/"
+        self.addCleanup(os.environ.pop, "RDL_SITE_URL", None)
+
+    def read(self, site):
+        import io
+        import urllib.request
+        from unittest import mock
+
+        def urlopen(url, timeout=None):
+            self.assertTrue(url.startswith("https://site.example/app/data/season.json?check="))
+            if site is None:
+                raise OSError("site down")
+            return io.BytesIO(json.dumps(site).encode())
+        with mock.patch.object(urllib.request, "urlopen", urlopen):
+            return self.h.load("data/season.json", {})
+
+    def test_waiting_look_reads_the_live_site_and_falls_back_to_its_copy(self):
+        self.assertEqual(self.read({"from": "site"}), {"from": "checkout"})     # a one-off look: its copy
+        real, self.h.load = self.h.load, (lambda rel, default=None: {})          # (no game: the run ends)
+        self.h.game_day_run(340, now=lambda: 0, sleep=lambda s: None)
+        self.h.load = real
+        self.assertTrue(self.h.LIVE)
+        self.assertEqual(self.read({"from": "site"}), {"from": "site"})
+        self.assertEqual(self.read(None), {"from": "checkout"})                 # the site can't be read
 
 
 if __name__ == "__main__":

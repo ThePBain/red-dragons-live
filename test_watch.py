@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -89,6 +90,43 @@ class HealthFromTheMac(Patch):
         watch.main()
         self.assertEqual(len(published), 1)
         self.assertIn("--quick", published[0][0])
+
+
+class GitHubWatchRepository(Patch):
+    """cloudwatch.py (GitHub's watch, run from here every minute) asks about this copy's own repository,
+    never one written into the code."""
+
+    def test_no_repository_in_the_code(self):
+        with open(os.path.join(HERE, "cloudwatch.py")) as f:
+            code = f.read()
+        for name in ("red-dragons", "Red Dragons", "ThePBain", "Cortland", "rink-tracker"):
+            self.assertNotIn(name, code)
+
+    def test_from_this_copys_origin_or_githubs_setting(self):
+        import cloudwatch
+        tmp = tempfile.mkdtemp(prefix="rdl-cw-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        subprocess.run(["git", "init", "-q", tmp], check=True)
+        subprocess.run(["git", "-C", tmp, "remote", "add", "origin", "git@github.com:Someone/some-site.git"], check=True)
+        self.patch(cloudwatch, "HERE", tmp)
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_REPOSITORY"}
+        with unittest.mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(cloudwatch._repo(), "Someone/some-site")
+            os.environ["GITHUB_REPOSITORY"] = "Other/repo"
+            self.assertEqual(cloudwatch._repo(), "Other/repo")
+
+    def test_no_origin_leaves_it_to_gh_in_this_copy(self):
+        # no GITHUB_REPOSITORY and no GitHub origin (a tarball, a copy): gh runs in this copy's folder with
+        # "-R" empty, so it uses this copy's own git remotes (and with none, fails before asking GitHub)
+        import cloudwatch
+        self.patch(cloudwatch, "REPO", "")
+        self.patch(cloudwatch, "_gh", lambda: "/fake/gh")
+        ran = []
+        ok, _out = cloudwatch.gh(["run", "list", "-R", cloudwatch.REPO], run=lambda *a, **k: ran.append((a, k)) or
+                                 subprocess.CompletedProcess(a[0], 0, "[]", ""))
+        self.assertTrue(ok)
+        self.assertEqual(ran[0][0][0], ["/fake/gh", "run", "list", "-R", ""])
+        self.assertEqual(ran[0][1]["cwd"], cloudwatch.HERE)
 
 
 if __name__ == "__main__":

@@ -466,10 +466,15 @@ class Screens(unittest.TestCase):
         renders (what the phone remembers, like a chosen look); without one each render starts fresh."""
         url = f"http://localhost:{self.port}/{page}"
         keep = [f"--user-data-dir={profile}"] if profile else []
-        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", *keep,
-                            "--virtual-time-budget=8000", "--window-size=390,844", "--dump-dom", url],
-                           capture_output=True, text=True, timeout=60)
-        return r.stdout
+        # no page at all (testenv/chrome gave up after two hung tries, on a very busy computer): once more, then
+        # a failure that says so, never an empty page that a test reads as a page missing its content
+        for _ in range(2):
+            r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", *keep,
+                                "--virtual-time-budget=8000", "--window-size=390,844", "--dump-dom", url],
+                               capture_output=True, text=True, timeout=60)
+            if "</html>" in r.stdout:
+                return r.stdout
+        self.fail(f"{page}: Chrome gave no page (exit {r.returncode}): {r.stderr.strip()[-300:]}")
 
     def route_result(self, page):
         """What test_routes_screen.js saw on page (a "routes.html..." address), and the page itself."""
@@ -3104,6 +3109,45 @@ class Screens(unittest.TestCase):
         self.assertEqual(got["errors"], [])
         self.assertRegex(got["panelText"], r"power plays(?! \()")
         self.assertNotIn(f"({clash}–{clash})", got["panelText"])
+
+    def test_followed_teams_card_speaks_before_any_game_page_opens(self):
+        # a phone that follows another team (not the build team), on My teams with that team's game live: its card
+        # says each goal and new period, with no game page opened yet (game.js, which loads only when a game needs
+        # it, isn't on the page: nothing the card uses may live there)
+        g, names, shown = self._two_other_teams_game()
+        got = self._game(f"gametest.html?f={g['home']}&today={g['date']}&until=under%20way"
+                         f"&feedall={self._feed_q(g, names, early=2, key='card')}#home", budget=60000)
+        self.assertEqual(got["errors"], [])
+        self.assertFalse(got["gameScript"])
+        self.assertRegex(" | ".join(got["said"]), rf"{re.escape(shown[g['home']])} goal, scored by Ada Skatera\. The 2nd period is under way\.")
+
+    def test_build_teams_opponents_follower_hears_each_change_once(self):
+        # a phone that follows the build team's opponent tonight (not the build team): on My teams, the opponent's
+        # card and the build team's live card (shown for its opponent's followers too) follow the same game; each
+        # change is said once, and nothing the opponent's card checks waits on game.js (loaded only when needed)
+        S, team = self._game_focus()
+        nxt = next((x for x in S["games"] if not x.get("final") and not x.get("tbd") and x.get("status") != "postponed"), None)
+        if not nxt:
+            self.skipTest("no game left on the build team's schedule")
+        from urllib.parse import quote
+        opp = re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", (nxt.get("team") or nxt["opponent"]).lower()))
+        feed = quote(f"gamefeed.json?date={nxt['date']}&early=2&key=opp", safe="")
+        got = self._game(f"gametest.html?f={opp}&today={nxt['date']}&until=under%20way&feedall={feed}"
+                         f"&gamefolder={nxt['date']}:{opp}#home", budget=60000)
+        self.assertEqual(got["errors"], [])
+        said = [x for x in got["announced"] if "under way" in x]
+        self.assertEqual(len(said), 1, got["announced"])
+        # from the side the card shows this phone: its own team (the opponent) first, with its own chance
+        them = re.escape(nxt["opponent"])
+        self.assertRegex(said[0], rf"under way\. {them} \d+, .+ \d+\. {them} has a \d+% chance to win\.$")
+        # no signal for game.js (and no saved copy): the build team's card can't follow the game, so the
+        # opponent's card says each change itself
+        feed = quote(f"gamefeed.json?date={nxt['date']}&early=2&key=opp-nojs", safe="")
+        got = self._game(f"gametest.html?f={opp}&today={nxt['date']}&until=under%20way&feedall={feed}"
+                         f"&gamefolder={nxt['date']}:{opp}&gamejs=gone.js#home", budget=60000)
+        self.assertEqual(got["errors"], [])
+        said = [x for x in got["announced"] if "under way" in x]
+        self.assertEqual(len(said), 1, got["announced"])
 
     def test_names_and_numbers_never_break_inside_a_word_at_320(self):
         # a 320 px phone: a long team name on the scoreboard steps down in size rather than break ("Plattsburg" /

@@ -1,5 +1,7 @@
 # The preview of next: on every push to next (and by hand), run the strict gate the way a publish does,
-# then build the unlisted preview site (tools/preview_publish.py: the working name, no goal alerts, no
+# on macOS like the Mac that publishes (its Python 3.9 at /usr/bin/python3, Google Chrome for the screen
+# tests, both on GitHub's macOS machines; free on a public repository). A red gate means no preview.
+# Then build the unlisted preview site (tools/preview_publish.py: the working name, no goal alerts, no
 # Web Push sign-up, no error reports, hidden from search engines) and keep it as a download on the run.
 # It goes on its own web address only once the owner has set that up (ops/preview.md): the repository
 # variable PREVIEW_REPO (owner/name of the preview's own repository, in another account or organization so
@@ -19,8 +21,8 @@ permissions:
   contents: read
 jobs:
   preview:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: macos-latest        # the gate as the publishing Mac runs it (never tried on Linux)
+    timeout-minutes: 60          # the build reads every school's schedule (about 4 minutes on the Mac with no cache)
     env:
       TZ: America/New_York
       PYTHONUNBUFFERED: "1"
@@ -28,14 +30,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           persist-credentials: false
-      # the published site, as a publish has it in site/: today's data for the gate's data and screen checks
+      # the published site, as a publish has it in site/, then next's own build over it: next's data has
+      # files the published site's doesn't (main's build makes them only once next is published), and the
+      # gate checks the data as next builds it. Rehearsed on the Mac by tools/preview_rehearse.py.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           ref: gh-pages
           path: site
           persist-credentials: false
-      - name: next's app over today's data (in this run only; nothing is pushed)
-        run: python3 export_site.py --web-only --out site
+      - name: next's build of today's site (in this run only; nothing is pushed)
+        run: python3 export_site.py --out site
       - name: The strict gate (as before every publish)
         run: python3 test.py --strict
       - name: Build the preview

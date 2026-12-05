@@ -28,10 +28,13 @@ class AnyTeam(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
-        saved = (cloudwatch.LOG, cloudwatch._gh)
+        saved = (cloudwatch.LOG, cloudwatch._gh, cloudwatch.REPO)
         cloudwatch.LOG = os.path.join(self.tmp, "update.log")
         cloudwatch._gh = lambda: "/fake/gh"
-        self.addCleanup(lambda: (setattr(cloudwatch, "LOG", saved[0]), setattr(cloudwatch, "_gh", saved[1])))
+        cloudwatch.REPO = "Someone/some-site"           # hermetic: whatever this copy's origin is (or none)
+        self.addCleanup(lambda: (setattr(cloudwatch, "LOG", saved[0]), setattr(cloudwatch, "_gh", saved[1]),
+                                 setattr(cloudwatch, "REPO", saved[2])))
+        self.alert_runs = None
         self.path = lambda n: os.path.join(self.tmp, n)
         json.dump(BOARD, open(self.path("scoreboard.json"), "w"))
         json.dump({"url": "https://db.example", "publishable_key": "sb_publishable_x"}, open(self.path("supabase.json"), "w"))
@@ -44,6 +47,8 @@ class AnyTeam(unittest.TestCase):
     def gh(self, cmd, **kw):
         self.calls.append(cmd[1:])
         fresh = [{"status": "completed", "createdAt": "2026-12-04T20:00:00Z", "event": "schedule"}]
+        if cmd[1:3] == ["run", "list"] and self.alert_runs is not None and cmd[cmd.index("-w") + 1] == "alerts.yml":
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(self.alert_runs), "")
         return subprocess.CompletedProcess(cmd, 0, json.dumps(fresh if cmd[1:3] == ["run", "list"] else []), "")
 
     def fetch(self, url, key):
@@ -92,6 +97,32 @@ class AnyTeam(unittest.TestCase):
         self.season({"games": [], "push": {"url": "u"}})
         self.teams = ["utica", "elmira"]
         self.assertEqual(self.at("2026-12-04T12:30:00-05:00"), "no game")
+
+
+
+class OnlyGameDayRunsCount(unittest.TestCase):
+    """A waiting or running test, dry or check run never starts the next run, so it doesn't stand in for one."""
+    setUp, season, gh, fetch, at, started = AnyTeam.setUp, AnyTeam.season, AnyTeam.gh, AnyTeam.fetch, AnyTeam.at, AnyTeam.started
+
+    def test_a_test_run_doesnt_hold_the_backup_back(self):
+        self.season({"games": [{"date": "2026-12-04", "team": "Utica", "start": "2026-12-04T16:00:00-05:00"}]})
+        self.alert_runs = [{"status": "queued", "createdAt": "2026-12-04T19:30:00Z", "event": "workflow_dispatch",
+                            "displayTitle": "Game alerts (test)"},
+                           {"status": "in_progress", "createdAt": "2026-12-04T19:29:00Z", "event": "workflow_dispatch",
+                            "displayTitle": "Game alerts (dry)"}]
+        self.assertEqual(self.at("2026-12-04T15:00:00-05:00"), "started")
+        run_list = next(c for c in self.calls if c[:2] == ["run", "list"])
+        self.assertIn("displayTitle", run_list[run_list.index("--json") + 1])
+
+    def test_a_game_day_run_still_counts(self):
+        self.season({"games": [{"date": "2026-12-04", "team": "Utica", "start": "2026-12-04T16:00:00-05:00"}]})
+        for title in ("Game alerts (cloud)", "Game alerts", None):          # None/plain: named before the change
+            self.calls, self.alert_runs = [], [{"status": "queued", "createdAt": "2026-12-04T19:30:00Z",
+                                                "event": "schedule", "displayTitle": title}]
+            if os.path.exists(self.path("state.json")):
+                os.remove(self.path("state.json"))                          # a fresh look each time
+            self.assertEqual(self.at("2026-12-04T15:00:00-05:00"), "running", title)
+            self.assertEqual(self.started(), [])
 
 
 if __name__ == "__main__":

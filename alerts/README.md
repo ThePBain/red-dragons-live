@@ -45,6 +45,7 @@ python3 tracker.py replay samples/cortland-potsdam-2026-02-25.json   # see alert
 python3 tracker.py watch oswego --dry-run   # follow one feed right now
 python3 test_tracker.py                 # replay and logic tests (no network)
 /usr/bin/python3 test_push.py           # app alerts end to end on this computer (needs `cryptography`)
+PG_BIN=<postgres bin folder> python3 ../supabase/test_push_sql.py   # supabase/003 and 004 on a throwaway local database
 ```
 
 ## On GitHub Actions (`.github/workflows/alerts.yml`)
@@ -67,9 +68,15 @@ some days not at all). So on a game day the job keeps itself going:
   within 13 hours), it starts the next run itself (`plan_run` decides; job `chain` in the workflow).
   A game that wouldn't fit in what's left of a run gets a fresh run 10 minutes before its alerts
   start, so one run follows it from start to final whenever possible.
+- **A waiting run keeps up with changes:** every 10 minutes it reads the schedule again (and, with app
+  alerts on, the latest published scoreboard), so a game moved to an earlier time today is followed
+  from its new start. While a run waits it holds the concurrency group, so the Mac and the schedule
+  can't step in; this re-read is what covers a change.
 - **Only one run at a time:** the workflow's concurrency group queues a new run behind the one going
-  (never two following the same game), and the chain job starts one only if no other alert run is
-  already queued or running (`tracker.py chain-check`).
+  (never two following the same game), and the chain job starts one only if no other game-day alert
+  run is already queued or running (`tracker.py chain-check`). Each run is named after its mode
+  ("Game alerts (cloud)", "Game alerts (test)"); a test, dry or check run never starts the next one,
+  so the chain, the season nudge and the Mac don't count it.
 - **Nothing is sent twice:** the next run starts only after this one has saved its state (the alert
   engine for each game, and which alerts went out) to the Actions cache. A resumed game picks up
   where it stopped; goals scored during the hand-over (about a minute) are sent when the new run
@@ -80,7 +87,7 @@ some days not at all). So on a game day the job keeps itself going:
 | Failure | What happens |
 | --- | --- |
 | GitHub's schedule doesn't fire all day | The season job's nudge or the Mac starts the first run; from then on runs start each other. If none of the three starts a run, no alerts that day (the health check reports the silent schedule). |
-| GitHub doesn't start the chained run (an outage) | The schedule, the next season nudge or the Mac starts one; the game resumes from its saved state. The Mac checks every 5 minutes during a game window. |
+| GitHub refuses to start the chained run | The hand-over tries up to 3 times, 20 seconds apart, and checks the run list before each try, so a start that GitHub reported as failed but queued isn't started twice. If all 3 fail (an outage), the chain job fails and the schedule, the next season nudge or the Mac starts a run; the game resumes from its saved state. The Mac checks every 5 minutes during a game window. |
 | A run crashes | It writes no hand-over, so it doesn't start another (no loop of failing runs). The schedule or the Mac starts the next one. |
 | A run ends within 10 minutes of starting | It never starts another (a guard against a loop of short runs). |
 | The Actions cache can't be read or saved | The next run starts without state: a game in progress gets one "Live: ..." catch-up alert instead of replayed goals; a game that already ended gets its final again. |
@@ -88,15 +95,34 @@ some days not at all). So on a game day the job keeps itself going:
 | The workflow is updated before the published tracker | The old tracker ignores `TRACKER_CHAIN_FILE`, does its old one-game pass and writes no hand-over, so the chain starts nothing until the site is published; the schedule, the nudge and the Mac carry on as before. |
 | The `cryptography` install fails | App alerts are skipped for that run (logged); the ntfy channel is untouched. |
 | The followed game's feed never appears | After 40 minutes the ntfy channel gets one "No live stats yet" note (never app alerts). |
+| A game's time changes after a run started | The run re-reads the schedule every 10 minutes, so it follows the new time; if the game won't fit in what's left of the run, it hands over to a fresh run 10 minutes before the game's alerts start. Alerts start 20 minutes before the game, so only a change made less than about 10 minutes before the new start can cost the game's first minutes. |
+| A test, dry or check run is waiting when a run hands over | It doesn't count as the next run, so the hand-over starts a real one; the concurrency group runs them one after the other. |
+| Supabase (the app-alert database) is down | ntfy alerts carry on untouched. App alerts: if the run never read the phone list, that alert isn't pushed (logged) and the next alert tries again; if a later re-read fails, the run keeps sending to the last list it read and tries the database again a minute later. Which teams have phones is kept from the last good read too; the Mac counts every game while it can't read the list. Sign-ups and turning alerts off in the app show the error and change nothing. |
 
-Manual runs: Actions -> Game alerts -> Run workflow, mode `test` (send a test alert), `dry` (log
-instead of sending; never starts another run), `check` (odds on the config team's latest feed).
+Manual runs: Actions -> Game alerts -> Run workflow, and pick the mode from the list: `cloud` (a normal
+game-day run), `test` (send a test alert), `dry` (log instead of sending; never starts another run),
+`check` (odds on the config team's latest feed). The mode is a fixed list so that a run can't be
+started under a misspelled mode; anything else (from `gh workflow run -f mode=...`) stops at once.
+
+**Where a tap goes:** an ntfy alert opens the app on its Today screen, and app alerts give the same
+address as their contact to the push services. The address is the `RDL_SITE_URL` setting if one is
+given, else the site's own `CNAME` (a custom domain), else the repository's GitHub Pages address (on
+GitHub), else `design/brand.json`'s (where the app moved to, else its current address; on the Mac).
+No address in the code.
 
 ## App alerts for any team (Web Push)
 
 Phones turn alerts on per team on the app's Goal alerts page (`web/alerts.js`). Each phone's push
 address is saved in Supabase, one row per phone and team (`supabase/003` and `004`); nobody can read
-the addresses back except the alert job.
+the addresses back except the alert job. The phone keeps a note of which teams it turned on; if that
+note is lost (app storage cleared), the page asks the database which teams this phone has
+(`push_my_teams`, answered only for the phone's own secret) rather than guessing. The config team is
+the league id from data/teams.json (`keene-st` for Keene State), the same id the app saves. Only a
+name that fits exactly one team there counts; otherwise the run uses the name's slug and says so in
+its log (set `team_id` in `config.json` to the app's id if that slug isn't it). If the database
+can't say which teams a phone has when a team is turned on, the page asks again after saving, and
+if it still can't, marks its note to be checked on the next visit, so it never takes one team for
+the whole list.
 
 - **Which games:** every game in data/scoreboard.json of a team with at least one phone signed up
   (the database's `push_team_counts`), with a live feed, not over yet; at most 24 at once, most
@@ -128,7 +154,10 @@ They stay off until all of these are done:
    `cd ~/rink-tracker-next && /usr/bin/python3 tools/make_push_key.py --new | gh secret set VAPID_PRIVATE_KEY -R ThePBain/red-dragons-live`
    The private half goes straight from the pipe into the secret; it's never shown or saved.
 2. **The two secrets** the job reads: `VAPID_PRIVATE_KEY` (above) and `SUPABASE_SECRET_KEY` (already
-   set for the nightly backup). Check with `gh secret list -R ThePBain/red-dragons-live`.
+   set for the nightly backup). Check with `gh secret list -R ThePBain/red-dragons-live`. The
+   database's address isn't a secret and isn't in the workflow: the job uses the one the published
+   app signs phones up at (the build copies the `url` in `supabase.json` into the published season
+   data), so moving the database means editing `supabase.json` only.
 3. **The database step:** run `supabase/004_push_signup_limits.sql` in Supabase (SQL Editor -> New
    query -> paste -> Run), after the header check its first lines describe.
 4. **The job's switch:** `gh variable set WEB_PUSH --body on -R ThePBain/red-dragons-live`
@@ -143,8 +172,14 @@ To switch them off again: `gh variable set WEB_PUSH --body off -R ThePBain/red-d
 The ntfy channel can call out one player: her goals and assists in the title, her line at period
 ends and finals, her penalties. Her number comes from the `FOCUS_PLAYER` repository secret in the
 cloud (`gh secret set FOCUS_PLAYER -R ThePBain/red-dragons-live`, then type the number), or
-`focus_player` in `config.json` on the Mac. Unset: no player lines. It's never in the public repo,
-the published site, app alerts or the job's log.
+`focus_player` in `config.json` on the Mac. Unset: no player lines. It never goes into app alerts or
+the job's log. (Until the build stops publishing it, which waits on the `FOCUS_PLAYER` secret being
+set, a build still copies `focus_player` from the Mac's `config.json` into the published
+`alerts/config.json`.)
+
+GitHub hides every secret's value wherever it appears in a public run log, so with a short number like
+`10` any "10" in the log shows as `***` (for example a game clock of `10:30` reads `***:30`). That only
+affects reading the logs; the alerts themselves are unchanged.
 
 ## Feed quirks it handles
 

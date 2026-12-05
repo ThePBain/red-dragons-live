@@ -45,6 +45,8 @@ more, so a busy computer can't fail a screen).
   Mac watcher       python3 test_watch.py      the every-minute job: the tracker, the health check, never blocking a publish
   Mac messages      python3 test_update_messages.py  the Mac's messages name the app as brand.json does, and this copy's folder
   error reports     node test_errors.js        web/errors.js: off until configured, what a report holds, never throws
+  alerts page       node test_alerts_page.js   web/alerts.js: goal alerts turned on and off team by team, against fakes
+  Mac alert backup  python3 test_cloudwatch.py  the Mac's backup for the goal-alert job, on game days of any team with app alerts
   goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
 """
 import os
@@ -97,6 +99,8 @@ SUITES = [   # (name, command, cwd, quick?)
     ("Mac watcher", [PY, "-W", "ignore", "test_watch.py"], HERE, True),
     ("Mac messages", [PY, "-W", "ignore", "test_update_messages.py"], HERE, True),
     ("error reports", [NODE, "test_errors.js"], HERE, True),
+    ("alerts page", [NODE, "test_alerts_page.js"], HERE, True),
+    ("Mac alert backup", [PY, "-W", "ignore", "test_cloudwatch.py"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
 ]
 # checks that read today's real data (saved schedule pages, the box-score cache) and may need the network:

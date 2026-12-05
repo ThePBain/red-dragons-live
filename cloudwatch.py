@@ -6,7 +6,8 @@ schedule can stop: after GitHub's Actions incident on Dec 2, 2026 none of our sc
 for most of a day. On a game day the alert runs start each other (alerts/README.md), so what's needed
 is a first run, and a new one if a hand-over fails. So, from the Mac:
   - From 90 minutes before a game's puck drop (the alert job's window opens 20 minutes before) until
-    5 hours after, if no "Game alerts" run is queued or running, start one, the same way the season
+    5 hours after, if no game-day "Game alerts" run is queued or running (a test, dry or check run
+    doesn't count: it never starts the next run), start one, the same way the season
     job does (gh workflow run alerts.yml). The games: the build team's (season.json), and, while app
     alerts are on (season.json has "push"), every game of a team that phones signed up for
     (scoreboard.json; the list of those teams comes from the database's push_teams, read with the
@@ -20,13 +21,31 @@ Never stops watch.py: every problem is logged (update.log) and skipped.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = "ThePBain/red-dragons-live"
+
+
+def _repo():
+    """owner/name of this copy's GitHub repository: GitHub's own setting, else this copy's origin (so
+    nothing here names one repository). "" if neither is known."""
+    r = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if r:
+        return r
+    try:
+        url = subprocess.run(["git", "-C", HERE, "remote", "get-url", "origin"], capture_output=True, text=True,
+                             timeout=10).stdout.strip()
+    except Exception:
+        url = ""
+    m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    return m.group(1) if m else ""
+
+
+REPO = _repo()
 STATE = os.path.join(HERE, ".cloudwatch-state.json")
 SEASON = os.path.join(HERE, "site", "data", "season.json")
 SCOREBOARD = os.path.join(HERE, "site", "data", "scoreboard.json")
@@ -38,6 +57,7 @@ AFTER = timedelta(hours=5)          # the alert job's own window closes 5 h afte
 GAP = timedelta(minutes=20)         # never start alert jobs more often than this
 ASK_EVERY = timedelta(minutes=5)    # during a game, ask GitHub this often whether the alert job is on
 ACTIVE = {"queued", "in_progress", "waiting", "pending", "requested"}
+NOT_A_GAME_RUN = re.compile(r"\(\s*(test|dry|check)\s*\)\s*$", re.I)     # alerts.yml's run names: "Game alerts (test)"
 # how long each scheduled job may go without starting before it counts as stopped
 QUIET = {"season.yml": timedelta(hours=13),     # 6 runs a day; the longest gap is 11:45 PM -> 6:38 AM
          "alerts.yml": timedelta(hours=3)}      # every 15 minutes
@@ -59,12 +79,14 @@ def _gh():
 
 
 def gh(args, run=subprocess.run, timeout=60):
-    """(ok, stdout) from the GitHub command line, or (False, why)."""
+    """(ok, stdout) from the GitHub command line, or (False, why). Runs in this copy's folder: when REPO is
+    unknown ("-R" left empty), gh works out this copy's own repository from its git remotes, and with no
+    GitHub remote it fails before asking GitHub anything, so it never reaches another repository."""
     exe = _gh()
     if not exe:
         return False, "gh isn't installed"
     try:
-        r = run([exe] + args, capture_output=True, text=True, timeout=timeout)
+        r = run([exe] + args, capture_output=True, text=True, timeout=timeout, cwd=HERE)
     except Exception as e:
         return False, str(e)
     return (r.returncode == 0, r.stdout if r.returncode == 0 else (r.stderr or "").strip()[:200])
@@ -128,7 +150,7 @@ def subscribed_teams(state, now, fetch=None, config_path=None):
 
 
 def runs(workflow, run=subprocess.run, n=20, timeout=60):
-    ok, out = gh(["run", "list", "-R", REPO, "-w", workflow, "-L", str(n), "--json", "status,createdAt,event"], run, timeout)
+    ok, out = gh(["run", "list", "-R", REPO, "-w", workflow, "-L", str(n), "--json", "status,createdAt,event,displayTitle"], run, timeout)
     if not ok:
         return None, out
     try:
@@ -157,7 +179,7 @@ def start_alerts(now, season, state, run=subprocess.run, board=None, teams=None)
         log(f"alert backup: couldn't ask GitHub about the alert job ({why}); asking again next minute")
         return "unknown"
     state["alerts_checked"] = now.isoformat()
-    if any(r.get("status") in ACTIVE for r in found):
+    if any(r.get("status") in ACTIVE and not NOT_A_GAME_RUN.search(str(r.get("displayTitle") or "")) for r in found):
         return "running"
     ok, out = gh(["workflow", "run", "alerts.yml", "-R", REPO, "--ref", "main"], run)
     if not ok:

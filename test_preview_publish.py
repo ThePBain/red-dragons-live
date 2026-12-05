@@ -161,5 +161,59 @@ class OwnAddress(unittest.TestCase):
         self.assertIsNone(pp.push_problem("https://github.com/someone/rink-preview.git", "gh-pages"))
 
 
+class Rehearsal(unittest.TestCase):
+    """tools/preview_rehearse.py: the clean copy holds what a commit would and nothing the Mac keeps to itself."""
+
+    def setUp(self):
+        import preview_rehearse as pr
+        self.pr = pr
+        self.tmp = tempfile.mkdtemp(prefix="rdl-rehearse-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_never_inside_this_copy_or_over_files(self):
+        self.assertIn("inside this copy", self.pr.out_problem(os.path.join(HERE, "site")))
+        self.assertIn("inside this copy", self.pr.out_problem(HERE))
+        wr("x", self.tmp, "a.txt")
+        self.assertIn("already has files", self.pr.out_problem(self.tmp))
+        self.assertIsNone(self.pr.out_problem(os.path.join(self.tmp, "new")))
+
+    def test_only_what_a_commit_would_hold(self):
+        files = set(self.pr.commit_files())
+        self.assertIn("test.py", files)
+        self.assertIn("tools/preview_rehearse.py", files)
+        for private in ("alerts/config.json", "update.log", ".publish-state.json"):
+            self.assertNotIn(private, files)
+        self.assertFalse([f for f in files if f.startswith(("site/", "data/cache/")) or "__pycache__" in f])
+
+    def test_the_published_sites_alert_settings_are_left_out(self):
+        import tarfile
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as t:
+            for name, body in (("index.html", b"<p>"), ("alerts/config.json", b"{}"), ("../escape.txt", b"x")):
+                info = tarfile.TarInfo(name)
+                info.size = len(body)
+                t.addfile(info, io.BytesIO(body))
+        site = os.path.join(self.tmp, "site")
+        os.makedirs(site)
+        self.pr.extract(buf.getvalue(), site, self.pr.LEAVE_OUT)
+        self.assertTrue(os.path.exists(os.path.join(site, "index.html")))
+        self.assertFalse(os.path.exists(os.path.join(site, "alerts", "config.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "escape.txt")))
+
+    def test_the_gate_gets_no_token_or_channel(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "t", "NTFY_TOPIC": "n", "NTFY_OPS_TOPIC": "o", "GH_TOKEN": "g"}):
+            env = self.pr.gate_env()
+        self.assertFalse({"GITHUB_TOKEN", "NTFY_TOPIC", "NTFY_OPS_TOPIC", "GH_TOKEN"} & set(env))
+        self.assertEqual(env["TZ"], "America/New_York")
+
+    def test_preview_workflow_builds_nexts_own_data_before_the_gate(self):
+        # the published site's data is main's build; next's gate checks data only next's build makes
+        wf = rd(HERE, ".github", "workflows", "preview.yml")
+        build, gate = wf.index("python3 export_site.py --out site"), wf.index("python3 test.py --strict")
+        self.assertLess(build, gate)
+        self.assertNotIn("export_site.py --web-only", wf)
+
+
 if __name__ == "__main__":
     unittest.main()

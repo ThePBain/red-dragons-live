@@ -9,6 +9,9 @@
 # (cloudwatch.py) or the day before's last run. The code runs from the published site (branch gh-pages:
 # alerts/, odds.js, data/), which the build copies from alerts/ here.
 name: Game alerts
+# each run is named after its mode, "Game alerts (cloud)", so a waiting test, dry or check run (they never start
+# the next run) isn't taken for a game-day run by the chain below, the season job's nudge or the Mac
+run-name: Game alerts (${{ inputs.mode || 'cloud' }})
 # (Dec 3, 2026: edited so GitHub registers the schedule again after its Dec 2 Actions incident)
 on:
   schedule:
@@ -16,7 +19,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
+        # a fixed list, so a typed "Test" or "cloud " can't become a full run that the chain, the season nudge
+        # and the Mac take for the game day's run (tracker.NOT_A_GAME_RUN); the step below refuses anything else
         description: "cloud = normal run, test = send a test alert, dry = one pass that logs instead of sending, check = compute odds on the latest feed"
+        type: choice
+        options: [cloud, test, dry, check]
         default: cloud
 # one run at a time: a run started while another is going waits for it (and reads the state it saved)
 concurrency:
@@ -84,7 +91,7 @@ jobs:
           # app alerts: the keys reach the tracker only while WEB_PUSH is "on" (decision 0004: off at the old address)
           VAPID_PRIVATE_KEY: ${{ vars.WEB_PUSH == 'on' && secrets.VAPID_PRIVATE_KEY || '' }}
           SUPABASE_SECRET_KEY: ${{ vars.WEB_PUSH == 'on' && secrets.SUPABASE_SECRET_KEY || '' }}
-          SUPABASE_URL: ${{ vars.WEB_PUSH == 'on' && 'https://smhjhbckbfynuugoykkt.supabase.co' || '' }}
+          # (the database's address is the published app's own: season.json's push.url)
           MODE: ${{ github.event.inputs.mode || 'cloud' }}
         run: |
           PY=python3
@@ -96,7 +103,8 @@ jobs:
           c = json.load(open("alerts/config.json")); f = tracker.fetch_feed(c["home_folder"], c["sport"], "full")
           m, d, y = f["Game"]["Date"].split("/"); day = "%s-%02d-%02d" % (y, int(m), int(d))
           print("odds on the latest feed of", c["team_name"], day, tracker.live_odds(f, day))' ;;
-            *)    "$PY" alerts/tracker.py cloud --lookahead 75 ;;
+            cloud) "$PY" alerts/tracker.py cloud --lookahead 75 ;;
+            *)    echo "unknown mode '$MODE': choose cloud, test, dry or check"; exit 1 ;;
           esac
       - name: Hand over to a next run?
         id: handover
@@ -112,7 +120,11 @@ jobs:
           key: alerts-state-${{ github.run_id }}
 
   # The next run of a game day, started only after the run above has saved its state (so nothing is sent twice),
-  # and only if no other alert run is already queued or running (tracker.py chain-check; exit 10 = one is).
+  # and only if no other game-day alert run is already queued or running (tracker.py chain-check; exit 10 = one
+  # is; a test, dry or check run doesn't count). One GitHub hiccup mustn't end the day's chain: a start that fails
+  # is tried up to 3 times, 20 s apart, asking again first (a start that failed but went through counts as
+  # queued, so it isn't started twice). If all 3 fail the job fails, and the schedule, the nudge or the Mac
+  # start the next run.
   chain:
     needs: alerts
     if: needs.alerts.result == 'success' && needs.alerts.outputs.chain == 'yes'
@@ -132,8 +144,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run list -R "$GITHUB_REPOSITORY" -w alerts.yml -L 30 --json databaseId,status > runs.json || echo "unreadable" > runs.json
-          rc=0
-          python3 alerts/tracker.py chain-check runs.json "$GITHUB_RUN_ID" || rc=$?
-          if [ "$rc" = "10" ]; then exit 0; fi
-          gh workflow run alerts.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=cloud
+          for try in 1 2 3; do
+            gh run list -R "$GITHUB_REPOSITORY" -w alerts.yml -L 30 --json databaseId,status,displayTitle > runs.json || echo "unreadable" > runs.json
+            rc=0
+            python3 alerts/tracker.py chain-check runs.json "$GITHUB_RUN_ID" || rc=$?
+            if [ "$rc" = "10" ]; then exit 0; fi
+            if gh workflow run alerts.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=cloud; then exit 0; fi
+            echo "couldn't start the next run (try $try of 3)"
+            if [ "$try" != "3" ]; then sleep 20; fi
+          done
+          exit 1

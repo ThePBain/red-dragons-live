@@ -21,6 +21,8 @@
 --      team by team. Rows saved before this get the team's id, what the app saves now ('Cortland' -> 'cortland').
 --   2. push_unsubscribe(): a phone turns alerts off for one team (or all), proving it's that phone with its own
 --      secret (auth), which only the phone and the database know. Nobody can delete anyone else's rows.
+--      push_my_teams(): which teams a phone has alerts on for, asked the same way (only the phone can), so a phone
+--      whose app storage was cleared shows the right switches.
 --   3. Limits on new phones, instead of 003's single 5,000 cap (a flood of fakes could fill it and lock out
 --      real phones): at most 5 new phones an hour from one network address (a family on one Wi-Fi), 500 an
 --      hour from everyone together, 12 teams per phone, and a backstop of 100,000 phones. Adding a team to a
@@ -62,15 +64,26 @@ $$;
 revoke all on function public.push_unsubscribe(text, text, text) from public, anon, authenticated;
 grant execute on function public.push_unsubscribe(text, text, text) to anon, authenticated;
 
+create or replace function public.push_my_teams(p_endpoint text, p_auth text)
+  returns jsonb language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(s.team order by s.team), '[]'::jsonb)
+    from public.push_subscriptions s
+   where s.endpoint = p_endpoint and s.auth = p_auth
+$$;
+revoke all on function public.push_my_teams(text, text) from public, anon, authenticated;
+grant execute on function public.push_my_teams(text, text) to anon, authenticated;
+
 -- 3. limits on new phones -----------------------------------------------------------------------------------
 -- the caller's network address, or null: cf-connecting-ip (set by Supabase's edge; checked above), else the
--- first x-forwarded-for value (Supabase's documented way, which a caller can fake: a hint, not proof)
+-- first x-forwarded-for value (Supabase's documented way, which a caller can fake: a hint, not proof). A session
+-- whose header setting is empty (a pooled connection reused after a request) has no address, never an error.
 create or replace function public.client_ip() returns text
   language sql stable security definer set search_path = ''
 as $$
   select nullif(trim(coalesce(
-    current_setting('request.headers', true)::json->>'cf-connecting-ip',
-    split_part(current_setting('request.headers', true)::json->>'x-forwarded-for', ',', 1))), '')
+    nullif(current_setting('request.headers', true), '')::json->>'cf-connecting-ip',
+    split_part(nullif(current_setting('request.headers', true), '')::json->>'x-forwarded-for', ',', 1))), '')
 $$;
 revoke all on function public.client_ip() from public, anon, authenticated;
 
@@ -151,7 +164,10 @@ commit;
 --   the same phone, two teams                                -> two rows; the same team twice -> 409 (fine)
 --   six new phones in a row from one connection              -> the sixth is refused ("too many sign-ups ...")
 --   rpc push_unsubscribe with a wrong auth                   -> deletes nothing
+--   rpc push_my_teams with a wrong auth                      -> []
 --   select * from public.push_signup_log / push_signup_salt  -> permission denied
+--
+-- supabase/test_push_sql.py runs all of this on a throwaway local database and checks each line above.
 --
 -- To undo the limits: drop trigger push_signup_limit on public.push_subscriptions;
 --   drop function public.push_signup_limit(); then re-run 003's cap section.

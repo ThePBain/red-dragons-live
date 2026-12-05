@@ -540,6 +540,76 @@ class AlertWorkflows(unittest.TestCase):
         # and only after the run above saved its state
         self.assertRegex(jobs["alerts"], r"cache/save@[0-9a-f]{40}[^\n]*\n\s+if: always\(\)")
 
+    def test_one_failed_start_doesnt_end_the_chain(self):
+        # the hand-over's own script, run in bash as Actions runs it (-e -o pipefail), with a fake gh: a start that
+        # GitHub refuses once is tried again; one that failed but went through isn't started twice; 3 failures fail
+        # the job (so the health check sees it) after 2 waits
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("no bash")
+        chain = workflow_jobs(self.read("alerts.yml"))["chain"]
+        m = re.search(r"(?ms)- name: Start the next run\n.*?^( +)run: \|\n(.*?)(?=^\1\S|\Z)", chain)
+        self.assertTrue(m, "the chain job has a 'Start the next run' step")
+        lines = m.group(2).splitlines()
+        pad = min(len(l) - len(l.lstrip()) for l in lines if l.strip())
+        script = "\n".join(l[pad:] for l in lines) + "\n"
+        fake_gh = r'''#!%s
+import json, os, sys
+d = os.environ["FAKE"]
+log = lambda what: open(os.path.join(d, "log"), "a").write(what + "\n")
+starts = lambda: sum(1 for l in open(os.path.join(d, "log")) if l.startswith("start")) if os.path.exists(os.path.join(d, "log")) else 0
+if sys.argv[1:3] == ["run", "list"]:
+    log("list")
+    if os.environ.get("LIST") == "fail":
+        sys.exit(1)
+    runs = [{"databaseId": 1, "status": "in_progress", "displayTitle": "Game alerts (cloud)"}]
+    if os.environ.get("LIST") == "busy" or (os.environ.get("WENT_THROUGH") and starts()):
+        runs.append({"databaseId": 2, "status": "queued", "displayTitle": "Game alerts (cloud)"})
+    print(json.dumps(runs))
+elif sys.argv[1:3] == ["workflow", "run"]:
+    n = starts() + 1
+    log("start " + " ".join(sys.argv[3:]))
+    sys.exit(1 if n <= int(os.environ.get("FAIL", "0")) else 0)
+else:
+    sys.exit(2)
+''' % sys.executable
+
+        def run(**env):
+            with tempfile.TemporaryDirectory() as tmp:
+                fake, work = os.path.join(tmp, "bin"), os.path.join(tmp, "work")
+                os.makedirs(fake)
+                os.makedirs(os.path.join(work, "alerts"))
+                shutil.copy(os.path.join(HERE, "alerts", "tracker.py"), os.path.join(work, "alerts", "tracker.py"))
+                for name, text in (("gh", fake_gh), ("sleep", '#!/bin/sh\necho "sleep $1" >> "$FAKE/log"\n'),
+                                   ("python3", '#!/bin/sh\nexec "%s" "$@"\n' % sys.executable)):
+                    with open(os.path.join(fake, name), "w") as f:
+                        f.write(text)
+                    os.chmod(os.path.join(fake, name), 0o755)
+                e = {"PATH": fake + os.pathsep + os.environ.get("PATH", ""), "FAKE": tmp, "GITHUB_RUN_ID": "1",
+                     "GITHUB_REPOSITORY": "SomeFan/hockey-live", **env}
+                r = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=work, env=e,
+                                   capture_output=True, text=True, timeout=60)
+                path = os.path.join(tmp, "log")
+                log = open(path).read().split("\n") if os.path.exists(path) else []
+                return r.returncode, [l for l in log if l.startswith("start")], [l for l in log if l.startswith("sleep")]
+
+        rc, starts, sleeps = run()
+        self.assertEqual((rc, len(starts), sleeps), (0, 1, []))
+        self.assertEqual(starts[0], "start alerts.yml -R SomeFan/hockey-live --ref main -f mode=cloud")
+        rc, starts, sleeps = run(FAIL="1")                     # one refusal: tried again after a wait
+        self.assertEqual((rc, len(starts), len(sleeps)), (0, 2, 1))
+        rc, starts, sleeps = run(FAIL="2")
+        self.assertEqual((rc, len(starts), len(sleeps)), (0, 3, 2))
+        rc, starts, sleeps = run(FAIL="9")                     # GitHub down: 3 tries, then the job fails
+        self.assertNotEqual(rc, 0)
+        self.assertEqual((len(starts), len(sleeps)), (3, 2))
+        rc, starts, _ = run(FAIL="1", WENT_THROUGH="1")       # "failed" but queued: not started twice
+        self.assertEqual((rc, len(starts)), (0, 1))
+        rc, starts, _ = run(LIST="busy")                      # another game-day run is waiting: none started
+        self.assertEqual((rc, len(starts)), (0, 0))
+        rc, starts, _ = run(LIST="fail")                      # the list can't be read: start one anyway
+        self.assertEqual((rc, len(starts)), (0, 1))
+
     def test_checkouts_keep_no_token(self):
         for name in ("alerts.yml", "supabase-backup.yml"):
             for job, text in workflow_jobs(self.read(name)).items():
@@ -553,6 +623,78 @@ class AlertWorkflows(unittest.TestCase):
         i = wf.index("gh workflow run alerts.yml")
         self.assertIn("gh run list", wf[:i][-800:])
         self.assertRegex(wf, r"gh workflow run alerts\.yml -R \"\$GITHUB_REPOSITORY\" --ref main -f mode=cloud")
+
+    def test_test_dry_and_check_runs_never_stand_in_for_a_game_day_run(self):
+        # they never start the next run, so a waiting one mustn't stop the chain, the season nudge or the Mac
+        wf = self.read("alerts.yml")
+        m = re.search(r"(?m)^run-name: (.+)$", workflow_top(wf))
+        self.assertTrue(m, "alerts.yml names each run after its mode")
+        title = lambda mode: m.group(1).replace("${{ inputs.mode || 'cloud' }}", mode or "cloud")
+        self.assertIn("${{ inputs.mode || 'cloud' }}", m.group(1))
+        tracker = import_tracker()
+        import cloudwatch
+        for mode in ("test", "dry", "check"):
+            self.assertRegex(title(mode), tracker.NOT_A_GAME_RUN)
+            self.assertRegex(title(mode), cloudwatch.NOT_A_GAME_RUN)
+        for mode in ("cloud", None):                       # a scheduled run has no inputs: cloud
+            self.assertNotRegex(title(mode), tracker.NOT_A_GAME_RUN)
+        self.assertRegex(workflow_jobs(wf)["chain"], r"gh run list [^\n]*--json databaseId,status,displayTitle ")
+        nudge = self.read("season.yml")
+        q = re.search(r"gh run list [^\n]*--json status,displayTitle --jq '([^']+)'", nudge)
+        self.assertTrue(q, "the season nudge reads each run's name")
+        jq = shutil.which("jq")
+        if jq:                                            # the nudge's own filter, on a sample list
+            runs = [{"status": "queued", "displayTitle": title("test")}, {"status": "in_progress", "displayTitle": title("dry")},
+                    {"status": "completed", "displayTitle": title("cloud")}]
+            count = lambda rs: subprocess.run([jq, q.group(1)], input=json.dumps(rs), capture_output=True, text=True).stdout.strip()
+            self.assertEqual(count(runs), "0")
+            self.assertEqual(count(runs + [{"status": "queued", "displayTitle": title("cloud")}]), "1")
+            self.assertEqual(count([{"status": "queued", "displayTitle": "Game alerts"}]), "1")     # named before
+        with open(os.path.join(HERE, "cloudwatch.py"), encoding="utf-8") as f:
+            self.assertIn('"status,createdAt,event,displayTitle"', f.read())
+
+    def test_the_mode_is_a_fixed_list_and_anything_else_is_refused(self):
+        # a typed "Test" or "cloud " used to fall through to a full cloud run whose title the chain, the nudge and
+        # the Mac don't treat as a test run, nor as a game-day run that hands over: it could follow the game, count
+        # as cover and never start the next run
+        wf = self.read("alerts.yml")
+        m = re.search(r"(?ms)^      mode:\n(.*?)(?=^    \S|^  \S|^\S)", workflow_top(wf))
+        self.assertTrue(m, "alerts.yml has a mode input")
+        self.assertRegex(m.group(1), r"(?m)^        type: choice$")
+        opts = re.search(r"(?m)^        options: \[([^\]]*)\]$", m.group(1))
+        self.assertTrue(opts, "the mode's options are listed")
+        self.assertEqual([o.strip() for o in opts.group(1).split(",")], ["cloud", "test", "dry", "check"])
+        self.assertRegex(m.group(1), r"(?m)^        default: cloud$")
+        case = re.search(r'(?ms)^( *)case "\$MODE" in\n.*?^\1esac$', wf)
+        self.assertTrue(case, "the run step picks what to do by mode")
+        script = "\n".join(line[len(case.group(1)):] for line in case.group(0).splitlines())
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("no bash")
+        def run(mode):
+            r = subprocess.run([bash, "-c", 'PY=echo\n' + script], env={"MODE": mode, "PATH": os.environ.get("PATH", "")},
+                               capture_output=True, text=True)
+            return r.returncode, r.stdout
+        rc, out = run("cloud")
+        self.assertEqual((rc, out.strip()), (0, "alerts/tracker.py cloud --lookahead 75"))
+        self.assertEqual(run("test"), (0, "alerts/tracker.py test\n"))
+        for typed in ("Test", "cloud ", "CLOUD", "dry-run", "x"):
+            rc, out = run(typed)
+            self.assertNotEqual(rc, 0, typed)
+            self.assertNotIn("tracker.py", out, typed)
+        # and if a run were ever titled loosely, it still doesn't count as cover anywhere
+        tracker = import_tracker()
+        import cloudwatch
+        for title in ("Game alerts (Test)", "Game alerts ( dry ) ", "Game alerts (CHECK)"):
+            self.assertRegex(title, tracker.NOT_A_GAME_RUN)
+            self.assertRegex(title, cloudwatch.NOT_A_GAME_RUN)
+        self.assertEqual(tracker.NOT_A_GAME_RUN.pattern, cloudwatch.NOT_A_GAME_RUN.pattern)
+        jq = shutil.which("jq")
+        q = re.search(r"gh run list [^\n]*--json status,displayTitle --jq '([^']+)'", self.read("season.yml"))
+        if jq and q:
+            runs = [{"status": "queued", "displayTitle": t} for t in ("Game alerts (Test)", "Game alerts ( dry ) ")]
+            out = subprocess.run([jq, q.group(1)], input=json.dumps(runs), capture_output=True, text=True).stdout.strip()
+            self.assertEqual(out, "0")
 
     def test_backup_key_never_meets_the_push_right(self):
         wf = self.read("supabase-backup.yml")

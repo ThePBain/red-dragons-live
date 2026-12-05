@@ -141,13 +141,13 @@ async function demoReplay(date) {
 let liveTimer = null, liveSub = null;          // liveSub: {key, off}
 const dropLiveSub = () => { if (liveSub) { liveSub.off(); liveSub = null; } };
 // (focusSubWanted, scoremode.js: is anything using the build team's game today?)
-const focusSubNeeded = (g) => !!(g && LF && !DEMO && g.date === todayET() && g.folder && !g.final && !scoringOn(g) && focusSubWanted(g));
+const focusSubOn = (g) => !!(g && LF && !DEMO && g.date === todayET() && g.folder && !g.final && !scoringOn(g) && focusSubWanted(g));
 // keep the subscription in step with the screen: at once when a live card appears (renderLive), and a
 // moment after the page changes (pages that load something draw their live card a little later)
 let syncQueued = false;
 function syncLiveSub() {
   if (syncQueued || DEMO || !S || document.visibilityState !== "visible") return;
-  if (focusSubNeeded(focusGame()) === !!liveSub) return;
+  if (focusSubOn(focusGame()) === !!liveSub) return;
   syncQueued = true;
   setTimeout(() => { syncQueued = false; tickLive(); }, 0);
 }
@@ -165,7 +165,7 @@ function liveTick() {
     return;
   }
   if (live && live.mine) live = null;        // stopped scoring (cleared, or switched to the official stats)
-  if (focusSubNeeded(g)) {
+  if (focusSubOn(g)) {
     const rec = seasonRec(g), key = `${rec.id}|${g.folder}|${S.games.indexOf(g)}`;
     if (!liveSub || liveSub.key !== key) {
       dropLiveSub();
@@ -189,12 +189,17 @@ function scorerLive(g) {
     clk: { p: ck.p, e: ck.e, t: ck.t || Date.now(), rate: SC.RATE, cap: 300, running: ck.running && !w.state.final, whistle: false, dir: "up" } };
   announceGoals(before, w, g);
 }
-// read goals, a new period and the final aloud for screen readers (the live region is announced politely), with
-// the followed team's win chance after it: before is the last state, w the walk now (sayChange)
+// read goals, a new period and the final aloud for screen readers (the live region is announced politely), from
+// the side the card shows (viewOf: the phone's own team when it plays, so its opponent's follower hears its own
+// team first, with its chance), as the game's page does (speakGame): before is the last state, w the walk now
+// (live.walk, from the build team's side)
 function announceGoals(before, w, g) {
-  if (!before) return;
-  const s = w.series && w.series.length ? w.series[w.series.length - 1][1] : null;
-  sayChange(playSnap(before), w, { us: persp.name, them: g.opponent }, s == null ? null : { name: persp.name, p: s });
+  if (!before || !live || live.walk !== w) return;
+  const V = viewOf(seasonRec(g)), { w: vw, pre } = walkFor(live, V), was = playSnap(before);
+  const b = vw.side === w.side ? was : { ...was, us: was.them, them: was.us };
+  const p = pre && !vw.state.final ? O.prob(pre, vw.state) : null;
+  const chance = p ? (V.mine || p[0] >= p[2] ? { name: V.us, p: p[0] } : { name: V.them, p: p[2] }) : null;
+  sayChange(b, vw, { us: V.us, them: V.them }, chance);
 }
 
 // a new answer from the followed game's feed

@@ -22,10 +22,14 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   stopping, the daily health check. GitHub secret (used by "Health check"); on the Mac, `ntfy_ops_topic` in
   `alerts/config.json`. Until it's set, those messages go to the family channel as before. The backup refuses
   to commit either topic, and neither is copied into the published `alerts/` settings.
-- `SUPABASE_SECRET_KEY`: the database's admin key, used only by the nightly Supabase backup. GitHub secret only;
-  it's never on the Mac or in the repo.
-- `VAPID_PRIVATE_KEY`: the push key for goal alerts sent from the app (Web Push). GitHub secret only; no
-  workflow uses it yet. Its public half is `vapid_public_key` in `supabase.json`. Alerts from the app are
+- `FOCUS_PLAYER`: the number of the one player the family channel calls out (goals, assists, line and
+  penalties; alerts/README.md, "The followed player"). GitHub secret (used by "Game alerts"); on the Mac,
+  `focus_player` in `alerts/config.json`. Unset: no player lines. Never in the repo, the site or the job's log.
+- `SUPABASE_SECRET_KEY`: the database's admin key, used by the nightly Supabase backup and, only while the
+  repository variable `WEB_PUSH` is "on", by "Game alerts" (to read the phones signed up for app alerts).
+  GitHub secret only; it's never on the Mac or in the repo.
+- `VAPID_PRIVATE_KEY`: the push key for goal alerts sent from the app (Web Push). GitHub secret only; "Game
+  alerts" gets it only while the repository variable `WEB_PUSH` is "on". Its public half is `vapid_public_key` in `supabase.json`. Alerts from the app are
   **off** on this address (`flags.json`, `"web_push": false`): push addresses are tied to the web address,
   so ones made here would be lost at the move to the new one. Making a new pair turns off every phone's
   alerts (they'd have to tap "Turn on" again), so keep it.
@@ -172,7 +176,8 @@ What runs where, and what to do when something looks wrong. Nothing here contain
   - `RDL_TEST_SITE=site python3 test_screens.py`: the screens on today's real built site (not part of the gate).
   - A screen test that times out: `RDL_CHROME_LOG=/tmp/chrome.log python3 test_screens.py` writes how long each
     page took in Chrome (a render normally takes 1-3 s, up to about 13 s on a very busy Mac; one that hangs is
-    stopped after 25 s and run once more).
+    stopped after 25 s and run once more; a page Chrome still never gives is asked for once more, then the
+    test fails with "Chrome gave no page", never as a page missing its content).
   - New data the screens should cover (a new field in the site's files): after a full build on a game day,
     `python3 test_screens.py --freeze` takes a new frozen copy; then run `python3 test_screens.py`: nothing
     may skip, and `test_tools.py` checks the copy holds a game on its own day.

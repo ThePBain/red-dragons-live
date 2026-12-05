@@ -122,6 +122,9 @@ uses the home team's view, as `us`/`them`.
 | `lines` | object or null | *additive.* Every player's line in each of the team's box scores, for **every** team (not only the build team; season.json `lines` stays for the build team's own player card). `null` without a box score. From `teams.season_players()`; the shape is kept small so a full season of 30 games stays within 8 KB a team (test_league_pages.py `PlayerLines`; Dec 4: at most 255 bytes per box score, 177 on average). See below |
 | `box_scores` | `{have, games, listed, unlisted}` | *additive.* How much of the season the team's `stats`, `roster` and `lines` come from (`teams.box_coverage`), counted the way they are. `have`: every box score of the team's (stats `gp`, the length of `lines.games`). `games`: the finished games we know it played, its `results[]` plus box-scored games not among them (against a team outside the league), so `have` ≤ `games` and a page can say "from 2 of 6 games". `listed`: how many of its `results[]` have a box score. `unlisted`: the box-scored games that aren't in `results[]`, `[{date, id, name}]` (`id` a league team's id, else null; `name` the opponent as shown) | `{"have": 2, "games": 6, "listed": 2, "unlisted": []}` |
 | `live_stats` | bool or null | *additive.* Whether the team's home games can be followed live (`teams.live_status()`; a game's live stats come from its home team). `true`: its school runs Sidearm live stats with a folder in data/live-folders.json. `false`: its site was checked and has none, or turns automated reads away (status "none"): its games have no live play-by-play here, only the final score from the schedule pages (14 of 83 teams on Dec 4, Hiram, Curry, Endicott and Worcester St among them). `null`: not known yet (never checked, or the last check failed): screens say nothing rather than guess. Also in the teams.json index | `true` |
+| `full` (on `stats.skaters[]`, `stats.goalies[]`, `stats.top[]` and `roster[]` rows) | string | *additive, optional.* The player's full name from the school's roster page (`rosters.py`, saved in data/rosters.json; `teams.add_full_names`), where the page can be read and exactly one roster player matches: the same number and the same initial and last name, or the only roster player with that initial and last name. Missing: the row keeps the box score's name (often an initial and last name), which is what screens show then. `name` never changes, so it stays the key a box score matches | `"Jane Doe"` |
+| `schedule_gap` | object or null | *additive.* The team's conference games missing from the schedules read here (`ncaa.disclose_gaps`): `{missing, text}`, `missing` the number of games and `text` a plain sentence for the team page. `null`: none missing | `{"missing": 2, "text": "..."}` |
+| `not_playing` | object or null | *additive.* The team has no games this season, and why (`ncaa.NOT_PLAYING`): `{text, source}`, `source` a link. `null` for every team that plays | `null` |
 
 The fixtures' `games[]` lists only games among the four sample teams. A real file lists every game.
 
@@ -485,7 +488,8 @@ Keys the Store never touches, which stay raw (read and written directly, as toda
   `short`: the registry's abbreviation, one per team and no two the same (teams.short_names stops the
   build on a duplicate)) plus `conferences`, `display` and `conference_names` ({code: full name}, each
   from the conference's own site or the article that links it: teams.CONFERENCE_NAMES); the search list
-  `[name, num, slug]`.
+  (players.json) `[name, num, slug]`, `name` the player's full name where the team's roster page gave one
+  (section 3, `full`), else the box score's.
 - `site/data/teams/<id>.json`: `teams.build()`; see section 3.
 - `site/data/scoreboard.json`: `scoreboard.build()`. Today's games, plus yesterday's and tomorrow's:
   `{date, games, listing, prev: {date, games, listing}, next: {date, games, listing}}`.
@@ -512,7 +516,9 @@ Keys the Store never touches, which stay raw (read and written directly, as toda
     for any neutral-site game. `listed`: on Sidearm's list of games with live stats. `rec`: its game
     record's id (section 2), or null for a game against a team outside the league. `final`:
     `{home, away}` goals from the schedule once the result is in (this game's home and away), else
-    null. `pre` is the home team's view (`us` = home).
+    null. `pre`: the pregame expected goals and shots, the home team's view (`us` = home), on today's and
+    tomorrow's games that are on Sidearm's list (`listed`) between two rated teams, finished ones included
+    (a final card can still say what was expected); a game only the schedule has, and every `prev` game, has none.
   - today.js reads it (the Scores tab and the Tonight panels).
 - `site/data/games/<date>-<opponent>.json`: compact stat sheets for the focus team's played games
   (`export_site.compact`).

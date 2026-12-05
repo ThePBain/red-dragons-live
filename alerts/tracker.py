@@ -154,11 +154,13 @@ def send_ntfy(cfg, alert):
 # one row per phone and team (supabase/003 and 004). Each alert for a team's game goes to that team's phones,
 # after ntfy. On only when all of these hold, so it's off by default:
 #   - this build has app alerts switched on (the published season.json carries "push": flags.json web_push),
-#   - the job has the push key (VAPID_PRIVATE_KEY) and the database key (SUPABASE_SECRET_KEY, SUPABASE_URL),
+#   - the job has the push key (VAPID_PRIVATE_KEY) and the database key (SUPABASE_SECRET_KEY); the database's
+#     address is the one the published app uses (season.json's push.url; SUPABASE_URL overrides it),
 #   - the `cryptography` library is installed (the workflow installs one pinned version).
 # Never holds up or breaks the ntfy alert. Messages are encrypted and signed here (RFC 8291 and RFC 8292):
 # no other push library, so the only outside code is `cryptography`.
 PUSH_REFRESH = 600        # re-read the addresses this often (s)
+PUSH_RETRY_READ = 60      # a re-read that failed is tried again this soon (s); the last list is used meanwhile
 PUSH_WORKERS = 16
 PUSH_PAGE = 1000          # the database answers at most 1,000 rows per read, so read in pages
 PUSH_MAX_PAGES = 100      # a hard stop (100,000 phones) so a bad answer can't loop forever
@@ -268,7 +270,7 @@ def push_send(sub, payload, vapid, ttl=PUSH_TTL, timeout=10, opener=None):
 
 
 def _supabase(method, path, key, url=None, timeout=15, body=None):
-    base = (url or os.environ.get("SUPABASE_URL") or "").rstrip("/")
+    base = (url or push_db_url()).rstrip("/")
     headers = {"apikey": key, "Accept": "application/json", "User-Agent": UA}
     data = None
     if body is not None:
@@ -284,17 +286,53 @@ def season_path():
     return os.environ.get("RDL_SEASON") or os.path.join(RINK, "site", "data", "season.json")
 
 
+def push_db_url(path=None, env=None):
+    """The app-alert database's address: SUPABASE_URL, else the one the published app signs phones up at
+    (season.json's push.url), so no deployment's database is written into the workflow. "" if neither."""
+    u = ((os.environ if env is None else env).get("SUPABASE_URL") or "").strip()
+    if u:
+        return u
+    s = load_json(path or season_path(), {})
+    p = s.get("push") if isinstance(s, dict) else None
+    u = p.get("url") if isinstance(p, dict) else None
+    return u.strip() if isinstance(u, str) and u.strip().startswith("https://") else ""
+
+
 def push_flag(path=None):
     """App alerts are switched on for this build: the published season.json carries the app's push settings
     (export_site.py adds them only when flags.json has web_push)."""
     return bool(load_json(path or season_path(), {}).get("push"))
 
 
+def teams_path():
+    return os.environ.get("RDL_TEAMS") or os.path.join(os.path.dirname(season_path()), "teams.json")
+
+
+def team_id_of(name, path=None):
+    """The league's id for a team name: what the app follows and saves for alerts, and what scoreboard.json
+    calls the team (registry ids, like "keene-st" for Keene State). From the published team list (data/teams.json:
+    each team's id and pipeline name, and the name the app shows for it), else the name's slug."""
+    key = lambda n: " ".join(re.sub(r"[^a-z0-9]+", " ", str(n or "").lower().replace("&", " and ")).split())
+    t = load_json(path or teams_path(), {})
+    t = t if isinstance(t, dict) else {}
+    shown = t.get("display") if isinstance(t.get("display"), dict) else {}
+    want = key(name)
+    found = {str(x["slug"]) for x in t.get("teams") or [] if isinstance(x, dict) and x.get("slug") and want
+             and want in (key(x.get("team")), key(shown.get(x.get("team"))), key(x.get("name")))}
+    if len(found) == 1:
+        return found.pop()
+    why = f"{len(found)} teams match it" if found else "it isn't in the published team list"
+    log(f"Team id for {name!r}: {slug(name)!r} from its name ({why}); set team_id in alerts/config.json if "
+        "that isn't the id the app uses")
+    return slug(name)
+
+
 def build_teams(cfg):
-    """How the push table names the config's team: its id (what the app saves, like "cortland") and, for
-    phones that signed up before supabase/004, its name."""
-    name = str((cfg or {}).get("team_name") or "").strip()
-    tid = str((cfg or {}).get("team_id") or (slug(name) if name else "")).strip()
+    """How the push table names the config's team: its id (what the app saves, like "cortland"; team_id_of) and,
+    for phones that signed up before supabase/004, its name."""
+    cfg = cfg or {}
+    name = str(cfg.get("team_name") or "").strip()
+    tid = str(cfg.get("team_id") or (team_id_of(name) if name else "")).strip()
     return [x for x in dict.fromkeys([tid, name]) if x]
 
 
@@ -320,7 +358,7 @@ class WebPush:
         self.key = (env.get("SUPABASE_SECRET_KEY") or "").strip()
         self.teams = [t for t in dict.fromkeys(teams or []) if t]
         self.skip = [t for t in dict.fromkeys(skip or []) if t and t not in self.teams]
-        self.url = (env.get("SUPABASE_URL") or "").strip()
+        self.url = push_db_url(env=env)
         keys = bool(self.pem and self.key and self.url)
         self.on = keys and bool(self.teams) and (push_flag() if flag is None else bool(flag))
         self.send = send            # tests: send(sub, payload) -> HTTP status
@@ -333,7 +371,9 @@ class WebPush:
         if self.send:
             return self.send
         if self.vapid is None:
-            contact = os.environ.get("PUSH_CONTACT") or "https://" + urllib.parse.urlparse(SITE_URL).netloc
+            site = site_url()
+            contact = os.environ.get("PUSH_CONTACT") or ("https://" + urllib.parse.urlparse(site).netloc if site
+                                                         else "https://github.com")
             self.vapid = Vapid(self.pem, contact)
         vapid = self.vapid
         return lambda sub, payload: push_send(sub, payload, vapid)
@@ -353,10 +393,20 @@ class WebPush:
         return rows
 
     def addresses(self):
+        """The phones to send to, re-read every PUSH_REFRESH. When a re-read fails, the last good list is used
+        (and the read is tried again in a minute): a database hiccup never costs the phones an alert."""
         now = self.clock()
         if self.read_at is None or now - self.read_at > PUSH_REFRESH:
-            subs = self._read("endpoint,p256dh,auth", self.teams)
-            other = set(self._read("endpoint", self.skip)) if self.skip else set()
+            try:
+                subs = self._read("endpoint,p256dh,auth", self.teams)
+                other = set(self._read("endpoint", self.skip)) if self.skip else set()
+            except Exception as e:  # noqa: BLE001
+                if self.read_at is None:
+                    raise                       # no list yet: deliver() skips this alert and says why
+                log(f"web push: couldn't re-read the phones ({str(e)[:120]}); sending to the list from "
+                    f"{int((now - self.read_at) // 60)} min ago")
+                self.read_at = now - PUSH_REFRESH + PUSH_RETRY_READ
+                return self.subs
             self.subs = [s for e, s in subs.items() if e not in other and self.allow(e)]
             self.read_at = now
         return self.subs
@@ -1223,7 +1273,53 @@ def archive_tail(game, folder, sport, team, label):
 _UP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RINK = _UP if os.path.exists(os.path.join(_UP, "update.py")) else os.path.expanduser("~/rink-tracker")
 RINK_UPDATE = os.path.join(RINK, "update.py")
-SITE_URL = "https://thepbain.github.io/red-dragons-live/"
+
+
+def _origin_repo(root):
+    """owner/name of the GitHub repository this copy came from ("" if unknown)."""
+    try:
+        import subprocess
+        r = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"], capture_output=True, text=True, timeout=20)
+        m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", r.stdout.strip() if r.returncode == 0 else "")
+        return m.group(1) if m else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _pages(repo):
+    owner, _, name = (repo or "").strip().partition("/")
+    return f"https://{owner.lower()}.github.io/{name}/" if owner and name else ""
+
+
+def site_url():
+    """The published app's address, for an alert's tap and the app-alert contact: RDL_SITE_URL, else the
+    published site's own CNAME (a custom domain), else the repository's GitHub Pages address (on GitHub); these
+    three are cloud/health.py's rule. Off GitHub (the Mac) it goes on to design/brand.json's address (where the app
+    moved to, else the current one), then this copy's git origin's Pages address. "" if none is known."""
+    u = os.environ.get("RDL_SITE_URL", "").strip()
+    if u:
+        return u.rstrip("/") + "/"
+    site = os.path.dirname(os.path.dirname(os.path.abspath(season_path())))
+    try:
+        with open(os.path.join(site, "CNAME")) as f:
+            host = f.read().strip().strip("/")
+        if host:
+            return f"https://{host}/"
+    except OSError:
+        pass
+    u = _pages(os.environ.get("GITHUB_REPOSITORY", ""))
+    if u:
+        return u
+    b = load_json(os.path.join(RINK, "design", "brand.json"), {})
+    b = b if isinstance(b, dict) else {}
+    t = ((b.get("targets") or {}).get("legacy") or {}) if isinstance(b.get("targets"), dict) else {}
+    for u in (t.get("moved_to") if isinstance(t, dict) else None, (b.get("legacy") or {}).get("url")
+              if isinstance(b.get("legacy"), dict) else None):
+        if isinstance(u, str) and u.startswith("https://"):
+            return u.rstrip("/") + "/"
+    return _pages(_origin_repo(RINK))
+
+
 NODES = ("/usr/local/bin/node", "/opt/homebrew/bin/node", "/usr/bin/node")
 
 
@@ -1422,7 +1518,11 @@ def enrich(alerts, feed, game, cfg):
         if extra:
             a["message"] = base + "\n" + "\n".join(extra)
         stats = a.get("click")
-        a["click"] = SITE_URL + "#today"      # the game's own screen, even in a browser that has nothing stored
+        site = site_url()
+        if site:
+            a["click"] = site + "#today"      # the game's own screen, even in a browser that has nothing stored
+        else:
+            a.pop("click", None)
         if stats:
             a["actions"] = [{"action": "view", "label": "Official live stats", "url": stats}]
         out.append(a)
@@ -1582,8 +1682,13 @@ class AppAlertGames:
             self.counts_at = self.clock()
         picks = pick_push_games(self.board, self.counts, now, max(self.job_end, now + CHAIN_AHEAD), self.build)
         with self.lock:
-            for p in picks:
-                self.picks.setdefault(p["key"], p)
+            fresh = {p["key"]: p for p in picks}
+            for k in list(self.picks):
+                if k not in self.threads and k not in fresh:
+                    del self.picks[k]           # moved or dropped (a re-read scoreboard) before it started
+            for k, p in fresh.items():
+                if k not in self.threads:
+                    self.picks[k] = p           # a game not started yet takes its latest time
         running = sum(1 for t in self.threads.values() if t.is_alive())
         for p in picks:
             if p["key"] in self.threads or self.done(p["key"]) or p["window"][0] > now or now >= self.job_end:
@@ -1651,6 +1756,7 @@ GAME_SPAN = timedelta(hours=3, minutes=30)   # window opening to the final, for 
 HANDOFF_LEAD = timedelta(minutes=10)         # a game that won't fit in this run: the next run starts this early
 CHAIN_AHEAD = timedelta(hours=13)            # a later window within this: keep the day going (6:38 AM -> 7:30 PM)
 MIN_CHAIN_RUN = timedelta(minutes=10)        # a run shorter than this never starts another (no loop of short runs)
+DAY_REFRESH = timedelta(minutes=10)          # a run re-reads the schedule and scoreboard this often (a game moved)
 
 
 def plan_run(windows, now, job_end):
@@ -1691,10 +1797,52 @@ def chain_decision(step, why, ran, dry_run=False):
     return True, str(why)
 
 
+# alerts.yml names each run after its mode ("Game alerts (cloud)"); a test, dry or check run never starts the next.
+# The mode is a fixed list in alerts.yml (and anything else fails at once), so case and spaces never matter here;
+# matched loosely anyway, the same as the season nudge's jq and cloudwatch.py.
+NOT_A_GAME_RUN = re.compile(r"\(\s*(test|dry|check)\s*\)\s*$", re.I)
+
+
 def other_active_runs(runs, own_id):
-    """Alert runs other than this one that are queued or running (gh run list --json databaseId,status)."""
+    """Alert runs other than this one that are queued or running and will carry the game day on (gh run list
+    --json databaseId,status,displayTitle). A run started by hand to test, dry-run or check doesn't count: it
+    ends without starting the next run. A run listed without its title counts (the older workflow)."""
     return [r for r in runs or [] if isinstance(r, dict) and str(r.get("databaseId")) != str(own_id)
-            and r.get("status") not in ("completed", None)]
+            and r.get("status") not in ("completed", None)
+            and not NOT_A_GAME_RUN.search(str(r.get("displayTitle") or ""))]
+
+
+def load_board(fresh=False):
+    """scoreboard.json: the copy this run started with, or (fresh) the latest published one, read from the
+    repository's site branch when the run knows its repository; None if it can't be read."""
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if fresh and repo:
+        try:
+            board = fetch_json(f"https://raw.githubusercontent.com/{repo}/gh-pages/data/scoreboard.json")
+            return board if isinstance(board, dict) else None
+        except Exception as e:  # noqa: BLE001
+            log(f"couldn't re-read the scoreboard: {str(e)[:120]}")
+            return None
+    board = load_json(scoreboard_path(), None)
+    return board if isinstance(board, dict) else None
+
+
+def refresh_day(cfg, state, hub=None):
+    """Re-read the schedule (a game moved to another time today) and, for app alerts, the scoreboard. A read that
+    fails keeps what the run had."""
+    try:
+        games = load_schedule(cfg)
+        before = {g.get("id"): g.get("start") for g in state.get("schedule") or []}
+        if before != {g.get("id"): g.get("start") for g in games}:
+            log("The schedule changed; following the new times")
+        state["schedule"] = games
+        state["schedule_at"] = time.time()
+    except Exception as e:  # noqa: BLE001 - the schedule the run has
+        log(f"schedule refresh failed: {e}")
+    if hub is not None and hasattr(hub, "board"):
+        board = load_board(fresh=True)
+        if board is not None:
+            hub.board = board
 
 
 def cloud_day(cfg, args, chain_file, now_fn=None, sleep=None, hub=None):
@@ -1713,16 +1861,20 @@ def cloud_day(cfg, args, chain_file, now_fn=None, sleep=None, hub=None):
     except Exception as e:  # noqa: BLE001 - the cached schedule, if any
         log(f"schedule refresh failed: {e}")
     if hub is None and notifier.push.on:
-        board = load_json(scoreboard_path(), {})
+        board = load_board() or {}
         hub = AppAlertGames(cfg, state, board, job_end, counts=lambda: push_team_counts(notifier.push.key, url=notifier.push.url),
                             dry_run=args.dry_run)
         log("App alerts are on: every team with phones signed up gets its games followed too")
     if hub is not None:
         hub.start()
     step, why, said = "stop", "no game left to follow", None
+    read_at = started
     try:
         while True:
             now = now_fn()
+            if now - read_at >= DAY_REFRESH:            # a waiting run must see a game moved earlier today
+                refresh_day(cfg, state, hub)
+                read_at = now
             main = [g for g in state.get("schedule") or [] if not state["games"].get(g["id"], {}).get("done")
                     and playable(g) and window(g)[1] > now]
             step, why = plan_run([window(g) for g in main] + (hub.windows() if hub is not None else []), now, job_end)
@@ -1890,7 +2042,7 @@ def cmd_chain_check(args):
     if other:
         print(f"Another alert run is already {other[0].get('status')}; it carries on, so not starting one")
         return 10
-    print("No other alert run is waiting; starting the next one")
+    print("No other game-day alert run is waiting (a test, dry or check run doesn't count); starting the next one")
     return 0
 
 
