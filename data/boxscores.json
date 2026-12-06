@@ -10537,6 +10537,22 @@
     "Connecticut Col.",
     "Trinity"
    ]
+  },
+  "csssaints.com/sports/womens-ice-hockey/stats/2026-27/college-of-saint-benedict/boxscore/17867": {
+   "date": "2026-12-05",
+   "home": "Saint Benedict",
+   "away": "St. Scholastica",
+   "gh": 0,
+   "ga": 1,
+   "sh": 31,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Saint Benedict",
+    "St. Scholastica"
+   ]
   }
  },
  "skip": [
