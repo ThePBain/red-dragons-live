@@ -10441,6 +10441,102 @@
     "Saint Benedict",
     "St. Scholastica"
    ]
+  },
+  "athletics.alvernia.edu/sports/womens-ice-hockey/stats/2026-27/lebanon-valley-college/boxscore/20526": {
+   "date": "2026-12-05",
+   "home": "Lebanon Valley",
+   "away": "Alvernia",
+   "gh": 6,
+   "ga": 0,
+   "sh": 41,
+   "sa": 32,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Lebanon Valley",
+    "Alvernia"
+   ]
+  },
+  "cuwfalcons.com/sports/womens-ice-hockey/stats/2026-27/lawrence/boxscore/32826": {
+   "date": "2026-12-05",
+   "home": "Lawrence",
+   "away": "Concordia Wisconsin",
+   "gh": 0,
+   "ga": 5,
+   "sh": 8,
+   "sa": 28,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Lawrence",
+    "Concordia Wisconsin"
+   ]
+  },
+  "vikings.lawrence.edu/sports/womens-ice-hockey/stats/2026/concordia-university-wis-/boxscore/6212": {
+   "date": "2026-12-05",
+   "home": "Lawrence",
+   "away": "Concordia Wisconsin",
+   "gh": 0,
+   "ga": 5,
+   "sh": 8,
+   "sa": 28,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Lawrence",
+    "Concordia Wisconsin"
+   ]
+  },
+  "godutchmen.com/sports/womens-ice-hockey/stats/2026-27/alvernia-university/boxscore/15398": {
+   "date": "2026-12-05",
+   "home": "Lebanon Valley",
+   "away": "Alvernia",
+   "gh": 6,
+   "ga": 0,
+   "sh": 41,
+   "sa": 32,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Lebanon Valley",
+    "Alvernia"
+   ]
+  },
+  "stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/bethel-university/boxscore/5184": {
+   "date": "2026-12-05",
+   "home": "Bethel",
+   "away": "St. Catherine",
+   "gh": 5,
+   "ga": 2,
+   "sh": 38,
+   "sa": 19,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Bethel",
+    "St. Catherine"
+   ]
+  },
+  "bantamsports.com/sports/womens-ice-hockey/stats/2026-27/connecticut-college/boxscore/11089": {
+   "date": "2026-12-05",
+   "home": "Connecticut Col",
+   "away": "Trinity",
+   "gh": 3,
+   "ga": 1,
+   "sh": 24,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Connecticut Col.",
+    "Trinity"
+   ]
   }
  },
  "skip": [
