@@ -10425,6 +10425,22 @@
     "Assumption",
     "Robert Morris"
    ]
+  },
+  "gobennies.com/sports/womens-ice-hockey/stats/2026-27/st-scholastica/boxscore/10398": {
+   "date": "2026-12-05",
+   "home": "Saint Benedict",
+   "away": "St. Scholastica",
+   "gh": 0,
+   "ga": 1,
+   "sh": 31,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Saint Benedict",
+    "St. Scholastica"
+   ]
   }
  },
  "skip": [
