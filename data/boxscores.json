@@ -9545,6 +9545,886 @@
     "St. Scholastica",
     "Saint Benedict"
    ]
+  },
+  "nazathletics.com/sports/womens-ice-hockey/stats/2026-27/william-smith-college/boxscore/10926": {
+   "date": "2026-12-05",
+   "home": "Nazareth",
+   "away": "William Smith",
+   "gh": 3,
+   "ga": 1,
+   "sh": 38,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Nazareth",
+    "William Smith"
+   ]
+  },
+  "athletics.sjfc.edu/sports/womens-ice-hockey/stats/2026-27/suny-canton/boxscore/12109": {
+   "date": "2026-12-05",
+   "home": "Canton",
+   "away": "St. John Fisher",
+   "gh": 4,
+   "ga": 3,
+   "sh": 30,
+   "sa": 33,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "SUNY Canton",
+    "St. John Fisher"
+   ]
+  },
+  "potsdambears.com/sports/womens-ice-hockey/stats/2026-27/chatham/boxscore/14073": {
+   "date": "2026-12-05",
+   "home": "Chatham",
+   "away": "Potsdam",
+   "gh": 2,
+   "ga": 3,
+   "sh": 19,
+   "sa": 34,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Chatham",
+    "SUNY Potsdam"
+   ]
+  },
+  "hwsathletics.com/sports/womens-ice-hockey/stats/2026-27/nazareth-university/boxscore/32367": {
+   "date": "2026-12-05",
+   "home": "Nazareth",
+   "away": "William Smith",
+   "gh": 3,
+   "ga": 1,
+   "sh": 38,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Nazareth",
+    "William Smith"
+   ]
+  },
+  "buffalostateathletics.com/sports/womens-ice-hockey/stats/2026-27/elmira-college/boxscore/11968": {
+   "date": "2026-12-05",
+   "home": "Elmira",
+   "away": "Buffalo State",
+   "gh": 4,
+   "ga": 1,
+   "sh": 38,
+   "sa": 23,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Elmira",
+    "Buffalo St."
+   ]
+  },
+  "athletics.elmira.edu/sports/womens-ice-hockey/stats/2026-27/buffalo-state/boxscore/14872": {
+   "date": "2026-12-05",
+   "home": "Elmira",
+   "away": "Buffalo State",
+   "gh": 4,
+   "ga": 1,
+   "sh": 38,
+   "sa": 23,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Elmira",
+    "Buffalo St."
+   ]
+  },
+  "ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/western-new-england-university/boxscore/18142": {
+   "date": "2026-12-05",
+   "home": "Williams",
+   "away": "Western New Eng",
+   "gh": 3,
+   "ga": 0,
+   "sh": 44,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Western New Eng."
+   ]
+  },
+  "govaliants.com/sports/womens-ice-hockey/stats/2026-27/johnson-wales-university/boxscore/16313": {
+   "date": "2026-12-05",
+   "home": "Jwu",
+   "away": "Manhattanville",
+   "gh": 0,
+   "ga": 2,
+   "sh": 29,
+   "sa": 18,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "JWU",
+    "Manhattanville"
+   ]
+  },
+  "rooathletics.com/sports/womens-ice-hockey/stats/2026-27/st-john-fisher/boxscore/12703": {
+   "date": "2026-12-05",
+   "home": "Canton",
+   "away": "St. John Fisher",
+   "gh": 4,
+   "ga": 3,
+   "sh": 30,
+   "sa": 33,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "SUNY Canton",
+    "St. John Fisher"
+   ]
+  },
+  "morrisvillemustangs.com/sports/womens-ice-hockey/stats/2026-27/hiram-college/boxscore/4529": {
+   "date": "2026-12-05",
+   "home": "Morrisville",
+   "away": "Hiram",
+   "gh": 12,
+   "ga": 2,
+   "sh": 80,
+   "sa": 12,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "SUNY Morrisville",
+    "Hiram"
+   ]
+  },
+  "athletics.hamilton.edu/sports/womens-ice-hockey/stats/2026-27/amherst/boxscore/6823": {
+   "date": "2026-12-05",
+   "home": "Amherst",
+   "away": "Hamilton",
+   "gh": 3,
+   "ga": 0,
+   "sh": 37,
+   "sa": 26,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Amherst",
+    "Hamilton"
+   ]
+  },
+  "adrianbulldogs.com/sports/womens-ice-hockey/stats/2026-27/st-norbert-college/boxscore/24209": {
+   "date": "2026-12-05",
+   "home": "St. Norbert",
+   "away": "Adrian",
+   "gh": 0,
+   "ga": 0,
+   "sh": 26,
+   "sa": 28,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Norbert",
+    "Adrian"
+   ]
+  },
+  "athletics.amherst.edu/sports/womens-ice-hockey/stats/2026-27/hamilton-college/boxscore/15036": {
+   "date": "2026-12-05",
+   "home": "Amherst",
+   "away": "Hamilton",
+   "gh": 3,
+   "ga": 0,
+   "sh": 37,
+   "sa": 26,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Amherst",
+    "Hamilton"
+   ]
+  },
+  "arcadiaknights.com/sports/womens-ice-hockey/stats/2026-27/stevenson-university/boxscore/11190": {
+   "date": "2026-12-05",
+   "home": "Stevenson",
+   "away": "Arcadia",
+   "gh": 2,
+   "ga": 3,
+   "sh": 13,
+   "sa": 53,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Stevenson",
+    "Arcadia"
+   ]
+  },
+  "athletics.augsburg.edu/sports/womens-ice-hockey/stats/2026-27/concordia-college-moorhead/boxscore/21354": {
+   "date": "2026-12-05",
+   "home": "Concordia Moorhead",
+   "away": "Augsburg",
+   "gh": 1,
+   "ga": 3,
+   "sh": 21,
+   "sa": 37,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Concordia-M'head",
+    "Augsburg"
+   ]
+  },
+  "athletics.aurora.edu/sports/womens-ice-hockey/stats/2026-2027/trine-university/boxscore/14497": {
+   "date": "2026-12-05",
+   "home": "Trine",
+   "away": "Aurora",
+   "gh": 6,
+   "ga": 1,
+   "sh": 58,
+   "sa": 20,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Trine",
+    "Aurora"
+   ]
+  },
+  "athletics.bethel.edu/sports/womens-ice-hockey/stats/2026-27/st-catherine-university/boxscore/19383": {
+   "date": "2026-12-05",
+   "home": "Bethel",
+   "away": "St. Catherine",
+   "gh": 5,
+   "ga": 2,
+   "sh": 38,
+   "sa": 19,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Bethel",
+    "St. Catherine"
+   ]
+  },
+  "athletics.bowdoin.edu/sports/womens-ice-hockey/stats/2026-27/colby-college/boxscore/14315": {
+   "date": "2026-12-05",
+   "home": "Colby",
+   "away": "Bowdoin",
+   "gh": 3,
+   "ga": 1,
+   "sh": 33,
+   "sa": 22,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Colby",
+    "Bowdoin"
+   ]
+  },
+  "gochathamcougars.com/sports/womens-ice-hockey/stats/2026-27/potsdam/boxscore/7297": {
+   "date": "2026-12-05",
+   "home": "Chatham",
+   "away": "Potsdam",
+   "gh": 2,
+   "ga": 3,
+   "sh": 19,
+   "sa": 34,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Chatham",
+    "SUNY Potsdam"
+   ]
+  },
+  "gocolbymules.com/sports/womens-ice-hockey/stats/2026-27/bowdoin-college/boxscore/20403": {
+   "date": "2026-12-05",
+   "home": "Colby",
+   "away": "Bowdoin",
+   "gh": 3,
+   "ga": 1,
+   "sh": 33,
+   "sa": 22,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Colby",
+    "Bowdoin"
+   ]
+  },
+  "udspartans.com/sports/womens-ice-hockey/stats/2026-27/lake-forest-college/boxscore/4073": {
+   "date": "2026-12-05",
+   "home": "Lake Forest",
+   "away": "Dubuque",
+   "gh": 1,
+   "ga": 2,
+   "sh": 32,
+   "sa": 33,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Lake Forest",
+    "Dubuque"
+   ]
+  },
+  "gogusties.com/sports/womens-ice-hockey/stats/2026-27/st-olaf/boxscore/20230": {
+   "date": "2026-12-05",
+   "home": "St. Olaf",
+   "away": "Gustavus Adolphus",
+   "gh": 0,
+   "ga": 4,
+   "sh": 17,
+   "sa": 49,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Olaf",
+    "Gustavus Adolphus"
+   ]
+  },
+  "hamlineathletics.com/sports/womens-ice-hockey/stats/2026-27/saint-marys-university-minn-/boxscore/9892": {
+   "date": "2026-12-05",
+   "home": "Hamline",
+   "away": "Saint Mary's",
+   "gh": 5,
+   "ga": 2,
+   "sh": 26,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Hamline",
+    "Saint Mary's"
+   ]
+  },
+  "hilberthawks.com/sports/womens-ice-hockey/stats/2026-27/massachusetts-college-of-liberal-arts/boxscore/5631": {
+   "date": "2026-12-05",
+   "home": "Hilbert",
+   "away": "Mass Liberal Arts",
+   "gh": 3,
+   "ga": 0,
+   "sh": 45,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Hilbert",
+    "MCLA"
+   ]
+  },
+  "hoodathletics.com/sports/womens-ice-hockey/stats/2026-27/wilkes-university/boxscore/12214": {
+   "date": "2026-12-05",
+   "home": "Wilkes",
+   "away": "Hood",
+   "gh": 6,
+   "ga": 0,
+   "sh": 46,
+   "sa": 22,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wilkes",
+    "Hood"
+   ]
+  },
+  "keeneowls.com/sports/womens-ice-hockey/stats/2026-2027/western-connecticut/boxscore/14331": {
+   "date": "2026-12-05",
+   "home": "Westconn",
+   "away": "Keene St",
+   "gh": 2,
+   "ga": 2,
+   "sh": 28,
+   "sa": 69,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "WestConn",
+    "Keene St."
+   ]
+  },
+  "kingscollegeathletics.com/sports/womens-ice-hockey/stats/2026-27/neumann-university/boxscore/12092": {
+   "date": "2026-12-05",
+   "home": "Neumann",
+   "away": "King's",
+   "gh": 2,
+   "ga": 3,
+   "sh": 20,
+   "sa": 23,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Neumann",
+    "King's"
+   ]
+  },
+  "goforesters.com/sports/womens-ice-hockey/stats/2026-27/university-of-dubuque/boxscore/14098": {
+   "date": "2026-12-05",
+   "home": "Lake Forest",
+   "away": "Dubuque",
+   "gh": 1,
+   "ga": 2,
+   "sh": 32,
+   "sa": 33,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Lake Forest",
+    "Dubuque"
+   ]
+  },
+  "sabreathletics.com/sports/womens-ice-hockey/stats/2026-27/msoe/boxscore/12157": {
+   "date": "2026-12-05",
+   "home": "Msoe",
+   "away": "Marian",
+   "gh": 0,
+   "ga": 3,
+   "sh": 22,
+   "sa": 28,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "MSOE",
+    "Marian"
+   ]
+  },
+  "athletics.middlebury.edu/sports/womens-ice-hockey/stats/2026-27/wesleyan-university/boxscore/16361": {
+   "date": "2026-12-05",
+   "home": "Middlebury",
+   "away": "Wesleyan",
+   "gh": 2,
+   "ga": 1,
+   "sh": 27,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Middlebury",
+    "Wesleyan"
+   ]
+  },
+  "msoeraiders.com/sports/womens-ice-hockey/stats/2026-27/marian-university/boxscore/16317": {
+   "date": "2026-12-05",
+   "home": "Msoe",
+   "away": "Marian",
+   "gh": 0,
+   "ga": 3,
+   "sh": 22,
+   "sa": 28,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "MSOE",
+    "Marian"
+   ]
+  },
+  "neumannathletics.com/sports/womens-ice-hockey/stats/2026-2027/kings-college-pa-/boxscore/13233": {
+   "date": "2026-12-05",
+   "home": "Neumann",
+   "away": "King's",
+   "gh": 2,
+   "ga": 3,
+   "sh": 20,
+   "sa": 23,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Neumann",
+    "King's"
+   ]
+  },
+  "athletics.nec.edu/sports/womens-ice-hockey/stats/2026-27/plymouth-state-university/boxscore/17741": {
+   "date": "2026-12-05",
+   "home": "New England College",
+   "away": "Plymouth St",
+   "gh": 0,
+   "ga": 4,
+   "sh": 18,
+   "sa": 47,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#  New England Col.",
+    "#  Plymouth St."
+   ]
+  },
+  "norwichathletics.com/sports/womens-ice-hockey/stats/2026-27/vermont-state-university-castleton/boxscore/15011": {
+   "date": "2026-12-05",
+   "home": "Vermont St Castleton",
+   "away": "Norwich",
+   "gh": 2,
+   "ga": 2,
+   "sh": 18,
+   "sa": 46,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "VTSU Castleton",
+    "Norwich"
+   ]
+  },
+  "athletics.plymouth.edu/sports/womens-ice-hockey/stats/2026-27/new-england-college/boxscore/15515": {
+   "date": "2026-12-05",
+   "home": "New England College",
+   "away": "Plymouth St",
+   "gh": 0,
+   "ga": 4,
+   "sh": 18,
+   "sa": 47,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#  New England Col.",
+    "#  Plymouth St."
+   ]
+  },
+  "rivierathletics.com/sports/womens-ice-hockey/stats/2026-27/suffolk/boxscore/13714": {
+   "date": "2026-12-05",
+   "home": "Rivier",
+   "away": "Suffolk",
+   "gh": 2,
+   "ga": 5,
+   "sh": 27,
+   "sa": 54,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Rivier",
+    "Suffolk"
+   ]
+  },
+  "saintmaryssports.com/sports/womens-ice-hockey/stats/2026-2027/hamline-university/boxscore/25454": {
+   "date": "2026-12-05",
+   "home": "Hamline",
+   "away": "Saint Mary's",
+   "gh": 5,
+   "ga": 2,
+   "sh": 26,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Hamline",
+    "Saint Mary's"
+   ]
+  },
+  "salveathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-saint-joseph/boxscore/12223": {
+   "date": "2026-12-05",
+   "home": "Salve Regina",
+   "away": "Saint Joseph",
+   "gh": 3,
+   "ga": 1,
+   "sh": 40,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Salve Regina",
+    "Saint Joseph"
+   ]
+  },
+  "southernmainehuskies.com/sports/womens-ice-hockey/stats/2026-2027/umass-boston/boxscore/14640": {
+   "date": "2026-12-05",
+   "home": "Southern Maine",
+   "away": "Umass Boston",
+   "gh": 0,
+   "ga": 1,
+   "sh": 20,
+   "sa": 22,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#  Southern Me.",
+    "#  Mass.-Boston"
+   ]
+  },
+  "athletics.snc.edu/sports/womens-ice-hockey/stats/2026-27/adrian-college/boxscore/22031": {
+   "date": "2026-12-05",
+   "home": "St. Norbert",
+   "away": "Adrian",
+   "gh": 0,
+   "ga": 0,
+   "sh": 26,
+   "sa": 28,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Norbert",
+    "Adrian"
+   ]
+  },
+  "athletics.stolaf.edu/sports/womens-ice-hockey/stats/2026-27/gustavus-adolphus-college/boxscore/21209": {
+   "date": "2026-12-05",
+   "home": "St. Olaf",
+   "away": "Gustavus Adolphus",
+   "gh": 0,
+   "ga": 4,
+   "sh": 17,
+   "sa": 49,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "St. Olaf",
+    "Gustavus Adolphus"
+   ]
+  },
+  "gomustangsports.com/sports/womens-ice-hockey/stats/2026-27/arcadia-university/boxscore/14351": {
+   "date": "2026-12-05",
+   "home": "Stevenson",
+   "away": "Arcadia",
+   "gh": 2,
+   "ga": 3,
+   "sh": 13,
+   "sa": 53,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Stevenson",
+    "Arcadia"
+   ]
+  },
+  "trinethunder.com/sports/womens-ice-hockey/stats/2026-27/aurora/boxscore/8717": {
+   "date": "2026-12-05",
+   "home": "Trine",
+   "away": "Aurora",
+   "gh": 6,
+   "ga": 1,
+   "sh": 58,
+   "sa": 20,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Trine",
+    "Aurora"
+   ]
+  },
+  "beaconsathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-southern-maine/boxscore/13164": {
+   "date": "2026-12-05",
+   "home": "Southern Maine",
+   "away": "Umass Boston",
+   "gh": 0,
+   "ga": 1,
+   "sh": 20,
+   "sa": 22,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#  Southern Me.",
+    "#  Mass.-Boston"
+   ]
+  },
+  "castletonsports.com/sports/womens-ice-hockey/stats/2026-27/norwich-university/boxscore/12970": {
+   "date": "2026-12-05",
+   "home": "Vermont St Castleton",
+   "away": "Norwich",
+   "gh": 2,
+   "ga": 2,
+   "sh": 18,
+   "sa": 46,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "VTSU Castleton",
+    "Norwich"
+   ]
+  },
+  "athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/no-5-middlebury/boxscore/27810": {
+   "date": "2026-12-05",
+   "home": "Middlebury",
+   "away": "Wesleyan",
+   "gh": 2,
+   "ga": 1,
+   "sh": 27,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Middlebury",
+    "Wesleyan"
+   ]
+  },
+  "wnegoldenbears.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/9822": {
+   "date": "2026-12-05",
+   "home": "Williams",
+   "away": "Western New Eng",
+   "gh": 3,
+   "ga": 0,
+   "sh": 44,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Western New Eng."
+   ]
+  },
+  "gowilkesu.com/sports/womens-ice-hockey/stats/2026-2027/hood-college/boxscore/8935": {
+   "date": "2026-12-05",
+   "home": "Wilkes",
+   "away": "Hood",
+   "gh": 6,
+   "ga": 0,
+   "sh": 46,
+   "sa": 22,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wilkes",
+    "Hood"
+   ]
+  },
+  "blugolds.com/sports/womens-ice-hockey/stats/2026-27/uw-river-falls/boxscore/16400": {
+   "date": "2026-12-05",
+   "home": "Wisconsin-River Falls",
+   "away": "Wisconsin-Eau Claire",
+   "gh": 2,
+   "ga": 1,
+   "sh": 28,
+   "sa": 23,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "UW-River Falls",
+    "UW-Eau Claire"
+   ]
+  },
+  "uwrfsports.com/sports/womens-ice-hockey/stats/2026-27/uw-eau-claire/boxscore/8237": {
+   "date": "2026-12-05",
+   "home": "Wisconsin-River Falls",
+   "away": "Wisconsin-Eau Claire",
+   "gh": 2,
+   "ga": 1,
+   "sh": 28,
+   "sa": 23,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "UW-River Falls",
+    "UW-Eau Claire"
+   ]
+  },
+  "athletics.uwsp.edu/sports/womens-ice-hockey/stats/2026-27/uw-superior/boxscore/13114": {
+   "date": "2026-12-05",
+   "home": "Wisconsin-Superior",
+   "away": "Wisconsin-Stevens Point",
+   "gh": 0,
+   "ga": 4,
+   "sh": 41,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wis.-Superior",
+    "Wis.-Stevens Point"
+   ]
+  },
+  "uwsyellowjackets.com/sports/womens-ice-hockey/stats/2026-27/uw-stevens-point/boxscore/11652": {
+   "date": "2026-12-05",
+   "home": "Wisconsin-Superior",
+   "away": "Wisconsin-Stevens Point",
+   "gh": 0,
+   "ga": 4,
+   "sh": 41,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wis.-Superior",
+    "Wis.-Stevens Point"
+   ]
+  },
+  "hiramterriers.com/sports/womens-ice-hockey/stats/2026-27/suny-morrisville/boxscore/7344": {
+   "date": "2026-12-04",
+   "home": "Morrisville",
+   "away": "Hiram",
+   "gh": 7,
+   "ga": 0,
+   "sh": 71,
+   "sa": 12,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "SUNY Morrisville",
+    "Hiram"
+   ]
+  },
+  "hiramterriers.com/sports/womens-ice-hockey/stats/2026-27/suny-morrisville/boxscore/7345": {
+   "date": "2026-12-05",
+   "home": "Morrisville",
+   "away": "Hiram",
+   "gh": 12,
+   "ga": 2,
+   "sh": 80,
+   "sa": 12,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "SUNY Morrisville",
+    "Hiram"
+   ]
+  },
+  "rmucolonials.com/sports/womens-ice-hockey/stats/2026-27/assumption/boxscore/15362": {
+   "date": "2026-12-05",
+   "home": "Assumption",
+   "away": "Robert Morris",
+   "gh": 2,
+   "ga": 4,
+   "sh": 41,
+   "sa": 39,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Assumption",
+    "Robert Morris"
+   ]
   }
  },
  "skip": [
