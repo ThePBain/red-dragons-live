@@ -10633,6 +10633,22 @@
     "Wilkes",
     "Hood"
    ]
+  },
+  "hoodathletics.com/sports/womens-ice-hockey/stats/2026-27/wilkes-university/boxscore/12213": {
+   "date": "2026-12-06",
+   "home": "Wilkes",
+   "away": "Hood",
+   "gh": 8,
+   "ga": 0,
+   "sh": 53,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wilkes",
+    "Hood"
+   ]
   }
  },
  "skip": [
