@@ -10553,6 +10553,86 @@
     "Saint Benedict",
     "St. Scholastica"
    ]
+  },
+  "gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/university-of-new-england/boxscore/19169": {
+   "date": "2026-12-06",
+   "home": "Plattsburgh",
+   "away": "New England",
+   "gh": 4,
+   "ga": 0,
+   "sh": 49,
+   "sa": 14,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Plattsburgh St.",
+    "U New England"
+   ]
+  },
+  "sabreathletics.com/sports/womens-ice-hockey/stats/2026-27/msoe/boxscore/12156": {
+   "date": "2026-12-06",
+   "home": "Marian",
+   "away": "Msoe",
+   "gh": 2,
+   "ga": 3,
+   "sh": 39,
+   "sa": 19,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Marian",
+    "MSOE"
+   ]
+  },
+  "msoeraiders.com/sports/womens-ice-hockey/stats/2026-27/marian-university/boxscore/16316": {
+   "date": "2026-12-06",
+   "home": "Marian",
+   "away": "Msoe",
+   "gh": 2,
+   "ga": 3,
+   "sh": 39,
+   "sa": 19,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Marian",
+    "MSOE"
+   ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/-10-plattsburgh-state/boxscore/8693": {
+   "date": "2026-12-06",
+   "home": "Plattsburgh",
+   "away": "New England",
+   "gh": 4,
+   "ga": 0,
+   "sh": 49,
+   "sa": 14,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#10 Plattsburgh State",
+    "Univ. of New England"
+   ]
+  },
+  "gowilkesu.com/sports/womens-ice-hockey/stats/2026-2027/hood-college/boxscore/8936": {
+   "date": "2026-12-06",
+   "home": "Wilkes",
+   "away": "Hood",
+   "gh": 8,
+   "ga": 0,
+   "sh": 53,
+   "sa": 15,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Wilkes",
+    "Hood"
+   ]
   }
  },
  "skip": [
