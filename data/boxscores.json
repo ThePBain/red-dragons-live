@@ -10649,6 +10649,38 @@
     "Wilkes",
     "Hood"
    ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/-4-middlebury/boxscore/8702": {
+   "date": "2026-11-21",
+   "home": "New England",
+   "away": "Middlebury",
+   "gh": 0,
+   "ga": 3,
+   "sh": 7,
+   "sa": 51,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Univ. of New England",
+    "#7 Middlebury"
+   ]
+  },
+  "athletics.une.edu/sports/womens-ice-hockey/stats/2026-2027/-8-plattsburgh-state/boxscore/8693": {
+   "date": "2026-12-06",
+   "home": "Plattsburgh",
+   "away": "New England",
+   "gh": 4,
+   "ga": 0,
+   "sh": 49,
+   "sa": 14,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "#10 Plattsburgh State",
+    "Univ. of New England"
+   ]
   }
  },
  "skip": [
