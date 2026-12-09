@@ -10681,6 +10681,54 @@
     "#10 Plattsburgh State",
     "Univ. of New England"
    ]
+  },
+  "govaliants.com/sports/womens-ice-hockey/stats/2026-27/connecticut-college/boxscore/16316": {
+   "date": "2026-12-08",
+   "home": "Connecticut Col",
+   "away": "Manhattanville",
+   "gh": 1,
+   "ga": 2,
+   "sh": 53,
+   "sa": 11,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Connecticut Col.",
+    "Manhattanville"
+   ]
+  },
+  "gogusties.com/sports/womens-ice-hockey/stats/2026-27/uw-river-falls/boxscore/20231": {
+   "date": "2026-12-08",
+   "home": "Gustavus Adolphus",
+   "away": "Wisconsin-River Falls",
+   "gh": 5,
+   "ga": 1,
+   "sh": 29,
+   "sa": 26,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Gustavus Adolphus",
+    "UW-River Falls"
+   ]
+  },
+  "uwrfsports.com/sports/womens-ice-hockey/stats/2026-27/gustavus-adolphus/boxscore/8238": {
+   "date": "2026-12-08",
+   "home": "Gustavus Adolphus",
+   "away": "Wisconsin-River Falls",
+   "gh": 5,
+   "ga": 1,
+   "sh": 29,
+   "sa": 26,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Gustavus Adolphus",
+    "UW-River Falls"
+   ]
   }
  },
  "skip": [
