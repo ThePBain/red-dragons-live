@@ -10729,6 +10729,38 @@
     "Gustavus Adolphus",
     "UW-River Falls"
    ]
+  },
+  "athletics.middlebury.edu/sports/womens-ice-hockey/stats/2026-27/norwich-university/boxscore/16362": {
+   "date": "2026-12-09",
+   "home": "Middlebury",
+   "away": "Norwich",
+   "gh": 0,
+   "ga": 0,
+   "sh": 21,
+   "sa": 15,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Middlebury",
+    "Norwich"
+   ]
+  },
+  "norwichathletics.com/sports/womens-ice-hockey/stats/2026-27/middlebury-college/boxscore/15012": {
+   "date": "2026-12-09",
+   "home": "Middlebury",
+   "away": "Norwich",
+   "gh": 0,
+   "ga": 0,
+   "sh": 21,
+   "sa": 15,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Middlebury",
+    "Norwich"
+   ]
   }
  },
  "skip": [
