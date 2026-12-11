@@ -69,11 +69,6 @@
    "detail": "82 teams; outside the NCAA's D3 list but playing D3 teams (new programs?): Hiram, Roger Williams, Saint Joseph, Westconn"
   },
   {
-   "name": "Cloud minutes",
-   "ok": true,
-   "detail": "season job: 425 minutes this month over 48 runs (about 8.9 min each; free in a public repo; a warning means runs are getting slow)"
-  },
-  {
    "name": "NCAA projection",
    "ok": true,
    "detail": "344 games in the simulation"
