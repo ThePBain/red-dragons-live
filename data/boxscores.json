@@ -11177,6 +11177,38 @@
     "Hiram",
     "Hilbert"
    ]
+  },
+  "buffalostateathletics.com/sports/womens-ice-hockey/stats/2026-27/kings-college-pa-/boxscore/11970": {
+   "date": "2026-12-12",
+   "home": "King's",
+   "away": "Buffalo State",
+   "gh": 0,
+   "ga": 5,
+   "sh": 12,
+   "sa": 42,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "King's",
+    "Buffalo St."
+   ]
+  },
+  "kingscollegeathletics.com/sports/womens-ice-hockey/stats/2026-27/buffalo-state/boxscore/12094": {
+   "date": "2026-12-12",
+   "home": "King's",
+   "away": "Buffalo State",
+   "gh": 0,
+   "ga": 5,
+   "sh": 12,
+   "sa": 42,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "King's",
+    "Buffalo St."
+   ]
   }
  },
  "skip": [

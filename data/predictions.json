@@ -1,12 +1,12 @@
 {
  "12161": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Potsdam",
   "pre": {
-   "them": 1.425,
+   "them": 1.424,
    "themShots": 17.97,
-   "us": 3.118,
-   "usShots": 41.72
+   "us": 3.124,
+   "usShots": 41.75
   }
  },
  "12167": {
@@ -30,143 +30,143 @@
   }
  },
  "12169": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Manhattanville",
   "pre": {
-   "them": 1.23,
-   "themShots": 15.85,
-   "us": 4.004,
-   "usShots": 47.15
+   "them": 1.231,
+   "themShots": 15.87,
+   "us": 4.02,
+   "usShots": 47.2
   }
  },
  "12170": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Manhattanville",
   "pre": {
-   "them": 1.23,
-   "themShots": 15.85,
-   "us": 4.004,
-   "usShots": 47.15
+   "them": 1.231,
+   "themShots": 15.87,
+   "us": 4.02,
+   "usShots": 47.2
   }
  },
  "12171": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Albertus Magnus",
   "pre": {
    "them": 1.33,
-   "themShots": 19.33,
-   "us": 3.761,
-   "usShots": 35.5
+   "themShots": 19.32,
+   "us": 3.775,
+   "usShots": 35.55
   }
  },
  "12172": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Albertus Magnus",
   "pre": {
    "them": 1.33,
-   "themShots": 19.33,
-   "us": 3.761,
-   "usShots": 35.5
+   "themShots": 19.32,
+   "us": 3.775,
+   "usShots": 35.55
   }
  },
  "12173": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Oswego",
   "pre": {
-   "them": 2.064,
-   "themShots": 26.43,
-   "us": 2.293,
-   "usShots": 25.5
+   "them": 2.075,
+   "themShots": 26.49,
+   "us": 2.305,
+   "usShots": 25.56
   }
  },
  "12174": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Canton",
   "pre": {
-   "them": 1.54,
-   "themShots": 22.31,
-   "us": 2.583,
-   "usShots": 37.6
+   "them": 1.546,
+   "themShots": 22.35,
+   "us": 2.596,
+   "usShots": 37.7
   }
  },
  "12175": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Morrisville",
   "pre": {
-   "them": 1.076,
-   "themShots": 15.92,
-   "us": 4.787,
-   "usShots": 56.93
+   "them": 1.074,
+   "themShots": 15.9,
+   "us": 4.812,
+   "usShots": 57.08
   }
  },
  "12176": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Morrisville",
   "pre": {
-   "them": 1.141,
-   "themShots": 16.43,
-   "us": 4.518,
-   "usShots": 55.17
+   "them": 1.138,
+   "themShots": 16.41,
+   "us": 4.542,
+   "usShots": 55.31
   }
  },
  "12177": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Buffalo St.",
   "pre": {
-   "them": 1.5,
-   "themShots": 17.02,
-   "us": 3.6,
-   "usShots": 34.85
+   "them": 1.478,
+   "themShots": 16.83,
+   "us": 3.494,
+   "usShots": 34.45
   }
  },
  "12178": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "William Smith",
   "pre": {
    "them": 1.57,
    "themShots": 22.9,
-   "us": 3.091,
-   "usShots": 33.72
+   "us": 3.1,
+   "usShots": 33.75
   }
  },
  "12179": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Canton",
   "pre": {
-   "them": 1.632,
-   "themShots": 23.02,
-   "us": 2.438,
-   "usShots": 36.44
+   "them": 1.637,
+   "themShots": 23.06,
+   "us": 2.45,
+   "usShots": 36.53
   }
  },
  "12180": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Oswego",
   "pre": {
-   "them": 2.187,
-   "themShots": 27.28,
-   "us": 2.164,
-   "usShots": 24.71
+   "them": 2.198,
+   "themShots": 27.34,
+   "us": 2.176,
+   "usShots": 24.76
   }
  },
  "12181": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Hamilton",
   "pre": {
    "them": 2.877,
-   "themShots": 35.64,
-   "us": 2.017,
-   "usShots": 26.51
+   "themShots": 35.65,
+   "us": 2.026,
+   "usShots": 26.56
   }
  },
  "12182": {
-  "at": "2026-12-12T06:56",
+  "at": "2026-12-12T15:16",
   "opponent": "Plattsburgh",
   "pre": {
    "them": 2.698,
-   "themShots": 31.71,
-   "us": 1.82,
-   "usShots": 21.84
+   "themShots": 31.7,
+   "us": 1.825,
+   "usShots": 21.86
   }
  }
 }
