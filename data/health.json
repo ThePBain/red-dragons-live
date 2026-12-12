@@ -1,5 +1,5 @@
 {
- "built": "2026-12-12T05:05",
+ "built": "2026-12-12T05:26",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -71,7 +71,7 @@
   {
    "name": "Cloud minutes",
    "ok": true,
-   "detail": "season job: 453 minutes this month over 51 runs (about 8.9 min each; free in a public repo; a warning means runs are getting slow)"
+   "detail": "season job: 465 minutes this month over 52 runs (about 8.9 min each; free in a public repo; a warning means runs are getting slow)"
   },
   {
    "name": "NCAA projection",
