@@ -11689,6 +11689,38 @@
     "Hiram",
     "Hilbert"
    ]
+  },
+  "gocolbymules.com/sports/womens-ice-hockey/stats/2026-27/salve-regina/boxscore/20405": {
+   "date": "2026-12-12",
+   "home": "Salve Regina",
+   "away": "Colby",
+   "gh": 0,
+   "ga": 5,
+   "sh": 16,
+   "sa": 34,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Salve Regina",
+    "Colby"
+   ]
+  },
+  "salveathletics.com/sports/womens-ice-hockey/stats/2026-27/colby-college/boxscore/12225": {
+   "date": "2026-12-12",
+   "home": "Salve Regina",
+   "away": "Colby",
+   "gh": 0,
+   "ga": 5,
+   "sh": 16,
+   "sa": 34,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Salve Regina",
+    "Colby"
+   ]
   }
  },
  "skip": [
