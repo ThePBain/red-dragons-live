@@ -11721,6 +11721,54 @@
     "Salve Regina",
     "Colby"
    ]
+  },
+  "keeneowls.com/sports/womens-ice-hockey/stats/2026-2027/connecticut-college/boxscore/14369": {
+   "date": "2026-12-13",
+   "home": "Connecticut Col",
+   "away": "Keene St",
+   "gh": 6,
+   "ga": 0,
+   "sh": 43,
+   "sa": 26,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Connecticut Col.",
+    "Keene St."
+   ]
+  },
+  "sabreathletics.com/sports/womens-ice-hockey/stats/2026-27/trine/boxscore/12158": {
+   "date": "2026-12-13",
+   "home": "Trine",
+   "away": "Marian",
+   "gh": 2,
+   "ga": 3,
+   "sh": 28,
+   "sa": 27,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Trine",
+    "Marian"
+   ]
+  },
+  "trinethunder.com/sports/womens-ice-hockey/stats/2026-27/marian/boxscore/8719": {
+   "date": "2026-12-13",
+   "home": "Trine",
+   "away": "Marian",
+   "gh": 2,
+   "ga": 3,
+   "sh": 28,
+   "sa": 27,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Trine",
+    "Marian"
+   ]
   }
  },
  "skip": [
