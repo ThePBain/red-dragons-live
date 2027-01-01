@@ -11929,6 +11929,22 @@
     "UMass Boston",
     "Manhattanville"
    ]
+  },
+  "athletics.amherst.edu/sports/womens-ice-hockey/stats/2026-27/bowdoin-college/boxscore/15039": {
+   "date": "2026-12-31",
+   "home": "Amherst",
+   "away": "Bowdoin",
+   "gh": 4,
+   "ga": 1,
+   "sh": 24,
+   "sa": 35,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Amherst",
+    "Bowdoin"
+   ]
   }
  },
  "skip": [
