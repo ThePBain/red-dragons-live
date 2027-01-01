@@ -11881,6 +11881,54 @@
     "UMass Boston",
     "Amherst"
    ]
+  },
+  "govaliants.com/sports/womens-ice-hockey/stats/2026-27/umass-boston/boxscore/16321": {
+   "date": "2026-12-31",
+   "home": "Umass Boston",
+   "away": "Manhattanville",
+   "gh": 6,
+   "ga": 3,
+   "sh": 29,
+   "sa": 21,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "UMass Boston",
+    "Manhattanville"
+   ]
+  },
+  "athletics.bowdoin.edu/sports/womens-ice-hockey/stats/2026-27/amherst-college/boxscore/14333": {
+   "date": "2026-12-31",
+   "home": "Amherst",
+   "away": "Bowdoin",
+   "gh": 4,
+   "ga": 1,
+   "sh": 24,
+   "sa": 35,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Amherst",
+    "Bowdoin"
+   ]
+  },
+  "beaconsathletics.com/sports/womens-ice-hockey/stats/2026-27/manhattanville-university/boxscore/13167": {
+   "date": "2026-12-31",
+   "home": "Umass Boston",
+   "away": "Manhattanville",
+   "gh": 6,
+   "ga": 3,
+   "sh": 29,
+   "sa": 21,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "UMass Boston",
+    "Manhattanville"
+   ]
   }
  },
  "skip": [
