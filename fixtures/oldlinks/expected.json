@@ -1,0 +1,1939 @@
+{
+ "about": "test_oldlinks.py: where each old address and saved phone state lands, recorded from the build of this commit (see the top of test_oldlinks.py)",
+ "cases": {
+  "#alerts": {
+   "address": "#alerts",
+   "errors": [],
+   "first": "alertsp",
+   "follows": [],
+   "h2": [
+    "Goal alerts",
+    "Add it to your home screen"
+   ],
+   "hash": "#alerts",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#cortland": {
+   "address": "#cortland",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Cortland",
+    "Today, Fri, Dec 4",
+    "Schedule",
+    "Results"
+   ],
+   "hash": "#t/cortland",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#cortland legacy phone": {
+   "address": "#cortland",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Cortland",
+    "Today, Fri, Dec 4",
+    "Schedule",
+    "Results"
+   ],
+   "hash": "#t/cortland",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:sub:cortland": "\"schedule\"",
+    "st:v1:tab": "\"cortland\""
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland"
+   },
+   "tab": "home"
+  },
+  "#cortland/<jersey>": {
+   "address": "#cortland/12",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Cortland",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/cortland/players/12",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#cortland/players": {
+   "address": "#cortland/players",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Cortland",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/cortland/players",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#cortland/schedule": {
+   "address": "#cortland/schedule",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Cortland",
+    "Today, Fri, Dec 4",
+    "Schedule",
+    "Results"
+   ],
+   "hash": "#t/cortland/schedule",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#cortland/team": {
+   "address": "#cortland/team",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Cortland",
+    "Cortland team stats"
+   ],
+   "hash": "#t/cortland/stats",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#g-<date> final": {
+   "address": "#g-2026-12-01",
+   "errors": [],
+   "first": "gamePanel",
+   "follows": [],
+   "h2": [
+    "Tue, Dec 1",
+    "Williams players",
+    "Cortland players"
+   ],
+   "hash": "#g/2026-12-01-williams-cortland",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#g-<date> final, legacy phone": {
+   "address": "#g-2026-12-01",
+   "errors": [],
+   "first": "gamePanel",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Tue, Dec 1 \u00b7 Away",
+    "Cortland players"
+   ],
+   "hash": "#g/2026-12-01-williams-cortland",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:tab": "\"cortland\""
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland"
+   },
+   "tab": "home"
+  },
+  "#g-<date> today": {
+   "address": "#g-2026-12-04",
+   "errors": [],
+   "first": "live",
+   "follows": [],
+   "h2": [
+    "Today, Fri, Dec 4"
+   ],
+   "hash": "#g/2026-12-04-utica-cortland",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#g/<id> followed": {
+   "address": "#g/2026-11-14-plattsburgh-cortland",
+   "errors": [],
+   "first": "gamePanel",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Sat, Nov 14 \u00b7 Away",
+    "Cortland players"
+   ],
+   "hash": "#g/2026-11-14-plattsburgh-cortland",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]"
+   },
+   "tab": "home"
+  },
+  "#g/<id> legacy team's final": {
+   "address": "#g/2026-11-14-plattsburgh-cortland",
+   "errors": [],
+   "first": "gamePanel",
+   "follows": [],
+   "h2": [
+    "Sat, Nov 14",
+    "Plattsburgh players",
+    "Cortland players"
+   ],
+   "hash": "#g/2026-11-14-plattsburgh-cortland",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#g/<id> two other teams": {
+   "address": "#g/2026-12-04-williams-plattsburgh",
+   "errors": [],
+   "first": "gamePanel",
+   "follows": [],
+   "h2": [
+    "Today, Fri, Dec 4"
+   ],
+   "hash": "#g/2026-12-04-williams-plattsburgh",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#home": {
+   "address": "#home",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "My teams",
+    "Follow a team"
+   ],
+   "hash": "#home",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {},
+   "tab": "home"
+  },
+  "#import= cut off in an escape": {
+   "address": "#import=1%3Bf%3Dwilliams%2",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "My teams",
+    "Williams"
+   ],
+   "hash": "#home",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:imported": "[\"1;f=williams\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {},
+   "tab": "home"
+  },
+  "#import= escaped": {
+   "address": "#import=1%3Bf%3Dwilliams%2Cmiddlebury",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams",
+    "middlebury"
+   ],
+   "h2": [
+    "My teams",
+    "Williams",
+    "Middlebury"
+   ],
+   "hash": "#home",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\",\"middlebury\"]",
+    "st:v1:imported": "[\"1;f=williams,middlebury\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {},
+   "tab": "home"
+  },
+  "#import= follows legacy team": {
+   "address": "#import=1;f=williams,plattsburgh",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland",
+    "williams",
+    "plattsburgh"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "#home",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\",\"williams\",\"plattsburgh\"]",
+    "st:v1:imported": "[\"1;f=williams,plattsburgh\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]"
+   },
+   "tab": "home"
+  },
+  "#import= new phone": {
+   "address": "#import=1;f=williams,plattsburgh",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams",
+    "plattsburgh"
+   ],
+   "h2": [
+    "My teams",
+    "Williams",
+    "Plattsburgh"
+   ],
+   "hash": "#home",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\",\"plattsburgh\"]",
+    "st:v1:imported": "[\"1;f=williams,plattsburgh\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {},
+   "tab": "home"
+  },
+  "#import= unknown team": {
+   "address": "#import=1;f=no-such-team,williams",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "My teams",
+    "Williams"
+   ],
+   "hash": "#home",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:imported": "[\"1;f=no-such-team,williams\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {},
+   "tab": "home"
+  },
+  "#import= with player and theme": {
+   "address": "#import=1;f=cortland;p=cortland:2026-27:12;t=dark",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "#home",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:imported": "[\"1;f=cortland;p=cortland:2026-27:12;t=dark\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:tab": "\"home\"",
+    "st:v1:theme": "\"dark\""
+   },
+   "storage_before": {},
+   "tab": "home"
+  },
+  "#live/<id> legacy team's game today": {
+   "address": "#live/900013",
+   "errors": [],
+   "first": "live",
+   "follows": [],
+   "h2": [
+    "Today, Fri, Dec 4"
+   ],
+   "hash": "#g/2026-12-04-utica-cortland",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#live/<id> two other teams today": {
+   "address": "#live/900025",
+   "errors": [],
+   "first": "gamePanel",
+   "follows": [],
+   "h2": [
+    "Today, Fri, Dec 4"
+   ],
+   "hash": "#g/2026-12-04-williams-plattsburgh",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#live/<id> unknown": {
+   "address": "#live/123456",
+   "errors": [],
+   "first": "gamePanel",
+   "follows": [],
+   "h2": [],
+   "hash": "#live/123456",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#more": {
+   "address": "#more",
+   "errors": [],
+   "first": "scorecard",
+   "follows": [],
+   "h2": [
+    "More",
+    "How the win chances have done",
+    "Tested on past seasons"
+   ],
+   "hash": "#more",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:more": "\"record\"",
+    "st:v1:tab": "\"more\""
+   },
+   "storage_before": {},
+   "tab": "more"
+  },
+  "#more/no-such-section": {
+   "address": "#more/nope",
+   "errors": [],
+   "first": "scorecard",
+   "follows": [],
+   "h2": [
+    "More",
+    "How the win chances have done",
+    "Tested on past seasons"
+   ],
+   "hash": "#more/nope",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:more": "\"record\"",
+    "st:v1:tab": "\"more\""
+   },
+   "storage_before": {},
+   "tab": "more"
+  },
+  "#more/ratings": {
+   "address": "#more/ratings",
+   "errors": [],
+   "first": "ratings",
+   "follows": [],
+   "h2": [
+    "More",
+    "Team ratings"
+   ],
+   "hash": "#more/ratings",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:more": "\"ratings\"",
+    "st:v1:tab": "\"more\""
+   },
+   "storage_before": {},
+   "tab": "more"
+  },
+  "#score (scorer mode)": {
+   "address": "#score",
+   "errors": [],
+   "first": "scorer",
+   "follows": [],
+   "h2": [
+    "Scoring, Fri, Dec 4"
+   ],
+   "hash": "#score",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#scores": {
+   "address": "#scores",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "#scores",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "#standings legacy phone": {
+   "address": "#standings",
+   "errors": [],
+   "first": "matters",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Standings",
+    "What matters for Cortland",
+    "If Cortland finishes\u2026",
+    "If Cortland wins\u2026"
+   ],
+   "hash": "#standings",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:sub:standings": "\"matters\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland"
+   },
+   "tab": "standings"
+  },
+  "#standings/<unknown>": {
+   "address": "#standings/nope",
+   "errors": [],
+   "first": "ncaa",
+   "follows": [],
+   "h2": [
+    "Standings",
+    "NCAA tournament",
+    "Projected bracket"
+   ],
+   "hash": "#standings/nope",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"ncaa\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {},
+   "tab": "standings"
+  },
+  "#standings/conf": {
+   "address": "#standings/conf",
+   "errors": [],
+   "first": "confs",
+   "follows": [],
+   "h2": [
+    "Standings",
+    "Conferences"
+   ],
+   "hash": "#standings/conf",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"conf\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {},
+   "tab": "standings"
+  },
+  "#standings/conf follows legacy team": {
+   "address": "#standings/conf",
+   "errors": [],
+   "first": "confs",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Standings",
+    "SUNYAC race",
+    "Playoff bracket"
+   ],
+   "hash": "#standings/conf",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"conf\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]"
+   },
+   "tab": "standings"
+  },
+  "#standings/matters": {
+   "address": "#standings/matters",
+   "errors": [],
+   "first": "mattersprompt",
+   "follows": [],
+   "h2": [
+    "Standings",
+    "What matters"
+   ],
+   "hash": "#standings/matters",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"matters\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {},
+   "tab": "standings"
+  },
+  "#standings/matters follows legacy team": {
+   "address": "#standings/matters",
+   "errors": [],
+   "first": "matters",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Standings",
+    "What matters for Cortland",
+    "If Cortland finishes\u2026",
+    "If Cortland wins\u2026"
+   ],
+   "hash": "#standings/matters",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"matters\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]"
+   },
+   "tab": "standings"
+  },
+  "#standings/ncaa": {
+   "address": "#standings/ncaa",
+   "errors": [],
+   "first": "ncaa",
+   "follows": [],
+   "h2": [
+    "Standings",
+    "NCAA tournament",
+    "Projected bracket"
+   ],
+   "hash": "#standings/ncaa",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"ncaa\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {},
+   "tab": "standings"
+  },
+  "#standings/sunyac": {
+   "address": "#standings/sunyac",
+   "errors": [],
+   "first": "confs",
+   "follows": [],
+   "h2": [
+    "Standings",
+    "SUNYAC race",
+    "Playoff bracket"
+   ],
+   "hash": "#standings/sunyac",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"sunyac\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {},
+   "tab": "standings"
+  },
+  "#standings/sunyac follows another team": {
+   "address": "#standings/sunyac",
+   "errors": [],
+   "first": "confs",
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "Standings",
+    "SUNYAC race",
+    "Playoff bracket"
+   ],
+   "hash": "#standings/sunyac",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"sunyac\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"williams\"]"
+   },
+   "tab": "standings"
+  },
+  "#t/<id> followed": {
+   "address": "#t/williams",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "Williams",
+    "Today, Fri, Dec 4",
+    "Schedule",
+    "Results"
+   ],
+   "hash": "#t/williams",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:williams": "\"schedule\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"williams\"]"
+   },
+   "tab": "home"
+  },
+  "#t/<id> legacy team": {
+   "address": "#t/cortland",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Cortland",
+    "Today, Fri, Dec 4",
+    "Schedule",
+    "Results"
+   ],
+   "hash": "#t/cortland",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#t/<id> other team": {
+   "address": "#t/williams",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Williams",
+    "Today, Fri, Dec 4",
+    "Schedule",
+    "Results"
+   ],
+   "hash": "#t/williams",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#t/<id>/<jersey> (old player link)": {
+   "address": "#t/williams/5",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Williams",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/williams/players/5",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#t/<id>/players": {
+   "address": "#t/williams/players",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Williams",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/williams/players",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#t/<id>/team (old section name)": {
+   "address": "#t/cortland/team",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Cortland",
+    "Cortland team stats"
+   ],
+   "hash": "#t/cortland/stats",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#t/<unknown id>": {
+   "address": "#t/no-such-team",
+   "errors": [],
+   "first": "tp",
+   "follows": [],
+   "h2": [],
+   "hash": "#t/no-such-team",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#teams": {
+   "address": "#teams",
+   "errors": [],
+   "first": "teamlist",
+   "follows": [],
+   "h2": [
+    "Teams"
+   ],
+   "hash": "#teams",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"teams\""
+   },
+   "storage_before": {},
+   "tab": "teams"
+  },
+  "#today follows another team": {
+   "address": "#today",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "Scores",
+    "Today, Fri, Dec 4",
+    "D3 women's hockey today"
+   ],
+   "hash": "#scores",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"williams\"]"
+   },
+   "tab": "scores"
+  },
+  "#today follows legacy team": {
+   "address": "#today",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "#home",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]"
+   },
+   "tab": "home"
+  },
+  "#today follows today's opponent": {
+   "address": "#today",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "utica"
+   ],
+   "h2": [
+    "My teams",
+    "Utica"
+   ],
+   "hash": "#home",
+   "neutral": true,
+   "never": [],
+   "persp": "utica",
+   "storage": {
+    "st:v1:follows": "[\"utica\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"utica\"]"
+   },
+   "tab": "home"
+  },
+  "#today legacy phone": {
+   "address": "#today",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "#home",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:tab": "\"home\"",
+    "st:v1:tip:legacy": "true"
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland"
+   },
+   "tab": "home"
+  },
+  "#today new phone": {
+   "address": "#today",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "Today, Fri, Dec 4",
+    "D3 women's hockey today"
+   ],
+   "hash": "#scores",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "?look=old": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "bare address new phone": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "bare id: other team": {
+   "address": "#williams",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "#williams",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "bare id: other team, followed": {
+   "address": "#williams",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "My teams",
+    "Williams"
+   ],
+   "hash": "#williams",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"williams\"]"
+   },
+   "tab": "home"
+  },
+  "bare id: unknown": {
+   "address": "#no-such-team",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "#no-such-team",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {},
+   "tab": "scores"
+  },
+  "rdl-* already moved, then rolled back": {
+   "address": "",
+   "errors": [],
+   "first": "matters",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Standings",
+    "What matters for Cortland",
+    "If Cortland finishes\u2026",
+    "If Cortland wins\u2026"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"standings\",\"player\":\"7\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"7\"",
+    "st:v1:sub:standings": "\"matters\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "rdl-player": "7",
+    "rdl-tab": "standings",
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\": \"cortland\", \"player\": \"12\", \"legacy\": true, \"team\": \"cortland\"}"
+   },
+   "tab": "standings"
+  },
+  "rdl-* player only": {
+   "address": "#t/cortland/players",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Cortland",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/cortland/players",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:sub:cortland": "\"players\""
+   },
+   "storage_before": {
+    "rdl-player": "12"
+   },
+   "tab": "home"
+  },
+  "rdl-* sub and tip": {
+   "address": "#cortland",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Cortland",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/cortland",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":null,\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:sub:cortland": "\"players\"",
+    "st:v1:tab": "\"cortland\"",
+    "st:v1:tip:refresh": "true"
+   },
+   "storage_before": {
+    "rdl-sub-cortland": "players",
+    "rdl-tab": "cortland",
+    "rdl-tip-refresh": "1"
+   },
+   "tab": "home"
+  },
+  "rdl-* tab legacy team + player": {
+   "address": "",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:tab": "\"home\"",
+    "st:v1:tip:legacy": "true"
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland"
+   },
+   "tab": "home"
+  },
+  "rdl-* tab standings": {
+   "address": "",
+   "errors": [],
+   "first": "matters",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Standings",
+    "What matters for Cortland",
+    "If Cortland finishes\u2026",
+    "If Cortland wins\u2026"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"standings\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:sub:standings": "\"matters\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "standings"
+   },
+   "tab": "standings"
+  },
+  "rdl-* tab today": {
+   "address": "",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"today\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:tab": "\"home\"",
+    "st:v1:tip:legacy": "true"
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "today"
+   },
+   "tab": "home"
+  },
+  "rdl-* tab unknown": {
+   "address": "",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"no-such-tab\",\"player\":null,\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:tab": "\"home\"",
+    "st:v1:tip:legacy": "true"
+   },
+   "storage_before": {
+    "rdl-tab": "no-such-tab"
+   },
+   "tab": "home"
+  },
+  "rdl-* with st:v1 follows already": {
+   "address": "",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "My teams",
+    "Williams"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
+    "st:v1:follows": "[\"williams\"]"
+   },
+   "tab": "home"
+  },
+  "rdl-look old only (not a legacy phone)": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "rdl-look": "old"
+   },
+   "tab": "scores"
+  },
+  "rdl-look tide only (not a legacy phone)": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "rdl-look": "tide"
+   },
+   "tab": "scores"
+  },
+  "st:v1 corrupt values": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:follows": "[not json",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:persp": "nope",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[not json",
+    "st:v1:persp": "nope",
+    "st:v1:tab": "{"
+   },
+   "tab": "scores"
+  },
+  "st:v1 follows + persp": {
+   "address": "",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams",
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Williams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"williams\", \"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:persp": "\"cortland\"",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"williams\", \"cortland\"]",
+    "st:v1:persp": "\"cortland\""
+   },
+   "tab": "home"
+  },
+  "st:v1 follows one": {
+   "address": "",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams"
+   ],
+   "h2": [
+    "My teams",
+    "Williams"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"williams\"]"
+   },
+   "tab": "home"
+  },
+  "st:v1 follows several": {
+   "address": "",
+   "errors": [],
+   "first": null,
+   "follows": [
+    "williams",
+    "cortland",
+    "middlebury"
+   ],
+   "h2": [
+    "My teams",
+    "Williams",
+    "Cortland",
+    "Tonight around D3 for Cortland"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:follows": "[\"williams\", \"cortland\", \"middlebury\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"williams\", \"cortland\", \"middlebury\"]"
+   },
+   "tab": "home"
+  },
+  "st:v1 legacy player waiting": {
+   "address": "#t/cortland/players",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Cortland",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/cortland/players",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:sub:cortland": "\"players\"",
+    "st:v1:tab": "\"cortland\""
+   },
+   "storage_before": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
+    "st:v1:legacy:player": "\"12\""
+   },
+   "tab": "home"
+  },
+  "st:v1 persp without follows": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": "williams",
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:persp": "\"williams\"",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "st:v1:persp": "\"williams\""
+   },
+   "tab": "scores"
+  },
+  "st:v1 player picked": {
+   "address": "#t/cortland/players",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Cortland",
+    "Player",
+    "Every player"
+   ],
+   "hash": "#t/cortland/players",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:player:cortland:2026-27": "\"12\"",
+    "st:v1:sub:cortland": "\"players\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:player:cortland:2026-27": "\"12\""
+   },
+   "tab": "home"
+  },
+  "st:v1 sub <team> team (old name)": {
+   "address": "#t/williams",
+   "errors": [],
+   "first": "hubhead",
+   "follows": [],
+   "h2": [
+    "Williams",
+    "Williams team stats"
+   ],
+   "hash": "#t/williams",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:williams": "\"team\""
+   },
+   "storage_before": {
+    "st:v1:sub:williams": "\"team\""
+   },
+   "tab": "teams"
+  },
+  "st:v1 sub standings matters, follows legacy": {
+   "address": "#standings",
+   "errors": [],
+   "first": "matters",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "Standings",
+    "What matters for Cortland",
+    "If Cortland finishes\u2026",
+    "If Cortland wins\u2026"
+   ],
+   "hash": "#standings",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"matters\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:sub:standings": "\"matters\""
+   },
+   "tab": "standings"
+  },
+  "st:v1 sub standings ncaa": {
+   "address": "#standings",
+   "errors": [],
+   "first": "ncaa",
+   "follows": [],
+   "h2": [
+    "Standings",
+    "NCAA tournament",
+    "Projected bracket"
+   ],
+   "hash": "#standings",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"ncaa\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "st:v1:sub:standings": "\"ncaa\""
+   },
+   "tab": "standings"
+  },
+  "st:v1 tab = legacy team": {
+   "address": "",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:tab": "\"cortland\""
+   },
+   "tab": "home"
+  },
+  "st:v1 tab standings": {
+   "address": "",
+   "errors": [],
+   "first": "ncaa",
+   "follows": [],
+   "h2": [
+    "Standings",
+    "NCAA tournament",
+    "Projected bracket"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:sub:standings": "\"ncaa\"",
+    "st:v1:tab": "\"standings\""
+   },
+   "storage_before": {
+    "st:v1:tab": "\"standings\""
+   },
+   "tab": "standings"
+  },
+  "st:v1 tab today": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "st:v1:tab": "\"today\""
+   },
+   "tab": "scores"
+  },
+  "st:v1 tab today, follows legacy team": {
+   "address": "",
+   "errors": [],
+   "first": "live",
+   "follows": [
+    "cortland"
+   ],
+   "h2": [
+    "My teams",
+    "Today, Fri, Dec 4",
+    "Tonight around D3",
+    "Coming up"
+   ],
+   "hash": "",
+   "neutral": false,
+   "never": [],
+   "persp": "cortland",
+   "storage": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"home\""
+   },
+   "storage_before": {
+    "st:v1:follows": "[\"cortland\"]",
+    "st:v1:tab": "\"today\""
+   },
+   "tab": "home"
+  },
+  "st:v1 tab unknown": {
+   "address": "",
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "st:v1:tab": "\"nope\""
+   },
+   "tab": "scores"
+  }
+ },
+ "day": "2026-12-04",
+ "push_rows": {
+  "build_teams(config.example.json)": [
+   "cortland",
+   "Cortland"
+  ],
+  "build_teams(team_id cortland)": [
+   "cortland",
+   "Cortland"
+  ],
+  "cloudwatch.todays_game teams ['Cortland']": null,
+  "cloudwatch.todays_game teams ['cortland']": "Utica at Cortland",
+  "pick_push_games counts {'Cortland': 3}": [
+   "2026-12-05|williams|middlebury|williams"
+  ],
+  "pick_push_games counts {'Cortland': 3}, config team cortland": [],
+  "pick_push_games counts {'cortland': 3}": [
+   "2026-12-05|cortland|utica|cortland",
+   "2026-12-05|williams|middlebury|williams"
+  ],
+  "pick_push_games counts {'cortland': 3}, config team cortland": [],
+  "team_filter(config.example.json)": "in.(%22cortland%22,%22Cortland%22)",
+  "team_id_of('Cortland')": "cortland",
+  "team_id_of('cortland')": "cortland"
+ },
+ "recorded_from": "669712b"
+}

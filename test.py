@@ -51,8 +51,16 @@ more, so a busy computer can't fail a screen).
   alerts page       node test_alerts_page.js   web/alerts.js: goal alerts turned on and off team by team, against fakes
   Mac alert backup  python3 test_cloudwatch.py  the Mac's backup for the goal-alert job, on game days of any team with app alerts
   goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
-  golden tool       python3 test_golden.py     tools/golden.py's own logic on tiny files (the golden build itself,
-                                               python3 tools/golden.py --compare, takes minutes and isn't in the gate)
+  golden tool       python3 test_golden.py     tools/golden.py's own logic on tiny files (the site golden build,
+                                               python3 tools/golden.py --compare, takes a minute and isn't in the gate)
+  golden replay     tools/golden.py --replay --compare   D3 women's engine output unchanged: update.py --cloud's build
+                                               steps replayed offline from the recorded pages (fixtures/golden/http,
+                                               data0), compared file by file (about 40 s; not in --quick: its numbers
+                                               are the Mac's Python 3.9's, and the cloud's publish runs on Linux)
+  first load        python3 test_firstload.py  what a phone downloads before the first screen, 4 kinds of phone, on a
+                                               busy Saturday: within 10% of fixtures/firstload/baseline.json (not in --quick)
+  old links         python3 test_oldlinks.py   every old address and saved phone state opens what it opened when
+                                               recorded (fixtures/oldlinks/expected.json); push rows' team ids (not in --quick)
 """
 import os
 import re
@@ -109,6 +117,9 @@ SUITES = [   # (name, command, cwd, quick?)
     ("Mac alert backup", [PY, "-W", "ignore", "test_cloudwatch.py"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
     ("golden tool", [PY, "test_golden.py"], HERE, True),
+    ("golden replay", [PY, "tools/golden.py", "--replay", "--compare"], HERE, False),
+    ("first load", [PY, "test_firstload.py"], HERE, False),
+    ("old links", [PY, "test_oldlinks.py"], HERE, False),
 ]
 # checks that read today's real data (saved schedule pages, the box-score cache) and may need the network:
 # useful to look at, never part of the gate (a date, a season turnover or one school's site being down
@@ -142,7 +153,12 @@ UNITTEST = {"test_publish.py", "test_feeds.py", "test_scoreboard.py", "test_stan
             "test_tools.py", "test_screens.py", "test_tracker.py",
             "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
             "test_icons.py", "test_cloud_health.py", "test_preview_publish.py", "test_update_rollback.py", "test_watch.py",
-            "test_update_messages.py", "test_golden.py"}
+            "test_update_messages.py", "test_golden.py", "test_firstload.py", "test_oldlinks.py"}
+
+
+def script_of(cmd):
+    """The script a suite runs: its last .py or .js argument (options may follow it)."""
+    return next((c for c in reversed(cmd) if c.endswith((".py", ".js"))), cmd[-1])
 
 
 def skipped(out):
@@ -198,8 +214,8 @@ def run(quick=False, strict=False, today=None, online=False, timeout=None):
     for name, cmd, cwd, is_quick in SUITES:
         if quick and not is_quick:
             continue
-        if not os.path.exists(os.path.join(cwd, cmd[-1])):
-            print(f"  {'FAIL' if strict else 'skip'} {name:14s} (not here: {os.path.join(cwd, cmd[-1])})")
+        if not os.path.exists(os.path.join(cwd, script_of(cmd))):
+            print(f"  {'FAIL' if strict else 'skip'} {name:14s} (not here: {os.path.join(cwd, script_of(cmd))})")
             if strict:
                 failed.append(name)
             continue

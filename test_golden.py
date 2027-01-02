@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """tools/golden.py's own logic on tiny made-up files: what it hashes and normalizes, how it compares (changed,
-added, removed, the JSON keys that differ, allowed paths), what it counts as the build's output, and that the
-copy it builds in leaves the Mac-only files out and never changes the tree it's copied from. The real build
-is never run here (it takes minutes): python3 tools/golden.py --compare does that.
+added, removed, the JSON keys that differ, allowed paths, the D3W manifest and --all), what it counts as the
+build's output, that the copy it builds in leaves the Mac-only files out and never changes the tree it's copied
+from, and the replay's parts: the pages' cache names, the stub network, the tracked data it starts from, the
+lines it may print, and that its steps are still update.py --cloud's. The real builds are never run here (the
+site golden takes a minute: python3 tools/golden.py --compare; the replay is its own gate suite).
     python3 test_golden.py
 """
 import contextlib
@@ -190,6 +192,233 @@ class Building(unittest.TestCase):
         code, out = run("--compare", "--allow", allow)
         self.assertEqual(code, 0, out)
         self.assertIn("only allowed differences", out)
+
+
+class Manifest(unittest.TestCase):
+    def test_the_d3w_manifest(self):
+        inside = ["data/ratings.json", "data/pbp/abc.json", "data/pbp-2024-25/x.json", "data/schedules/2026-27.json",
+                  "data/ncaa-fixtures/2025-26.json", "sheets/2026-12-01-williams.json", "registry/d3-womens-hockey/teams.json",
+                  "site/data/season.json", "site/data/teams/cortland.json", "site/data/conferences/sunyac.json",
+                  "site/data/matters/williams.json", "site/data/games/4840978.json"]
+        outside = ["site/index.html", "site/version.json", "site/sw.js", "site/app.js", "site/fonts/barlow-400.woff2",
+                   "site/alerts/config.json", "site/data/d3-mens-hockey/teams.json", "site/data/d3-mens-hockey/teams/x.json",
+                   "data/leagues/d3-mens-hockey/ratings.json", "data/cache/schedule.html", "data/supabase/score_events.json",
+                   "registry/d3-mens-hockey/teams.json", "data", "sheets"]
+        for rel in inside:
+            self.assertTrue(golden.in_manifest(rel), rel)
+        for rel in outside:
+            self.assertFalse(golden.in_manifest(rel), rel)
+
+    def test_play_by_play_files_keep_no_keys(self):
+        self.assertNotIn("keys", golden.entry("data/pbp/abc.json", j({"Plays": [1]})))
+        self.assertNotIn("keys", golden.entry("data/pbp-2024-25/abc.json", j({"Plays": [1]})))
+        self.assertIn("keys", golden.entry("data/predlog.json", j({"Plays": [1]})))
+        # one side without keys: the change is listed, with no made-up "added" keys
+        a, b = golden.entry("data/pbp/x.json", j({"a": 1})), golden.entry("data/x.json", j({"a": 2}))
+        lines, failed = golden.compare({"data/x.json": a}, {"data/x.json": b})
+        self.assertTrue(failed)
+        self.assertEqual(len(lines), 1)
+
+    def test_outputs_hold_the_manifest_whether_written_or_not(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        root, out = os.path.join(tmp, "tree"), os.path.join(tmp, "site")
+        for rel in ("data/ratings.json", "data/pbp/a.json", "data/cache/p.html", "web/app.js", "notes.txt"):
+            os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+            with open(os.path.join(root, rel), "w") as f:
+                f.write("x")
+        os.makedirs(os.path.join(out, "data"))
+        with open(os.path.join(out, "data", "season.json"), "w") as f:
+            f.write("{}")
+        before = golden.snapshot(root)
+        with open(os.path.join(root, "notes.txt"), "w") as f:
+            f.write("written by the build")
+        self.assertEqual(sorted(golden.outputs(root, out, before)),
+                         ["data/pbp/a.json", "data/ratings.json", "notes.txt", "site/data/season.json"])
+
+
+class Replay(unittest.TestCase):
+    SCHED = ("/sports/womens-ice-hockey/schedule/{s}", "/sports/whockey/schedule/{s}", "/sports/womens-hockey/schedule/{s}")
+    ROSTER = ("/sports/womens-ice-hockey/roster", "/sports/whockey/roster", "/sports/womens-hockey/roster")
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def write(self, rel, data):
+        p = os.path.join(self.tmp, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(data)
+        return p
+
+    def test_cache_names_are_netcaches(self):
+        names = lambda u: golden.cache_names(u, self.SCHED, self.ROSTER)
+        self.assertEqual(names("https://www.hwsathletics.com/sports/womens-ice-hockey/schedule/2026-27"),
+                         ["sched-httpswwwhwsathleticscom-2026-27-0.html"])
+        self.assertEqual(names("https://oswegolakers.com/sports/whockey/schedule/2026-2027"),
+                         ["sched-httpsoswegolakerscom-2026-2027-1.html"])
+        self.assertEqual(names("https://athletics.elmira.edu/sports/womens-hockey/roster"),
+                         ["roster-httpsathleticselmiraedu-2.html"])
+        self.assertEqual(names("https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/03/all-conf"),
+                         ["ncaa-sb-2026-12-03.html"])
+        for u in ("https://x.com/sports/womens-ice-hockey/stats/2026-27/y/boxscore/1", "https://x.com/sports/whockey/schedule/",
+                  "https://aggregation-service.sidearmsports.com/services/games.ashx?x=1", "not a url"):
+            self.assertEqual(names(u), [], u)
+
+    def test_the_stub_answers_from_the_corpus_and_nothing_else(self):
+        import gzip
+        import urllib.error
+        import urllib.request
+        page = "<li>Café</li>".encode()
+        stub = golden.Stub({"https://a.edu/s": self.write("http/pages/a.gz", gzip.compress(page, mtime=0)),
+                            "https://b.edu/s": self.write("http/pages/b.html", page)})
+        saved = urllib.request.OpenerDirector.open
+        self.addCleanup(setattr, urllib.request.OpenerDirector, "open", saved)
+        stub.install()
+        with urllib.request.urlopen(urllib.request.Request("https://a.edu/s", headers={"User-Agent": "x"}), timeout=5) as r:
+            self.assertEqual(r.read(), page)
+        self.assertEqual(urllib.request.build_opener().open("https://b.edu/s").read(), page)   # any opener
+        with self.assertRaises(urllib.error.URLError) as e:
+            urllib.request.urlopen("https://c.edu/s")
+        self.assertRegex(str(e.exception), golden.WATCH)             # says offline, as the expected lines do
+        self.assertEqual(stub.requests, [["https://a.edu/s", True], ["https://b.edu/s", True], ["https://c.edu/s", False]])
+
+    def test_discovering_finds_pages_in_data_cache(self):
+        cache = os.path.join(self.tmp, "cache")
+        self.write("cache/sched-httpsaedu-2026-27-0.html", b"schedule")
+        self.write("cache/schedule-b.html", b"b's schedule")
+        self.write("cache/team-sites.json", b"{}")
+        stub = golden.Stub({}, cache, lambda u: golden.cache_names(u, self.SCHED, self.ROSTER))
+        self.assertEqual(stub.body("https://a.edu/sports/womens-ice-hockey/schedule/2026-27"), b"schedule")
+        self.assertIsNone(stub.body("https://b.edu/sports/womens-ice-hockey/schedule/2026-27"))
+        stub.current.append("schedule-b.html")            # asked for inside netcache.cached("schedule-b.html", ...)
+        self.assertEqual(stub.body("https://b.edu/sports/womens-ice-hockey/schedule/2026-27"), b"b's schedule")
+        stub.current[-1] = "team-sites.json"              # a processed value, never a page
+        self.assertIsNone(stub.body("https://c.edu/x"))
+        self.assertEqual(stub.found, {"https://a.edu/sports/womens-ice-hockey/schedule/2026-27": "sched-httpsaedu-2026-27-0.html",
+                                      "https://b.edu/sports/womens-ice-hockey/schedule/2026-27": "schedule-b.html"})
+
+    def test_the_lines_it_may_print(self):
+        text = ("2026-12-04 12:00:03 sheets failed: <urlopen error offline replay>\n12 new box scores\n"
+                "  x: schedule unavailable (skipped)\n2026-12-04 12:00:09 sheets failed: <urlopen error offline replay>\n"
+                "  OFFLINE? using the copy\n  y: unreadable box score\n")
+        got = golden.watched(text)
+        self.assertEqual(got, ["sheets failed: <urlopen error offline replay>", "  x: schedule unavailable (skipped)",
+                               "  OFFLINE? using the copy", "  y: unreadable box score"])
+        self.assertEqual(golden.check_lines(got, got), ([], False))
+        out, bad = golden.check_lines(got[:2], got)
+        self.assertTrue(bad)
+        self.assertIn("  unexpected:   OFFLINE? using the copy", out)
+        out, bad = golden.check_lines(got, got[:1])            # no longer printed: noted, not a failure
+        self.assertFalse(bad)
+        self.assertIn("3 expected line(s) no longer printed", out[0])
+
+    def test_the_replay_starts_from_data0_with_no_cache(self):
+        import subprocess
+        tree = os.path.join(self.tmp, "tree")
+        for rel in ("export_site.py", "data/ratings.json", "data/boxscores.json", "data/cache/p.html", "sheets/a.json", "web/app.js"):
+            self.write("tree/" + rel, b"tree")
+        subprocess.run(["git", "init", "-q", tree], check=True)
+        subprocess.run(["git", "-C", tree, "add", "export_site.py", "data/ratings.json", "sheets/a.json", "web/app.js"], check=True)
+        data0 = os.path.join(self.tmp, "data0")
+        self.write("data0/data/ratings.json", b"data0")
+        self.write("data0/sheets/b.json", b"data0")
+        root = os.path.join(self.tmp, "copy")
+        golden.replay_tree(tree, root, data0)
+        self.assertEqual(sorted(golden.snapshot(root)), ["data/ratings.json", "export_site.py", "sheets/b.json", "web/app.js"])
+        with open(os.path.join(root, "data", "ratings.json")) as f:
+            self.assertEqual(f.read(), "data0")
+        shutil.rmtree(root)
+        golden.replay_tree(tree, root)                       # discovering: the tree's tracked data only
+        self.assertEqual(sorted(golden.snapshot(root)), ["data/ratings.json", "export_site.py", "sheets/a.json", "web/app.js"])
+        self.assertTrue(os.path.exists(os.path.join(tree, "data", "cache", "p.html")))     # the tree is untouched
+
+    def test_trace_notes_what_the_build_reads(self):
+        import subprocess
+        import sys
+        root = os.path.join(self.tmp, "tree")
+        for rel in ("data/a.json", "data/pbp/x.json", "sheets/s.json", "web/app.js"):
+            self.write("tree/" + rel, b"{}")
+        code = ("import json, os, sys; sys.path.insert(0, sys.argv[1]); import golden; t, l = set(), set(); "
+                "golden.trace(sys.argv[2], ('data', 'sheets'), t, l); os.chdir(sys.argv[2]); open('data/a.json').read(); "
+                "os.path.exists('sheets/none.json'); os.listdir('data/pbp'); open('web/app.js').read(); "
+                "print(json.dumps([sorted(t), sorted(l)]))")
+        r = subprocess.run([sys.executable, "-c", code, os.path.join(HERE, "tools"), root], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [["data/a.json", "sheets/none.json"], ["data/pbp"]])
+
+    def test_coverage_by_kind(self):
+        c = golden.coverage({"https://a.edu/sports/whockey/schedule/2026-27": 1},
+                            ["https://a.edu/sports/w/stats/2026-27/x/boxscore/1", "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/01/all-conf",
+                             "https://aggregation-service.sidearmsports.com/services/games.ashx?a=1", "https://elsewhere.org/"])
+        self.assertEqual(c["recorded"], {"schedule page": 1})
+        self.assertEqual(c["not_recorded"], {"box score": 1, "NCAA.com day": 1, "Sidearm game list": 1, "other": 1})
+        self.assertIn("parse_box", c["note"])
+
+    def test_the_steps_are_update_pys_cloud_steps(self):
+        import ast
+        with open(os.path.join(HERE, "update.py")) as f:
+            src = f.read()
+        tree = ast.parse(src)
+        fns = {n.name: ast.get_source_segment(src, n) for n in tree.body if isinstance(n, ast.FunctionDef)}
+        for name in golden.REPLAY_STEPS:
+            self.assertIn(name, fns)
+            self.assertIn(f'step("{name}", {name})', fns["_main"])     # a step update.py --cloud runs
+        for call in ("boxscore.backfill(", "R.crawl(", "R.cmd_fit()", "pbp.main()", "export_site.build("):
+            self.assertTrue(any(call in fns[n] for n in golden.REPLAY_STEPS), call)
+        self.assertIn("netcache.REFRESH = not a.quick", fns["_main"])          # a --cloud run fetches every page
+        self.assertIn("netcache.REFRESH = True", inspect_source(golden.replay_child))
+        self.assertIn("time.sleep = lambda s: None", golden.REPLAY_CHILD)
+        self.assertIn("fakeclock.fake_now(epoch)", golden.REPLAY_CHILD)
+
+    def test_record_then_compare_a_replay_through_main(self):
+        files = {"site/data/season.json": j({"games": 1}), "site/app.js": b"x", "data/ratings.json": j({"teams": {"x": 1}})}
+        info = {"clock": golden.CLOCK, "tz": golden.TZ, "python": "3.9.6", "corpus": "c", "data0": "d", "tree_head": "abc"}
+        report = {"requests": [["https://a", True], ["https://b", False], ["https://b", False]], "failed": ["sheets"],
+                  "lines": ["sheets failed: offline replay"]}
+        saved = golden.replay_build
+        self.addCleanup(setattr, golden, "replay_build", saved)
+        golden.replay_build = lambda tree, fixture, keep=None: (dict(files), dict(info), json.loads(json.dumps(report)))
+        fixture = os.path.join(self.tmp, "golden", "d3w-replay.json")
+
+        def run(*args):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = golden.main(["--replay"] + list(args) + ["--fixture", fixture, "--tree", self.tmp])
+            return code, buf.getvalue()
+        self.assertEqual(run("--record")[0], 0)
+        with open(fixture) as f:
+            doc = json.load(f)
+        self.assertEqual(doc["expected_lines"], report["lines"])
+        self.assertEqual(doc["failed_steps"], ["sheets"])
+        self.assertEqual(doc["requests"], {"total": 3, "urls": 2, "answered": 1, "not_answered": ["https://b"]})
+        code, out = run("--compare")
+        self.assertEqual(code, 0, out)
+        files["site/app.js"] = b"y"                              # not in the manifest: only --all sees it
+        self.assertEqual(run("--compare")[0], 0)
+        code, out = run("--compare", "--all")
+        self.assertEqual(code, 1)
+        self.assertIn("changed  site/app.js", out)
+        files["site/app.js"] = b"x"
+        report["lines"] = report["lines"] + ["  x: unreadable box score, skipped"]
+        code, out = run("--compare")
+        self.assertEqual(code, 1)
+        self.assertIn("unexpected:   x: unreadable box score, skipped", out)
+        report["lines"], report["failed"] = ["sheets failed: offline replay"], []
+        code, out = run("--compare")
+        self.assertEqual(code, 1)
+        self.assertIn("steps that failed: []", out)
+        report["failed"] = ["sheets"]
+        del files["site/data/season.json"]                        # a D3W path that disappears
+        code, out = run("--compare")
+        self.assertEqual(code, 1)
+        self.assertIn("removed  site/data/season.json", out)
+
+
+def inspect_source(fn):
+    import inspect
+    return inspect.getsource(fn)
 
 
 if __name__ == "__main__":

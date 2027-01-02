@@ -1,0 +1,12 @@
+{
+ "fit": "2026-27",
+ "test": "2025-26",
+ "params": {
+  "rateK": 1.1,
+  "drawK": 0.8,
+  "ot3v3": 0.5
+ },
+ "test_log_loss": 0.4453,
+ "test_log_loss_before": 0.4474,
+ "moments": 23430
+}

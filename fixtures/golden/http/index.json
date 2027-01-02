@@ -1,0 +1,909 @@
+{
+ "about": "tools/golden.py --replay: the pages the replay build requests, as data/cache held them when recorded (gzip); any other URL fails as offline",
+ "clock": "2026-12-04T12:00:00-05:00",
+ "coverage": {
+  "not_recorded": {
+   "Hudl replay list": 1,
+   "NCAA.com day": 84,
+   "Sidearm game list": 3,
+   "box score": 33,
+   "schedule page": 57
+  },
+  "note": "data/cache keeps schedule pages, rosters and NCAA.com days, never a raw box score or Sidearm's game list (ratings.crawl, boxscore.backfill, pbp.main and scoreboard.day_games fetch those without netcache), and no fetch was allowed when this was recorded: so the replay runs those readers only as they run offline (each request fails as offline, on the expected list), the crawl's BFS, unique_games, scoreboard.merge from the schedules and export fully, and parse_box, boxscore.parse, pbp's conversion and scoreboard.listed_games/folder_for not at all. Roster pages: the build reads data/rosters.json only (rosters.refresh isn't one of update.py's steps), so none",
+  "recorded": {
+   "NCAA.com day": 4,
+   "schedule page": 114
+  }
+ },
+ "not_recorded": [
+  "https://cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-4-7-williams/boxscore/12167",
+  "https://athletics.sjfc.edu/sports/womens-ice-hockey/stats/2026-27/suny-canton/boxscore/12108",
+  "https://www.rooathletics.com/sports/womens-ice-hockey/stats/2026-27/st-john-fisher/boxscore/12702",
+  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/8334",
+  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/suffolk-university/boxscore/8335",
+  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/8336",
+  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/wesleyan-university/boxscore/8337",
+  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/trinity-college-conn-/boxscore/8338",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/worcester-st-/boxscore/10586",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/albertus-magnus/boxscore/10587",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/nichols/boxscore/10588",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/nichols/boxscore/10589",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/salve-regina/boxscore/10590",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/salve-regina/boxscore/10591",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/colby/boxscore/10592",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/curry/boxscore/10593",
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/stats/2026-27/curry/boxscore/10594",
+  "https://www.usjbluejays.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.usjbluejays.com/sports/whockey/schedule/2026-27",
+  "https://www.usjbluejays.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.salveathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-saint-joseph/boxscore/12222",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/massachusetts-college-of-liberal-arts/boxscore/6080",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/massachusetts-college-of-liberal-arts/boxscore/6081",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/vermont-state-university-castleton/boxscore/6082",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/norwich-university/boxscore/6083",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-southern-maine/boxscore/6084",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/umass-boston/boxscore/6085",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/new-england-college/boxscore/6086",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/plymouth-state-university/boxscore/6087",
+  "https://westconnathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-saint-joseph/boxscore/6088",
+  "https://wsulancers.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://wsulancers.com/sports/whockey/schedule/2026-27",
+  "https://wsulancers.com/sports/womens-hockey/schedule/2026-27",
+  "https://bjhockey.org/sports/womens-ice-hockey/schedule/2026-27",
+  "https://bjhockey.org/sports/whockey/schedule/2026-27",
+  "https://bjhockey.org/sports/womens-hockey/schedule/2026-27",
+  "https://cuwfalcons.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://cuwfalcons.com/sports/whockey/schedule/2026-27",
+  "https://cuwfalcons.com/sports/womens-hockey/schedule/2026-27",
+  "https://miacathletics.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://miacathletics.com/sports/whockey/schedule/2026-27",
+  "https://miacathletics.com/sports/womens-hockey/schedule/2026-27",
+  "https://mckbearcats.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://mckbearcats.com/sports/whockey/schedule/2026-27",
+  "https://mckbearcats.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.miac-online.org/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.miac-online.org/sports/whockey/schedule/2026-27",
+  "https://www.miac-online.org/sports/womens-hockey/schedule/2026-27",
+  "https://www.rmucolonials.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.rmucolonials.com/sports/whockey/schedule/2026-27",
+  "https://www.rmucolonials.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.purpleeagles.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.purpleeagles.com/sports/whockey/schedule/2026-27",
+  "https://www.purpleeagles.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.gomacsports.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.gomacsports.com/sports/whockey/schedule/2026-27",
+  "https://www.gomacsports.com/sports/womens-hockey/schedule/2026-27",
+  "https://cnesports.org/sports/womens-ice-hockey/schedule/2026-27",
+  "https://cnesports.org/sports/whockey/schedule/2026-27",
+  "https://cnesports.org/sports/womens-hockey/schedule/2026-27",
+  "https://www.keene.edu/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.keene.edu/sports/whockey/schedule/2026-27",
+  "https://www.keene.edu/sports/womens-hockey/schedule/2026-27",
+  "https://www.libertyflames.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.libertyflames.com/sports/whockey/schedule/2026-27",
+  "https://www.libertyflames.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.neumann.edu/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.neumann.edu/sports/whockey/schedule/2026-27",
+  "https://www.neumann.edu/sports/womens-hockey/schedule/2026-27",
+  "https://www.littleeast.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.littleeast.com/sports/whockey/schedule/2026-27",
+  "https://www.littleeast.com/sports/womens-hockey/schedule/2026-27",
+  "https://gorhody.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://gorhody.com/sports/whockey/schedule/2026-27",
+  "https://gorhody.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.mascac.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.mascac.com/sports/whockey/schedule/2026-27",
+  "https://www.mascac.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.miacathletics.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.miacathletics.com/sports/whockey/schedule/2026-27",
+  "https://www.miacathletics.com/sports/womens-hockey/schedule/2026-27",
+  "https://www.wiacsports.com/sports/womens-ice-hockey/schedule/2026-27",
+  "https://www.wiacsports.com/sports/whockey/schedule/2026-27",
+  "https://www.wiacsports.com/sports/womens-hockey/schedule/2026-27",
+  "https://athletics.elmira.edu/sports/womens-ice-hockey/stats/2026-27/wilkes-university/boxscore/14871",
+  "https://ucpioneers.com/sports/womens-ice-hockey/stats/2026-2027/hamilton-college/boxscore/16369",
+  "https://gocolbymules.com/sports/womens-ice-hockey/stats/2026-27/university-of-new-england/boxscore/20401",
+  "https://nicholsathletics.com/sports/womens-ice-hockey/stats/2026-27/salem-state-university/boxscore/12122",
+  "https://bantamsports.com/sports/womens-ice-hockey/stats/2026-27/suffolk-university/boxscore/11087",
+  "https://stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-river-falls/boxscore/5182",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/05/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/06/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/07/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/08/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/09/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/10/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/11/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/12/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/13/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/14/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/15/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/16/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/17/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/18/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/19/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/20/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/21/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/22/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/23/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/24/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/25/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/26/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/27/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/28/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/29/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/30/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/31/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/01/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/02/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/03/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/04/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/05/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/06/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/07/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/08/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/09/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/10/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/11/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/12/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/13/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/14/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/15/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/16/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/17/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/18/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/19/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/20/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/21/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/22/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/23/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/24/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/25/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/26/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/27/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/28/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/29/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/30/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/01/31/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/01/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/02/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/03/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/04/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/05/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/06/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/07/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/08/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/09/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/10/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/11/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/12/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/13/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/14/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/15/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/16/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/17/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/18/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/19/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/20/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/21/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/22/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/23/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/24/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/25/all-conf",
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/26/all-conf",
+  "https://vcloud.blueframetech.com/api/viewer/broadcast?site_id=1901&section_id=4701&list=archived&page=1&per_page=60&include_durations=true",
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-04T05%3A00%3A00.000Z&end_date=2026-12-05T05%3A00%3A00.000Z",
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-03T05%3A00%3A00.000Z&end_date=2026-12-04T05%3A00%3A00.000Z",
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-05T05%3A00%3A00.000Z&end_date=2026-12-06T05%3A00%3A00.000Z"
+ ],
+ "recorded_from": "669712b+changes",
+ "responses": {
+  "https://arcadiaknights.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsarcadiaknightscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsarcadiaknightscom-2026-27-0.html",
+   "sha256": "5417a79eea93aa532e7b2ee29b452484fc2753b94ea2b188c2f56210c9ded621",
+   "size": 712214
+  },
+  "https://athletics.alvernia.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsalverniaedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsalverniaedu-2026-27-0.html",
+   "sha256": "15f9c9848a24e8bb5c8be34c07280fc40ffc0d2b83fc3874fad3e28eb570d06d",
+   "size": 684259
+  },
+  "https://athletics.amherst.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsamherstedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsamherstedu-2026-27-0.html",
+   "sha256": "6ede68aef8d7647b64b5cb9a1a323b4addbb2a413b4e811302ad93f842f667bd",
+   "size": 824318
+  },
+  "https://athletics.augsburg.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsaugsburgedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsaugsburgedu-2026-27-0.html",
+   "sha256": "6966ff4a7f9b9bf0dba58d8a73ec3e0f240f620c1ae92147bb9e8ffe57eb1191",
+   "size": 889731
+  },
+  "https://athletics.aurora.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsauroraedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsauroraedu-2026-27-0.html",
+   "sha256": "925efa4d0a89f69d580cca3aa76f07df011e00f5a1cbe42d9667a75e6d92140e",
+   "size": 760054
+  },
+  "https://athletics.bethel.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsbetheledu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsbetheledu-2026-27-0.html",
+   "sha256": "b80c9b77ae0e5ee25234dbf100aced1a3834623574afc8764bf5709e4c765545",
+   "size": 710070
+  },
+  "https://athletics.bowdoin.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsbowdoinedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsbowdoinedu-2026-27-0.html",
+   "sha256": "a7db65395e233579ca32363726de05fd40fa8dc5bd5bf6aa72e8285bf46cc319",
+   "size": 566896
+  },
+  "https://athletics.elmira.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticselmiraedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticselmiraedu-2026-27-0.html",
+   "sha256": "fc3a13506962749257a286f2b97c3ae13b284bc15486134b08c8306efb643fd7",
+   "size": 816795
+  },
+  "https://athletics.hamilton.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticshamiltonedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticshamiltonedu-2026-27-0.html",
+   "sha256": "9dfe7acfc2a8a0e11acd5d69a8ce43d72dd346d5430aa69c8be6415aa20230f2",
+   "size": 604802
+  },
+  "https://athletics.mcla.edu/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsmclaedu-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpsathleticsmclaedu-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://athletics.mcla.edu/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsmclaedu-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpsathleticsmclaedu-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://athletics.mcla.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsmclaedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsmclaedu-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://athletics.middlebury.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsmiddleburyedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsmiddleburyedu-2026-27-0.html",
+   "sha256": "d25a4dcc031c38677c8e6231e215e42568a77e4befbb475d7586287ea4c596b6",
+   "size": 620781
+  },
+  "https://athletics.nec.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsnecedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsnecedu-2026-27-0.html",
+   "sha256": "d44213fd6f8bc5a67add69f8c2f16d2544c9ca187a82986e2dd4bca93fc06d31",
+   "size": 653264
+  },
+  "https://athletics.plymouth.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsplymouthedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsplymouthedu-2026-27-0.html",
+   "sha256": "4541d2684a2422bdf68a00439a4a5b268f6311a732bcafb6ae97d3c5f728586b",
+   "size": 713022
+  },
+  "https://athletics.sjfc.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticssjfcedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticssjfcedu-2026-27-0.html",
+   "sha256": "4ffee59f66988787c3e22d957719d2f116400bd2a70ba68e7c1a6b7dcb0cc4d6",
+   "size": 662941
+  },
+  "https://athletics.snc.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticssncedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticssncedu-2026-27-0.html",
+   "sha256": "d6ca83b1f52c95a16341fea0eff30a1912ad74614c3753dd2a936a9c6e2bfc0e",
+   "size": 647463
+  },
+  "https://athletics.stolaf.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsstolafedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsstolafedu-2026-27-0.html",
+   "sha256": "863858164fe032effff7841f6e7c3d487f0601b55e5c6c252625ef25fe808806",
+   "size": 1198435
+  },
+  "https://athletics.une.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsuneedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsuneedu-2026-27-0.html",
+   "sha256": "9209efc6ae51b554583c04635e62280867ab7e5a2b59c0beeb7272a1d756be57",
+   "size": 546934
+  },
+  "https://athletics.uwsp.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticsuwspedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticsuwspedu-2026-27-0.html",
+   "sha256": "6a1e4c7744171934b405d73b9127ef70cb9b3454f43c594749d939acfb240f9c",
+   "size": 1093934
+  },
+  "https://athletics.wesleyan.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsathleticswesleyanedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsathleticswesleyanedu-2026-27-0.html",
+   "sha256": "92393bc32083ec2d4b201a24b4fb33fd31ac6f5f71b434a65486987fd7267c48",
+   "size": 882867
+  },
+  "https://bantamsports.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsbantamsportscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsbantamsportscom-2026-27-0.html",
+   "sha256": "38feb12ccd047482144cc37c69f1519cc7ebda85ed333275d90dff4b60231174",
+   "size": 582094
+  },
+  "https://beloitcollegeathletics.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpsbeloitcollegeathleticscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpsbeloitcollegeathleticscom-2026-27-1.html",
+   "sha256": "8c2d705acb14c4e74135597c1ee831670e0d8c11b37bf4f44a781f68e9c7750e",
+   "size": 726589
+  },
+  "https://beloitcollegeathletics.com/sports/womens-ice-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpsbeloitcollegeathleticscom-2026-2027-0.html.gz",
+   "from": "data/cache/sched-httpsbeloitcollegeathleticscom-2026-2027-0.html",
+   "sha256": "1852d36a98a2122720d719eb590c28aaf34f37495ac55c4483691e24ef139736",
+   "size": 1220935
+  },
+  "https://beloitcollegeathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsbeloitcollegeathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsbeloitcollegeathleticscom-2026-27-0.html",
+   "sha256": "1852d36a98a2122720d719eb590c28aaf34f37495ac55c4483691e24ef139736",
+   "size": 1220935
+  },
+  "https://blugolds.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsblugoldscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsblugoldscom-2026-27-0.html",
+   "sha256": "6bc7bdb4a6822e9172f2aaa262c62811d9f9df32f5e1ebd42339abc573f31c8b",
+   "size": 817047
+  },
+  "https://camelathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpscamelathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpscamelathleticscom-2026-27-0.html",
+   "sha256": "bb044049e01ad3ce98eca2dbed45e13d111a992ec07deadb02e3b5f9cc1ba298",
+   "size": 683528
+  },
+  "https://cortlandreddragons.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpscortlandreddragonscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpscortlandreddragonscom-2026-27-0.html",
+   "sha256": "0d7db029ee3d4696cccc8401cb9cb9557b45b96d4090dfe56e7f7858a4a3940f",
+   "size": 584883
+  },
+  "https://csssaints.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpscsssaintscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpscsssaintscom-2026-27-0.html",
+   "sha256": "0cc2a7f5dbcf402baabff23eb4af91f1862dd8b60961a3232aba5c02953c68ce",
+   "size": 689558
+  },
+  "https://ecgulls.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpsecgullscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpsecgullscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://ecgulls.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsecgullscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpsecgullscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://ecgulls.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsecgullscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsecgullscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://ephsports.williams.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsephsportswilliamsedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsephsportswilliamsedu-2026-27-0.html",
+   "sha256": "6de96bed060413d9aa84d1b74c0e19dbf6240589fddc4fb9b8dc905f8ac3c844",
+   "size": 594416
+  },
+  "https://goamcats.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgoamcatscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpsgoamcatscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://goamcats.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgoamcatscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpsgoamcatscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://goamcats.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgoamcatscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgoamcatscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://gobennies.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgobenniescom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgobenniescom-2026-27-0.html",
+   "sha256": "c0ec760416f2a455d5aa6d201418c8b5c2178547daa1713c62670d8c0620c440",
+   "size": 768686
+  },
+  "https://gocardinalsports.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgocardinalsportscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgocardinalsportscom-2026-27-0.html",
+   "sha256": "07373218d6fd6728260352b37726a460e06b7969bbb0c9d7070a011155e776f3",
+   "size": 539192
+  },
+  "https://gochathamcougars.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgochathamcougarscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgochathamcougarscom-2026-27-0.html",
+   "sha256": "07bdb3c328027884d7d8eb3b372a2c9bcc8156d33a110db553641c134fc99b6b",
+   "size": 793812
+  },
+  "https://gocolbymules.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgocolbymulescom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgocolbymulescom-2026-27-0.html",
+   "sha256": "c3c677e9b3519d79df9c16a58037a41e60b956d7c0e4d3a5146f600b172d94e6",
+   "size": 666090
+  },
+  "https://gogusties.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgogustiescom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgogustiescom-2026-27-0.html",
+   "sha256": "ef333f3daf3aa4c049b80d549229c3c833eb6d636d98b78fad7b4db7aaf8e35e",
+   "size": 868979
+  },
+  "https://gomustangsports.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgomustangsportscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgomustangsportscom-2026-27-0.html",
+   "sha256": "d5a7a4cb49b5988f07a9a372230bda21c3489813c80297d8db281091727743e1",
+   "size": 1084507
+  },
+  "https://gosuffolkrams.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgosuffolkramscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpsgosuffolkramscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://gosuffolkrams.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgosuffolkramscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpsgosuffolkramscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://gosuffolkrams.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsgosuffolkramscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsgosuffolkramscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://hamlineathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpshamlineathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpshamlineathleticscom-2026-27-0.html",
+   "sha256": "38bef4baf996465f0c854aa0e6c7868a94c799abe2bb62825f9ff76089c13cb9",
+   "size": 584844
+  },
+  "https://hilberthawks.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpshilberthawkscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpshilberthawkscom-2026-27-0.html",
+   "sha256": "f47b0adcbbf949770d474148aa678bbb89ad69f93e2a011228f8659f1751836c",
+   "size": 788610
+  },
+  "https://hiramterriers.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpshiramterrierscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpshiramterrierscom-2026-27-0.html",
+   "sha256": "262b375097e816325ea3c8078c7a808aa906f99fdf8317fdeeb989f6f468d0be",
+   "size": 512714
+  },
+  "https://morrisvillemustangs.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsmorrisvillemustangscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsmorrisvillemustangscom-2026-27-0.html",
+   "sha256": "8d202d4c73a6247e805078b09d92195e63af04f3462d3526b781e3b544384e8e",
+   "size": 629916
+  },
+  "https://msoeraiders.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsmsoeraiderscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsmsoeraiderscom-2026-27-0.html",
+   "sha256": "ad25bd2ec30ae08fd5b41be33f4e06b7534c613825128db21426003fa1971e6c",
+   "size": 626869
+  },
+  "https://oswegolakers.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsoswegolakerscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsoswegolakerscom-2026-27-0.html",
+   "sha256": "38752a07cc379eb4addbb9f51f2e72dfd13c7f2df5bf5827a383f9b6cd436ec8",
+   "size": 933011
+  },
+  "https://potsdambears.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpspotsdambearscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpspotsdambearscom-2026-27-0.html",
+   "sha256": "051d1c89ac29f719c65a55d738201d4915de2f59ea17d806ab39f5b6aea29268",
+   "size": 951878
+  },
+  "https://providence.jwuathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsprovidencejwuathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsprovidencejwuathleticscom-2026-27-0.html",
+   "sha256": "87f748326b79a595aa03a6129c6458c73ead0c00913a52bc812c24776fa87622",
+   "size": 610440
+  },
+  "https://rwuhawks.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsrwuhawkscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsrwuhawkscom-2026-27-0.html",
+   "sha256": "3fcc004a6a17bbb19b9d8b428a0eb6c9a990b1da3aaa5e7f9905375325d1e628",
+   "size": 564912
+  },
+  "https://salemstatevikings.com/sports/whockey/schedule/2026-2027": {
+   "file": "pages/sched-httpssalemstatevikingscom-2026-2027-1.html.gz",
+   "from": "data/cache/sched-httpssalemstatevikingscom-2026-2027-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://salemstatevikings.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpssalemstatevikingscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpssalemstatevikingscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://salemstatevikings.com/sports/womens-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpssalemstatevikingscom-2026-2027-2.html.gz",
+   "from": "data/cache/sched-httpssalemstatevikingscom-2026-2027-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://salemstatevikings.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpssalemstatevikingscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpssalemstatevikingscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://salemstatevikings.com/sports/womens-ice-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpssalemstatevikingscom-2026-2027-0.html.gz",
+   "from": "data/cache/sched-httpssalemstatevikingscom-2026-2027-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://salemstatevikings.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpssalemstatevikingscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpssalemstatevikingscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://southernmainehuskies.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpssouthernmainehuskiescom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpssouthernmainehuskiescom-2026-27-0.html",
+   "sha256": "c4b55e653622796dfdb698296a7454fa30fbbf50add8744296d80eede3c9dade",
+   "size": 805611
+  },
+  "https://trinethunder.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpstrinethundercom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpstrinethundercom-2026-27-0.html",
+   "sha256": "42e63a6fe6672a23e1b2afda0d1d4ee528a41bfd6a9168f8a6a108500d54aaa1",
+   "size": 642195
+  },
+  "https://udspartans.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsudspartanscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsudspartanscom-2026-27-0.html",
+   "sha256": "7b6b07fd559b741c908b2daaecaf40dbad83078884ff75ef1ac25cc9973fda2f",
+   "size": 620519
+  },
+  "https://uwsyellowjackets.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsuwsyellowjacketscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsuwsyellowjacketscom-2026-27-0.html",
+   "sha256": "1fb2173bc5987be981b6028533642e1723362d5b57f04c54dfd5691a7ee9e7aa",
+   "size": 908297
+  },
+  "https://vikings.lawrence.edu/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpsvikingslawrenceedu-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpsvikingslawrenceedu-2026-27-0.html",
+   "sha256": "33918a4c5ca5480a7445600ea9879c05e34873ab8ed0a1eafbce31a3be9d23d2",
+   "size": 528903
+  },
+  "https://westconnathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswestconnathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswestconnathleticscom-2026-27-0.html",
+   "sha256": "5a4d26bc78fc360066b98226f6bcbe68e2de446717e4a4bf88b73d3c1b8c7de5",
+   "size": 639086
+  },
+  "https://wnegoldenbears.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswnegoldenbearscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswnegoldenbearscom-2026-27-0.html",
+   "sha256": "bf67a09e4d873a71ca7f0678288c70a3978939a46b930b8e5fe080a4a8cd816e",
+   "size": 640829
+  },
+  "https://www.adrianbulldogs.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwadrianbulldogscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwadrianbulldogscom-2026-27-0.html",
+   "sha256": "2392035e9b1948a593c5625722c170af6b3bf3f0da09e2d9834341d1ea730470",
+   "size": 811085
+  },
+  "https://www.albertusfalcons.com/sports/whockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwalbertusfalconscom-2026-2027-1.html.gz",
+   "from": "data/cache/sched-httpswwwalbertusfalconscom-2026-2027-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.albertusfalcons.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwalbertusfalconscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpswwwalbertusfalconscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.albertusfalcons.com/sports/womens-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwalbertusfalconscom-2026-2027-2.html.gz",
+   "from": "data/cache/sched-httpswwwalbertusfalconscom-2026-2027-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.albertusfalcons.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwalbertusfalconscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpswwwalbertusfalconscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.albertusfalcons.com/sports/womens-ice-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwalbertusfalconscom-2026-2027-0.html.gz",
+   "from": "data/cache/sched-httpswwwalbertusfalconscom-2026-2027-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.albertusfalcons.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwalbertusfalconscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwalbertusfalconscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.beaconsathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwbeaconsathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwbeaconsathleticscom-2026-27-0.html",
+   "sha256": "27888ab9673f1391cdb05afd18e0320f779b4e17736bbcc16ac430b062328c40",
+   "size": 938991
+  },
+  "https://www.buffalostateathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwbuffalostateathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwbuffalostateathleticscom-2026-27-0.html",
+   "sha256": "014ea9e1b4f737b4cdea5177eaf658a272c6be02b000643a6ece61b425770bb5",
+   "size": 662090
+  },
+  "https://www.castletonsports.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwcastletonsportscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwcastletonsportscom-2026-27-0.html",
+   "sha256": "6e3f5c9566aa3db85748807c0b96ae38c81f602247fef05349fe9ab3034a0f86",
+   "size": 635993
+  },
+  "https://www.cortlandreddragons.com/sports/womens-ice-hockey/schedule": {
+   "file": "pages/schedule.html.gz",
+   "from": "data/cache/schedule.html",
+   "sha256": "e79e0f0821960cf56702a64adf02c02f85bf877b7a802dd1e73b5ca0dcd582f3",
+   "size": 584851
+  },
+  "https://www.curryathletics.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwcurryathleticscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpswwwcurryathleticscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.curryathletics.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwcurryathleticscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpswwwcurryathleticscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.curryathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwcurryathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwcurryathleticscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.cuwfalcons.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwcuwfalconscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwcuwfalconscom-2026-27-0.html",
+   "sha256": "3a509467c106a07556930da75430a8e1899d87a8b482e2aafe24f7259cb7bde4",
+   "size": 756726
+  },
+  "https://www.fsurams.com/sports/whockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwfsuramscom-2026-2027-1.html.gz",
+   "from": "data/cache/sched-httpswwwfsuramscom-2026-2027-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.fsurams.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwfsuramscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpswwwfsuramscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.fsurams.com/sports/womens-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwfsuramscom-2026-2027-2.html.gz",
+   "from": "data/cache/sched-httpswwwfsuramscom-2026-2027-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.fsurams.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwfsuramscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpswwwfsuramscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.fsurams.com/sports/womens-ice-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwfsuramscom-2026-2027-0.html.gz",
+   "from": "data/cache/sched-httpswwwfsuramscom-2026-2027-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.fsurams.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwfsuramscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwfsuramscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.gocobbers.com/sports/whockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwgocobberscom-2026-2027-1.html.gz",
+   "from": "data/cache/sched-httpswwwgocobberscom-2026-2027-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.gocobbers.com/sports/whockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwgocobberscom-2026-27-1.html.gz",
+   "from": "data/cache/sched-httpswwwgocobberscom-2026-27-1.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.gocobbers.com/sports/womens-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwgocobberscom-2026-2027-2.html.gz",
+   "from": "data/cache/sched-httpswwwgocobberscom-2026-2027-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.gocobbers.com/sports/womens-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwgocobberscom-2026-27-2.html.gz",
+   "from": "data/cache/sched-httpswwwgocobberscom-2026-27-2.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.gocobbers.com/sports/womens-ice-hockey/schedule/2026-2027": {
+   "file": "pages/sched-httpswwwgocobberscom-2026-2027-0.html.gz",
+   "from": "data/cache/sched-httpswwwgocobberscom-2026-2027-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.gocobbers.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwgocobberscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwgocobberscom-2026-27-0.html",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "https://www.godutchmen.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwgodutchmencom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwgodutchmencom-2026-27-0.html",
+   "sha256": "9c6d4f1a83f9bf8c810fe2b9a6cdddd33850a93954cce6740b53cfdd231b8a4c",
+   "size": 758286
+  },
+  "https://www.goforesters.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwgoforesterscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwgoforesterscom-2026-27-0.html",
+   "sha256": "59f1582dbeef45bb6c5f51aeaf49697b2fc63e35bef38bd129f4e542babf1c0f",
+   "size": 798466
+  },
+  "https://www.govaliants.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwgovaliantscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwgovaliantscom-2026-27-0.html",
+   "sha256": "8ebf9edc038a05b42f8d7b8a8eebab182299cb32ff4a539d2d31d25132c4d943",
+   "size": 695328
+  },
+  "https://www.gowilkesu.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwgowilkesucom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwgowilkesucom-2026-27-0.html",
+   "sha256": "eae9abd5520d324294c9125225968ca140980ad678dd43cc2a35b866d41e25f1",
+   "size": 646973
+  },
+  "https://www.hoodathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwhoodathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwhoodathleticscom-2026-27-0.html",
+   "sha256": "70b1cc63aaa2c9a2d0c3a3cf0c4c79780d63c4c71dafea2e1d6ccf5f29a51591",
+   "size": 756500
+  },
+  "https://www.hwsathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwhwsathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwhwsathleticscom-2026-27-0.html",
+   "sha256": "6fa6100e97dd7bbdb0dae78fda96a9bb7f74aec73140e56b7e6e528518399877",
+   "size": 950438
+  },
+  "https://www.keeneowls.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwkeeneowlscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwkeeneowlscom-2026-27-0.html",
+   "sha256": "7c52fb967c39d40e7efc581b1a8e4bce81730f43589efac63511a77f0dd584af",
+   "size": 824707
+  },
+  "https://www.kingscollegeathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwkingscollegeathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwkingscollegeathleticscom-2026-27-0.html",
+   "sha256": "b547d83f9b26b696117d6f41da927d17895b13dd1bbe68669e981fb1f4f9eade",
+   "size": 562001
+  },
+  "https://www.nazathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwnazathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwnazathleticscom-2026-27-0.html",
+   "sha256": "245b79f3080316e2483609fc7f832834130d827c002ea4d2efd48c45e29cbee2",
+   "size": 737941
+  },
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/01/all-conf": {
+   "file": "pages/ncaa-sb-2026-12-01.html.gz",
+   "from": "data/cache/ncaa-sb-2026-12-01.html",
+   "sha256": "af6ad59a61ed1e61aa3ab16cc6ea7a77932ef0688e72f57bdd308b594c63b4a3",
+   "size": 94514
+  },
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/02/all-conf": {
+   "file": "pages/ncaa-sb-2026-12-02.html.gz",
+   "from": "data/cache/ncaa-sb-2026-12-02.html",
+   "sha256": "f8404b95b75563b5b7cf1be332ef3a0ec98ad1e7e4b0b23a0b24161efd5051c1",
+   "size": 89620
+  },
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/03/all-conf": {
+   "file": "pages/ncaa-sb-2026-12-03.html.gz",
+   "from": "data/cache/ncaa-sb-2026-12-03.html",
+   "sha256": "6cc173f336fe0cda2c2f6c51cb42a90d5a5f77796ce3cbf041574d632ee862a2",
+   "size": 89639
+  },
+  "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/04/all-conf": {
+   "file": "pages/ncaa-sb-2026-12-04.html.gz",
+   "from": "data/cache/ncaa-sb-2026-12-04.html",
+   "sha256": "3bb41a792b73498805329b09556231686ec2c0e5e66d1703050d33d3c9ada77b",
+   "size": 119257
+  },
+  "https://www.neumannathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwneumannathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwneumannathleticscom-2026-27-0.html",
+   "sha256": "27e4032e09b410fe4cbe977142c020471bb2fc57467a9679697c70ba0f8b8b18",
+   "size": 671081
+  },
+  "https://www.nicholsathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwnicholsathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwnicholsathleticscom-2026-27-0.html",
+   "sha256": "48cd70f154d0ae6fb1273be990dc3568ca9e2cf1f745cf2afd511e74b5e3c295",
+   "size": 732902
+  },
+  "https://www.norwichathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwnorwichathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwnorwichathleticscom-2026-27-0.html",
+   "sha256": "8374c458038567153a8ddcb98434c2387c034764eb8e92b047fca1245b73a241",
+   "size": 777152
+  },
+  "https://www.rivierathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwrivierathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwrivierathleticscom-2026-27-0.html",
+   "sha256": "904bfe8b44d6e991cf59822ff013f30ee78ac90084463f53de9d986873e51895",
+   "size": 652972
+  },
+  "https://www.rooathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwrooathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwrooathleticscom-2026-27-0.html",
+   "sha256": "17ce4b42031a0f983de625d2166e189d0ecf94f2accf0a010d52d78af9dc76c3",
+   "size": 604676
+  },
+  "https://www.sabreathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwsabreathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwsabreathleticscom-2026-27-0.html",
+   "sha256": "d2bfaeda222dc49fb453c60825180af31a78a116a187cea2031a89102af4f6d0",
+   "size": 800293
+  },
+  "https://www.saintmaryssports.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwsaintmaryssportscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwsaintmaryssportscom-2026-27-0.html",
+   "sha256": "af0fe22ac3f7cd812b0b98ce4e1254b9ec56b764f1baca6b15a29e342a10eb96",
+   "size": 741982
+  },
+  "https://www.salveathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwsalveathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwsalveathleticscom-2026-27-0.html",
+   "sha256": "80c992f27b77e2f56b3c667a48bdf635fdba14beebada0c0df4fc1922b13cd0f",
+   "size": 666641
+  },
+  "https://www.stkatesathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwstkatesathleticscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwstkatesathleticscom-2026-27-0.html",
+   "sha256": "ac6470fc49054d7828f9e5a5d3691ebfab3208f06f1a03a5199faa5aca647fd0",
+   "size": 689730
+  },
+  "https://www.ucpioneers.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwucpioneerscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwucpioneerscom-2026-27-0.html",
+   "sha256": "878a09558a3692f7736a95b6b430df728d82e15ac2cbe69d4e6eb8562b20eb39",
+   "size": 725813
+  },
+  "https://www.uwrfsports.com/sports/womens-ice-hockey/schedule/2026-27": {
+   "file": "pages/sched-httpswwwuwrfsportscom-2026-27-0.html.gz",
+   "from": "data/cache/sched-httpswwwuwrfsportscom-2026-27-0.html",
+   "sha256": "c12b11ad8b93479e9d8cb98cfa073413bbac3a12bba7f8be36dfe61c7fcb71e3",
+   "size": 692283
+  }
+ }
+}

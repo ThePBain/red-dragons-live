@@ -1,0 +1,5020 @@
+{
+ "Game": {
+  "Type": "boxscore",
+  "Date": "12/1/2026",
+  "IsComplete": true,
+  "HasStarted": true,
+  "Period": 3,
+  "ClockSeconds": 1200,
+  "Rules": {
+   "PeriodMinutes": 20,
+   "OTMinutes": 5,
+   "ClockDirection": "Up"
+  },
+  "HomeTeam": {
+   "Id": "WIL",
+   "Name": "Williams",
+   "Score": 2,
+   "Url": ""
+  },
+  "VisitingTeam": {
+   "Id": "COR",
+   "Name": "Cortland",
+   "Score": 1,
+   "Url": ""
+  }
+ },
+ "Stats": {
+  "HomeTeam": {
+   "PlayerGroups": {
+    "Skaters": {
+     "Title": "Skaters",
+     "Values": [
+      {
+       "Uni": "2",
+       "Name": "S. LITTLEWOOD",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "3",
+       "Shots": "3",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "3",
+       "Name": "A. GALLAGHER",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "8",
+       "FaceoffLost": "6",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "2",
+       "PersonId": ""
+      },
+      {
+       "Uni": "4",
+       "Name": "E. BOND",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "3",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "1",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "6",
+       "Name": "J. TRUDELL",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "7",
+       "Name": "B. WHITE",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "0",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "8",
+       "Name": "S. HARRIS",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "2",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "-1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "10",
+       "Name": "M. SWANSON",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "4",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "6",
+       "FaceoffLost": "6",
+       "BlockShot": "1",
+       "PlusMinus": "-1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "11",
+       "Name": "K. KANG",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "2",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "12",
+       "Name": "N. DIOP",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "14",
+       "Name": "G. JOHNSON",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "2",
+       "PlusMinus": "-1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "15",
+       "Name": "K. HARDER",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "0",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "16",
+       "Name": "G. THOMPSON",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "2",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "17",
+       "Name": "C. MAYER",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "2",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "3",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "18",
+       "Name": "I. HEALEY",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "1",
+       "FaceoffLost": "4",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "19",
+       "Name": "C. FETHERSTON",
+       "Position": "",
+       "Goals": "1",
+       "Assists": "0",
+       "Points": "1",
+       "ShotAttempts": "6",
+       "Shots": "5",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "8",
+       "FaceoffLost": "11",
+       "BlockShot": "1",
+       "PlusMinus": "+1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "20",
+       "Name": "S. MOORE",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "3",
+       "Shots": "3",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "-1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "21",
+       "Name": "A. COHEN",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "6",
+       "Shots": "5",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "22",
+       "Name": "L. MEAD",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "5",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "-1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "23",
+       "Name": "Z. ROSENBERG",
+       "Position": "",
+       "Goals": "1",
+       "Assists": "0",
+       "Points": "1",
+       "ShotAttempts": "5",
+       "Shots": "3",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "3",
+       "FaceoffLost": "1",
+       "BlockShot": "0",
+       "PlusMinus": "+1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      }
+     ]
+    },
+    "Goalies": {
+     "Title": "Goalies",
+     "Values": [
+      {
+       "Uni": "33",
+       "Name": "E. BENTLEY",
+       "Position": "",
+       "Saves": "37",
+       "GoalsAllowed": "1",
+       "SavePercentage": ".974",
+       "PersonId": ""
+      }
+     ]
+    }
+   }
+  },
+  "VisitingTeam": {
+   "PlayerGroups": {
+    "Skaters": {
+     "Title": "Skaters",
+     "Values": [
+      {
+       "Uni": "2",
+       "Name": "G. DINSMORE",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "2",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "4",
+       "Name": "R. FAERY",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "1",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "2",
+       "PlusMinus": "+1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "7",
+       "Name": "E. MILLAR",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "4",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "8",
+       "Name": "G. KARAKAS",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "4",
+       "Shots": "4",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "10",
+       "Name": "K. JOHNSON",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "3",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "2",
+       "PersonId": ""
+      },
+      {
+       "Uni": "11",
+       "Name": "K. COOK",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "2",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "12",
+       "Name": "A. BRIDGEWATER",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "2",
+       "Shots": "1",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "13",
+       "Name": "K. MAHONEY",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "7",
+       "Shots": "4",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "15",
+       "FaceoffLost": "6",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "16",
+       "Name": "J. DRAYSON",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "2",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "3",
+       "FaceoffLost": "7",
+       "BlockShot": "2",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "17",
+       "Name": "I. RIORDAN",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "4",
+       "Shots": "4",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "18",
+       "Name": "L. WAGNER",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "3",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "1",
+       "FaceoffLost": "6",
+       "BlockShot": "1",
+       "PlusMinus": "+1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "19",
+       "Name": "L. PETERSON",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "0",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "+1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "20",
+       "Name": "G. SBROCCA",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "0",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "1",
+       "FaceoffLost": "3",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "21",
+       "Name": "R. MILLER",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "0",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "22",
+       "Name": "D. KOPEK",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "4",
+       "Shots": "2",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "25",
+       "Name": "K. NOLAN",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "3",
+       "Shots": "3",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "8",
+       "FaceoffLost": "7",
+       "BlockShot": "0",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "26",
+       "Name": "F. ANEBORN",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "0",
+       "Shots": "0",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "0",
+       "PlusMinus": "+1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "27",
+       "Name": "C. BERTRAND",
+       "Position": "",
+       "Goals": "1",
+       "Assists": "0",
+       "Points": "1",
+       "ShotAttempts": "9",
+       "Shots": "5",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "+1",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      },
+      {
+       "Uni": "28",
+       "Name": "L. GREEN",
+       "Position": "",
+       "Goals": "0",
+       "Assists": "0",
+       "Points": "0",
+       "ShotAttempts": "6",
+       "Shots": "5",
+       "PowerPlayGoals": "0",
+       "ShorthandedGoals": "0",
+       "FaceoffWon": "0",
+       "FaceoffLost": "0",
+       "BlockShot": "1",
+       "PlusMinus": "0",
+       "PenaltyMins": "0",
+       "PersonId": ""
+      }
+     ]
+    },
+    "Goalies": {
+     "Title": "Goalies",
+     "Values": [
+      {
+       "Uni": "30",
+       "Name": "E. GILLODES",
+       "Position": "",
+       "Saves": "28",
+       "GoalsAllowed": "2",
+       "SavePercentage": ".933",
+       "PersonId": ""
+      }
+     ]
+    }
+   }
+  }
+ },
+ "Plays": [
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Gillodes,Eline at goalie for COR.",
+   "Id": "box0",
+   "Type": "Sub",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Bentley,Eva at goalie for WIL.",
+   "Id": "box1",
+   "Type": "Sub",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Game START.",
+   "Id": "box2",
+   "Type": "Period",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by WIL.",
+   "Id": "box3",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Charlotte",
+    "LastName": "Fetherston",
+    "UniformNumber": "19",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Fetherston,Charlotte MISSED, save Gillodes,Eline.",
+   "Id": "box4",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 30,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kate",
+    "LastName": "Johnson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Johnson,Kate MISSED, save Bentley,Eva.",
+   "Id": "box5",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 85,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Swanson, Maggie won by WIL.",
+   "Id": "box6",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 85,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Swanson, Maggie won by COR.",
+   "Id": "box7",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 109,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Wagner, Lauren vs Fetherston, Charlotte won by COR.",
+   "Id": "box8",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 161,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Grace",
+    "LastName": "Johnson",
+    "UniformNumber": "14",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Johnson,Grace BLOCKED by Wagner,Lauren.",
+   "Id": "box9",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 176,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Wagner, Lauren vs Gallagher, Annie won by WIL.",
+   "Id": "box10",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 188,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Katherine",
+    "LastName": "Kang",
+    "UniformNumber": "11",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Kang,Katherine WIDE.",
+   "Id": "box11",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 194,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Maggie",
+    "LastName": "Swanson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Swanson,Maggie BLOCKED by Dinsmore,Gillian.",
+   "Id": "box12",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 273,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen MISSED, save Bentley,Eva.",
+   "Id": "box13",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 303,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen BLOCKED by Swanson,Maggie.",
+   "Id": "box14",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 318,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lorelei",
+    "LastName": "Green",
+    "UniformNumber": "28",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Green,Lorelei MISSED, save Bentley,Eva.",
+   "Id": "box15",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 337,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Zoe",
+    "LastName": "Rosenberg",
+    "UniformNumber": "23",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Rosenberg,Zoe MISSED, save Gillodes,Eline.",
+   "Id": "box16",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 377,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by COR.",
+   "Id": "box17",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 380,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by COR.",
+   "Id": "box18",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 393,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Fetherston, Charlotte won by WIL.",
+   "Id": "box19",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 424,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Avery",
+    "LastName": "Cohen",
+    "UniformNumber": "21",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Cohen,Avery MISSED, save Gillodes,Eline.",
+   "Id": "box20",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 509,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Isa",
+     "LastName": "Healey",
+     "UniformNumber": "18",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Wagner, Lauren vs Healey, Isa won by WIL.",
+   "Id": "box21",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 509,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Jaelyn",
+    "LastName": "Trudell",
+    "UniformNumber": "6",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Trudell,Jaelyn MISSED, save Gillodes,Eline.",
+   "Id": "box22",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 516,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Genevieve",
+    "LastName": "Sbrocca",
+    "UniformNumber": "20",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Isa",
+     "LastName": "Healey",
+     "UniformNumber": "18",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Sbrocca, Genevieve vs Healey, Isa won by COR.",
+   "Id": "box23",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 516,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Avery",
+    "LastName": "Cohen",
+    "UniformNumber": "21",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Cohen,Avery BLOCKED by Green,Lorelei.",
+   "Id": "box24",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 540,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Swanson, Maggie won by COR.",
+   "Id": "box25",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 570,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Laney",
+    "LastName": "Mead",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Mead,Laney BLOCKED by Johnson,Kate.",
+   "Id": "box26",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 597,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Fetherston, Charlotte won by WIL.",
+   "Id": "box27",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 597,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Gia",
+    "LastName": "Thompson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Thompson,Gia MISSED, save Gillodes,Eline.",
+   "Id": "box28",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 601,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Fetherston, Charlotte won by COR.",
+   "Id": "box29",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 601,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Nolan,Kylie MISSED, save Bentley,Eva.",
+   "Id": "box30",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 647,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Noa",
+    "LastName": "Diop",
+    "UniformNumber": "12",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Diop,Noa MISSED, save Gillodes,Eline.",
+   "Id": "box31",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 667,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Gallagher, Annie won by COR.",
+   "Id": "box32",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 682,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Gillian",
+    "LastName": "Dinsmore",
+    "UniformNumber": "2",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Dinsmore,Gillian BLOCKED by Bond,Ella.",
+   "Id": "box33",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 707,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kate",
+    "LastName": "Johnson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Penalty on Johnson,Kate COR for TRIPPING.",
+   "Id": "box34",
+   "Type": "Penalty",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 715,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Genevieve",
+    "LastName": "Sbrocca",
+    "UniformNumber": "20",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Zoe",
+     "LastName": "Rosenberg",
+     "UniformNumber": "23",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Sbrocca, Genevieve vs Rosenberg, Zoe won by WIL.",
+   "Id": "box35",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 715,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Start of power play for WIL.",
+   "Id": "box36",
+   "Type": "Period",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 715,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Annie",
+    "LastName": "Gallagher",
+    "UniformNumber": "3",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Gallagher,Annie MISSED, save Gillodes,Eline.",
+   "Id": "box37",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 748,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Zoe",
+    "LastName": "Rosenberg",
+    "UniformNumber": "23",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Rosenberg,Zoe BLOCKED by Faery,Rian.",
+   "Id": "box38",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 756,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Zoe",
+    "LastName": "Rosenberg",
+    "UniformNumber": "23",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Rosenberg,Zoe MISSED, save Gillodes,Eline.",
+   "Id": "box39",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 767,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Savana",
+    "LastName": "Littlewood",
+    "UniformNumber": "2",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Littlewood,Savana MISSED, save Gillodes,Eline.",
+   "Id": "box40",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 781,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Isabel",
+    "LastName": "Riordan",
+    "UniformNumber": "17",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Riordan,Isabel MISSED, save Bentley,Eva.",
+   "Id": "box41",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 804,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Genevieve",
+    "LastName": "Sbrocca",
+    "UniformNumber": "20",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Sbrocca, Genevieve vs Swanson, Maggie won by WIL.",
+   "Id": "box42",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 804,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "End of power play for WIL.",
+   "Id": "box44",
+   "Type": "Period",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 835,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Maggie",
+    "LastName": "Swanson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Swanson,Maggie MISSED, save Gillodes,Eline.",
+   "Id": "box45",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 866,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Laney",
+    "LastName": "Mead",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Mead,Laney MISSED, save Gillodes,Eline.",
+   "Id": "box46",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 877,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Laney",
+    "LastName": "Mead",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Mead,Laney MISSED, save Gillodes,Eline.",
+   "Id": "box47",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 885,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Gallagher, Annie won by WIL.",
+   "Id": "box48",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 901,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Ella",
+    "LastName": "Bond",
+    "UniformNumber": "4",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Bond,Ella MISSED, save Gillodes,Eline.",
+   "Id": "box49",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 903,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Grace",
+    "LastName": "Karakas",
+    "UniformNumber": "8",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Karakas,Grace MISSED, save Bentley,Eva.",
+   "Id": "box50",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 923,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Wagner,Lauren MISSED, save Bentley,Eva.",
+   "Id": "box51",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 930,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Fetherston, Charlotte won by WIL.",
+   "Id": "box52",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 930,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Addison",
+    "LastName": "Bridgewater",
+    "UniformNumber": "12",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bridgewater,Addison BLOCKED by Mayer,Celine.",
+   "Id": "box53",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 966,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Wagner,Lauren BLOCKED by Johnson,Grace.",
+   "Id": "box54",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 991,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kate",
+    "LastName": "Johnson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Johnson,Kate MISSED, save Bentley,Eva.",
+   "Id": "box55",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1015,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Sylvie",
+     "LastName": "Harris",
+     "UniformNumber": "8",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Harris, Sylvie won by WIL.",
+   "Id": "box56",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1023,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen MISSED, save Bentley,Eva.",
+   "Id": "box57",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1029,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Gallagher, Annie won by COR.",
+   "Id": "box58",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1029,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen MISSED, save Bentley,Eva.",
+   "Id": "box59",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1038,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Zoe",
+     "LastName": "Rosenberg",
+     "UniformNumber": "23",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Rosenberg, Zoe won by WIL.",
+   "Id": "box60",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1087,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Laney",
+    "LastName": "Mead",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Mead,Laney BLOCKED by Millar,Ella.",
+   "Id": "box61",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1095,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Grace",
+    "LastName": "Karakas",
+    "UniformNumber": "8",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Karakas,Grace MISSED, save Bentley,Eva.",
+   "Id": "box62",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1113,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Isabel",
+    "LastName": "Riordan",
+    "UniformNumber": "17",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Riordan,Isabel MISSED, save Bentley,Eva.",
+   "Id": "box63",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1148,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Swanson, Maggie won by COR.",
+   "Id": "box64",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1148,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Period END.",
+   "Id": "box65",
+   "Type": "Period",
+   "Action": null,
+   "Period": 1,
+   "ClockSeconds": 1200,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Period START.",
+   "Id": "box66",
+   "Type": "Period",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by COR.",
+   "Id": "box67",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Gallagher, Annie won by COR.",
+   "Id": "box68",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 55,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Gallagher, Annie won by COR.",
+   "Id": "box69",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 71,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Wagner, Lauren vs Swanson, Maggie won by WIL.",
+   "Id": "box70",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 131,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Skyler",
+    "LastName": "Moore",
+    "UniformNumber": "20",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Moore,Skyler MISSED, save Gillodes,Eline.",
+   "Id": "box71",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 136,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Celine",
+    "LastName": "Mayer",
+    "UniformNumber": "17",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Mayer,Celine BLOCKED by Peterson,Lexie.",
+   "Id": "box72",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 151,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Avery",
+    "LastName": "Cohen",
+    "UniformNumber": "21",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Cohen,Avery MISSED, save Gillodes,Eline.",
+   "Id": "box73",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 161,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by COR.",
+   "Id": "box74",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 166,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Laney",
+    "LastName": "Mead",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Mead,Laney WIDE.",
+   "Id": "box75",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 213,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Mahoney,Katie HIT PIPE.",
+   "Id": "box76",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 228,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Ella",
+    "LastName": "Millar",
+    "UniformNumber": "7",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Millar,Ella BLOCKED by Littlewood,Savana.",
+   "Id": "box77",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 304,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Rian",
+    "LastName": "Faery",
+    "UniformNumber": "4",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Faery,Rian BLOCKED by Gallagher,Annie.",
+   "Id": "box78",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 309,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Addison",
+    "LastName": "Bridgewater",
+    "UniformNumber": "12",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bridgewater,Addison MISSED, save Bentley,Eva.",
+   "Id": "box79",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 320,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Ella",
+    "LastName": "Millar",
+    "UniformNumber": "7",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Millar,Ella BLOCKED by Cohen,Avery.",
+   "Id": "box80",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 343,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Sylvie",
+     "LastName": "Harris",
+     "UniformNumber": "8",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Wagner, Lauren vs Harris, Sylvie won by WIL.",
+   "Id": "box81",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 348,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Sylvie",
+    "LastName": "Harris",
+    "UniformNumber": "8",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Harris,Sylvie WIDE.",
+   "Id": "box82",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 380,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Isa",
+     "LastName": "Healey",
+     "UniformNumber": "18",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Healey, Isa won by COR.",
+   "Id": "box83",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 395,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Isa",
+    "LastName": "Healey",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Healey,Isa MISSED, save Gillodes,Eline.",
+   "Id": "box84",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 430,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Charlotte",
+    "LastName": "Fetherston",
+    "UniformNumber": "19",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Fetherston,Charlotte MISSED, save Gillodes,Eline.",
+   "Id": "box85",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 494,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lorelei",
+    "LastName": "Green",
+    "UniformNumber": "28",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Green,Lorelei BLOCKED by Mayer,Celine.",
+   "Id": "box86",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 504,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kate",
+    "LastName": "Johnson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Johnson,Kate WIDE.",
+   "Id": "box87",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 549,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Wagner,Lauren MISSED, save Bentley,Eva.",
+   "Id": "box88",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 562,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Wagner, Lauren vs Swanson, Maggie won by WIL.",
+   "Id": "box89",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 562,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Maggie",
+    "LastName": "Swanson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Swanson,Maggie BLOCKED by Faery,Rian.",
+   "Id": "box90",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 582,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Goal by COR Bertrand,Carlen (EVEN STRENGTH); On ice for COR: 30, 27, 26, 19, 18, 4; On ice for WIL: 33, 14, 8, 20, 10, 22.",
+   "Id": "box91",
+   "Type": "Goal",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 591,
+   "Coordinate": null,
+   "Score": {
+    "HomeTeam": 0,
+    "VisitingTeam": 1
+   }
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Gallagher, Annie won by WIL.",
+   "Id": "box92",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 591,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Annie",
+    "LastName": "Gallagher",
+    "UniformNumber": "3",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Penalty on Gallagher,Annie WIL for TRIPPING.",
+   "Id": "box93",
+   "Type": "Penalty",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 651,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Start of power play for COR.",
+   "Id": "box94",
+   "Type": "Period",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 651,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by COR.",
+   "Id": "box95",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 651,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen MISSED, save Bentley,Eva.",
+   "Id": "box96",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 663,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lorelei",
+    "LastName": "Green",
+    "UniformNumber": "28",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Green,Lorelei MISSED, save Bentley,Eva.",
+   "Id": "box97",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 680,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Mahoney,Katie WIDE.",
+   "Id": "box98",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 689,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen BLOCKED by Fetherston,Charlotte.",
+   "Id": "box99",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 713,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Mahoney,Katie BLOCKED by Johnson,Grace.",
+   "Id": "box100",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 722,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lorelei",
+    "LastName": "Green",
+    "UniformNumber": "28",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Green,Lorelei MISSED, save Bentley,Eva.",
+   "Id": "box101",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 730,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Drew",
+    "LastName": "Kopek",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Kopek,Drew WIDE.",
+   "Id": "box102",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 755,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "End of power play for COR.",
+   "Id": "box104",
+   "Type": "Period",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 771,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Drayson,Josselyn MISSED, save Bentley,Eva.",
+   "Id": "box105",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 771,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lauren",
+    "LastName": "Wagner",
+    "UniformNumber": "18",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Wagner, Lauren vs Swanson, Maggie won by WIL.",
+   "Id": "box106",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 777,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Avery",
+    "LastName": "Cohen",
+    "UniformNumber": "21",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Cohen,Avery MISSED, save Gillodes,Eline.",
+   "Id": "box107",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 801,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Charlotte",
+    "LastName": "Fetherston",
+    "UniformNumber": "19",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Fetherston,Charlotte MISSED, save Gillodes,Eline.",
+   "Id": "box108",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 839,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Charlotte",
+    "LastName": "Fetherston",
+    "UniformNumber": "19",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Fetherston,Charlotte WIDE.",
+   "Id": "box109",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 863,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Gallagher, Annie won by COR.",
+   "Id": "box110",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 884,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Drew",
+    "LastName": "Kopek",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Kopek,Drew MISSED, save Bentley,Eva.",
+   "Id": "box111",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 935,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Swanson, Maggie won by WIL.",
+   "Id": "box112",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 935,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen BLOCKED by Mayer,Celine.",
+   "Id": "box113",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 969,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Fetherston, Charlotte won by WIL.",
+   "Id": "box114",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1005,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Isa",
+     "LastName": "Healey",
+     "UniformNumber": "18",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Healey, Isa won by COR.",
+   "Id": "box115",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1060,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Mahoney,Katie MISSED, save Bentley,Eva.",
+   "Id": "box116",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1098,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Carlen",
+    "LastName": "Bertrand",
+    "UniformNumber": "27",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Bertrand,Carlen WIDE.",
+   "Id": "box117",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1132,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Grace",
+    "LastName": "Karakas",
+    "UniformNumber": "8",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Karakas,Grace MISSED, save Bentley,Eva.",
+   "Id": "box118",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1142,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Drew",
+    "LastName": "Kopek",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Kopek,Drew MISSED, save Bentley,Eva.",
+   "Id": "box119",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1147,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Ella",
+     "LastName": "Bond",
+     "UniformNumber": "4",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Bond, Ella won by WIL.",
+   "Id": "box120",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1147,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Nolan,Kylie MISSED, save Bentley,Eva.",
+   "Id": "box121",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1158,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Savana",
+    "LastName": "Littlewood",
+    "UniformNumber": "2",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Littlewood,Savana MISSED, save Gillodes,Eline.",
+   "Id": "box122",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1176,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Period END.",
+   "Id": "box123",
+   "Type": "Period",
+   "Action": null,
+   "Period": 2,
+   "ClockSeconds": 1200,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Period START.",
+   "Id": "box124",
+   "Type": "Period",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by COR.",
+   "Id": "box125",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 0,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Drayson,Josselyn MISSED, save Bentley,Eva.",
+   "Id": "box126",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 41,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Gallagher, Annie won by WIL.",
+   "Id": "box127",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 57,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Grace",
+    "LastName": "Karakas",
+    "UniformNumber": "8",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Karakas,Grace MISSED, save Bentley,Eva.",
+   "Id": "box128",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 96,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Katherine",
+    "LastName": "Kang",
+    "UniformNumber": "11",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Kang,Katherine MISSED, save Gillodes,Eline.",
+   "Id": "box129",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 148,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Zoe",
+    "LastName": "Rosenberg",
+    "UniformNumber": "23",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Goal by WIL Rosenberg,Zoe (EVEN STRENGTH); On ice for WIL: 33, 23.",
+   "Id": "box130",
+   "Type": "Goal",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 168,
+   "Coordinate": null,
+   "Score": {
+    "HomeTeam": 1,
+    "VisitingTeam": 1
+   }
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by WIL.",
+   "Id": "box131",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 168,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Gallagher, Annie won by COR.",
+   "Id": "box132",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 239,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Swanson, Maggie won by COR.",
+   "Id": "box133",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 270,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Skyler",
+    "LastName": "Moore",
+    "UniformNumber": "20",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Moore,Skyler MISSED, save Gillodes,Eline.",
+   "Id": "box134",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 293,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Fetherston, Charlotte won by WIL.",
+   "Id": "box135",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 293,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Zoe",
+    "LastName": "Rosenberg",
+    "UniformNumber": "23",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Rosenberg,Zoe WIDE.",
+   "Id": "box136",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 306,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Gia",
+    "LastName": "Thompson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Thompson,Gia BLOCKED by Drayson,Josselyn.",
+   "Id": "box137",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 313,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Ella",
+    "LastName": "Millar",
+    "UniformNumber": "7",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Millar,Ella MISSED, save Bentley,Eva.",
+   "Id": "box138",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 354,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Isabel",
+    "LastName": "Riordan",
+    "UniformNumber": "17",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Riordan,Isabel MISSED, save Bentley,Eva.",
+   "Id": "box139",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 361,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Gallagher, Annie won by WIL.",
+   "Id": "box140",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 387,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Savana",
+    "LastName": "Littlewood",
+    "UniformNumber": "2",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Littlewood,Savana MISSED, save Gillodes,Eline.",
+   "Id": "box141",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 389,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Avery",
+    "LastName": "Cohen",
+    "UniformNumber": "21",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Cohen,Avery MISSED, save Gillodes,Eline.",
+   "Id": "box142",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 400,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Genevieve",
+    "LastName": "Sbrocca",
+    "UniformNumber": "20",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Sbrocca, Genevieve vs Gallagher, Annie won by WIL.",
+   "Id": "box143",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 400,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Celine",
+    "LastName": "Mayer",
+    "UniformNumber": "17",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Mayer,Celine WIDE.",
+   "Id": "box144",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 404,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Swanson, Maggie won by COR.",
+   "Id": "box145",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 437,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Maggie",
+    "LastName": "Swanson",
+    "UniformNumber": "10",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Swanson,Maggie BLOCKED by Bertrand,Carlen.",
+   "Id": "box146",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 462,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Isa",
+     "LastName": "Healey",
+     "UniformNumber": "18",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Healey, Isa won by COR.",
+   "Id": "box147",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 474,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Nolan,Kylie MISSED, save Bentley,Eva.",
+   "Id": "box148",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 512,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Mahoney,Katie MISSED, save Bentley,Eva.",
+   "Id": "box149",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 533,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Fetherston, Charlotte won by COR.",
+   "Id": "box150",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 544,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Fetherston, Charlotte won by WIL.",
+   "Id": "box151",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 563,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Mahoney,Katie MISSED, save Bentley,Eva.",
+   "Id": "box152",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 589,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Gallagher, Annie won by WIL.",
+   "Id": "box153",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 589,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Ella",
+    "LastName": "Millar",
+    "UniformNumber": "7",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Millar,Ella WIDE.",
+   "Id": "box154",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 661,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lorelei",
+    "LastName": "Green",
+    "UniformNumber": "28",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Green,Lorelei MISSED, save Bentley,Eva.",
+   "Id": "box155",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 726,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Ella",
+    "LastName": "Bond",
+    "UniformNumber": "4",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Bond,Ella BLOCKED by Drayson,Josselyn.",
+   "Id": "box156",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 786,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Fetherston, Charlotte won by COR.",
+   "Id": "box157",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 807,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Zoe",
+     "LastName": "Rosenberg",
+     "UniformNumber": "23",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Rosenberg, Zoe won by WIL.",
+   "Id": "box158",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 814,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Avery",
+    "LastName": "Cohen",
+    "UniformNumber": "21",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Cohen,Avery MISSED, save Gillodes,Eline.",
+   "Id": "box159",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 819,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Charlotte",
+    "LastName": "Fetherston",
+    "UniformNumber": "19",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Fetherston,Charlotte MISSED, save Gillodes,Eline.",
+   "Id": "box160",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 823,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Skyler",
+    "LastName": "Moore",
+    "UniformNumber": "20",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Moore,Skyler MISSED, save Gillodes,Eline.",
+   "Id": "box161",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 870,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Ella",
+    "LastName": "Bond",
+    "UniformNumber": "4",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "VisitingTeam",
+     "FirstName": "Eline",
+     "LastName": "Gillodes",
+     "UniformNumber": "30",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Shot by WIL Bond,Ella MISSED, save Gillodes,Eline.",
+   "Id": "box162",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 876,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Lorelei",
+    "LastName": "Green",
+    "UniformNumber": "28",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Green,Lorelei MISSED, save Bentley,Eva.",
+   "Id": "box163",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 899,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Josselyn",
+    "LastName": "Drayson",
+    "UniformNumber": "16",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Annie",
+     "LastName": "Gallagher",
+     "UniformNumber": "3",
+     "PersonId": ""
+    }
+   ],
+   "Team": "HomeTeam",
+   "Narrative": "Faceoff Drayson, Josselyn vs Gallagher, Annie won by WIL.",
+   "Id": "box164",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 899,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Drew",
+    "LastName": "Kopek",
+    "UniformNumber": "22",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Kopek,Drew WIDE.",
+   "Id": "box165",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 920,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Isabel",
+    "LastName": "Riordan",
+    "UniformNumber": "17",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Riordan,Isabel MISSED, save Bentley,Eva.",
+   "Id": "box166",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 950,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kylie",
+    "LastName": "Nolan",
+    "UniformNumber": "25",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Charlotte",
+     "LastName": "Fetherston",
+     "UniformNumber": "19",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Nolan, Kylie vs Fetherston, Charlotte won by COR.",
+   "Id": "box167",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 950,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "HomeTeam",
+    "FirstName": "Charlotte",
+    "LastName": "Fetherston",
+    "UniformNumber": "19",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Goal by WIL Fetherston,Charlotte (EVEN STRENGTH); On ice for WIL: 33, 19.",
+   "Id": "box168",
+   "Type": "Goal",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1004,
+   "Coordinate": null,
+   "Score": {
+    "HomeTeam": 2,
+    "VisitingTeam": 1
+   }
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Maggie",
+     "LastName": "Swanson",
+     "UniformNumber": "10",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Swanson, Maggie won by COR.",
+   "Id": "box169",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1004,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Gillian",
+    "LastName": "Dinsmore",
+    "UniformNumber": "2",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Dinsmore,Gillian MISSED, save Bentley,Eva.",
+   "Id": "box170",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1096,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": "VisitingTeam",
+   "Narrative": "EMPTY NET at goalie for COR.",
+   "Id": "box171",
+   "Type": "Sub",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1153,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kira",
+    "LastName": "Cook",
+    "UniformNumber": "11",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Cook,Kira MISSED, save Bentley,Eva.",
+   "Id": "box172",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1169,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "TIMEOUT.",
+   "Id": "box173",
+   "Type": "Timeout",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1169,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Zoe",
+     "LastName": "Rosenberg",
+     "UniformNumber": "23",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Faceoff Mahoney, Katie vs Rosenberg, Zoe won by COR.",
+   "Id": "box174",
+   "Type": "Faceoff",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1169,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Kira",
+    "LastName": "Cook",
+    "UniformNumber": "11",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Cook,Kira MISSED, save Bentley,Eva.",
+   "Id": "box175",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1178,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": {
+    "Team": "VisitingTeam",
+    "FirstName": "Katie",
+    "LastName": "Mahoney",
+    "UniformNumber": "13",
+    "PersonId": ""
+   },
+   "InvolvedPlayers": [
+    {
+     "Team": "HomeTeam",
+     "FirstName": "Eva",
+     "LastName": "Bentley",
+     "UniformNumber": "33",
+     "PersonId": ""
+    }
+   ],
+   "Team": "VisitingTeam",
+   "Narrative": "Shot by COR Mahoney,Katie MISSED, save Bentley,Eva.",
+   "Id": "box176",
+   "Type": "Shot",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1188,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Period END.",
+   "Id": "box177",
+   "Type": "Period",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1200,
+   "Coordinate": null,
+   "Score": null
+  },
+  {
+   "Player": null,
+   "InvolvedPlayers": [],
+   "Team": null,
+   "Narrative": "Game END.",
+   "Id": "box-end",
+   "Type": "Period",
+   "Action": null,
+   "Period": 3,
+   "ClockSeconds": 1200,
+   "Coordinate": null,
+   "Score": null
+  }
+ ],
+ "Unmatched": []
+}

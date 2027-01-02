@@ -1,0 +1,284 @@
+{
+ "about": "test_firstload.py: what each phone fetched before the first screen (requests that started before it was drawn), HTML+JS+CSS+fonts+data, raw and gzip (level 6); the test fails past x1.1",
+ "board": "fixtures/firstload/scoreboard.json",
+ "clock": "2026-12-05T12:00:00-05:00",
+ "recorded_from": "669712b",
+ "states": {
+  "follows 4 teams": {
+   "by_kind": {
+    "css": {
+     "gzip": 3526,
+     "raw": 10885,
+     "requests": 1
+    },
+    "data": {
+     "gzip": 41962,
+     "raw": 198793,
+     "requests": 10
+    },
+    "font": {
+     "gzip": 82648,
+     "raw": 82648,
+     "requests": 4
+    },
+    "html": {
+     "gzip": 12942,
+     "raw": 46397,
+     "requests": 1
+    },
+    "js": {
+     "gzip": 143382,
+     "raw": 415871,
+     "requests": 14
+    }
+   },
+   "follows": [
+    "cortland",
+    "williams",
+    "middlebury",
+    "st-olaf"
+   ],
+   "gzip": 284460,
+   "hash": "",
+   "missing": [],
+   "other": [
+    "/manifest.json"
+   ],
+   "outside": [],
+   "paths": [
+    "/alerts.js",
+    "/app.js",
+    "/data/matters/middlebury.json",
+    "/data/matters/st-olaf.json",
+    "/data/matters/williams.json",
+    "/data/season.json",
+    "/data/teams.json",
+    "/data/teams/cortland.json",
+    "/data/teams/middlebury.json",
+    "/data/teams/st-olaf.json",
+    "/data/teams/williams.json",
+    "/fonts/barlow-400.woff2",
+    "/fonts/barlow-500.woff2",
+    "/fonts/barlow-600.woff2",
+    "/fonts/big-shoulders-display.woff2",
+    "/game.js",
+    "/hub.js",
+    "/index.html",
+    "/livefeed.js",
+    "/look.css",
+    "/look.js",
+    "/more.js",
+    "/odds.js",
+    "/scoremode.js",
+    "/scorer.js",
+    "/standings.js",
+    "/store.js",
+    "/teams.js",
+    "/today.js",
+    "/version.json"
+   ],
+   "raw": 754594,
+   "requests": 30
+  },
+  "follows one other D3W team": {
+   "by_kind": {
+    "css": {
+     "gzip": 3526,
+     "raw": 10885,
+     "requests": 1
+    },
+    "data": {
+     "gzip": 34462,
+     "raw": 160622,
+     "requests": 6
+    },
+    "font": {
+     "gzip": 82648,
+     "raw": 82648,
+     "requests": 4
+    },
+    "html": {
+     "gzip": 12942,
+     "raw": 46397,
+     "requests": 1
+    },
+    "js": {
+     "gzip": 117421,
+     "raw": 337802,
+     "requests": 13
+    }
+   },
+   "follows": [
+    "williams"
+   ],
+   "gzip": 250999,
+   "hash": "",
+   "missing": [],
+   "other": [
+    "/manifest.json"
+   ],
+   "outside": [],
+   "paths": [
+    "/alerts.js",
+    "/app.js",
+    "/data/matters/williams.json",
+    "/data/season.json",
+    "/data/teams.json",
+    "/data/teams/cortland.json",
+    "/data/teams/williams.json",
+    "/fonts/barlow-400.woff2",
+    "/fonts/barlow-500.woff2",
+    "/fonts/barlow-600.woff2",
+    "/fonts/big-shoulders-display.woff2",
+    "/hub.js",
+    "/index.html",
+    "/livefeed.js",
+    "/look.css",
+    "/look.js",
+    "/more.js",
+    "/odds.js",
+    "/scoremode.js",
+    "/scorer.js",
+    "/standings.js",
+    "/store.js",
+    "/teams.js",
+    "/today.js",
+    "/version.json"
+   ],
+   "raw": 638354,
+   "requests": 25
+  },
+  "legacy Cortland phone": {
+   "by_kind": {
+    "css": {
+     "gzip": 3526,
+     "raw": 10885,
+     "requests": 1
+    },
+    "data": {
+     "gzip": 31027,
+     "raw": 142877,
+     "requests": 4
+    },
+    "font": {
+     "gzip": 82648,
+     "raw": 82648,
+     "requests": 4
+    },
+    "html": {
+     "gzip": 12942,
+     "raw": 46397,
+     "requests": 1
+    },
+    "js": {
+     "gzip": 143382,
+     "raw": 415871,
+     "requests": 14
+    }
+   },
+   "follows": [
+    "cortland"
+   ],
+   "gzip": 273525,
+   "hash": "",
+   "missing": [],
+   "other": [
+    "/manifest.json"
+   ],
+   "outside": [],
+   "paths": [
+    "/alerts.js",
+    "/app.js",
+    "/data/season.json",
+    "/data/teams.json",
+    "/data/teams/cortland.json",
+    "/fonts/barlow-400.woff2",
+    "/fonts/barlow-500.woff2",
+    "/fonts/barlow-600.woff2",
+    "/fonts/big-shoulders-display.woff2",
+    "/game.js",
+    "/hub.js",
+    "/index.html",
+    "/livefeed.js",
+    "/look.css",
+    "/look.js",
+    "/more.js",
+    "/odds.js",
+    "/scoremode.js",
+    "/scorer.js",
+    "/standings.js",
+    "/store.js",
+    "/teams.js",
+    "/today.js",
+    "/version.json"
+   ],
+   "raw": 698678,
+   "requests": 24
+  },
+  "no follows": {
+   "by_kind": {
+    "css": {
+     "gzip": 3526,
+     "raw": 10885,
+     "requests": 1
+    },
+    "data": {
+     "gzip": 34501,
+     "raw": 166043,
+     "requests": 5
+    },
+    "font": {
+     "gzip": 82648,
+     "raw": 82648,
+     "requests": 4
+    },
+    "html": {
+     "gzip": 12942,
+     "raw": 46397,
+     "requests": 1
+    },
+    "js": {
+     "gzip": 117421,
+     "raw": 337802,
+     "requests": 13
+    }
+   },
+   "follows": [],
+   "gzip": 251038,
+   "hash": "",
+   "missing": [],
+   "other": [
+    "/manifest.json"
+   ],
+   "outside": [],
+   "paths": [
+    "/alerts.js",
+    "/app.js",
+    "/data/scoreboard.json",
+    "/data/season.json",
+    "/data/teams.json",
+    "/data/teams/cortland.json",
+    "/fonts/barlow-400.woff2",
+    "/fonts/barlow-500.woff2",
+    "/fonts/barlow-600.woff2",
+    "/fonts/big-shoulders-display.woff2",
+    "/hub.js",
+    "/index.html",
+    "/livefeed.js",
+    "/look.css",
+    "/look.js",
+    "/more.js",
+    "/odds.js",
+    "/scoremode.js",
+    "/scorer.js",
+    "/standings.js",
+    "/store.js",
+    "/teams.js",
+    "/today.js",
+    "/version.json"
+   ],
+   "raw": 643775,
+   "requests": 24
+  }
+ }
+}
