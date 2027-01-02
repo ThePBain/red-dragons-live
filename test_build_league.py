@@ -1,0 +1,510 @@
+#!/usr/bin/env python3
+"""Another league's build (DESIGN 12.5) and the league index (DESIGN 3.3, 12.2, 12.6).   python3 test_build_league.py
+
+  - build_league.py on the made-up league (fixtures/league-fence, as test_league_fence.py builds it) in a copy of this
+    tree, in its own process, offline at the golden's moment. The pages it would read are the fixture's (its crawl,
+    schedule and Sidearm-list readers and the NCAA bracket are stubbed: those are the ingestion rounds' work); the
+    rest (fit, play-by-play, every export section, the staging copies, the completeness check and the swap) runs.
+    Built: every expected file, health.json ok, nothing outside the league's own places changed, no staging left.
+    Then a build that fails: its data stays byte for byte the last good build's, health.json says why and keeps the
+    last good stamps; then the league index, written by the legacy league's process, lists it from that.
+  - the pieces: staging copies with a linked cache, the swap, clean-up after a killed run, restoring from git's
+    HEAD, refusing the legacy league and unknown ones.
+  - update.py: RDL_LEAGUES unset builds nothing; each named league builds in its own process inside the time budget,
+    a failure or timeout never stops the run; then the index is written again.
+  - leagues.json and today.json (export_site.write_index) on a small site: their shape (docs/data-contracts.md), the
+    legacy contract, per-league data versions that move only with that league's data, the <meta name="legacy-team">.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "tools"))
+import golden               # noqa: E402
+import test_league_fence as F   # noqa: E402  (digest, violations, the league's own places)
+import build_league         # noqa: E402
+
+LEAGUE = "test-fence"
+FIELDS = ["id", "code", "name", "short", "gender", "level", "sport", "root", "season", "updated", "live_params"]
+
+# build_league.py in the tree copy, the clock at the golden's moment, sleeps skipped, the readers that would go to
+# the network answered from the fixture; argv: root epoch mode league-args...
+CHILD = r"""
+import json, os, sys, time
+root, epoch, mode = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+sys.path.insert(0, os.path.join(root, "testenv"))
+import fakeclock
+fakeclock.fake_now(epoch)
+time.sleep = lambda s: None
+os.chdir(root)
+sys.path.insert(0, root)
+import build_league
+run = build_league.run_steps
+
+
+def stubbed(*a, **k):
+    import ratings, ncaa, scoreboard, export_site
+    ratings.crawl = lambda verbose=True: ratings.load_cache()
+
+    def season_games(season, sites=None, verbose=False):
+        games = ratings.unique_games(ratings.load_cache())
+        played = [dict(g, conf=ncaa.CONF.get(g["home"]) == ncaa.CONF.get(g["away"]), post=False) for g in games]
+        return played, [{"date": "2026-12-05", "home": "Alpha", "away": "Hotel", "neutral": False, "conf": False, "post": False}]
+    ncaa.season_games = season_games
+    ncaa.build = lambda R=None, per_team=False: {"matters": {}, "races": {}}
+    board = {"date": "2026-12-04", "home_id": "tf--alpha", "away_id": "tf--bravo", "home_name": "Alpha University",
+             "away_name": "Bravo", "folder": "alphafold", "id": "2026-12-04-tf--alpha-tf--bravo", "start": "2026-12-05T00:00:00Z",
+             "pre": {"us": 2.5, "them": 2.1, "usShots": 30.0, "themShots": 27.0}}
+    scoreboard.build = lambda *a, **k: {"date": "2026-12-04", "games": [board], "listing": True,
+                                        "prev": {"date": "2026-12-03", "games": []}, "next": {"date": "2026-12-05", "games": []}}
+    if mode == "fail":
+        def broken(out_dir):
+            print("  teams skipped: made to fail", file=sys.stderr)
+            return {s: "ok" for s in export_site.LEAGUE_SECTIONS}
+        export_site.write_league = broken
+    return run(*a, **k)
+
+
+build_league.run_steps = stubbed
+sys.exit(build_league.main(sys.argv[4:]))
+"""
+
+# the legacy league's process writing the league index into the copy's site (as update.py does after the leagues)
+INDEX = r"""
+import json, os, sys
+root, epoch = sys.argv[1], float(sys.argv[2])
+sys.path.insert(0, os.path.join(root, "testenv"))
+import fakeclock
+fakeclock.fake_now(epoch)
+os.chdir(root)
+sys.path.insert(0, root)
+import export_site
+print("INDEX " + json.dumps(export_site.write_index(os.path.join(root, "site"))))
+"""
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+class Build(unittest.TestCase):
+    """A real build of the made-up league, then a failing one, then the index."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="rdl-build-league-")
+        cls.root = root = os.path.join(cls.tmp, "tree")
+        golden.copy_tree(HERE, root)
+        shutil.copytree(os.path.join(HERE, "fixtures", "site", "data"), os.path.join(root, "site", "data"))
+        for top in ("index.html", "sw.js", "manifest.json"):
+            with open(os.path.join(root, "site", top), "w") as f:
+                f.write("<!-- stand-in for the built app -->\n")
+        own = os.path.join(root, "data", "leagues", LEAGUE)
+        os.makedirs(os.path.join(own, "cache"))
+        shutil.copyfile(os.path.join(root, "fixtures", "league-fence", "data", "boxscores.json"), os.path.join(own, "boxscores.json"))
+        with open(os.path.join(own, "cache", "raw.html"), "w") as f:
+            f.write("a raw page the league keeps")
+        cls.env = golden.build_env(root)
+        cls.env["RDL_TEST_REGISTRY"] = os.path.join(root, "fixtures", "league-fence", "registry")
+        cls.before = F.digest(root)
+        cls.ok = cls.run_build("ok")
+        cls.after_ok = F.digest(root)
+        cls.health_ok = read(os.path.join(root, "site", "data", LEAGUE, "health.json"))
+        cls.failed = cls.run_build("fail")
+        cls.after_fail = F.digest(root)
+        cls.health_fail = read(os.path.join(root, "site", "data", LEAGUE, "health.json"))
+        r = subprocess.run([golden.python(), "-c", INDEX, root, str(golden.EPOCH)], cwd=root, env=cls.env, capture_output=True, text=True, timeout=300)
+        cls.index_out = r.stdout + r.stderr
+        line = next((x for x in r.stdout.splitlines() if x.startswith("INDEX ")), None)
+        cls.index = json.loads(line[6:]) if line else None
+
+    @classmethod
+    def run_build(cls, mode):
+        r = subprocess.run([golden.python(), "-c", CHILD, cls.root, str(golden.EPOCH), mode, LEAGUE, "--out",
+                            os.path.join(cls.root, "site")], cwd=cls.root, env=cls.env, capture_output=True, text=True,
+                           timeout=600)
+        return types.SimpleNamespace(code=r.returncode, out=r.stdout + r.stderr)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_it_builds(self):
+        self.assertEqual(self.ok.code, 0, self.ok.out[-3000:])
+        site = os.path.join(self.root, "site", "data", LEAGUE)
+        for rel in ("teams.json", "players.json", "scoreboard.json", "league.json", "teams/tf--alpha.json",
+                    "conferences/tfa.json", "health.json"):
+            self.assertTrue(os.path.isfile(os.path.join(site, rel)), rel)
+        for rel in ("ratings.json", "boxscores.json", "predlog.json"):
+            self.assertTrue(os.path.isfile(os.path.join(self.root, "data", "leagues", LEAGUE, rel)), rel)
+        h = self.health_ok
+        self.assertTrue(h["ok"], h)
+        self.assertEqual((h["league"], h["season"], h["error"]), (LEAGUE, "2026-27", None))
+        self.assertEqual(h["last_good"], h["built"])
+        self.assertEqual(set(h["steps"].values()), {"ok"})
+        self.assertEqual(set(h["sections"]), set(__import__("export_site").LEAGUE_SECTIONS))
+        self.assertEqual(set(h["sections"].values()), {"ok"})
+
+    def test_it_writes_only_its_own_places_and_leaves_no_staging(self):
+        self.assertEqual(F.violations(self.before, self.after_ok), [])
+        self.assertEqual(F.violations(self.before, self.after_fail), [])
+        for rel in self.after_fail:
+            self.assertNotRegex(rel, r"(^|/)\.(stage|old)-", rel)
+
+    def test_its_raw_cache_stays_in_place_and_uncopied(self):
+        p = os.path.join(self.root, "data", "leagues", LEAGUE, "cache")
+        self.assertTrue(os.path.isdir(p) and not os.path.islink(p))
+        with open(os.path.join(p, "raw.html")) as f:
+            self.assertEqual(f.read(), "a raw page the league keeps")
+
+    def test_a_failed_build_keeps_the_last_good_data(self):
+        self.assertEqual(self.failed.code, 1, self.failed.out[-3000:])
+        h = self.health_fail
+        self.assertFalse(h["ok"])
+        self.assertIn("teams skipped: made to fail", h["error"])
+        for k in ("last_good", "season", "updated", "v"):
+            self.assertEqual(h[k], self.health_ok[k], k)
+        self.assertEqual(h["repo_data"], "not a git checkout: left as it was")
+        changed = sorted(r for r in set(self.after_ok) | set(self.after_fail) if self.after_ok.get(r) != self.after_fail.get(r))
+        self.assertEqual(changed, [f"site/data/{LEAGUE}/health.json"])         # everything else byte for byte as before
+
+    def test_the_index_lists_it_from_its_last_good_build(self):
+        self.assertIsNotNone(self.index, self.index_out[-3000:])
+        ids = [x["id"] for x in self.index["leagues"]]
+        self.assertEqual(ids, ["d3-womens-hockey", LEAGUE])
+        e = self.index["leagues"][1]
+        self.assertEqual(list(e), FIELDS)
+        self.assertEqual((e["code"], e["root"], e["season"], e["updated"], e["sport"]),
+                         ("tf", f"data/{LEAGUE}/", "2026-27", self.health_ok["updated"], "mhockey"))
+        self.assertEqual(self.index["app"]["data_versions"][LEAGUE], self.health_ok["v"])
+        today = read(os.path.join(self.root, "site", "data", "today.json"))
+        rows = [r for r in today["rows"] if r["l"] == LEAGUE]
+        self.assertEqual(rows, [{"l": LEAGUE, "id": "2026-12-04-tf--alpha-tf--bravo", "h": "tf--alpha", "a": "tf--bravo",
+                                 "hn": "Alpha University", "an": "Bravo", "hs": "ALP", "as": "BRA", "f": "alphafold",
+                                 "sp": "mhockey", "st": "2026-12-05T00:00:00Z",
+                                 "pre": {"us": 2.5, "them": 2.1, "usShots": 30.0, "themShots": 27.0}}])
+
+
+class Pieces(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="rdl-bl-")
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def put(self, rel, text):
+        p = os.path.join(self.d, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+
+    def text(self, rel):
+        with open(os.path.join(self.d, rel)) as f:
+            return f.read()
+
+    def test_staging_links_the_cache_and_the_swap_keeps_it(self):
+        self.put("lg/ratings.json", "old")
+        self.put("lg/cache/page.html", "raw")
+        real = os.path.join(self.d, "lg")
+        stage, old = build_league.stage_of(real)
+        build_league.copy_into_stage(real, stage, ("cache",))
+        self.assertTrue(os.path.islink(os.path.join(stage, "cache")))
+        with open(os.path.join(stage, "ratings.json"), "w") as f:
+            f.write("new")
+        self.assertEqual(self.text("lg/ratings.json"), "old")           # the real one untouched while building
+        build_league.swap(stage, real, ("cache",))
+        self.assertEqual(self.text("lg/ratings.json"), "new")
+        self.assertEqual(self.text("lg/cache/page.html"), "raw")
+        self.assertFalse(os.path.islink(os.path.join(real, "cache")))
+        self.assertFalse(os.path.exists(stage) or os.path.exists(old))
+
+    def test_a_first_build_starts_from_nothing(self):
+        real = os.path.join(self.d, "new")
+        stage, _ = build_league.stage_of(real)
+        build_league.copy_into_stage(real, stage, ("cache",))
+        self.put(".stage-new/ratings.json", "x")
+        build_league.swap(stage, real, ("cache",))
+        self.assertEqual(self.text("new/ratings.json"), "x")
+
+    def test_after_a_killed_run(self):
+        real = os.path.join(self.d, "lg")
+        self.put(".stage-lg/half.json", "half")
+        self.put(".old-lg/ratings.json", "good")        # killed between the swap's renames: the real one is gone
+        build_league.recover(real)
+        self.assertEqual(self.text("lg/ratings.json"), "good")
+        self.assertFalse(os.path.exists(os.path.join(self.d, ".stage-lg")))
+        self.put(".old-lg/ratings.json", "older")       # killed after both renames: the new one stays
+        build_league.recover(real)
+        self.assertEqual(self.text("lg/ratings.json"), "good")
+        self.assertFalse(os.path.exists(os.path.join(self.d, ".old-lg")))
+
+    def test_restore_from_head(self):
+        git = lambda *a: subprocess.run(["git", "-C", self.d] + list(a), capture_output=True, text=True, check=True)
+        git("init", "-q")
+        git("config", "user.email", "t@example.com")
+        git("config", "user.name", "t")
+        self.put("data/leagues/lg/ratings.json", "committed")
+        git("add", ".")
+        git("commit", "-qm", "x")
+        self.put("data/leagues/lg/ratings.json", "changed")
+        real = os.path.join(self.d, "data", "leagues", "lg")
+        self.assertEqual(build_league.restore_from_head(real, root=self.d), "restored from git's HEAD")
+        self.assertEqual(self.text("data/leagues/lg/ratings.json"), "committed")
+        other = os.path.join(self.d, "data", "leagues", "none")
+        self.assertEqual(build_league.restore_from_head(other, root=self.d), "nothing of it in git's HEAD: left as it was")
+
+    def test_completeness(self):
+        self.assertEqual(len(build_league.missing(self.d, self.d)),
+                         len(build_league.EXPECTED_SITE) + len(build_league.EXPECTED_REPO))
+        for n in build_league.EXPECTED_SITE + build_league.EXPECTED_REPO:
+            self.put(n + "x.json" if n.endswith("/") else n, "{}")
+        self.assertEqual(build_league.missing(self.d, self.d), [])
+
+    def test_the_staging_folder_moves_only_the_league_it_names(self):
+        import paths
+        saved = os.environ.get(paths.STAGE_ENV)
+        try:
+            os.environ[paths.STAGE_ENV] = f"d3-womens-hockey={self.d}"           # never the legacy league
+            self.assertIsNone(paths.stage_dir("d3-womens-hockey"))
+            self.assertEqual(paths.repo_data("/r", "ratings.json", league="d3-womens-hockey"),
+                             os.path.join("/r", "data", "ratings.json"))
+            if os.environ.get("RDL_TEST_OFFLINE") == "1":
+                reg = os.environ.get("RDL_TEST_REGISTRY")
+                os.environ["RDL_TEST_REGISTRY"] = os.path.join(HERE, "fixtures", "league-fence", "registry")
+                try:
+                    self.assertIsNone(paths.stage_dir(LEAGUE))                   # names another league
+                    os.environ[paths.STAGE_ENV] = f"{LEAGUE}={self.d}"
+                    self.assertEqual(paths.repo_data("/r", "ratings.json", league=LEAGUE), os.path.join(self.d, "ratings.json"))
+                    os.environ.pop(paths.STAGE_ENV)
+                    self.assertEqual(paths.repo_data("/r", "ratings.json", league=LEAGUE),
+                                     os.path.join("/r", "data", "leagues", LEAGUE, "ratings.json"))
+                finally:
+                    if reg is None:
+                        os.environ.pop("RDL_TEST_REGISTRY", None)
+                    else:
+                        os.environ["RDL_TEST_REGISTRY"] = reg
+        finally:
+            if saved is None:
+                os.environ.pop(paths.STAGE_ENV, None)
+            else:
+                os.environ[paths.STAGE_ENV] = saved
+
+    def test_the_legacy_league_and_unknown_ones_are_refused(self):
+        for lid in ("d3-womens-hockey", "no-such-league"):
+            r = subprocess.run([sys.executable, os.path.join(HERE, "build_league.py"), lid, "--out", self.d],
+                               capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(os.listdir(self.d), [])
+
+
+class UpdateRuns(unittest.TestCase):
+    """update.py's part: which leagues, in what time, and that nothing stops the run."""
+
+    @classmethod
+    def setUpClass(cls):
+        import update
+        cls.u = update
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="rdl-upd-")
+        self.saved = (self.u.LOG, self.u.STARTED, os.environ.get("RDL_TEST_REGISTRY"))
+        self.u.LOG = os.path.join(self.d, "update.log")
+        os.environ["RDL_TEST_REGISTRY"] = os.path.join(HERE, "fixtures", "league-fence", "registry")
+        import export_site
+        self.calls = []
+        self.es = (export_site.write_index, export_site.finish_site)
+        export_site.write_index = lambda out: self.calls.append(("index", out))
+        export_site.finish_site = lambda out: self.calls.append(("finish", out))
+
+    def tearDown(self):
+        import export_site
+        export_site.write_index, export_site.finish_site = self.es
+        self.u.LOG, self.u.STARTED, reg = self.saved
+        if reg is None:
+            os.environ.pop("RDL_TEST_REGISTRY", None)
+        else:
+            os.environ["RDL_TEST_REGISTRY"] = reg
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_unset_builds_nothing(self):
+        self.assertEqual(self.u.leagues_named({}), [])
+        self.assertEqual(self.u.leagues_named({"RDL_LEAGUES": " "}), [])
+        self.assertEqual(self.u.build_leagues(types.SimpleNamespace(cloud=False, quick=False), named=[]), {})
+        self.assertEqual(self.calls, [])
+
+    def test_the_names(self):
+        if os.environ.get("RDL_TEST_OFFLINE") != "1":
+            self.skipTest("the made-up league is read only under the gate's network block")
+        got = self.u.leagues_named({"RDL_LEAGUES": "d3-womens-hockey, test-fence  no-such test-fence"})
+        self.assertEqual(got, ["test-fence"])
+        with open(self.u.LOG) as f:
+            self.assertIn("no league 'no-such'", f.read())
+
+    def test_a_failure_or_a_timeout_never_stops_the_run(self):
+        seen = []
+
+        def runner(lid, args, timeout):
+            seen.append((lid, args, timeout))
+            return {"a": 1, "b": None, "c": 0}[lid]
+        clock = iter([0.0, 10.0, 20.0, 30.0])
+        self.u.STARTED = None
+        a = types.SimpleNamespace(cloud=True, quick=False)
+        got = self.u.build_leagues(a, named=["a", "b", "c"], now=lambda: next(clock), runner=runner)
+        self.assertEqual(got, {"a": "not built (exit 1)", "b": "stopped: out of time", "c": "built"})
+        self.assertEqual([s[1] for s in seen], [["--cloud"]] * 3)
+        self.assertEqual(seen[0][2], self.u.LEAGUE_TIMEOUT)             # the cap, with the whole budget left
+        self.assertEqual(self.calls, [("index", self.u.SITE), ("finish", self.u.SITE)])
+
+    def test_the_budget(self):
+        self.u.STARTED = 0.0
+        t = [self.u.BUDGET - 300.0]
+        seen = []
+
+        def runner(lid, args, timeout):
+            seen.append(timeout)
+            t[0] += 250
+            return 0
+        a = types.SimpleNamespace(cloud=False, quick=False)
+        got = self.u.build_leagues(a, named=["a", "b"], now=lambda: t[0], runner=runner)
+        self.assertEqual(seen, [300.0])                                  # what's left of the budget, not the cap
+        self.assertEqual(got["b"], "not built: the run's time budget is used up")
+        a = types.SimpleNamespace(cloud=False, quick=True)
+        self.u.STARTED, seen[:] = None, []
+        self.u.build_leagues(a, named=["x"], now=lambda: 0.0, runner=lambda lid, args, timeout: seen.append(args) or 0)
+        self.assertEqual(seen, [[]])                                     # --quick: the cached copies, no --refresh
+
+    def test_a_real_timeout_stops_the_league_process(self):
+        script = os.path.join(self.d, "slow.py")
+        with open(script, "w") as f:
+            f.write("import time\ntime.sleep(60)\n")
+        saved = self.u.HERE
+        try:
+            os.makedirs(os.path.join(self.d, "h"))
+            shutil.copyfile(script, os.path.join(self.d, "h", "build_league.py"))
+            self.u.HERE = os.path.join(self.d, "h")
+            t0 = datetime.now()
+            self.assertIsNone(self.u.run_league("x", [], 1))
+            self.assertLess((datetime.now() - t0).total_seconds(), 30)
+        finally:
+            self.u.HERE = saved
+
+
+class Index(unittest.TestCase):
+    """write_index on a small built site (the legacy league only), in this process."""
+
+    def setUp(self):
+        import export_site
+        import scoreboard
+        self.es = export_site
+        self.d = tempfile.mkdtemp(prefix="rdl-index-")
+        data = os.path.join(self.d, "data")
+        os.makedirs(os.path.join(data, "teams"))
+        self.day = datetime.now(scoreboard.ET).date().isoformat()
+        self.write("season.json", {"season": "2026-27", "updated": "2026-12-04T11:00", "team": "Cortland"})
+        self.write("teams/cortland.json", {"id": "cortland"})
+        game = {"id": f"{self.day}-cortland-oswego", "home_id": "cortland", "away_id": "oswego", "home_name": "Cortland",
+                "away_name": "Oswego", "folder": "cortland", "start": f"{self.day}T23:00:00Z",
+                "pre": {"us": 2.0, "them": 3.0, "usShots": 25.0, "themShots": 33.0}, "time": "6:00 PM", "listed": True}
+        self.write("scoreboard.json", {"date": self.day, "games": [game], "prev": {"date": "x", "games": []},
+                                       "next": {"date": "y", "games": []}})
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def write(self, rel, data):
+        with open(os.path.join(self.d, "data", rel), "w") as f:
+            json.dump(data, f)
+
+    def bytes(self, rel):
+        with open(os.path.join(self.d, "data", rel), "rb") as f:
+            return f.read()
+
+    def test_the_shape(self):
+        import features
+        idx = self.es.write_index(self.d)
+        self.assertEqual(read(os.path.join(self.d, "data", "leagues.json")), idx)
+        self.assertEqual(list(idx), ["app", "legacy", "leagues"])
+        self.assertEqual(list(idx["app"]), ["brand", "features", "push", "errors", "usage", "data_versions"])
+        self.assertEqual(idx["legacy"], {"league": "d3-womens-hockey", "team": "cortland", "today_team": "cortland"})
+        e = idx["leagues"][0]
+        self.assertEqual(list(e), FIELDS)
+        self.assertEqual((e["id"], e["code"], e["root"], e["season"], e["updated"], e["sport"]),
+                         ("d3-womens-hockey", "w3", "data/", "2026-27", "2026-12-04T11:00", "whockey"))
+        import brand
+        b = brand.load(publish=True)
+        self.assertEqual(idx["app"]["brand"], {k: b[k] for k in self.es.BRAND_KEYS})
+        with open(os.path.join(HERE, "flags.json")) as f:
+            flags = json.load(f)
+        self.assertEqual(idx["app"]["features"], features.published(flags.get("features")))
+        self.assertIsNone(idx["app"]["push"])           # flags.json web_push is off at this address (decision 0004)
+        self.assertIsNone(idx["app"]["errors"])
+        self.assertEqual(idx["app"]["usage"], {"counts": False})
+        today = read(os.path.join(self.d, "data", "today.json"))
+        self.assertEqual(list(today), ["built", "c", "date", "rows"])
+        self.assertEqual(today["date"], self.day)
+        self.assertEqual(today["rows"], [{"l": "d3-womens-hockey", "id": f"{self.day}-cortland-oswego", "h": "cortland",
+                                          "a": "oswego", "hn": "Cortland", "an": "Oswego", "hs": "COR", "as": "OSW",
+                                          "f": "cortland", "sp": "whockey", "st": f"{self.day}T23:00:00Z",
+                                          "pre": {"us": 2.0, "them": 3.0, "usShots": 25.0, "themShots": 33.0}}])
+        self.assertEqual(today["c"], {})                 # no registry colour recorded for either team
+
+    def test_the_same_data_writes_the_same_bytes(self):
+        self.es.write_index(self.d)
+        first = (self.bytes("leagues.json"), self.bytes("today.json"))
+        self.es.write_index(self.d)
+        self.assertEqual((self.bytes("leagues.json"), self.bytes("today.json")), first)
+
+    def test_the_data_version_moves_only_with_the_leagues_data(self):
+        if os.environ.get("RDL_TEST_OFFLINE") != "1":
+            self.skipTest("the made-up league is read only under the gate's network block")
+        v0 = self.es.write_index(self.d)["app"]["data_versions"]["d3-womens-hockey"]
+        saved = os.environ.get("RDL_TEST_REGISTRY")
+        os.environ["RDL_TEST_REGISTRY"] = os.path.join(HERE, "fixtures", "league-fence", "registry")
+        try:
+            os.makedirs(os.path.join(self.d, "data", "test-fence"))
+            self.write("test-fence/teams.json", {"another": "league"})      # another league's folder
+            self.write("health.json", {"built": "now"})                        # the health file
+            self.es.write_index(self.d)                                        # the index itself
+            self.assertEqual(self.es.data_version(self.d, "d3-womens-hockey"), v0)
+            self.write("teams/cortland.json", {"id": "cortland", "changed": True})
+            self.assertNotEqual(self.es.data_version(self.d, "d3-womens-hockey"), v0)
+        finally:
+            if saved is None:
+                os.environ.pop("RDL_TEST_REGISTRY", None)
+            else:
+                os.environ["RDL_TEST_REGISTRY"] = saved
+
+    def test_the_page_names_the_legacy_team(self):
+        self.es.publish_web(os.path.join(self.d, "app"))
+        with open(os.path.join(self.d, "app", "index.html")) as f:
+            page = f.read()
+        self.assertEqual(page.count('<meta name="legacy-team" content="cortland">'), 1)
+
+    def test_a_leagues_health_file_is_a_job_file(self):
+        if os.environ.get("RDL_TEST_OFFLINE") != "1":
+            self.skipTest("the made-up league is read only under the gate's network block")
+        saved = os.environ.get("RDL_TEST_REGISTRY")
+        os.environ["RDL_TEST_REGISTRY"] = os.path.join(HERE, "fixtures", "league-fence", "registry")
+        try:
+            self.assertEqual(self.es.site_role("data/test-fence/health.json"), "job")
+            self.assertEqual(self.es.site_role("data/test-fence/teams.json"), "app")
+            self.assertEqual(self.es.site_role("data/teams/health.json"), "app")
+            self.assertEqual(self.es.site_role("data/health.json"), "job")
+        finally:
+            if saved is None:
+                os.environ.pop("RDL_TEST_REGISTRY", None)
+            else:
+                os.environ["RDL_TEST_REGISTRY"] = saved
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -67,6 +67,11 @@ more, so a busy computer can't fail a screen).
                                                paths per league, the name resolver, ids, time zones, the standings split
   league fence      python3 test_league_fence.py  a made-up league (fixtures/league-fence) built in a copy of the tree
                                                changes no file but its own (data/leagues/<league>/, site/data/<league>/)
+  league build      python3 test_build_league.py  build_league.py on the made-up league: staging, completeness, swap, a
+                                               failed build keeps the last good data; update.py's RDL_LEAGUES runs;
+                                               leagues.json and today.json (the league index)
+  features          python3 test_features.py   entitlements: features.py and web/features.js name and answer the same;
+                                               the alert kinds go through them, the game's state unchanged
   clean data        (a full run, last)         the suites left data/, registry/ and sheets/ as git has them
                                                (git status --porcelain is empty): no suite writes tracked data
 """
@@ -131,6 +136,8 @@ SUITES = [   # (name, command, cwd, quick?: True, False or MAC)
     ("old links", [PY, "test_oldlinks.py"], HERE, True),
     ("league", [PY, "-W", "ignore", "test_league.py"], HERE, True),
     ("league fence", [PY39, "test_league_fence.py"], HERE, True),
+    ("league build", [PY39, "-W", "ignore", "test_build_league.py"], HERE, True),
+    ("features", [PY39, "-W", "ignore", "test_features.py"], HERE, True),
 ]
 # checks that read today's real data (saved schedule pages, the box-score cache) and may need the network:
 # useful to look at, never part of the gate (a date, a season turnover or one school's site being down
@@ -154,6 +161,8 @@ def test_env(today=None, offline=True):
     env.pop("RDL_TEST_TODAY", None)
     env.pop("RDL_LEAGUE", None)         # the suites test D3 women's: a stray league choice never reaches them (league.py)
     env.pop("RDL_TEST_REGISTRY", None)  # the made-up test leagues: only a test that means to sets it (league.py)
+    env.pop("RDL_LEAGUES", None)        # update.py's other leagues: a suite that runs update.py never crawls them
+    env.pop("RDL_LEAGUE_STAGE", None)   # build_league.py's staging folder (paths.stage_dir)
     if offline:
         env["RDL_TEST_OFFLINE"] = "1"
     if today:
@@ -167,7 +176,7 @@ UNITTEST = {"test_publish.py", "test_feeds.py", "test_scoreboard.py", "test_stan
             "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
             "test_icons.py", "test_cloud_health.py", "test_preview_publish.py", "test_update_rollback.py", "test_watch.py",
             "test_update_messages.py", "test_golden.py", "test_firstload.py", "test_oldlinks.py", "test_league.py",
-            "test_league_fence.py"}
+            "test_league_fence.py", "test_build_league.py", "test_features.py"}
 # what a full run checks git still has as committed once the suites are done (DESIGN 12.1, gate cleanliness)
 TRACKED_DATA = ("data/", "registry/", "sheets/")
 

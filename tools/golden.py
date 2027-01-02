@@ -105,13 +105,16 @@ NORMALIZE = {
 }
 ENV_DROP = ("RDL_TEST_TODAY", "RDL_SEASON", "RDL_CLOUD", "RDL_TEAMS", "RDL_TEST_SITE", "GITHUB_TOKEN", "GH_TOKEN", "NTFY_TOPIC",
             "NTFY_OPS_TOPIC", "GITHUB_REPOSITORY", "GITHUB_WORKFLOW_REF", "FOCUS_PLAYER", "PYTHONSTARTUP", "RDL_LEAGUE",
-            "RDL_TEST_REGISTRY")
+            "RDL_TEST_REGISTRY", "RDL_LEAGUES", "RDL_LEAGUE_STAGE")
 # the clock runs on from 12:00:00 at real speed, and some times are written to the minute late in the build
 # (data/health.json "built", predlog.py's): a build longer than this may cross into 12:01 (it took ~37 s in R0)
 MINUTE_STAMPS = 50
 KEY_DEPTH = 2                       # JSON: hashes of the values this many keys deep, to say which keys differ...
 KEY_CAP = 400                       # ...at most this many per file (every top-level key, then the deeper ones)
 SITE_DATA_DIRS = ("teams", "conferences", "matters", "games")  # D3W's folders in site/data (in_manifest)
+# site/data's league index (export_site.INDEX_FILES): every league's, written after all of them, not D3W's own data; left
+# out of the manifest like index.html (R1c), and the screen/first-load tests cover what the app reads of it
+INDEX_FILES = ("leagues.json", "today.json")
 NO_KEYS = re.compile(r"data/pbp[^/]*/")  # ...except one game's play-by-play (thousands of files; the hash says enough)
 
 
@@ -247,9 +250,12 @@ def in_manifest(rel):
     the default compare checks (DESIGN 12.1)? Its tracked data: data/*.json, data/pbp*/, data/schedules/,
     data/ncaa-fixtures/, sheets/, registry/d3-womens-hockey/; its site data: site/data's own files and
     site/data/teams|conferences|matters|games/. Not index.html, version.json, sw.js or the app's files (the
-    screen tests cover those), and nothing another league adds (site/data/<league>/, data/leagues/)."""
+    screen tests cover those), nothing another league adds (site/data/<league>/, data/leagues/), and not the league
+    index (site/data/leagues.json, today.json: INDEX_FILES, every league's, DESIGN 12.6)."""
     p = rel.split("/")
     if p[0] == "site":
+        if len(p) == 3 and p[2] in INDEX_FILES:
+            return False
         return len(p) in (3, 4) and p[1] == "data" and (len(p) == 3 or p[2] in SITE_DATA_DIRS)
     if p[0] == "data":
         return (len(p) == 2 and p[1].endswith(".json")) or \

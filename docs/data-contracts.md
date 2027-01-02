@@ -523,6 +523,108 @@ Keys the Store never touches, which stay raw (read and written directly, as toda
 - `site/data/games/<date>-<opponent>.json`: compact stat sheets for the focus team's played games
   (`export_site.compact`).
 
+## 10. `site/data/leagues.json` (the league index)
+
+What the app will load first (DESIGN 3.3, 12.2, 12.6): the brand strings, feature switches and service settings it
+needs, the legacy contract, and every league the site has with the folder its data is in. Added in R1; the app
+doesn't read it yet (R4 switches boot to it). Small: about 2 KB.
+
+- **Produced by:** `export_site.write_index(out_dir)`, the last data step of every full build
+  (`export_site.build`, after the legacy league's data), and again by update.py after the leagues `RDL_LEAGUES` names
+  have built (`build_leagues`). Compact JSON, sorted keys, rewritten only when its content changes.
+- **Read by (planned, R4):** the app's boot (leagues.js), alerts.js / errors.js (`app.push`, `app.errors`), every
+  gated section (`app.features`, section 12), the alert job (`app.features`, alerts/tracker.py).
+- **Not in the legacy league's golden manifest:** it indexes every league (tools/golden.py `INDEX_FILES`).
+
+| field | type | meaning | example |
+|---|---|---|---|
+| `app.brand` | object | the published target's `name`, `short_name`, `apple_title`, `wordmark`, `description`, `independence` (brand.load(publish=True), design/brand.json) | `{"name": "Red Dragons Live", ...}` |
+| `app.features` | object | every feature, flags.json's value or the default (section 12) | `{"alert.goal": true, ...}` |
+| `app.push` | object or null | `{url, key, vapid_public_key}` for app alerts; `null` unless flags.json `web_push` (and supabase.json has a VAPID key), as season.json `push` | `null` |
+| `app.errors` | object or null | `{url, key}` for web/errors.js; `null` unless flags.json `error_reports` | `null` |
+| `app.usage` | object | `{"counts": bool}`: anonymous usage counting (R-6), flags.json `usage_counts`, off by default | `{"counts": false}` |
+| `app.data_versions` | object | `{<league id>: 12 hex}`: a hash of that league's files in the built site (names and bytes; not health.json, not the index, and for the legacy league not the other leagues' folders). It changes exactly when that league's data does, so a league's files can load with `?v=<it>` and building one league changes no other league's URLs | `{"d3-womens-hockey": "1d7535890b48"}` |
+| `legacy` | object | the one-team app's league and team, which every old address and phone resolves through (DESIGN 12.2): from focus.json's team through the legacy league's registry. The team has no privileges | `{"league": "d3-womens-hockey", "team": "cortland", "today_team": "cortland"}` |
+| `leagues[]` | array | the legacy league first, then each other league that has finished a build (its health.json has `last_good`), in registry order. A league whose latest build failed stays, with its last good `season` and `updated` | |
+| `leagues[].id`, `.code`, `.name`, `.gender`, `.level`, `.sport` | string | from registry/<league>/league.json | `"d3-womens-hockey"`, `"w3"`, `"Division III women's"`, `"women"`, `"D3"`, `"whockey"` |
+| `leagues[].short` | string or null | the chip label: league.json `short`. **null for the legacy league until its league.json gets one** (adding it changes a golden-manifest file) | `null` |
+| `leagues[].root` | string | the league's folder in the site, with a slash: `"data/"` for the legacy league, `"data/<league>/"` otherwise | `"data/"` |
+| `leagues[].season`, `.updated` | string | the legacy league's from season.json (`season`, `updated`); another's from its last good build (health.json) | `"2026-27"`, `"2026-12-04T11:05"` |
+| `leagues[].live_params` | object or null | the league's live-model settings for odds.js (league.json `live_params`); `null` means odds.js's own built-in settings (the legacy league's model) | `null` |
+
+The `<meta name="legacy-team" content="<id>">` in index.html (export_site.publish_web, every build including previews)
+carries `legacy.team` for store.js before any data has loaded.
+
+## 11. `site/data/today.json` (today's games, every league)
+
+Slim rows for the first screen (DESIGN 12.6), keys short because a busy Saturday has 100+ rows. Added in R1; the app
+doesn't read it yet.
+
+- **Produced by:** `export_site.write_index`, with leagues.json, from each listed league's built `scoreboard.json`:
+  its block (the top day, `next` or `prev`) whose `date` is today (Eastern, when written). A league with no such
+  block has no rows. Rewritten only when something other than `built` changes.
+- **Not in the legacy league's golden manifest** (tools/golden.py `INDEX_FILES`).
+
+Top level: `{"date": "2026-12-04", "built": "2026-12-04T12:00:00-05:00", "rows": [...], "c": {...}}`.
+
+| row field | type | meaning | example |
+|---|---|---|---|
+| `l` | string | league id (legacy league rows too) | `"d3-womens-hockey"` |
+| `id` | string | the scoreboard row's game id (team ids qualified outside the legacy league) | `"2026-12-04-st-john-fisher-canton"` |
+| `h`, `a` | string or null | home and away team ids: bare in the legacy league, `<code>--<slug>` elsewhere; null for a team outside the league | `"st-john-fisher"` |
+| `hn`, `an` | string | the names to show (scoreboard `home_name`/`away_name`) | `"St. John Fisher"` |
+| `hs`, `as` | string or null | short codes from the league's registry | `"SJF"` |
+| `f` | string or null | the live-stats folder that carries the game | `"sjfc"` |
+| `sp` | string | Sidearm sport code of the league's feeds | `"whockey"` |
+| `st` | string or null | puck drop, UTC | `"2026-12-04T18:00:00Z"` |
+| `pre` | object or null | pregame expected goals and shots per 60, home side's view, as scoreboard.json `pre` (`{us, them, usShots, themShots}`, `us` = home); null once final or unknown. **Rates, not probabilities**: the app turns them into win chances with odds.js, as today | `{"us": 2.044, "them": 4.646, "usShots": 20.83, "themShots": 53.86}` |
+
+`c`: `{<team id>: "#rrggbb"}`, the registry `color` of each team in `rows` that has one (none recorded yet, so `{}`).
+R4 may widen each entry to the per-theme colours it derives (UI-SPEC 4.4).
+
+## 12. Features (entitlements, DESIGN 12.7)
+
+The named features that could one day be limited (owner requirement R-9; no payments now). One check, written twice:
+`features.allowed(name, ctx)` (features.py: the build and the alert job) and `Features.allowed(name, ctx)`
+(web/features.js: the app); test_features.py proves the names, defaults and answers match.
+
+- **Switches:** flags.json `features` (separate from the ops switches there). A build fills in every name and
+  publishes them as leagues.json `app.features`; a name that isn't a feature, or a value of the wrong shape, stops
+  the build. The app and the alert job read only the published block.
+- **Value:** `true` / `false`, or `{"on": bool, "leagues": {<league id>: bool}, "teams": {<team id>: bool}}`: the
+  team's own setting wins, then its league's, then `on`; a missing `on`, or a name the block leaves out, is the
+  default. `ctx` is `{league, team}` (either may be missing).
+- **Defaults:** every feature on (today's public behaviour).
+
+| name | covers | wired (R1) |
+|---|---|---|
+| `alert.goal` | goal alerts, and the score-update/correction alerts | tracker.py `process` |
+| `alert.period` | end-of-period alerts | tracker.py `process` |
+| `alert.final` | final-score alerts | tracker.py `process` |
+| `alert.start` | the game-under-way alert on joining a game already going, and the missing-feed warning | tracker.py `process`, `follow_game` |
+| `alert.player` | alerts about the followed player (private: the owner's ntfy channel only) | tracker.py `focus_plays`, `enrich` |
+| `odds.live` | the live win chance on game screens and the board | R4 |
+| `odds.in_alerts` | the win-chance line in alerts | tracker.py `enrich` |
+| `stats.whatmatters` | What matters | R4 |
+| `stats.players` | player stats (a team's Players screen) | R4 |
+
+In the alert job a kind that's off isn't sent, and the game's state moves on exactly as if it had been (so turning
+a kind back on mid-game never replays old alerts). A game or pick that names no league is the legacy league's.
+
+## 13. `site/data/<league>/health.json` (each other league's build)
+
+Written by build_league.py (DESIGN 12.5) for every league but the legacy one (whose health is data/health.json). A
+job file: published, never loaded by phones, not part of the site version or the league's data version.
+
+| field | meaning |
+|---|---|
+| `league`, `ok`, `built` | the league, whether this build finished and was swapped in, when it ran |
+| `last_good`, `season`, `updated`, `v` | from the last build that finished: when, its season, its data stamp (unchanged while `v` is), its data version. A failed build keeps them |
+| `steps` | `{crawl, fit, pbp, export}`: `"ok"` or why not |
+| `sections` | the export's sections (`export_site.LEAGUE_SECTIONS`): `"ok"` or `"skipped: ..."` |
+| `error` | null, or what made the build incomplete |
+| `repo_data` | after a failure: what happened to the league's tracked data (restored from git's HEAD, or left as it was) |
+
 ## Open questions
 
 1. Where the registry is published: as `site/registry/...`, or folded into `site/data/teams.json`?

@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Build one league other than D3 women's (DESIGN 12.5): crawl, fit, play-by-play and its site data, in a staging
+copy, then swap it in whole, or, if anything failed, keep the league's last good data.
+
+  python3 build_league.py <league> [--refresh | --cloud] [--out DIR]
+
+  <league>   a league id from registry/ (never d3-womens-hockey: update.py builds it, in its own process)
+  --refresh  fetch fresh copies of the pages the crawl reads (netcache.REFRESH; update.py's full runs)
+  --cloud    the cloud job's run: fresh copies, quiet crawl
+  --out DIR  the built site (default: site/); the league's data goes to DIR/data/<league>/
+
+One process builds one league: this script sets RDL_LEAGUE before it imports any engine module (league.py), so
+run it as its own process (update.py does, for each league RDL_LEAGUES names). No git history, no lock, no
+publishing: update.py does those.
+
+How a build goes:
+  1. Staging copies: the league's tracked data (data/leagues/<league>/ -> data/leagues/.stage-<league>/, its
+     untracked cache/ linked, not copied) and its site data (DIR/data/<league>/ -> DIR/data/.stage-<league>/).
+     The engine writes only into them (paths.stage_dir: RDL_LEAGUE_STAGE names the league's staging folder).
+  2. Steps: crawl (ratings.crawl), fit (ratings.cmd_fit), play-by-play (pbp.main), export (export_site.write_league:
+     never season.json, sheets, Hudl or the build team's predictions).
+  3. Completeness: every step finished, every export section ok, no line of the export says "skipped", and every
+     file and folder of EXPECTED_SITE and EXPECTED_REPO is there.
+  4. Complete: health.json (ok) in the staged site data, then each staging folder replaces the real one with a
+     rename (the old one renamed aside first, removed after). Not complete, or stopped (an error, SIGTERM, Ctrl-C):
+     the staging copies are removed, the real folders are left as they were, the league's tracked data is put back
+     as git's HEAD has it (where this is a git checkout and HEAD has it), and the failure goes into the league's
+     site health.json (its last good build's season and stamps kept, so leagues.json still lists the old data).
+A staging or set-aside folder left by a run that was killed is cleaned up (or put back) at the next run's start.
+
+Exit status: 0 built, 1 not built (the league keeps its old data), 2 usage (unknown league, or D3 women's).
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import traceback
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import league  # noqa: E402
+import paths   # noqa: E402
+
+STEPS = ("crawl", "fit", "pbp", "export")
+# what a complete build has in the league's site data and tracked data (a folder: ends "/", must hold a file)
+EXPECTED_SITE = ("teams.json", "players.json", "scoreboard.json", "league.json", "teams/", "conferences/")
+EXPECTED_REPO = ("ratings.json", "boxscores.json")
+LINKED = ("cache",)             # the league's untracked raw pages (DESIGN 12.5): linked into the staging copy, not copied
+SKIPPED = re.compile(r"\bskipped\b", re.I)
+HEALTH = "health.json"
+
+
+class Tee:
+    """Passes writes through to a stream and keeps every line, so the export's output can be checked after."""
+
+    def __init__(self, stream):
+        self.stream, self.lines, self._part = stream, [], ""
+
+    def write(self, s):
+        self.stream.write(s)
+        text = self._part + s
+        *done, self._part = text.split("\n")
+        self.lines += done
+        return len(s)
+
+    def flush(self):
+        self.stream.flush()
+
+    def all(self):
+        return self.lines + ([self._part] if self._part else [])
+
+
+def stage_of(real):
+    """The staging folder next to a real one (.stage-<name>), and the set-aside name used during the swap."""
+    d, name = os.path.split(real)
+    return os.path.join(d, ".stage-" + name), os.path.join(d, ".old-" + name)
+
+
+def recover(real):
+    """Clean up after a run that was killed: a set-aside folder whose real one is gone is put back (the swap
+    stopped between its two renames); a set-aside folder next to a real one, and any staging folder, are removed."""
+    stage, old = stage_of(real)
+    if os.path.isdir(old):
+        if not os.path.exists(real):
+            os.rename(old, real)
+        else:
+            shutil.rmtree(old)
+    if os.path.lexists(stage):
+        shutil.rmtree(stage)
+
+
+def copy_into_stage(real, stage, linked=()):
+    """stage = a copy of real (an empty folder if real doesn't exist yet); each name in linked is a link to real's
+    instead of a copy (untracked caches: big, and not part of what's swapped)."""
+    os.makedirs(os.path.dirname(stage), exist_ok=True)
+    if os.path.isdir(real):
+        shutil.copytree(real, stage, symlinks=True, ignore=lambda d, names: [n for n in names if d == real and n in linked])
+        for n in linked:
+            if os.path.isdir(os.path.join(real, n)):
+                os.symlink(os.path.join(real, n), os.path.join(stage, n))
+    else:
+        os.makedirs(stage)
+
+
+def swap(stage, real, linked=()):
+    """Put the staging folder in the real one's place: the real one renamed aside, the staging one renamed in, the
+    linked folders moved from the old one into the new one, the old one removed."""
+    _, old = stage_of(real)
+    for n in linked:                      # the staging copy's links go; the real folders move across below
+        p = os.path.join(stage, n)
+        if os.path.islink(p):
+            os.remove(p)
+    had = os.path.isdir(real)
+    if had:
+        os.rename(real, old)
+    os.rename(stage, real)
+    if had:
+        for n in linked:
+            if os.path.isdir(os.path.join(old, n)) and not os.path.exists(os.path.join(real, n)):
+                os.rename(os.path.join(old, n), os.path.join(real, n))
+        shutil.rmtree(old)
+
+
+def restore_from_head(real, root=HERE):
+    """Put the league's tracked data back as git's HEAD has it (DESIGN 12.5). Only in a git checkout whose HEAD has
+    files there; returns what it did, in words."""
+    rel = os.path.relpath(real, root)
+    try:
+        r = subprocess.run(["git", "-C", root, "ls-tree", "-r", "--name-only", "HEAD", "--", rel],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"not restored from git ({e})"
+    if r.returncode != 0:
+        return "not a git checkout: left as it was"
+    if not r.stdout.strip():
+        return "nothing of it in git's HEAD: left as it was"
+    r = subprocess.run(["git", "-C", root, "checkout", "HEAD", "--", rel], capture_output=True, text=True, timeout=120)
+    return "restored from git's HEAD" if r.returncode == 0 else f"git couldn't restore it: {r.stderr.strip()[:200]}"
+
+
+def missing(site_dir, repo_dir):
+    """The files and folders a complete build has that these don't (EXPECTED_SITE, EXPECTED_REPO)."""
+    out = []
+    for base, names, label in ((site_dir, EXPECTED_SITE, "site"), (repo_dir, EXPECTED_REPO, "data")):
+        for n in names:
+            p = os.path.join(base, n.rstrip("/"))
+            ok = (os.path.isdir(p) and any(os.scandir(p))) if n.endswith("/") else os.path.isfile(p)
+            if not ok:
+                out.append(f"{label}: {n}")
+    return out
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+    os.replace(path + ".tmp", path)
+
+
+def now_iso():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def run_steps(L, stage_site_root, refresh, cloud):
+    """The build itself, in this process (RDL_LEAGUE and RDL_LEAGUE_STAGE already set): {step: "ok" | why not},
+    the export's {section: "ok" | "skipped: ..."} and the export's output lines."""
+    import netcache
+    netcache.REFRESH = bool(refresh or cloud)           # passed explicitly (never left to a module default)
+    import ratings
+    import pbp
+    import export_site
+    done, sections, lines = {}, {}, []
+    for name in STEPS:
+        try:
+            if name == "crawl":
+                ratings.crawl(verbose=not cloud)
+            elif name == "fit":
+                ratings.cmd_fit()
+            elif name == "pbp":
+                pbp.main()
+            else:
+                tee_out, tee_err = Tee(sys.stdout), Tee(sys.stderr)
+                sys.stdout, sys.stderr = tee_out, tee_err
+                try:
+                    sections = export_site.write_league(stage_site_root)
+                finally:
+                    sys.stdout, sys.stderr = tee_out.stream, tee_err.stream
+                    lines = tee_out.all() + tee_err.all()
+            done[name] = "ok"
+        except BaseException as e:      # noqa: B902  (SystemExit/KeyboardInterrupt too: the build stops there)
+            done[name] = f"failed: {type(e).__name__}: {e}"
+            traceback.print_exc()
+            if not isinstance(e, Exception):
+                raise
+            break
+    return done, sections, lines
+
+
+def build(league_id, out, refresh=False, cloud=False):
+    """Build one league into the site folder `out`; returns its health (what build_league writes to health.json)."""
+    L = league.load(league_id)
+    if paths.legacy(L):
+        raise ValueError(f"{league_id} builds in update.py (export_site.build), never here")
+    os.environ.pop(paths.STAGE_ENV, None)                # a stray one never moves the real folders
+    real_repo = paths.repo_data(HERE, league=L)          # before RDL_LEAGUE_STAGE is set: the real folders
+    real_site = paths.site_data(out, league=L)
+    stage_repo, _ = stage_of(real_repo)
+    stage_site_top, _ = stage_of(real_site)              # DIR/data/.stage-<league>: a site root of its own
+    stage_site = paths.site_data(stage_site_top, league=L)
+    for real in (real_repo, real_site):
+        recover(real)
+    old_health = read_json(os.path.join(real_site, HEALTH), {}) or {}
+    health = {"league": L.id, "ok": False, "built": now_iso(), "last_good": old_health.get("last_good"),
+              "season": old_health.get("season"), "updated": old_health.get("updated"), "v": old_health.get("v"),
+              "steps": {}, "sections": {}, "error": None}
+    swapped = False
+    try:
+        copy_into_stage(real_repo, stage_repo, LINKED)
+        copy_into_stage(real_site, stage_site)
+        os.environ[league.ENV] = L.id
+        os.environ[paths.STAGE_ENV] = f"{L.id}={stage_repo}"
+        done, sections, lines = run_steps(L, stage_site_top, refresh, cloud)
+        health["steps"], health["sections"] = done, sections
+        problems = [f"{s}: {done.get(s, 'not run')}" for s in STEPS if done.get(s) != "ok"]
+        problems += [f"export {k}: {v}" for k, v in sections.items() if v != "ok"]
+        problems += [f"export said: {x.strip()}" for x in lines if SKIPPED.search(x)]
+        if not problems:
+            problems += [f"missing {m}" for m in missing(stage_site, stage_repo)]
+        if problems:
+            health["error"] = "; ".join(problems)[:2000]
+            return health
+        import export_site
+        import ratings
+        v = export_site.data_version(stage_site_top, L)
+        stamp = datetime.now().isoformat(timespec="minutes")
+        health.update(ok=True, last_good=health["built"], season=ratings.SEASON, v=v,
+                      updated=old_health.get("updated") if v == old_health.get("v") and old_health.get("updated") else stamp)
+        write_json(os.path.join(stage_site, HEALTH), health)
+        swap(stage_repo, real_repo, LINKED)
+        swap(stage_site, real_site)
+        swapped = True
+        return health
+    except BaseException as e:      # noqa: B902  an error, SIGTERM (update.py's timeout) or Ctrl-C: keep the old data
+        health["error"] = health["error"] or f"{type(e).__name__}: {e}"[:2000]
+        if not isinstance(e, Exception):
+            health["error"] = "stopped before it finished (" + health["error"] + ")"
+        traceback.print_exc()
+        return health
+    finally:
+        os.environ.pop(paths.STAGE_ENV, None)
+        for p in (stage_repo, stage_site_top):
+            if os.path.lexists(p):
+                shutil.rmtree(p, ignore_errors=True)
+        if not swapped:
+            health["ok"] = False
+            health["repo_data"] = restore_from_head(real_repo)
+            write_json(os.path.join(real_site, HEALTH), health)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Build one league other than D3 women's (DESIGN 12.5).")
+    ap.add_argument("league")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--refresh", action="store_true", help="fetch fresh copies of the pages the crawl reads")
+    g.add_argument("--cloud", action="store_true", help="the cloud job's run (fresh copies, quiet crawl)")
+    ap.add_argument("--out", default=os.path.join(HERE, "site"), help="the built site (default: site/)")
+    a = ap.parse_args(argv)
+    try:
+        L = league.load(a.league)
+    except league.UnknownLeague as e:
+        print(f"build_league: {e}", file=sys.stderr)
+        return 2
+    if paths.legacy(L):
+        print(f"build_league: {a.league} builds in update.py, never here", file=sys.stderr)
+        return 2
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))    # update.py's timeout: stop cleanly, keep the old data
+    t0 = datetime.now()
+    h = build(a.league, os.path.abspath(a.out), refresh=a.refresh, cloud=a.cloud)
+    secs = (datetime.now() - t0).total_seconds()
+    if h["ok"]:
+        print(f"build_league: {a.league} built in {secs:.0f} s (data {h['v']})")
+        return 0
+    print(f"build_league: {a.league} not built after {secs:.0f} s; it keeps its last good data "
+          f"({h.get('last_good') or 'none yet'}): {h['error']}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

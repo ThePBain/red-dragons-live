@@ -46,9 +46,24 @@ def site_root(lg=None):
     return DATA if legacy(L) else "/".join((DATA, L.id))
 
 
+STAGE_ENV = "RDL_LEAGUE_STAGE"    # build_league.py only: "<league id>=<folder>", the build's staging copy
+
+
+def stage_dir(lg=None):
+    """The staging folder build_league.py is building a league's tracked data in (RDL_LEAGUE_STAGE names the league
+    and the folder), or None. Never for D3 women's, and never for a league the variable doesn't name."""
+    L = _league(lg)
+    lid, sep, folder = (os.environ.get(STAGE_ENV) or "").partition("=")
+    return folder if sep and folder and lid == L.id and not legacy(L) else None
+
+
 def repo_data(here, *parts, league=None):
     """A path in a league's tracked data under the repo folder `here` (D3 women's: here/data/...;
-    others: here/data/leagues/<league>/...). league: a League, a league id, or None (this process's)."""
+    others: here/data/leagues/<league>/..., or, while build_league.py builds that league, its staging copy:
+    stage_dir). league: a League, a league id, or None (this process's)."""
+    stage = stage_dir(league)
+    if stage:
+        return os.path.join(stage, *parts)
     return os.path.join(here, *repo_root(league).split("/"), *parts)
 
 

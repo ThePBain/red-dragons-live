@@ -1,5 +1,17 @@
 {
   "note": "Feature switches for this build (the published site at thepbain.github.io). Public by design: they say what's on, nothing secret.",
   "target": "legacy",
-  "web_push": false
+  "web_push": false,
+  "features_note": "Entitlements (features.py, web/features.js; DESIGN 12.7): separate from the switches above. Each true or false, or {\"on\", \"leagues\": {id: bool}, \"teams\": {id: bool}}. Published as leagues.json app.features; a name not in features.py stops the build.",
+  "features": {
+    "alert.goal": true,
+    "alert.period": true,
+    "alert.final": true,
+    "alert.start": true,
+    "alert.player": true,
+    "odds.live": true,
+    "odds.in_alerts": true,
+    "stats.whatmatters": true,
+    "stats.players": true
+  }
 }

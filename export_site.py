@@ -187,8 +187,9 @@ SCRIPTS = ["look.js", "store.js", "odds.js", "livefeed.js", "scorer.js", "app.js
 OPTIONAL = ["favicon.svg"]      # app files published only when web/ has them (check_site.py catches a page linking one that's missing)
 APP_TOP = ["index.html", "sw.js", "manifest.json", "look.css", "version.json"]
 ASSET_DIRS = {"data": (".json",), "icons": (".png", ".svg"), "fonts": (".woff2", ".md")}
-ALERT_JOB_FILES = ("tracker.py", "config.json", "live_odds.js", "health.py", "next-game.json")
+ALERT_JOB_FILES = ("tracker.py", "config.json", "live_odds.js", "health.py", "next-game.json", "features.py")
 JOB_DATA = ("data/health.json",)          # read by the health check, never by phones (it changes every build)
+LEAGUE_HEALTH = "health.json"             # each other league's own (data/<league>/health.json, build_league.py): a job file too
 SITE_MARKERS = (".nojekyll", ".gitignore", "CNAME")
 SITE_GITIGNORE = "# written by export_site.py: never part of the site\n__pycache__/\n*.pyc\n.DS_Store\n"
 
@@ -207,6 +208,9 @@ def site_role(rel):
     if parts[0] == "alerts":
         return "job" if len(parts) == 2 and parts[1] in ALERT_JOB_FILES else None
     if "/".join(parts) in JOB_DATA:
+        return "job"
+    if len(parts) == 3 and parts[0] == paths.DATA and parts[2] == LEAGUE_HEALTH and parts[1] != league.DEFAULT \
+            and league.folder_of(parts[1]):
         return "job"
     if parts[0] in ASSET_DIRS and parts[-1].endswith(ASSET_DIRS[parts[0]]) and not parts[-1].startswith("."):
         return "app"
@@ -345,6 +349,10 @@ def publish_web(out_dir, root=HERE, publish=False, checked=False):
     files = {f: read(f) for f in SCRIPTS + ["look.css"]}
     files.update({f: read(f) for f in OPTIONAL if os.path.exists(os.path.join(web, f))})
     files["index.html"] = fill_brand(read("app.html"), b, lambda v: html.escape(v, quote=True))
+    legacy_team = legacy_contract()["team"]      # the one-team app's team: store.js moves its old phones to it
+    if legacy_team:
+        files["index.html"] = files["index.html"].replace(
+            "<head>", f'<head>\n<meta name="legacy-team" content="{html.escape(legacy_team, quote=True)}">', 1)
     if b.get("moved_to"):      # the app moved (brand.json targets.<t>.moved_to): this build's pages say where
         files["index.html"] = files["index.html"].replace(
             "<head>", f'<head>\n<meta name="moved-to" content="{html.escape(b["moved_to"], quote=True)}">', 1)
@@ -375,6 +383,23 @@ def push_settings(flags, supabase):
     if not flags.get("web_push") or not supabase.get("vapid_public_key"):
         return None
     return {"url": supabase["url"], "key": supabase["publishable_key"], "vapid_public_key": supabase["vapid_public_key"]}
+
+
+def error_settings(flags, supabase):
+    """What the app needs to report script errors (web/errors.js: {url, key}), or None to leave them off: on only
+    when flags.json "error_reports" is true (ops/monitoring.md). Public values only."""
+    if not flags.get("error_reports") or not supabase.get("url") or not supabase.get("publishable_key"):
+        return None
+    return {"url": supabase["url"], "key": supabase["publishable_key"]}
+
+
+def legacy_contract():
+    """leagues.json "legacy" (DESIGN 12.2): the league and team the one-team app was about, which every old
+    address and old phone resolves through. From focus.json (unchanged) and the legacy league's registry (league.DEFAULT), whichever league
+    this process builds. The team has no privileges; team None when the registry doesn't list focus.json's team."""
+    import ids
+    team = ids.by_canon(league.load(league.DEFAULT).registry_path("teams.json")).get(focus.TEAM)
+    return {"league": league.DEFAULT, "team": team, "today_team": team}
 
 
 _hudl_games = None
@@ -430,6 +455,7 @@ def sync_alerts(out_dir):
     with open(os.path.join(dst, "live_odds.js"), "w") as f:
         f.write(js)
     shutil.copy(os.path.join(HERE, "cloud", "health.py"), os.path.join(dst, "health.py"))
+    shutil.copy(os.path.join(HERE, "features.py"), os.path.join(dst, "features.py"))    # the alert kinds' check
     # the workflows live on main now (.github/workflows); the published branch carries none
     shutil.rmtree(os.path.join(out_dir, ".github"), ignore_errors=True)
     shutil.rmtree(os.path.join(dst, "__pycache__"), ignore_errors=True)
@@ -825,6 +851,131 @@ def finish_site(out_dir):
     return stamp(out_dir, b)
 
 
+# ------------------------------------------------------------------ the league index (DESIGN 3.3, 12.2, 12.6)
+# site/data/leagues.json: what the app needs to start (brand strings, features, push/error/usage settings, the legacy
+# contract, every league with its data folder and a version of that folder's data) and site/data/today.json: today's
+# games of every league in slim rows. Both are written last, after every league's data (write_index: by build() for
+# the legacy league (league.DEFAULT), and again by update.py once the other leagues have built); neither is its own data.
+INDEX_FILES = ("leagues.json", "today.json")
+BRAND_KEYS = ("name", "short_name", "apple_title", "wordmark", "description", "independence")
+
+
+def _league_entries(out_dir):
+    """[(League, health)] for every league the site has: the legacy league (health None), then each other league whose
+    folder holds a health.json from a build that once finished (build_league.py), in registry order."""
+    ids_ = [x for x in league.leagues() if x != league.DEFAULT]
+    t = league.test_registry_dir()
+    if t:               # the gate's made-up leagues (league.py: only under its network block)
+        ids_ += sorted(n for n in os.listdir(t) if n.startswith(league.TEST_PREFIX) and league.folder_of(n))
+    out = [(league.load(league.DEFAULT), None)]
+    for lid in ids_:
+        h = load(paths.site_data(out_dir, LEAGUE_HEALTH, league=lid), None)
+        if isinstance(h, dict) and h.get("last_good"):
+            out.append((league.load(lid), h))
+    return out
+
+
+def data_version(out_dir, lg):
+    """A hash (12 hex) of one league's data in the built site: every file in its folder, names and bytes, less the
+    health file (it changes every build) and, for the legacy league, whose files are at the top of data/, less the league
+    index and the other leagues' folders. It changes exactly when that league's data does."""
+    import hashlib
+    L = league.load(lg) if isinstance(lg, str) else lg
+    root = paths.site_data(out_dir, league=L)
+    h = hashlib.sha1()
+    for dirpath, dirs, files in os.walk(root):
+        rel_dir = os.path.relpath(dirpath, root)
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__pycache__" and
+                         not (rel_dir == "." and paths.legacy(L) and league.folder_of(d)))
+        for f in sorted(files):
+            if not f.endswith(".json") or (rel_dir == "." and (f in INDEX_FILES or f in (LEAGUE_HEALTH,))):
+                continue
+            rel = os.path.normpath(os.path.join(rel_dir, f)).replace(os.sep, "/")
+            with open(os.path.join(dirpath, f), "rb") as fh:
+                h.update(rel.encode() + b"\0" + fh.read() + b"\0")
+    return h.hexdigest()[:12]
+
+
+def league_entry(L, health, season_data):
+    """One league in leagues.json "leagues" (docs/data-contracts.md). The legacy league's season and updated come from its
+    season.json; another league's from its last good build (health.json: a failed build keeps the old ones)."""
+    root = paths.site_root(L) + "/"
+    if health is None:
+        season, updated = season_data.get("season"), season_data.get("updated")
+    else:
+        season, updated = health.get("season"), health.get("updated")
+    return {"id": L.id, "code": L.code, "name": L.name, "short": L.get("short"), "gender": L.get("gender"),
+            "level": L.get("level"), "sport": L.sport, "root": root, "season": season, "updated": updated,
+            "live_params": L.get("live_params")}
+
+
+def today_rows(out_dir, entries, day):
+    """today.json's rows: every listed league's games on `day` (its scoreboard.json's day with that date), slim,
+    plus "c": the registry colour of each team in them that has one."""
+    rows, colors = [], {}
+    for L, _h in entries:
+        board = load(paths.site_data(out_dir, "scoreboard.json", league=L), None) or {}
+        block = next((b for b in (board, board.get("next") or {}, board.get("prev") or {})
+                      if isinstance(b, dict) and b.get("date") == day), None)
+        if not block:
+            continue
+        reg = {t["id"]: t for t in (load(L.registry_path("teams.json"), {}) or {}).get("teams", [])}
+        for x in block.get("games") or []:
+            h, a = x.get("home_id"), x.get("away_id")
+            rows.append({"l": L.id, "id": x.get("id"), "h": h, "a": a, "hn": x.get("home_name"), "an": x.get("away_name"),
+                         "hs": (reg.get(h) or {}).get("short"), "as": (reg.get(a) or {}).get("short"),
+                         "f": x.get("folder"), "sp": L.sport, "st": x.get("start"), "pre": x.get("pre")})
+            for t in (h, a):
+                if (reg.get(t) or {}).get("color"):
+                    colors[t] = reg[t]["color"]
+    return rows, dict(sorted(colors.items()))
+
+
+def write_keeping(path, data, stamp_key):
+    """Write a JSON index file compactly (sorted keys: stable bytes), keeping its old stamp_key value (None: none)
+    if nothing else changed: a new time alone would change the site's version and reload every open phone."""
+    old = load(path, {})
+    if stamp_key and old and {k: v for k, v in old.items() if k != stamp_key} == \
+            json.loads(json.dumps({k: v for k, v in data.items() if k != stamp_key})):
+        data = dict(data)
+        data[stamp_key] = old.get(stamp_key)
+    text = json.dumps(data, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
+def write_index(out_dir):
+    """site/data/leagues.json and site/data/today.json (docs/data-contracts.md sections 10 and 11), from the built
+    site: written last, after every league's data. Returns leagues.json's content."""
+    import features
+    import scoreboard
+    flags = load(os.path.join(HERE, "flags.json"), {})
+    supa = load(os.path.join(HERE, "supabase.json"), {})
+    b = brand.load(publish=True)
+    season_data = load(paths.site_data(out_dir, "season.json", league=league.DEFAULT), {}) or {}
+    entries = _league_entries(out_dir)
+    index = {
+        "app": {"brand": {k: b.get(k) for k in BRAND_KEYS},
+                "features": features.published(flags.get("features")),
+                "push": push_settings(flags, supa),
+                "errors": error_settings(flags, supa),
+                "usage": {"counts": bool(flags.get("usage_counts"))},
+                "data_versions": {L.id: data_version(out_dir, L) for L, _h in entries}},
+        "legacy": legacy_contract(),
+        "leagues": [league_entry(L, h, season_data) for L, h in entries],
+    }
+    day = datetime.now(scoreboard.ET).date().isoformat()
+    rows, colors = today_rows(out_dir, entries, day)
+    top = paths.site_data(out_dir, league=league.DEFAULT)
+    os.makedirs(top, exist_ok=True)
+    write_keeping(os.path.join(top, "today.json"),
+                  {"date": day, "built": datetime.now().astimezone().isoformat(timespec="seconds"), "rows": rows, "c": colors},
+                  "built")
+    write_keeping(os.path.join(top, "leagues.json"), index, None)     # last: the app's way in
+    return index
+
+
 def build(out_dir):
     brand.load(publish=True)    # no name chosen, or one not cleared or approved: stop now, before the crawl
     problem = site_folder_problem(out_dir, built=False)      # a mistyped --out: stop before writing into it
@@ -835,6 +986,7 @@ def build(out_dir):
         sys.exit("no ratings.json yet: run  python3 ratings.py crawl && python3 ratings.py fit")
     os.makedirs(paths.site_data(out_dir, "games", league=_L), exist_ok=True)
     season = write_data(out_dir, R)
+    write_index(out_dir)          # the league index, after every league's data (update.py writes it again after the others)
     finish_site(out_dir)
     played = [g for g in season["games"] if g.get("final")]
     print(f"season.json: {len(season['games'])} games ({len(played)} played), {len(season['players'])} players, "
@@ -997,6 +1149,61 @@ def write_data(out_dir, R):
     with open(paths.site_data(out_dir, "season.json", league=_L), "w") as f:
         json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
     return season
+
+
+# another league's site data (DESIGN 12.2): build_league.py's export step. Each section as write_data does it, minus
+# everything that belongs to the build team (season.json, stat sheets, Hudl, its predictions.json): a section that
+# fails says "skipped" and the build keeps the league's last good data (build_league.py's completeness check).
+LEAGUE_SECTIONS = ("schedules", "scoreboard", "ncaa", "prediction log", "teams", "league pages", "league.json")
+
+
+def write_league(out_dir):
+    """This process's league (never the legacy league) into out_dir/data/<league>/: {section: "ok" | "skipped: ..."} for
+    LEAGUE_SECTIONS. Never calls write_data, season.json, sheets, Hudl or predictions."""
+    if paths.legacy(_L):
+        raise RuntimeError(f"write_league builds a league other than {_L.id}; {_L.id} builds with build()")
+    import ncaa
+    import predlog
+    import scouting
+    import teams
+    R = load(ratings.OUT)
+    if not R:
+        raise RuntimeError(f"no ratings for {_L.id} yet (ratings.cmd_fit)")
+    os.makedirs(paths.site_data(out_dir, league=_L), exist_ok=True)
+    status = {}
+    updated = datetime.now().isoformat(timespec="minutes")
+
+    def section(name, fn):
+        try:
+            out = fn()
+            status[name] = "ok"
+            return out
+        except Exception as e:
+            print(f"  {name} skipped: {e}", file=sys.stderr)
+            status[name] = f"skipped: {type(e).__name__}: {e}"[:300]
+            return None
+
+    def board():
+        import scoreboard
+        with open(paths.site_data(out_dir, "scoreboard.json", league=_L), "w") as f:
+            json.dump(scoreboard.build(), f, separators=(",", ":"), sort_keys=True)
+
+    ncaa.reuse_crawls()
+    try:
+        played, remaining = section("schedules", lambda: ncaa.season_games(ratings.SEASON)) or ([], [])
+        pbp = scouting.load_feeds()
+        section("scoreboard", board)
+        nc = section("ncaa", lambda: ncaa.build(R, per_team=True)) or {}
+        per_team = {k: nc.pop(k) for k in ("matters", "races") if k in nc}
+        section("prediction log", lambda: predlog.update(played, remaining, R))
+        section("teams", lambda: teams.build(out_dir, played=played, remaining=remaining, R=R, ncaa_out=nc, feeds=pbp,
+                                             known={}))
+        section("league pages", lambda: teams.write_league_pages(out_dir, played, dict(nc, **per_team), updated=updated))
+        section("league.json", lambda: write_keeping_stamp(paths.site_data(out_dir, "league.json", league=_L),
+                                                           league_data(R, goalie_factors(pbp), pp_factors(pbp), updated)))
+    finally:
+        ncaa.reuse_crawls(False)
+    return {k: status.get(k, "not run") for k in LEAGUE_SECTIONS}
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@
   1. stat sheets for every played game of the build's team (focus.json; box scores, the live-feed copy wins when saved)
   2. crawl new box scores for the ratings, refit
   3. clock-sync any home replay on Hudl that doesn't have a clock map yet
-  4. rebuild site/ (season.json, game sheets, app files)
+  4. rebuild site/ (season.json, game sheets, app files); then each league RDL_LEAGUES names (build_league.py, its
+     own process, within the run's time budget) and the league index again (leagues.json, today.json)
   5. commit + push site/ to GitHub Pages if anything changed
 
 Run by hand, by the daily LaunchAgent, and by the goal-alert tracker after each final.
@@ -33,6 +34,7 @@ os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH"
 # league builds in its own process, which is given its RDL_LEAGUE)
 os.environ.pop("RDL_LEAGUE", None)
 os.environ.pop("RDL_TEST_REGISTRY", None)      # tests' made-up leagues (league.py) never reach a real build
+os.environ.pop("RDL_LEAGUE_STAGE", None)       # build_league.py's own staging folder (paths.stage_dir), never this process's
 sys.path.insert(0, HERE)
 import paths  # noqa: E402
 D3W = "d3-womens-hockey"          # the league this process builds (league.DEFAULT)
@@ -121,6 +123,98 @@ def video():
 def export():
     import export_site
     export_site.build(SITE)
+
+
+# ------------------------------------------------------------------ the other leagues (DESIGN 3.2, 12.5)
+# Built only when RDL_LEAGUES names them (ids, separated by commas or spaces), so the preview workflow and the
+# cloud job never crawl a league before it's published. Each builds in its own process (build_league.py) after
+# D3 women's is built, with a timeout, inside the run's time budget; one that fails, or runs out of time, keeps
+# its last good data (its health.json says so) and never stops D3 women's publishing. Then the league index is
+# written again and the site re-stamped. With RDL_LEAGUES unset none of this runs.
+LEAGUES_ENV = "RDL_LEAGUES"
+BUDGET = 28 * 60            # seconds the whole run may take (the cloud job's limit is 40 minutes)
+LEAGUE_TIMEOUT = 20 * 60    # seconds one league's build may take
+STARTED = None              # when this run started (time.monotonic(), _main)
+
+
+def leagues_named(env=None):
+    """The league ids RDL_LEAGUES names, in its order, once each: D3 women's (built here already) left out, and an id
+    with no registry/<id>/league.json logged and left out."""
+    import league
+    out = []
+    for lid in re.split(r"[\s,]+", ((os.environ if env is None else env).get(LEAGUES_ENV) or "").strip()):
+        if not lid or lid == D3W or lid in out:
+            continue
+        if not league.folder_of(lid):
+            log(f"{LEAGUES_ENV}: no league {lid!r} (registry/<league>/league.json); not built")
+            continue
+        out.append(lid)
+    return out
+
+
+def _seconds(name, default):
+    try:
+        return float(os.environ.get(name) or default)
+    except ValueError:
+        return float(default)
+
+
+def run_league(lid, args, timeout):
+    """build_league.py for one league, in its own process, stopped after timeout seconds (SIGTERM, then SIGKILL):
+    its exit code (None: stopped)."""
+    env = dict(os.environ)
+    for k in ("RDL_LEAGUE", "RDL_LEAGUE_STAGE"):
+        env.pop(k, None)
+    cmd = [sys.executable, os.path.join(HERE, "build_league.py"), lid, "--out", SITE] + list(args)
+    p = subprocess.Popen(cmd, cwd=HERE, env=env)
+    try:
+        return p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.terminate()                       # build_league.py keeps the old data on SIGTERM
+        try:
+            p.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+        return None
+
+
+def build_leagues(a, named=None, now=None, runner=None):
+    """Build each league RDL_LEAGUES names (after D3 women's), then write the league index again and re-stamp the
+    site. Never raises and never fails the run: a league that isn't built keeps its last good data. Returns
+    {league: "built" | why not}."""
+    import time
+    named = leagues_named() if named is None else named
+    if not named:
+        return {}
+    now = now or time.monotonic
+    runner = runner or run_league
+    budget = _seconds("RDL_BUDGET", BUDGET)
+    cap = _seconds("RDL_LEAGUE_TIMEOUT", LEAGUE_TIMEOUT)
+    start = STARTED if STARTED is not None else now()
+    args = ["--cloud"] if a.cloud else [] if a.quick else ["--refresh"]
+    result = {}
+    for lid in named:
+        left = budget - (now() - start)
+        if left < 60:
+            result[lid] = "not built: the run's time budget is used up"
+            log(f"league {lid} not built this run: the run's time budget ({budget / 60:.0f} min) is used up")
+            continue
+        try:
+            code = runner(lid, args, min(cap, left))
+        except Exception as e:
+            code = f"couldn't start ({e})"
+        result[lid] = "built" if code == 0 else ("stopped: out of time" if code is None else f"not built (exit {code})")
+        log(f"league {lid}: {result[lid]}" + ("" if code == 0 else "; it keeps its last good data"))
+    try:
+        import export_site
+        export_site.write_index(SITE)
+        export_site.finish_site(SITE)
+    except Exception as e:     # D3 women's index and stamp from its own export stand
+        log(f"league index not rewritten: {e}")
+        with open(LOG, "a") as f:
+            traceback.print_exc(file=f)
+    return result
 
 
 def game_day_marker():
@@ -860,6 +954,8 @@ def main():
 
 
 def _main():
+    global STARTED
+    import time
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-push", action="store_true")
     ap.add_argument("--no-video", action="store_true")
@@ -880,6 +976,7 @@ def _main():
         if not _hold(False):
             return False
         log("hold released")
+    STARTED = time.monotonic()
     log("update started" + (" (quick)" if a.quick else ""))
     import netcache
     netcache.REFRESH = not a.quick          # full runs always fetch fresh copies
@@ -904,6 +1001,9 @@ def _main():
     if not a.no_video and not a.quick and not a.cloud:
         step("video", video)
     ok = step("export", export)
+    named = leagues_named() if ok else []
+    if named:
+        build_leagues(a, named)     # never fails the run: D3 women's publishes whatever happens to the others
     if ok and a.cloud:
         step("game-day marker", game_day_marker)
     if not a.no_push and not a.cloud:

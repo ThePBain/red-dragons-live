@@ -888,8 +888,57 @@ def need_full(light, full):
 
 # ---------------------------------------------------------------- deciding what to send
 
-def process(feed, gs, team_match, now):
-    """Alerts for whatever is new in this feed snapshot since the last call. Mutates gs."""
+# ---------------------------------------------------------------- entitlements (features.py, DESIGN 12.7)
+# Every alert kind asks its feature (features.allowed) before it's sent, with the game's league and the followed
+# team. The switches are the published ones: leagues.json's app.features next to season.json (the build fills every
+# name in from flags.json). features.py is this job's copy next to tracker.py (site/alerts, export_site.sync_alerts),
+# else the project's. Without it (an older copy of the job) every kind is on, as before there were features.
+KIND_FEATURE = {"goal": "alert.goal", "period": "alert.period", "final": "alert.final", "start": "alert.start"}
+LEGACY_LEAGUE = "d3-womens-hockey"       # a game or pick that names no league is this one's (DESIGN 12.7)
+FEATURES_TTL = 600                       # seconds before the published switches are read again (long Mac runs)
+_features = {"at": None, "mod": None, "block": None}
+
+
+def _features_module():
+    import importlib.util
+    for d in (HERE, RINK):
+        p = os.path.join(d, "features.py")
+        if os.path.exists(p):
+            spec = importlib.util.spec_from_file_location("rdl_features", p)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+
+def feature_on(name, ctx=None):
+    """features.allowed(name, ctx) on the published switches (read again every FEATURES_TTL seconds); True when
+    there's no features.py to ask."""
+    f = _features
+    if f["at"] is None or time.time() - f["at"] > FEATURES_TTL:
+        if f["mod"] is None:
+            f["mod"] = _features_module()
+            if f["mod"] is None:
+                log("features.py not found: every alert kind is on")
+        f["block"] = f["mod"].read(os.path.join(os.path.dirname(season_path()), "leagues.json")) if f["mod"] else None
+        f["at"] = time.time()
+    return True if f["mod"] is None else f["mod"].allowed(name, ctx, f["block"])
+
+
+def alert_ctx(game, cfg):
+    """The entitlement context of a followed game: its league (none named: LEGACY_LEAGUE) and the followed team."""
+    return {"league": game.get("league") or LEGACY_LEAGUE, "team": game.get("team_id") or cfg.get("team_id")}
+
+
+def process(feed, gs, team_match, now, ctx=None):
+    """Alerts for whatever is new in this feed snapshot since the last call. Mutates gs. Each alert kind goes
+    through its feature (KIND_FEATURE, features.allowed with ctx {league, team}); one that's off isn't sent, and
+    the game's state moves on exactly as if it had been (so switching a kind back on never replays old alerts)."""
+    return [a for kind, a in _process(feed, gs, team_match, now) if feature_on(KIND_FEATURE[kind], ctx)]
+
+
+def _process(feed, gs, team_match, now):
+    """process() before the feature check: [(kind, alert)], kind a key of KIND_FEATURE."""
     if gs.get("final"):
         return []
     g = feed["Game"]
@@ -975,12 +1024,12 @@ def process(feed, gs, team_match, now):
         reason = final_reason()
         if reason and started:
             gs["final"] = True
-            return [final_alert(reason)]
+            return [("final", final_alert(reason))]
         if started and (any(cur.values()) or ended or period > 1):
             where = (f"After the {period_label(max(ended), reg, so_periods)}" if ended and max(ended) >= period
                      else f"{period_label(period, reg, so_periods)} period")
-            return [{"title": f"Live: {line(cur)}", "message": f"{where}. Goal alerts from here on.",
-                     "priority": 3, "tags": ["ice_hockey"], "click": click}]
+            return [("start", {"title": f"Live: {line(cur)}", "message": f"{where}. Goal alerts from here on.",
+                               "priority": 3, "tags": ["ice_hockey"], "click": click})]
         return []
 
     # A feed that suddenly has no plays at all was reset (scorer's software restarting), not a game
@@ -1027,9 +1076,9 @@ def process(feed, gs, team_match, now):
                 else:
                     msg = "Scorer not entered yet."
                     key = (period, 10**6, 0)
-                events.append(key + ({"title": title, "message": msg, "priority": 4 if ours else 3,
-                                      "tags": ["rotating_light"] if ours else ["ice_hockey"],
-                                      "click": click},))
+                events.append(key + (("goal", {"title": title, "message": msg, "priority": 4 if ours else 3,
+                                               "tags": ["rotating_light"] if ours else ["ice_hockey"],
+                                               "click": click}),))
             gs["score"][side] = cur[side]
         elif cur[side] < prev and now - drops.setdefault(side, now) >= CORRECTION_HOLD:
             corrected = True
@@ -1054,21 +1103,21 @@ def process(feed, gs, team_match, now):
                 msg = (msg + ". " if msg else "") + "Heading to overtime."
             elif tied and p > reg:
                 msg = (msg + ". " if msg else "") + "Still tied after overtime."
-            events.append((p, 10**6, 1, {"title": f"End of {label}: {line(cur)}", "message": msg or "Intermission.",
-                                         "priority": 3, "tags": ["stopwatch"], "click": click}))
+            events.append((p, 10**6, 1, ("period", {"title": f"End of {label}: {line(cur)}", "message": msg or "Intermission.",
+                                                    "priority": 3, "tags": ["stopwatch"], "click": click})))
 
     alerts = [e[3] for e in sorted(events, key=lambda e: e[:3])]
     if restored and not corrected:
-        alerts.append({"title": f"Score update: {line(cur)}",
-                       "message": "A goal that came off the board is back on it.",
-                       "priority": 3, "tags": ["ice_hockey"], "click": click})
+        alerts.append(("goal", {"title": f"Score update: {line(cur)}",
+                                "message": "A goal that came off the board is back on it.",
+                                "priority": 3, "tags": ["ice_hockey"], "click": click}))
     if corrected:
-        alerts.append({"title": f"Score correction: {line(cur)}",
-                       "message": "A goal came off the board in the live stats.",
-                       "priority": 3, "tags": ["warning"], "click": click})
+        alerts.append(("goal", {"title": f"Score correction: {line(cur)}",
+                                "message": "A goal came off the board in the live stats.",
+                                "priority": 3, "tags": ["warning"], "click": click}))
     if reason:
         gs["final"] = True
-        alerts.append(final_alert(reason))
+        alerts.append(("final", final_alert(reason)))
     return alerts
 
 
@@ -1114,6 +1163,7 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
     deadline = deadline or window(game)[1]
     primary = None if folder else resolve_folder(cfg, game, state)
     label = f"{game.get('venue', '')} vs {game.get('opponent', folder)} {game['date']}".strip()
+    ctx = alert_ctx(game, cfg)
     last_scan = last_agg = 0.0
     full, full_at = None, 0.0
     log(f"Watching {label} (feed: {folder or primary or 'unknown yet'})")
@@ -1152,11 +1202,12 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
                 else:
                     if not game["tba"] and now >= start + MISSING_FEED_WARN and not gst.get("warned"):
                         gst["warned"] = True
-                        notifier.deliver({
-                            "title": f"No live stats yet: {cfg['team_name']} {game['venue']} vs {game['opponent']}",
-                            "message": "Couldn't find a live feed for this game. Still looking; "
-                                       "the home team may not be running live stats.",
-                            "priority": 2, "tags": ["mag"], "push": False})      # a warning for you: ntfy only
+                        if feature_on("alert.start", ctx):
+                            notifier.deliver({
+                                "title": f"No live stats yet: {cfg['team_name']} {game['venue']} vs {game['opponent']}",
+                                "message": "Couldn't find a live feed for this game. Still looking; "
+                                           "the home team may not be running live stats.",
+                                "priority": 2, "tags": ["mag"], "push": False})      # a warning for you: ntfy only
                         save()
                     time.sleep(PREGAME_POLL)
                     continue
@@ -1174,7 +1225,8 @@ def follow_game(cfg, game, state, notifier, folder=None, deadline=None, state_pa
             if names and engine.get("side") not in SIDES:
                 engine["side"] = feed_side(full, game.get("us_names"), game.get("venue"))
             seen_as = dict(game, side=engine.get("side")) if names else game
-            for alert in enrich(process(full, engine, team, time.time()), full, seen_as, cfg) + focus_plays(full, cfg, engine):
+            for alert in enrich(process(full, engine, team, time.time(), ctx), full, seen_as, cfg) + \
+                    focus_plays(full, cfg, engine, ctx):
                 notifier.deliver(alert)
             save()
             if engine.get("final"):
@@ -1357,9 +1409,10 @@ def player_line(feed, team_match, number):
     return None
 
 
-def focus_plays(feed, cfg, gs):
+def focus_plays(feed, cfg, gs, ctx=None):
     """New alerts about the followed player (cfg focus_player) that the score engine doesn't send:
-    her penalties. Starts from what the feed already shows, so a restart doesn't replay old ones."""
+    her penalties. Starts from what the feed already shows, so a restart doesn't replay old ones.
+    Feature alert.player (ctx): off, nothing is sent, and what was seen is remembered all the same."""
     me = str(cfg.get("focus_player") or "")
     if not me:
         return []
@@ -1381,7 +1434,7 @@ def focus_plays(feed, cfg, gs):
                         "message": f"{what} · {label}, {clock_text(int(p.get('Period') or 1), int(p.get('ClockSeconds') or 0), {}, 3)}",
                         "priority": 3, "tags": ["rotating_light"], "push": False, "private": True})   # yours only (ntfy)
             seen.append(p.get("Id"))
-    return out
+    return out if feature_on("alert.player", ctx) else []
 
 
 def focus_goal_flag(feed, cfg):
@@ -1462,15 +1515,17 @@ def game_odds(feed, game):
 
 
 def enrich(alerts, feed, game, cfg):
-    """Add the app to alerts: win chances, the followed player's line, a tap-through."""
+    """Add the app to alerts: win chances (feature odds.in_alerts), the followed player's line (alert.player), a
+    tap-through."""
     if not alerts:
         return alerts
+    ctx = alert_ctx(game, cfg)
     try:
-        odds = game_odds(feed, game)
+        odds = game_odds(feed, game) if feature_on("odds.in_alerts", ctx) else None
     except Exception as e:      # odds are a bonus; never block an alert
         log(f"odds unavailable: {e}")
         odds = None
-    me = str(cfg.get("focus_player") or "")
+    me = str(cfg.get("focus_player") or "") if feature_on("alert.player", ctx) else ""
     g = feed.get("Game", {})
     side = game.get("side") if game.get("side") in SIDES else None
     if side:                    # app-alert games: the side follow_game settled on
@@ -1716,7 +1771,7 @@ class AppAlertGames:
                "team_name": p["name"], "home_folder": p["folder"], "known_folders": {}, "focus_player": ""}
         game = {"id": key, "date": p["date"], "start": p["start"], "tba": p["tba"], "venue": p["venue"],
                 "opponent": p["opponent"], "app_alerts": True, "pre": p["pre"], "playoff": p["playoff"],
-                "feed_names": p["feed_names"], "us_names": p["us_names"]}
+                "feed_names": p["feed_names"], "us_names": p["us_names"], "team_id": p["team"]}
         end = p["window"][1]
         deadline = min(end, self.job_end)
         try:

@@ -204,7 +204,8 @@ class Manifest(unittest.TestCase):
         outside = ["site/index.html", "site/version.json", "site/sw.js", "site/app.js", "site/fonts/barlow-400.woff2",
                    "site/alerts/config.json", "site/data/d3-mens-hockey/teams.json", "site/data/d3-mens-hockey/teams/x.json",
                    "data/leagues/d3-mens-hockey/ratings.json", "data/cache/schedule.html", "data/supabase/score_events.json",
-                   "registry/d3-mens-hockey/teams.json", "data", "sheets"]
+                   "registry/d3-mens-hockey/teams.json", "data", "sheets",
+                   "site/data/leagues.json", "site/data/today.json"]      # the league index: every league's (R1c)
         for rel in inside:
             self.assertTrue(golden.in_manifest(rel), rel)
         for rel in outside:
