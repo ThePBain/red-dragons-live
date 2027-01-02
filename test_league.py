@@ -146,7 +146,9 @@ class LeagueFile(unittest.TestCase):
 
 
 class Canaries(unittest.TestCase):
-    """Change one module name; the code that reads it must behave differently (DESIGN 12.1 module-globals rule)."""
+    """Change one module name; the code that reads it must behave differently (DESIGN 12.1 module-globals rule). Each
+    alias is REBOUND (mock.patch.object), never only changed in place: an in-place change (patch.dict) would also show
+    through a copy captured at import (a default argument, X = ncaa.CONF_RULES elsewhere), which is what the rule forbids."""
 
     # ---- ratings
     def test_ratings_paths(self):
@@ -266,6 +268,8 @@ class Canaries(unittest.TestCase):
             self.assertEqual(ncaa.selection_day("2026-12-04"), "2027-03-21")
         with mock.patch.dict(ncaa.SELECTION, {"rule": "made_up"}), self.assertRaises(ValueError):
             ncaa.selection_day("2026-12-04")
+        with mock.patch.object(ncaa, "SELECTION", dict(ncaa.SELECTION, weeks=1)):    # rebound: read when it runs
+            self.assertEqual(ncaa.selection_day("2026-12-04"), "2027-03-21")
 
     def test_central(self):
         self.assertEqual(ncaa.tz_of("Cortland"), "America/New_York")
@@ -287,6 +291,8 @@ class Canaries(unittest.TestCase):
         self.assertIsNone(ncaa.not_playing("Cortland", "2026-27"))
         with mock.patch.dict(ncaa.NOT_PLAYING, {"Cortland": {"from": "2026-27", "text": "t", "source": "s"}}):
             self.assertEqual(ncaa.not_playing("Cortland", "2026-27")["text"], "t")
+        with mock.patch.object(ncaa, "NOT_PLAYING", {"Cortland": {"from": "2026-27", "text": "u", "source": "s"}}):
+            self.assertEqual(ncaa.not_playing("Cortland", "2026-27")["text"], "u")
 
     def test_known_outside(self):
         d = tmpdir(self)
@@ -306,6 +312,8 @@ class Canaries(unittest.TestCase):
         self.assertEqual(ncaa.conference_table("CNE", games)[1]["Curry"], 3)
         with mock.patch.dict(ncaa.CONF_RULES, {"CNE": dict(ncaa.CONF_RULES["CNE"], points=(5, 2, 1, None))}):
             self.assertEqual(ncaa.conference_table("CNE", games)[1]["Curry"], 5)
+        with mock.patch.object(ncaa, "CONF_RULES", {**ncaa.CONF_RULES, "CNE": dict(ncaa.CONF_RULES["CNE"], points=(5, 2, 1, None))}):
+            self.assertEqual(ncaa.conference_table("CNE", games)[1]["Curry"], 5)
 
     def _rule(self, conf, name):
         return next(r for r in ncaa.conference_rules(conf) if r["rule"] == name)
@@ -313,6 +321,8 @@ class Canaries(unittest.TestCase):
     def test_tiebreaks(self):
         self.assertTrue(self._rule("MIAC", "tiebreak")["text"].startswith("Teams level on points: head-to-head points"))
         with mock.patch.dict(ncaa.TIEBREAKS, {"MIAC": ["wins"]}):
+            self.assertNotIn("head-to-head", self._rule("MIAC", "tiebreak")["text"])
+        with mock.patch.object(ncaa, "TIEBREAKS", dict(ncaa.TIEBREAKS, MIAC=["wins"])):
             self.assertNotIn("head-to-head", self._rule("MIAC", "tiebreak")["text"])
         sunyac = self._rule("SUNYAC", "tiebreak")["text"]                 # SUNYAC has none: DEFAULT_TIEBREAK
         with mock.patch.object(ncaa, "DEFAULT_TIEBREAK", ["wins"]):
@@ -322,6 +332,8 @@ class Canaries(unittest.TestCase):
         self.assertEqual(self._rule("MIAC", "points")["status"], "sourced")
         with mock.patch.dict(ncaa.RULE_SOURCES, {"MIAC": dict(ncaa.RULE_SOURCES["MIAC"], points=("assumed", None, "n"))}):
             self.assertEqual(self._rule("MIAC", "points")["status"], "assumed")
+        with mock.patch.object(ncaa, "RULE_SOURCES", dict(ncaa.RULE_SOURCES, MIAC=dict(ncaa.RULE_SOURCES["MIAC"], points=("assumed", None, "n")))):
+            self.assertEqual(self._rule("MIAC", "points")["status"], "assumed")
 
     def test_aq_formats_and_sources(self):
         lec = self._rule("LEC", "format")
@@ -330,12 +342,18 @@ class Canaries(unittest.TestCase):
             self.assertEqual(self._rule("LEC", "format")["value"], "four")
         with mock.patch.dict(ncaa.AQ_SOURCES, {"LEC": "Rivier: 2026 MASCAC semifinals"}):
             self.assertNotEqual(self._rule("LEC", "format")["source"], lec["source"])
+        with mock.patch.object(ncaa, "AQ_FORMATS", dict(ncaa.AQ_FORMATS, LEC=dict(ncaa.AQ_FORMATS["LEC"], format="four"))):
+            self.assertEqual(self._rule("LEC", "format")["value"], "four")
+        with mock.patch.object(ncaa, "AQ_SOURCES", dict(ncaa.AQ_SOURCES, LEC="Rivier: 2026 MASCAC semifinals")):
+            self.assertNotEqual(self._rule("LEC", "format")["source"], lec["source"])
 
     def test_rules(self):
         self.assertIn("MIAC women's hockey policy book (revised June 2026)", ncaa.recorded_sources())
         with mock.patch.dict(ncaa.RULES, {"sources": [["Only this", "https://x.example"]]}):
             self.assertNotIn("MIAC women's hockey policy book (revised June 2026)", ncaa.recorded_sources())
             self.assertIn("Only this", ncaa.recorded_sources())
+        with mock.patch.object(ncaa, "RULES", dict(ncaa.RULES, sources=[["Only this", "https://x.example"]])):
+            self.assertNotIn("MIAC women's hockey policy book (revised June 2026)", ncaa.recorded_sources())
 
     def test_real_fields(self):
         played = [{"date": "2026-01-01", "home": "A", "away": "B", "gh": 3, "ga": 0},
@@ -371,6 +389,8 @@ class Canaries(unittest.TestCase):
         self.assertEqual(teams.conference_names()["SUNYAC"], "State University of New York Athletic Conference")
         with mock.patch.dict(teams.CONFERENCE_NAMES, {"SUNYAC": ("Other", None)}):
             self.assertEqual(teams.conference_names()["SUNYAC"], "Other")
+        with mock.patch.object(teams, "CONFERENCE_NAMES", dict(teams.CONFERENCE_NAMES, SUNYAC=("Another", None))):
+            self.assertEqual(teams.conference_names()["SUNYAC"], "Another")
         gap = {"exact": True, "teams": {"Jwu": 1}, "of": {"Jwu": 2}}
         self.assertIn("Johnson & Wales", ncaa.gap_sentence("CNE", gap, "Jwu"))
         with mock.patch.object(teams, "DISPLAY", {"Jwu": "Shown"}):
@@ -546,6 +566,59 @@ def run_in(env, code):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+class NextSeason(unittest.TestCase):
+    """D3 women's built for 2027-28 (RDL_SEASON; the Aug 1 rollover, R-8) with no 2027-28 data recorded (DESIGN 12.3): the
+    never-carry values (the finals host and venue) are not recorded, the carried-over ones say so, and no 2027 venue is
+    in the output."""
+
+    @classmethod
+    def setUpClass(cls):
+        env = dict(test.test_env(), RDL_SEASON="2027-28")
+        env.pop("RDL_LEAGUE", None)
+        cls.out = run_in(env, "import json, ncaa, export_site, ratings\n"
+                         "R = {'model': {'goals': [1.0, 0.1, {}, {}], 'shots': [3.0, 0.1, {}, {}]}, 'shooting_pct': 0.08,"
+                         " 'blend_goal_weight': 0.5, 'teams': {}}\n"
+                         "L = export_site.league_data(R, {}, {}, '2027-10-15T09:00')\n"
+                         "print(json.dumps({'season': ratings.SEASON, 'host': ncaa.FINALS_HOST, 'site': ncaa.FINALS_SITE,"
+                         " 'rules': ncaa.RULES, 'tournament': L['tournament'], 'miac': ncaa.conference_rules('MIAC'),"
+                         " 'checks': ncaa.rules_checks()}))")
+
+    def test_never_carry_values_are_not_recorded(self):
+        o = self.out
+        self.assertEqual(o["season"], "2027-28")
+        self.assertIsNone(o["host"])
+        self.assertIsNone(o["site"])
+        host = next(r for r in o["tournament"]["rules"] if r["rule"] == "host")
+        self.assertEqual((host["value"], host["status"], host["source"]), (None, "assumed", None))
+        self.assertIn("not recorded", host["note"])
+        self.assertIsNone(o["tournament"]["host"])
+
+    def test_no_2027_venue_in_the_output(self):
+        text = json.dumps([self.out["rules"], self.out["tournament"]])
+        for word in ("Plattsburgh", "Stafford", "Mar. 2027", "2027 D3 women's finals"):
+            self.assertNotIn(word, text)
+
+    def test_carried_over_values_say_so(self):
+        size = next(r for r in self.out["tournament"]["rules"] if r["rule"] == "field_size")
+        self.assertEqual(size["status"], "inferred")
+        self.assertTrue(size["note"].startswith("carried over from 2026-27"))
+        for r in self.out["miac"]:
+            self.assertNotEqual(r["status"], "sourced", r)
+            if r["rule"] != "order":
+                self.assertIn("carried over from 2026-27", r["note"], r)
+
+    def test_no_at_large_check_without_last_seasons_field(self):
+        # 2026-27's real field isn't recorded: the "last season" check has nothing to check against
+        self.assertEqual(self.out["checks"], league.load(D3W).rules_checks)
+
+    def test_this_season_is_unchanged(self):
+        self.assertEqual(ncaa.FINALS_SITE, "Plattsburgh (Stafford Ice Arena)")
+        self.assertTrue(ncaa.RULES["bracket"].endswith(" The semifinals and final (Mar. 2027) are at Plattsburgh's Stafford Ice Arena."))
+        self.assertIn("USCHO: 2027 D3 women's finals at Plattsburgh", [n for n, _ in ncaa.RULES["sources"]])
+        self.assertTrue(all(len(x) == 2 for x in ncaa.RULES["sources"]))
+        self.assertEqual(len(ncaa.rules_checks()), 2)
+
+
 class Paths(unittest.TestCase):
     """paths.py: where each league's files live (DESIGN 3.3)."""
 
@@ -571,13 +644,28 @@ class Paths(unittest.TestCase):
         out = run_in(fence_env(), "import json, paths, ratings, ncaa, livehost, netcache, scouting, predlog, pbp, rosters, ids\n"
                      "print(json.dumps([paths.repo_root(), paths.site_root(), paths.site_rel('teams.json'), ratings.CACHE, ncaa.SITES,"
                      " livehost.PATH, netcache.DIR, scouting.PBP, predlog.LOG, pbp.OUT, rosters.PATH, ids.REGISTRY,"
-                     " netcache.key('sched-x.html'), livehost.cache_key('a.example'), paths.site_data('/s', 'teams.json')]))")
+                     " netcache.key('sched-x.html'), livehost.cache_key('a.example'), paths.site_data('/s', 'teams.json'),"
+                     " ncaa.PAST_ADDED, paths.league_cache('/r', 'boxscores-2025-26.json')]))")
         own = lambda *p: os.path.join(HERE, "data", "leagues", "test-fence", *p)
+        # play-by-play and past seasons' box scores in the league's untracked cache (DESIGN 12.5 storage DEFAULT); its
+        # past-season extra games in its own fixture folder, never D3 women's fixtures/ncaa/ (R1 review)
         self.assertEqual(out, ["data/leagues/test-fence", "data/test-fence", "data/test-fence/teams.json", own("boxscores.json"),
-                               own("d3-sites.json"), own("live-folders.json"), os.path.join(HERE, "data", "cache"), own("pbp"),
-                               own("predlog.json"), own("pbp"), own("rosters.json"),
+                               own("d3-sites.json"), own("live-folders.json"), os.path.join(HERE, "data", "cache"), own("cache", "pbp"),
+                               own("predlog.json"), own("cache", "pbp"), own("rosters.json"),
                                os.path.join(FENCE_REGISTRY, "test-fence", "teams.json"), "test-fence--sched-x.html",
-                               "a.example/mhockey", os.path.join("/s", "data", "test-fence", "teams.json")])
+                               "a.example/mhockey", os.path.join("/s", "data", "test-fence", "teams.json"),
+                               os.path.join(HERE, "fixtures", "ncaa", "test-fence", "{season}-added.json"),
+                               os.path.join("/r", "data", "leagues", "test-fence", "cache", "boxscores-2025-26.json")])
+        self.assertEqual(ncaa.PAST_ADDED, os.path.join(HERE, "fixtures", "ncaa", "{season}-added.json"))     # D3 women's: as it was
+
+    def test_another_leagues_raw_data_is_never_committed(self):
+        # the untracked cache is what .gitignore keeps out (data/leagues/*/cache/): pbp, past-season crawls
+        for rel in ("data/leagues/d3-mens-hockey/cache/pbp/abc.json", "data/leagues/d3-mens-hockey/cache/boxscores-2025-26.json",
+                    "data/leagues/d3-mens-hockey/cache/pbp-2025-26/x.json"):
+            r = subprocess.run(["git", "-C", HERE, "check-ignore", "-q", rel], capture_output=True, timeout=30)
+            if r.returncode == 128:
+                self.skipTest("not a git checkout")
+            self.assertEqual(r.returncode, 0, f"{rel} is not ignored")
 
     def test_prune_reads_another_leagues_names(self):
         d = tmpdir(self)
@@ -720,6 +808,22 @@ class Names(unittest.TestCase):
             self.assertIsNone(r(None))
             self.assertEqual(ratings.UNMATCHED, {"Cortland St": 1, "Cortland Red Dragons": 1, "ASU": 2})
             self.assertEqual(ids.match("ASU", context={"m3--arizona-state", "m3--cortland"}), "m3--arizona-state")
+
+    def test_the_pipeline_passes_context(self):
+        # R1 review: resolve() (every caller's way in) dropped the context, so a shared code was never told apart; the
+        # crawl reads each box score from one school's site, which it passes as the context
+        reg = self._registry()
+        page = ('<h2>ASU (3-1-0) -VS- SUNY Cortland (1-2-0)</h2><table><caption>Team Score By Period</caption>'
+                '<tr><th>Team</th><th>1</th><th>2</th><th>3</th><th>T</th></tr><tr><td>ASU</td><td>1</td><td>0</td><td>1</td><td>2</td></tr>'
+                '<tr><td>Cortland</td><td>0</td><td>1</td><td>0</td><td>1</td></tr></table>')
+        with mock.patch.object(ids, "REGISTRY", reg), mock.patch.object(ratings, "RESOLVER", ratings.registry_name), \
+                mock.patch.dict(ratings.UNMATCHED, clear=True):
+            self.assertIsNone(ratings.resolve("ASU"))
+            self.assertEqual(ratings.resolve("ASU", context=["m3--app-state"]), "App State")
+            self.assertEqual(ratings.parse_box(page, context=["m3--arizona-state"])["away"], "Arizona State")
+            self.assertIsNone(ratings.parse_box(page)["away"])
+            self.assertEqual(ratings._team_id("App State"), "m3--app-state")
+        self.assertEqual(ratings.resolve("Cortland", context=["x"]), "Cortland")     # D3 women's canon: no context, as before
 
     def test_unmatched_games_stay_out_of_the_ratings(self):
         cache = {"games": {"a": {"date": "2026-11-01", "home": "A", "away": "B", "gh": 1, "ga": 0, "names": ["Cortland", "Nowhere"]},
@@ -865,6 +969,23 @@ class DataLiterals(unittest.TestCase):
         self.assertTrue(lint.data_literal_problems([p], baseline={}))
         self.assertEqual(lint.data_literal_problems([p], baseline={os.path.relpath(p, HERE).replace(os.sep, "/"): 1}), [])
         self.assertEqual(lint.data_literal_problems([os.path.join(HERE, "paths.py")], baseline={}), [])   # the helper itself
+
+    def test_hand_built_paths_of_every_shape_count(self):
+        # R1 review: f-strings, + and pathlib's / built league paths past the count; and a "fixtures" path (ncaa.PAST_ADDED
+        # was one) had no ratchet at all
+        import ast
+        src = ('import os\nfrom pathlib import Path\nX1 = f"{HERE}/data/ratings.json"\nX2 = HERE + "/data/predlog.json"\n'
+               'X3 = os.path.join(HERE, "data" + os.sep + "boxscores.json")\nX4 = os.path.join(HERE, os.path.join("data", "x"))\n'
+               'X5 = Path(HERE) / "data" / "x.json"\nX6 = HERE + "/data"\nok = "metadata"\nok2 = {}.get("data")\n')
+        self.assertEqual(len(lint.data_literals(ast.parse(src))), 6)
+        fx = 'import os\nF = os.path.join(HERE, "fixtures", "ncaa", "x.json")\nG = f"{HERE}/fixtures/ncaa/x.json"\n'
+        self.assertEqual(len(lint.path_literals(ast.parse(fx), "fixtures")), 2)
+        d = tmpdir(self)
+        p = os.path.join(d, "mod.py")
+        with open(p, "w") as f:
+            f.write(fx)
+        self.assertTrue(lint.data_literal_problems([p], baseline={}, root="fixtures"))
+        self.assertEqual(lint.data_literal_problems([os.path.join(HERE, "ncaa.py")], root="fixtures"), [])   # PAST_ADDED: paths.fixture
 
 
 if __name__ == "__main__":

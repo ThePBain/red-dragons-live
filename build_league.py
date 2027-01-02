@@ -21,12 +21,17 @@ How a build goes:
      never season.json, sheets, Hudl or the build team's predictions).
   3. Completeness: every step finished, every export section ok, no line of the export says "skipped", and every
      file and folder of EXPECTED_SITE and EXPECTED_REPO is there.
-  4. Complete: health.json (ok) in the staged site data, then each staging folder replaces the real one with a
-     rename (the old one renamed aside first, removed after). Not complete, or stopped (an error, SIGTERM, Ctrl-C):
-     the staging copies are removed, the real folders are left as they were, the league's tracked data is put back
-     as git's HEAD has it (where this is a git checkout and HEAD has it), and the failure goes into the league's
-     site health.json (its last good build's season and stamps kept, so leagues.json still lists the old data).
-A staging or set-aside folder left by a run that was killed is cleaned up (or put back) at the next run's start.
+  4. Complete: health.json (ok) in the staged site data, then each staging folder replaces the real one by renames
+     (swap: the linked cache moved into the staging copy, the real folder renamed aside, the staging one renamed in),
+     both swaps with SIGTERM held back so a stop can't land between them; the set-aside copies are removed after.
+     Not complete, or stopped (an error, SIGTERM, Ctrl-C): a swap that had begun is rolled back (roll_back), the
+     staging copies are removed (the cache moved back first), the real folders are left as they were (the engine
+     only ever wrote the staging copies; the uncommitted owner edits there, such as manual.json, are kept), and the
+     failure goes into the league's site health.json (its last good build's season and stamps kept, so leagues.json
+     still lists the old data). Only if the real tracked folder changed anyway does restore_from_head put the build's
+     own files (GENERATED) back as git's HEAD has them.
+A staging or set-aside folder left by a run that was killed is cleaned up (or put back, the cache always kept) at the
+next run's start (recover).
 
 Exit status: 0 built, 1 not built (the league keeps its old data), 2 usage (unknown league, or D3 women's).
 """
@@ -48,8 +53,8 @@ import paths   # noqa: E402
 
 STEPS = ("crawl", "fit", "pbp", "export")
 # what a complete build has in the league's site data and tracked data (a folder: ends "/", must hold a file)
-EXPECTED_SITE = ("teams.json", "players.json", "scoreboard.json", "league.json", "teams/", "conferences/")
-EXPECTED_REPO = ("ratings.json", "boxscores.json")
+EXPECTED_SITE = ("teams.json", "players.json", "scoreboard.json", "league.json", "ncaa.json", "teams/", "conferences/")
+EXPECTED_REPO = ("ratings.json", "boxscores.json", "unmatched-names.json")
 LINKED = ("cache",)             # the league's untracked raw pages (DESIGN 12.5): linked into the staging copy, not copied
 SKIPPED = re.compile(r"\bskipped\b", re.I)
 HEALTH = "health.json"
@@ -81,17 +86,49 @@ def stage_of(real):
     return os.path.join(d, ".stage-" + name), os.path.join(d, ".old-" + name)
 
 
-def recover(real):
-    """Clean up after a run that was killed: a set-aside folder whose real one is gone is put back (the swap
-    stopped between its two renames); a set-aside folder next to a real one, and any staging folder, are removed."""
+def _move_linked(src, dst, linked):
+    """Move each linked folder (real, not a link) from src into dst where dst lacks it: the untracked cache is only ever
+    moved, never copied or removed."""
+    for n in linked:
+        a, b = os.path.join(src, n), os.path.join(dst, n)
+        if os.path.isdir(a) and not os.path.islink(a) and os.path.isdir(dst) and not os.path.lexists(b):
+            os.rename(a, b)
+
+
+def recover(real, linked=()):
+    """Clean up after a run that was stopped (killed, or a swap that failed part-way): the real folder ends up as the
+    newest complete one there is and every linked folder (the untracked cache) inside it, never deleted.
+      - a set-aside folder (.old-<name>) whose real one is gone is put back (the swap stopped between its renames);
+      - a set-aside folder next to a real one (the swap finished, its removal didn't) gives up its linked folders to the
+        real one if it lacks them, then is removed;
+      - a staging folder gives its linked folders back to the real one (the swap moves them there first), then is removed."""
     stage, old = stage_of(real)
     if os.path.isdir(old):
         if not os.path.exists(real):
             os.rename(old, real)
         else:
+            _move_linked(old, real, linked)
             shutil.rmtree(old)
     if os.path.lexists(stage):
-        shutil.rmtree(stage)
+        if os.path.isdir(real):
+            _move_linked(stage, real, linked)
+        shutil.rmtree(stage) if not os.path.islink(stage) else os.remove(stage)
+
+
+def roll_back(real, linked=()):
+    """After a failed build: put back the real folder as it was before this run, if a swap had begun (its set-aside
+    copy, .old-<name>, is the old one; the new one in its place goes), the linked folders with it. Returns whether
+    anything was put back."""
+    stage, old = stage_of(real)
+    if not os.path.isdir(old):
+        if os.path.isdir(stage):
+            _move_linked(stage, real, linked)      # moved into the staging copy, the swap's first step, and no further
+        return False
+    if os.path.lexists(real):
+        _move_linked(real, old, linked)
+        shutil.rmtree(real)
+    os.rename(old, real)
+    return True
 
 
 def copy_into_stage(real, stage, linked=()):
@@ -108,27 +145,61 @@ def copy_into_stage(real, stage, linked=()):
 
 
 def swap(stage, real, linked=()):
-    """Put the staging folder in the real one's place: the real one renamed aside, the staging one renamed in, the
-    linked folders moved from the old one into the new one, the old one removed."""
+    """Put the staging folder in the real one's place, by renames only: the staging copy's links to the linked folders
+    go and the real linked folders move into it (so they never live only in the set-aside copy), the real folder is
+    renamed aside (.old-<name>), the staging one renamed in. The set-aside copy is left for finish_swap. A stop part-way
+    is undone by roll_back (this run) or recover (the next)."""
     _, old = stage_of(real)
-    for n in linked:                      # the staging copy's links go; the real folders move across below
+    had = os.path.isdir(real)
+    for n in linked:
         p = os.path.join(stage, n)
         if os.path.islink(p):
             os.remove(p)
-    had = os.path.isdir(real)
+        if had and os.path.isdir(os.path.join(real, n)) and not os.path.lexists(p):
+            os.rename(os.path.join(real, n), p)
     if had:
         os.rename(real, old)
     os.rename(stage, real)
-    if had:
-        for n in linked:
-            if os.path.isdir(os.path.join(old, n)) and not os.path.exists(os.path.join(real, n)):
-                os.rename(os.path.join(old, n), os.path.join(real, n))
+
+
+def finish_swap(real):
+    """Remove the set-aside copy a finished swap left (a stop here is finished by the next run's recover)."""
+    _, old = stage_of(real)
+    if os.path.isdir(old):
         shutil.rmtree(old)
 
 
-def restore_from_head(real, root=HERE):
-    """Put the league's tracked data back as git's HEAD has it (DESIGN 12.5). Only in a git checkout whose HEAD has
+class sigterm_held:
+    """SIGTERM (update.py's timeout) held back while both swaps run, so a stop can't land between two renames;
+    delivered as soon as they're done. Where signals can't be masked (not the main thread, no pthread_sigmask) a
+    no-op: roll_back and recover still put things right."""
+
+    def __enter__(self):
+        self.old = None
+        if hasattr(signal, "pthread_sigmask"):
+            try:
+                self.old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+            except (OSError, ValueError, RuntimeError):
+                self.old = None
+        return self
+
+    def __exit__(self, *exc):
+        if self.old is not None:
+            signal.pthread_sigmask(signal.SIG_SETMASK, self.old)
+        return False
+
+
+# the files and folders a build writes in a league's tracked data: all restore_from_head ever touches (never manual.json,
+# the owner's hand corrections, nor anything else someone put there)
+GENERATED = ("ratings.json", "boxscores.json", "predlog.json", "schedules", "ncaa-days.json", "ncaa-upcoming.json",
+             "live-folders.json", "unmatched-names.json", "rosters.json", "d3-sites.json", "ncaa-fixtures")
+
+
+def restore_from_head(real, root=None):
+    """Put the build's own files in the league's tracked data (GENERATED) back as git's HEAD has them: the last resort
+    when a failed build changed the real folder and roll_back couldn't undo it. Only in a git checkout whose HEAD has
     files there; returns what it did, in words."""
+    root = root or HERE
     rel = os.path.relpath(real, root)
     try:
         r = subprocess.run(["git", "-C", root, "ls-tree", "-r", "--name-only", "HEAD", "--", rel],
@@ -137,10 +208,31 @@ def restore_from_head(real, root=HERE):
         return f"not restored from git ({e})"
     if r.returncode != 0:
         return "not a git checkout: left as it was"
-    if not r.stdout.strip():
-        return "nothing of it in git's HEAD: left as it was"
-    r = subprocess.run(["git", "-C", root, "checkout", "HEAD", "--", rel], capture_output=True, text=True, timeout=120)
-    return "restored from git's HEAD" if r.returncode == 0 else f"git couldn't restore it: {r.stderr.strip()[:200]}"
+    tracked = [x for x in r.stdout.splitlines() if x.strip()]
+    wanted = sorted({"/".join(x.split("/")[:len(rel.split(os.sep)) + 1]) for x in tracked}
+                    & {"/".join(rel.split(os.sep) + [n]) for n in GENERATED})
+    if not wanted:
+        return "none of its files in git's HEAD: left as it was"
+    r = subprocess.run(["git", "-C", root, "checkout", "HEAD", "--"] + wanted, capture_output=True, text=True, timeout=120)
+    return ("its generated files restored from git's HEAD" if r.returncode == 0
+            else f"git couldn't restore it: {r.stderr.strip()[:200]}")
+
+
+def digest(folder, skip=LINKED):
+    """{rel: sha1} of every file in a folder, its linked folders (the cache) left out: to tell whether a failed build
+    changed the real folder."""
+    import hashlib
+    out = {}
+    for d, dirs, files in os.walk(folder):
+        if d == folder:
+            dirs[:] = [x for x in dirs if x not in skip]
+        for f in files:
+            p = os.path.join(d, f)
+            if os.path.islink(p):
+                continue
+            with open(p, "rb") as fh:
+                out[os.path.relpath(p, folder)] = hashlib.sha1(fh.read()).hexdigest()
+    return out
 
 
 def missing(site_dir, repo_dir):
@@ -199,6 +291,7 @@ def run_steps(L, stage_site_root, refresh, cloud):
                 finally:
                     sys.stdout, sys.stderr = tee_out.stream, tee_err.stream
                     lines = tee_out.all() + tee_err.all()
+                ratings.unmatched_report()     # the names this build couldn't place (DESIGN 12.3), into the staging copy
             done[name] = "ok"
         except BaseException as e:      # noqa: B902  (SystemExit/KeyboardInterrupt too: the build stops there)
             done[name] = f"failed: {type(e).__name__}: {e}"
@@ -220,12 +313,13 @@ def build(league_id, out, refresh=False, cloud=False):
     stage_repo, _ = stage_of(real_repo)
     stage_site_top, _ = stage_of(real_site)              # DIR/data/.stage-<league>: a site root of its own
     stage_site = paths.site_data(stage_site_top, league=L)
-    for real in (real_repo, real_site):
-        recover(real)
+    recover(real_repo, LINKED)
+    recover(real_site)
     old_health = read_json(os.path.join(real_site, HEALTH), {}) or {}
     health = {"league": L.id, "ok": False, "built": now_iso(), "last_good": old_health.get("last_good"),
               "season": old_health.get("season"), "updated": old_health.get("updated"), "v": old_health.get("v"),
               "steps": {}, "sections": {}, "error": None}
+    before = digest(real_repo) if os.path.isdir(real_repo) else None
     swapped = False
     try:
         copy_into_stage(real_repo, stage_repo, LINKED)
@@ -246,12 +340,16 @@ def build(league_id, out, refresh=False, cloud=False):
         import ratings
         v = export_site.data_version(stage_site_top, L)
         stamp = datetime.now().isoformat(timespec="minutes")
-        health.update(ok=True, last_good=health["built"], season=ratings.SEASON, v=v,
-                      updated=old_health.get("updated") if v == old_health.get("v") and old_health.get("updated") else stamp)
-        write_json(os.path.join(stage_site, HEALTH), health)
-        swap(stage_repo, real_repo, LINKED)
-        swap(stage_site, real_site)
-        swapped = True
+        good = dict(health, ok=True, last_good=health["built"], season=ratings.SEASON, v=v,
+                    updated=old_health.get("updated") if v == old_health.get("v") and old_health.get("updated") else stamp)
+        write_json(os.path.join(stage_site, HEALTH), good)       # a swap that fails keeps the old stamps (health)
+        with sigterm_held():               # both swaps or neither: a stop can't land between two renames
+            swap(stage_repo, real_repo, LINKED)
+            swap(stage_site, real_site)
+            swapped = True
+        health = good
+        for real in (real_repo, real_site):
+            finish_swap(real)
         return health
     except BaseException as e:      # noqa: B902  an error, SIGTERM (update.py's timeout) or Ctrl-C: keep the old data
         health["error"] = health["error"] or f"{type(e).__name__}: {e}"[:2000]
@@ -261,13 +359,33 @@ def build(league_id, out, refresh=False, cloud=False):
         return health
     finally:
         os.environ.pop(paths.STAGE_ENV, None)
-        for p in (stage_repo, stage_site_top):
-            if os.path.lexists(p):
-                shutil.rmtree(p, ignore_errors=True)
-        if not swapped:
+        if swapped:
+            for real in (real_repo, real_site):            # a stop mid-removal: the next run's recover finishes it
+                if os.path.isdir(stage_of(real)[1]):
+                    shutil.rmtree(stage_of(real)[1], ignore_errors=True)
+            if os.path.isdir(stage_site_top):              # the site's staging root, its league folder swapped out of it
+                shutil.rmtree(stage_site_top, ignore_errors=True)
+        else:
             health["ok"] = False
-            health["repo_data"] = restore_from_head(real_repo)
-            write_json(os.path.join(real_site, HEALTH), health)
+            try:
+                put_back = [roll_back(real_repo, LINKED), roll_back(real_site)]
+            except OSError as e:
+                put_back = None
+                health["error"] = (health["error"] or "") + f"; couldn't put the old folders back ({e}): the next run will"
+            for p in (stage_repo, stage_site_top):
+                if os.path.lexists(p):
+                    if os.path.isdir(real_repo):
+                        _move_linked(p, real_repo, LINKED)
+                    shutil.rmtree(p, ignore_errors=True)
+            changed = before is not None and os.path.isdir(real_repo) and digest(real_repo) != before
+            if changed:                    # never expected (the build writes only its staging copy): the last resort
+                health["repo_data"] = restore_from_head(real_repo)
+            elif put_back and any(put_back):
+                health["repo_data"] = "put back as it was (the swap had begun)"
+            else:
+                health["repo_data"] = "left as it was"
+            if put_back is not None or os.path.isdir(real_site) or not os.path.isdir(stage_of(real_site)[1]):
+                write_json(os.path.join(real_site, HEALTH), health)
 
 
 def main(argv=None):

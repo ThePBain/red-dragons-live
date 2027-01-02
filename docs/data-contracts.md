@@ -547,7 +547,7 @@ doesn't read it yet (R4 switches boot to it). Small: about 2 KB.
 | `legacy` | object | the one-team app's league and team, which every old address and phone resolves through (DESIGN 12.2): from focus.json's team through the legacy league's registry. The team has no privileges | `{"league": "d3-womens-hockey", "team": "cortland", "today_team": "cortland"}` |
 | `leagues[]` | array | the legacy league first, then each other league that has finished a build (its health.json has `last_good`), in registry order. A league whose latest build failed stays, with its last good `season` and `updated` | |
 | `leagues[].id`, `.code`, `.name`, `.gender`, `.level`, `.sport` | string | from registry/<league>/league.json | `"d3-womens-hockey"`, `"w3"`, `"Division III women's"`, `"women"`, `"D3"`, `"whockey"` |
-| `leagues[].short` | string or null | the chip label: league.json `short`. **null for the legacy league until its league.json gets one** (adding it changes a golden-manifest file) | `null` |
+| `leagues[].short` | string | the chip label: league.json `short` (the legacy league's is "D3 women's", added in the R1 review fixes) | `"D3 women's"` |
 | `leagues[].root` | string | the league's folder in the site, with a slash: `"data/"` for the legacy league, `"data/<league>/"` otherwise | `"data/"` |
 | `leagues[].season`, `.updated` | string | the legacy league's from season.json (`season`, `updated`); another's from its last good build (health.json) | `"2026-27"`, `"2026-12-04T11:05"` |
 | `leagues[].live_params` | object or null | the league's live-model settings for odds.js (league.json `live_params`); `null` means odds.js's own built-in settings (the legacy league's model) | `null` |
@@ -623,7 +623,25 @@ job file: published, never loaded by phones, not part of the site version or the
 | `steps` | `{crawl, fit, pbp, export}`: `"ok"` or why not |
 | `sections` | the export's sections (`export_site.LEAGUE_SECTIONS`): `"ok"` or `"skipped: ..."` |
 | `error` | null, or what made the build incomplete |
-| `repo_data` | after a failure: what happened to the league's tracked data (restored from git's HEAD, or left as it was) |
+| `repo_data` | after a failure: what happened to the league's tracked data (normally "left as it was": the build only ever wrote its staging copy; after a swap that stopped part-way, what was put back) |
+
+## 14. `site/data/<league>/ncaa.json` (each other league's NCAA projection)
+
+The season's NCAA projection of a league other than the legacy one (whose projection is season.json `ncaa`):
+`ncaa.build(R, per_team=True)` less its per-team parts (`matters` go to `data/<league>/matters/<id>.json`, `races`
+into the conference pages), plus `updated`. Written by `export_site.write_league` (section "ncaa"); build_league.py's
+completeness check requires it (`EXPECTED_SITE`). Compact JSON, sorted keys, `updated` kept when nothing else changed.
+
+| field | meaning |
+|---|---|
+| `table` | each team's NPI now and projected, and its chances: field, automatic bid, at-large, bye, each round (season.json `ncaa.table`'s rows) |
+| `bracket` | the most likely bracket: `seeds`, `first_round`, `quarters`, `aq`, `at_large`, `path`, `first_out`, `finals_site` (null when this season's finals venue is not recorded) |
+| `rules` | the NCAA page's rule texts (`field`, `npi`, `bracket`, `approximations`, `checks`, `sources`) for this season: a never-carry sentence (the finals venue) only in its own season |
+| `schedule_gaps` | per conference, the games its teams' schedules are missing (as season.json `ncaa.schedule_gaps`) |
+| `conference_champions`, `conference_rules` | each automatic-bid conference's likeliest champions; where each conference's rules come from |
+| `sims`, `games_played`, `games_left`, `updated` | the simulation count, the games behind it, when it was built |
+
+No `what_matters`: that is the build team's (league.json `build_team`, D3 women's only, DESIGN 12.2).
 
 ## Open questions
 

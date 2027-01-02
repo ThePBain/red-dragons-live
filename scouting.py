@@ -13,7 +13,7 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import paths  # noqa: E402
-PBP = paths.repo_data(HERE, "pbp")       # this process's league (D3 women's: data/pbp)
+PBP = paths.league_cache(HERE, "pbp")    # this process's league (D3 women's: data/pbp; others: data/leagues/<league>/cache/pbp)
 
 import feedread  # noqa: E402
 import ratings  # noqa: E402

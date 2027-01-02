@@ -293,7 +293,10 @@ def stamp(out_dir, b=None):
     import hashlib
     h = hashlib.sha1()
     for rel in site_files(out_dir):
-        if site_role(rel) != "app" or rel in ("version.json", "index.html"):
+        if site_role(rel) != "app" or rel in ("version.json", "index.html") or not in_site_version(rel):
+            continue
+        if rel == paths.site_rel("leagues.json", league=league.DEFAULT):
+            h.update(rel.encode() + index_for_version(os.path.join(out_dir, rel)))
             continue
         with open(os.path.join(out_dir, rel), "rb") as fh:
             h.update(rel.encode() + fh.read())
@@ -320,6 +323,28 @@ def stamp(out_dir, b=None):
         with open(os.path.join(out_dir, "version.json"), "w") as fh:
             json.dump({"v": v, "built": datetime.now().isoformat(timespec="seconds")}, fh)
     return v
+
+
+def in_site_version(rel):
+    """Does a site file count in the site version (stamp)? Every app file does, less the other leagues' data
+    (data/<league>/...) and today.json (every league's games): building another league must change no URL of the
+    legacy league's (DESIGN 12.1; the app fetches the legacy league's data with ?v=<site version> until R4 moves each
+    league to its own data version, leagues.json app.data_versions)."""
+    parts = rel.split("/")
+    if parts[0] != paths.DATA or len(parts) < 2:
+        return True
+    if len(parts) == 2:
+        return parts[1] != "today.json"
+    return not (parts[1] != league.DEFAULT and league.folder_of(parts[1]))
+
+
+def index_for_version(path):
+    """The part of leagues.json the site version covers: the app block less the data versions, the legacy contract and
+    the legacy league's entry (its data is hashed file by file); never another league's entry, version or stamp."""
+    ix = load(path, {}) or {}
+    app = {k: v for k, v in (ix.get("app") or {}).items() if k != "data_versions"}
+    legacy = [x for x in ix.get("leagues") or [] if isinstance(x, dict) and x.get("id") == league.DEFAULT]
+    return json.dumps({"app": app, "legacy": ix.get("legacy"), "leagues": legacy}, sort_keys=True).encode()
 
 
 def fill_brand(text, b, escape):
@@ -756,8 +781,12 @@ def league_data(R, goalies, pp, updated):
         return {k: [r4(m[k][2].get(t, 0.0)), r4(m[k][3].get(t, 0.0))] for k in ("goals", "shots")}
     field = ncaa.field_rules(ratings.SEASON)
     manual = ncaa.source_url(ncaa.AQ_SOURCE)       # this season's field (9 + 4 for 2026-27: the coaches' minutes)
-    picks = next(u for n, u in ncaa.RULES["sources"] if "selections" in n)
-    host = next(u for n, u in ncaa.RULES["sources"] if "finals at" in n)
+    picks = next((u for n, u in ncaa.RULES["sources"] if "selections" in n), None)
+    host = next((u for n, u in ncaa.RULES["sources"] if "finals at" in n), None)     # this season's only (never carried)
+    # season-aware labels (DESIGN 12.3): a value carried over from an earlier season is inferred and says so; a
+    # never-carry value this season lacks (the finals host) is not recorded: the engine's "assumed" (neutral site)
+    field_from = _L.season_entry("field", ratings.SEASON)[1]
+    carried = f"carried over from {field_from}: " if field_from and field_from != ratings.SEASON else ""
     first = int(ratings.SEASON[:4])
     sel = ncaa.selection_day(f"{first + 1}-01-01")
     rule = lambda name, value, status, url, text, note: {"rule": name, "value": value, "text": text, "status": status,
@@ -781,13 +810,16 @@ def league_data(R, goalies, pp, updated):
             "host": idof.get(ncaa.FINALS_HOST), "automatic_bids": len(ncaa.AQ_CONFERENCES), "at_large": ncaa.AT_LARGE,
             "selection_day": sel,
             "rules": [
-                rule("field_size", size, "sourced", manual, f"{size} teams: {len(ncaa.AQ_CONFERENCES)} conference champions "
+                rule("field_size", size, "inferred" if carried else "sourced", manual, f"{size} teams: {len(ncaa.AQ_CONFERENCES)} conference champions "
                      f"(automatic bids) and {ncaa.AT_LARGE} at-large teams by the NCAA Power Index",
-                     "automatic bids plus at-large teams; " + ncaa.AQ_NOTE),
+                     carried + "automatic bids plus at-large teams; " + ncaa.AQ_NOTE),
                 rule("byes", ncaa.NCAA_BYES, "inferred", picks, f"The top {ncaa.NCAA_BYES} seeds get byes and host quarterfinals",
                      f"the top {ncaa.NCAA_BYES} host quarterfinals after a bye, as the 2026 bracket did"),
-                rule("host", idof.get(ncaa.FINALS_HOST), "sourced", host, "The semifinals and final are at one host's rink",
-                     "semifinals and final; earlier rounds at the higher-ranked team"),
+                (rule("host", idof.get(ncaa.FINALS_HOST), "sourced", host, "The semifinals and final are at one host's rink",
+                      "semifinals and final; earlier rounds at the higher-ranked team")
+                 if ncaa.FINALS_HOST and host else
+                 rule("host", None, "assumed", None, "The semifinals and final are at one host's rink",
+                      f"not recorded for {ratings.SEASON}: simulated at a neutral site; earlier rounds at the higher-ranked team")),
                 # sourced when the season's field source gives the same day (ncaa.FIELDS "selection_day"),
                 # else worked out from past seasons
                 (rule("selection_day", sel, "sourced", manual, "The field is announced on selection Sunday",
@@ -1193,7 +1225,14 @@ def write_league(out_dir):
         played, remaining = section("schedules", lambda: ncaa.season_games(ratings.SEASON)) or ([], [])
         pbp = scouting.load_feeds()
         section("scoreboard", board)
-        nc = section("ncaa", lambda: ncaa.build(R, per_team=True)) or {}
+        def projection():
+            # the season's NCAA projection (table, bracket, rules, schedule gaps; docs/data-contracts.md section 14), the
+            # per-team parts (matters, races) going to data/<league>/matters and conferences instead
+            out = ncaa.build(R, per_team=True)
+            write_keeping_stamp(paths.site_data(out_dir, "ncaa.json", league=_L),
+                                dict({k: v for k, v in out.items() if k not in ("matters", "races")}, updated=updated))
+            return out
+        nc = section("ncaa", projection) or {}
         per_team = {k: nc.pop(k) for k in ("matters", "races") if k in nc}
         section("prediction log", lambda: predlog.update(played, remaining, R))
         section("teams", lambda: teams.build(out_dir, played=played, remaining=remaining, R=R, ncaa_out=nc, feeds=pbp,

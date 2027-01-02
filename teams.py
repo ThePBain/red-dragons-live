@@ -41,6 +41,9 @@ DISPLAY = _L.display_names
 CONFERENCE_NAMES = {c: tuple(v) for c, v in _L.conference_names.items()}
 # the conference whose race standings.py simulates (league.json own_race_conf; None: no such race)
 OWN_RACE_CONF = _L.own_race_conf
+# the build team (league.json build_team): D3 women's focus.json team, whose games each team page lists (vs_cortland);
+# None in every other league
+BUILD_TEAM = focus.TEAM if _L.build_team else None
 # ids outside the registry: D3 women's makes one from the name, as its ids were first made; other leagues
 # leave them null (not linkable), never a bare slug (DESIGN 12.3)
 FALLBACK_IDS = paths.legacy(_L)
@@ -413,6 +416,13 @@ def table_row(base, so_unknown):
     return dict(base, so_unknown=so_unknown) if so_unknown else base
 
 
+def conf_id(conf):
+    """A conference's id (DESIGN 3.4): its code in lower case in D3 women's ("sunyac"); "<league code>--<slug>" in every
+    other league ("m3--sunyac"), so two leagues' conferences of one name never share an id. Its file keeps the plain
+    lower-case name inside the league's own folder (data/<league>/conferences/sunyac.json)."""
+    return ids.qualify(ids.slugify(conf)) if ids.QUALIFIED else conf.lower()
+
+
 def conference_page(conf, played, race=None, season=None, updated=None, gap=None):
     """data/conferences/<conf>.json (docs/data-contracts.md section 6): members, the rules with where
     each comes from, labels saying how sure they are, the table, and for conferences with rules the
@@ -424,7 +434,7 @@ def conference_page(conf, played, race=None, season=None, updated=None, gap=None
     own_race = bool(OWN_RACE_CONF) and conf == OWN_RACE_CONF
     fmt = ncaa.CONF_RULES.get(conf, {}).get("format")
     return {
-        "id": conf.lower(), "code": conf, "season": season, "updated": updated,
+        "id": conf_id(conf), "code": conf, "season": season, "updated": updated,
         "members": [slug(t) for t in ncaa.members(conf, season)],
         # members with no season this year, and why (ncaa.NOT_PLAYING): [{"id", "text", "source"}]
         "not_playing": [{"id": slug(t), "text": ncaa.not_playing(t, season)["text"], "source": ncaa.not_playing(t, season)["source"]}
@@ -588,7 +598,8 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             "ncaa": {k: o[k] for k in ("field", "aq", "at_large", "bye", "semis", "champion", "npi_proj")} if o else None,
             "conference": conf_tables.get(conf, []),
             "stats": stats,
-            "vs_cortland": [g for g in mine if g["opp"] == focus.TEAM] if team != focus.TEAM else [],   # vs the focus team
+            # vs the build team (D3 women's focus team); no such list in a league without one (league.json build_team)
+            **({"vs_cortland": [g for g in mine if g["opp"] == BUILD_TEAM] if team != BUILD_TEAM else []} if BUILD_TEAM else {}),
             "games": records.get(slug(team), []),     # neutral game records, the same in every file listing the game
             "roster": roster_rows,
             "lines": lines,           # every player's line in each box score (season_players)

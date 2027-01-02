@@ -15,14 +15,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import league  # noqa: E402
 import paths  # noqa: E402
-_L = league.current()               # read once, here: the league whose built data this checks
+# the league whose built data this checks: D3 women's (the legacy layout, site/data/...), whatever RDL_LEAGUE says,
+# since every check below reads its files (season.json, teams.json, ...). Per-league checks of site/data/<league>/
+# come with the other leagues' pages (R7); until then a non-D3W process checks the same D3W files.
+_L = league.load(league.DEFAULT)
 
 # biggest a file may get before it's worth a look (bytes, uncompressed; phones get them gzipped)
 BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams.json": 60_000,
           "data/league.json": 80_000, "data/health.json": 30_000, "index.html": 80_000,
           # three days of games now (yesterday's and tomorrow's lists beside today's, "prev"/"next"), and games
           # from the schools' schedules as well as Sidearm's list: a busy Saturday's three lists fit in 90 KB
-          "data/scoreboard.json": 90_000}
+          "data/scoreboard.json": 90_000,
+          # the league index (export_site.write_index): ~1 KB for D3 women's alone, plus ~200 B of live_params per league
+          paths.site_rel("leagues.json", league=_L): 20_000,
+          # today's games of every league in slim rows (~250 B each): 8.4 KB for one league on a Friday; a busy
+          # four-league Saturday is 100+ rows
+          paths.site_rel("today.json", league=_L): 60_000}
 # the per-team files (data/teams/<id>.json): each one, and all of them together (every build republishes them)
 TEAM_FILE_BUDGET, TEAM_FILES_BUDGET = 40_000, 2_000_000
 # the other folders of one file per team or conference: (each, all together)
@@ -249,6 +257,34 @@ def check(site, refs=False):
             P.append(f"{rel} is {kb(os.path.getsize(p))} (budget {kb(cap)}): slow on a phone")
     P += team_file_sizes(site)
     P += unbudgeted_data(site)
+    P += index_problems(site)
+    return P
+
+
+def index_problems(site):
+    """The league index files export_site.write_index writes last (docs/data-contracts.md sections 10 and 11), when the
+    site has them: leagues.json with its app, legacy and leagues blocks (each league with an id and a data folder);
+    today.json with a rows list, each row naming its league, game and both teams."""
+    P = []
+    if os.path.exists(paths.site_data(site, "leagues.json", league=_L)):
+        ix = load(site, paths.site_rel("leagues.json", league=_L), P) or {}
+        for k in ("app", "legacy", "leagues"):
+            if k not in ix:
+                P.append(f"leagues.json: no '{k}'")
+        rows = ix.get("leagues")
+        if not isinstance(rows, list) or not rows:
+            P.append("leagues.json: no leagues list")
+        for r in rows if isinstance(rows, list) else []:
+            if not (isinstance(r, dict) and r.get("id") and r.get("root")):
+                P.append(f"leagues.json: a league without an id or a data folder: {r!r}"[:200])
+    if os.path.exists(paths.site_data(site, "today.json", league=_L)):
+        td = load(site, paths.site_rel("today.json", league=_L), P) or {}
+        if not isinstance(td.get("rows"), list):
+            P.append("today.json: no rows list")
+        for r in td.get("rows") if isinstance(td.get("rows"), list) else []:
+            if not (isinstance(r, dict) and all(k in r for k in ("l", "id", "h", "a"))):
+                P.append(f"today.json: a row without its league, game or teams: {r!r}"[:200])
+                break
     return P
 
 
@@ -346,7 +382,7 @@ def league_pages(site, T, projected):
 
 if __name__ == "__main__":
     site = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "site")
-    if not os.path.exists(paths.site_data(site, "season.json", league=_L)):
+    if not os.path.exists(paths.site_data(site, "season.json", league=_L)):     # D3 women's season.json (see _L)
         print("no built site here; skipping")
         sys.exit(0)
     problems = check(site, refs=True)

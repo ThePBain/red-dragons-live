@@ -26,20 +26,20 @@ import paths  # noqa: E402
 
 def main(season):
     current = season == ratings.SEASON
-    src = ratings.CACHE if current else paths.repo_data(HERE, f"boxscores-{season}.json")
+    src = ratings.CACHE if current else paths.league_cache(HERE, f"boxscores-{season}.json")
     box = json.load(open(src))["games"]
     if current:      # this season's cache keys have no scheme; play-by-play lives in data/pbp
         box = {"https://" + k: dict(g, home=ratings.resolve(g["names"][0]), away=ratings.resolve(g["names"][1]))
                if g.get("names") else g for k, g in box.items()}
     feeds = {}
-    for p in glob.glob(paths.repo_data(HERE, "pbp" if current else f"pbp-{season}", "*.json")):
+    for p in glob.glob(paths.league_cache(HERE, "pbp" if current else f"pbp-{season}", "*.json")):
         meta = json.load(open(p)).get("Meta") or {}
         url = meta.get("url") or ("https://" + meta["key"] if meta.get("key") else None)
         if url in box:
             feeds[url] = os.path.relpath(p, HERE)
     games = sorted(((u, g) for u, g in box.items() if u in feeds), key=lambda ug: ug[1]["date"])
     # every converted game once, with its date, for the goalie and power-play tables
-    pbp = scouting.load_feeds([] if current else glob.glob(paths.repo_data(HERE, f"pbp-{season}", "*.json")), season=season)
+    pbp = scouting.load_feeds([] if current else glob.glob(paths.league_cache(HERE, f"pbp-{season}", "*.json")), season=season)
     pbp = sorted(((feedread.date_of(f), f) for f in pbp), key=lambda df: df[0])
     tables = {}
     all_box = evaluate.season_games(season)

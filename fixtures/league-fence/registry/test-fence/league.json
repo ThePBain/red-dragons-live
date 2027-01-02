@@ -3,6 +3,7 @@
  "id": "test-fence",
  "code": "tf",
  "name": "Test fence league (made up: tests only)",
+ "short": "Fence",
  "sport": "mhockey",
  "gender": "men",
  "level": "test",
@@ -196,7 +197,9 @@
    "selection_day",
    "venues",
    "regional_sites",
-   "dates"
+   "dates",
+   "finals_site",
+   "finals_text"
   ]
  },
  "seasons": {

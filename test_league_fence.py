@@ -40,6 +40,75 @@ SKIP = re.compile(r"(^|/)__pycache__/|\.pyc$")
 # names in the corpus the registry can't place: outside teams, and a code two teams share (no context given)
 UNPLACED = {"Zulu State", "Outside Tech", "ASU"}
 
+# The network, answered at the fetch layer only (ratings.get: every page the crawl, the schedule reader, NCAA.com's
+# scoreboards and Sidearm's game list ask for; boxscore.get: play-by-play), from pages made here: each of six teams'
+# schedule page lists its one game on Dec 12 (Golf and Hotel have none: NCAA.com's upcoming list is read for them),
+# NCAA.com's days have no games, Sidearm's list is empty. Everything else fails as offline. ASKED: every URL asked.
+# Also the NCAA bracket, fence_bracket/fence_play: the made-up league's 4-team field has no bracket of its own until
+# the bracket templates (R3); only the bracket is stubbed, ncaa.build/simulate run.
+FETCH = r"""
+import json as _json, re as _re
+FENCE_GAMES = [("Alpha", "Bravo"), ("Charlie", "Delta"), ("Echo", "Foxtrot")]
+ASKED = []
+
+
+def _site(team):
+    return "https://" + team.lower() + ".example"
+
+
+def schedule_html(team):
+    rows = []
+    for h, a in FENCE_GAMES:
+        if team in (h, a):
+            opp, kind = (a, "home") if team == h else (h, "away")
+            rows.append('<li class="sidearm-schedule-game sidearm-schedule-' + kind + '-game"><div class="sidearm-schedule-game-'
+                        'opponent-date"><span>Dec 12 (Sat)</span><span>3:00 PM</span></div><div class="sidearm-schedule-game-'
+                        'opponent-name"><a href="' + _site(opp) + '/">' + opp + '</a></div></li>')
+    return ("<html><head><title>2026-27 Men's Ice Hockey Schedule - " + team + "</title></head><body><ul>\n"
+            + "\n".join(rows) + "\n</ul></body></html>")
+
+
+def fake_get(url, tries=3):
+    ASKED.append(url)
+    host = _re.sub(r"^https?://", "", url).split("/")[0]
+    if host == "aggregation-service.sidearmsports.com":
+        return _json.dumps({"data": []})
+    if host == "www.ncaa.com":
+        return "<html><body>no games</body></html>"
+    team = next((h.title() for h in ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot") if host == h + ".example"), None)
+    if team and "/schedule/" in url:
+        return schedule_html(team)
+    raise OSError("not one of the fence's pages: " + url)
+
+
+def fake_box(url):
+    ASKED.append(url)
+    raise OSError("no play-by-play page in the fence: " + url)
+
+
+def fence_bracket(field_npi, conf_of=None):
+    t = sorted(field_npi, key=lambda x: (-field_npi[x], x))
+    return {"seeds": [], "first_round": [(t[0], t[3]), (t[1], t[2])], "quarters": []}
+
+
+def fence_play(br, nv, S, host=None):
+    reach, won = {}, []
+    for h, v in br["first_round"]:
+        reach[h] = reach[v] = 3
+        w, _ = S.playoff(h, v, neutral=True)
+        reach[w] = 4
+        won.append(w)
+    w, _ = S.playoff(won[0], won[1], neutral=True)
+    reach[w] = 5
+    return reach
+
+
+def install():
+    import ratings, boxscore, ncaa
+    ratings.get, boxscore.get = fake_get, fake_box
+    ncaa.build_bracket, ncaa.play_ncaa = fence_bracket, fence_play
+"""
+
 CHILD = r"""
 import json, os, shutil, sys, time
 root, fixture, epoch = sys.argv[1], sys.argv[2], float(sys.argv[3])
@@ -54,15 +123,29 @@ L = league.current()
 assert L.id == "test-fence" and not paths.legacy(L), L
 site = os.path.join(root, "site")
 report = {}
-# the league's tracked data starts as the fixture's (what a crawl would have saved)
+# the league's tracked data starts as the fixture's (what a crawl would have saved), plus one game of last season:
+# the Aug 1 turnover (ratings.load_cache) moves it to the league's untracked cache
 os.makedirs(paths.repo_data(root), exist_ok=True)
-shutil.copyfile(os.path.join(fixture, "data", "boxscores.json"), paths.repo_data(root, "boxscores.json"))
+with open(os.path.join(fixture, "data", "boxscores.json")) as f:
+    box = json.load(f)
+box["games"]["old.example/sports/mens-ice-hockey/stats/2025-26/x/boxscore/1"] = {
+    "date": "2026-02-14", "home": "Alpha", "away": "Bravo", "gh": 2, "ga": 1, "sh": 30, "sa": 25, "ot": False, "so": False,
+    "neutral": False, "names": ["Alpha", "Bravo"]}
+with open(paths.repo_data(root, "boxscores.json"), "w") as f:
+    json.dump(box, f)
+exec(FETCH)
+install()
 import ratings
+report["archived"] = len(ratings.load_cache()["games"])
+ratings.crawl(verbose=False)       # seeded from the registry's sites (no build team): the fence's pages
 with open(os.path.join(fixture, "pages", "box.html")) as f:
     report["parse_box"] = ratings.parse_box(f.read())
 R = ratings.cmd_fit()
 import ncaa, teams, predlog, netcache, livehost, pbp
 games = ratings.unique_games(ratings.load_cache())
+report["schedule"] = ncaa.season_games(ratings.SEASON)[1]      # schedules/<season>.json, ncaa-days.json, ncaa-upcoming.json
+report["rules_checks"] = ncaa.rules_checks()
+report["past_added"] = ncaa.PAST_ADDED
 played = [dict(g, conf=ncaa.CONF.get(g["home"]) == ncaa.CONF.get(g["away"]), post=False) for g in games]
 remaining = [{"date": "2026-12-05", "home": "Alpha", "away": "Hotel", "neutral": False, "conf": False, "post": False}]
 teams.write_league_pages(site, played, None, updated="2026-12-04T12:00")
@@ -78,7 +161,35 @@ except SystemExit:
     pass
 report["unmatched_report"] = ratings.unmatched_report()
 report["unmatched"] = ratings.UNMATCHED
+report["asked"] = ASKED
 print("FENCE-REPORT " + json.dumps(report, sort_keys=True, default=str))
+"""
+
+# then the whole build, as update.py runs it (build_league.py: crawl -> fit -> pbp -> every export section, in the
+# staging copies, the swap), in a process of its own, the network answered by FETCH (installed once build_league has
+# set the league's staging folder, before the engine is imported)
+BUILD_CHILD = r"""
+import json, os, sys, time
+root, epoch = sys.argv[1], float(sys.argv[2])
+sys.path.insert(0, os.path.join(root, "testenv"))
+import fakeclock
+fakeclock.fake_now(epoch)
+time.sleep = lambda s: None
+os.chdir(root)
+sys.path.insert(0, root)
+exec(FETCH)
+import build_league
+run = build_league.run_steps
+
+
+def fetch_stubbed(*a, **k):
+    install()
+    return run(*a, **k)
+
+
+build_league.run_steps = fetch_stubbed
+code = build_league.main(["test-fence", "--out", os.path.join(root, "site")])
+print("FENCE-BUILD " + json.dumps({"code": code, "asked": ASKED}))
 """
 
 
@@ -158,11 +269,19 @@ class Build(unittest.TestCase):
         cls.before = digest(cls.root)
         env = golden.build_env(cls.root)
         env.update(RDL_LEAGUE=LEAGUE, RDL_TEST_REGISTRY=os.path.join(cls.root, "fixtures", "league-fence", "registry"))
-        r = subprocess.run([golden.python(), "-c", CHILD, cls.root, os.path.join(cls.root, "fixtures", "league-fence"),
+        prefix = f"FETCH = {FETCH!r}\n"
+        r = subprocess.run([golden.python(), "-c", prefix + CHILD, cls.root, os.path.join(cls.root, "fixtures", "league-fence"),
                             str(golden.EPOCH)], cwd=cls.root, env=env, capture_output=True, text=True, timeout=600)
         cls.out, cls.code = r.stdout + r.stderr, r.returncode
         line = next((x for x in r.stdout.splitlines() if x.startswith("FENCE-REPORT ")), None)
         cls.report = json.loads(line[len("FENCE-REPORT "):]) if line else None
+        cls.mid = digest(cls.root)
+        # the whole build through build_league.py (every writer a real build runs), digested again
+        b = subprocess.run([golden.python(), "-c", prefix + BUILD_CHILD, cls.root, str(golden.EPOCH)], cwd=cls.root, env=env,
+                           capture_output=True, text=True, timeout=600)
+        cls.build_out = b.stdout + b.stderr
+        line = next((x for x in b.stdout.splitlines() if x.startswith("FENCE-BUILD ")), None)
+        cls.build = json.loads(line[len("FENCE-BUILD "):]) if line else None
         cls.after = digest(cls.root)
 
     @classmethod
@@ -174,9 +293,70 @@ class Build(unittest.TestCase):
         self.assertIsNotNone(self.report, self.out[-3000:])
 
     def test_nothing_outside_the_league_changes(self):
-        bad = violations(self.before, self.after)
-        self.assertEqual(bad, [], "the new league's build wrote outside its own folders:\n" +
-                         "\n".join(f"  {what}: {rel}" for what, rel in bad[:40]))
+        for when, snap in (("the writers' run", self.mid), ("the whole build", self.after)):
+            bad = violations(self.before, snap)
+            self.assertEqual(bad, [], f"the new league's build wrote outside its own folders ({when}):\n" +
+                             "\n".join(f"  {what}: {rel}" for what, rel in bad[:40]))
+
+    def test_the_whole_build_finishes(self):
+        # build_league.py's run: crawl, fit, play-by-play and every export section, then the swap (health ok)
+        self.assertIsNotNone(self.build, self.build_out[-3000:])
+        with open(os.path.join(self.root, "site", "data", LEAGUE, "health.json")) as f:
+            h = json.load(f)
+        self.assertEqual(self.build["code"], 0, (h.get("error"), self.build_out[-3000:]))
+        self.assertTrue(h["ok"], h)
+        self.assertEqual(set(h["sections"].values()), {"ok"}, h["sections"])
+        for rel in ("site/data/test-fence/ncaa.json", "data/leagues/test-fence/unmatched-names.json",
+                    "data/leagues/test-fence/schedules/2026-27.json", "data/leagues/test-fence/ncaa-days.json"):
+            self.assertIn(rel, self.after, rel)
+        self.assertFalse([rel for rel in self.after if "/.stage-" in rel or "/.old-" in rel])
+
+    def test_no_build_team_privileges(self):
+        # build_team is null outside D3 women's (DESIGN 12.2): the crawl starts from the registry's sites, never the
+        # focus team's; no what_matters for one team; no vs_cortland lists
+        for asked in (self.report["asked"], self.build["asked"]):
+            self.assertFalse([u for u in asked if "cortland" in u.lower()], asked)
+            self.assertIn("https://alpha.example/sports/mens-ice-hockey/schedule/2026-27", asked)
+        with open(os.path.join(self.root, "site", "data", LEAGUE, "ncaa.json")) as f:
+            nc = json.load(f)
+        self.assertNotIn("what_matters", nc)
+        self.assertEqual(nc["rules"]["checks"], [])          # no past real field recorded: nothing to check against
+        self.assertIsNone(nc["bracket"]["finals_site"])
+        with open(os.path.join(self.root, "site", "data", LEAGUE, "teams", "tf--alpha.json")) as f:
+            self.assertNotIn("vs_cortland", json.load(f))
+
+    def test_it_reads_no_other_leagues_fixtures(self):
+        self.assertEqual(self.report["rules_checks"], [])
+        self.assertEqual(self.report["past_added"], os.path.join(self.root, "fixtures", "ncaa", LEAGUE, "{season}-added.json"))
+        self.assertEqual(sorted((g["home"], g["away"]) for g in self.report["schedule"]),
+                         [("Alpha", "Bravo"), ("Charlie", "Delta"), ("Echo", "Foxtrot")])
+
+    def test_raw_data_goes_to_the_untracked_cache(self):
+        # DESIGN 12.5 storage: last season's box scores (the Aug 1 turnover) and play-by-play in data/leagues/<league>/cache/
+        own = os.path.join(self.root, "data", "leagues", LEAGUE)
+        self.assertTrue(os.path.isfile(os.path.join(own, "cache", "boxscores-2025-26.json")))
+        self.assertFalse(os.path.exists(os.path.join(own, "boxscores-2025-26.json")))
+        self.assertTrue(os.path.isdir(os.path.join(own, "cache", "pbp")))
+        self.assertFalse(os.path.exists(os.path.join(own, "pbp")))
+        with open(os.path.join(own, "boxscores.json")) as f:
+            self.assertFalse([k for k in json.load(f)["games"] if k.startswith("old.example")])
+
+    def test_conference_ids_are_qualified(self):
+        with open(os.path.join(self.root, "site", "data", LEAGUE, "conferences", "tfa.json")) as f:
+            self.assertEqual(json.load(f)["id"], "tf--tfa")
+
+    def test_every_game_record_names_two_league_teams(self):
+        # games against a team outside the league are not game records until R3 (ids.outside_record_id is its id then);
+        # every record there is has two qualified team ids and a qualified id (DESIGN 12.3)
+        d = os.path.join(self.root, "site", "data", LEAGUE, "teams")
+        seen = 0
+        for name in os.listdir(d):
+            with open(os.path.join(d, name)) as f:
+                for g in json.load(f).get("games") or []:
+                    seen += 1
+                    self.assertTrue(g["home"].startswith("tf--") and g["away"].startswith("tf--"), g)
+                    self.assertIn("tf--", g["id"], g)
+        self.assertTrue(seen)
 
     def test_it_wrote_into_each_of_its_own_places(self):
         new = [rel for rel in self.after if own(rel) and self.before.get(rel) != self.after[rel]]
@@ -188,12 +368,13 @@ class Build(unittest.TestCase):
                     "site/data/test-fence/teams/tf--alpha.json", "site/data/test-fence/conferences/tfa.json",
                     "data/cache/test-fence--fence-probe.html"):
             self.assertIn(rel, self.after, rel)
-        self.assertTrue(os.path.isdir(os.path.join(self.root, "data", "leagues", "test-fence", "pbp")))
+        self.assertTrue(os.path.isdir(os.path.join(self.root, "data", "leagues", "test-fence", "cache", "pbp")))
 
     def test_ids_are_qualified(self):
         self.assertEqual(sorted(self.report["teams"]), [f"tf--{n}" for n in
                          ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel")])
-        bare = {"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "zulu-state", "outside-tech", "asu"}
+        bare = {"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "zulu-state", "outside-tech", "asu",
+                "tfa", "tfb"}                             # conference ids too (teams.conf_id)
         for rel in self.after:
             if rel.startswith("site/data/test-fence/") and rel.endswith(".json"):
                 with open(os.path.join(self.root, rel)) as f:

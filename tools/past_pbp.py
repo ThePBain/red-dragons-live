@@ -15,8 +15,8 @@ import paths  # noqa: E402
 
 
 def main(season):
-    src = json.load(open(paths.repo_data(HERE, f"boxscores-{season}.json")))
-    out = paths.repo_data(HERE, f"pbp-{season}")
+    src = json.load(open(paths.league_cache(HERE, f"boxscores-{season}.json")))
+    out = paths.league_cache(HERE, f"pbp-{season}")
     os.makedirs(out, exist_ok=True)
     done = fail = 0
     for url, g in src["games"].items():

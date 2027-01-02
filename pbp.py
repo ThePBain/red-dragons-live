@@ -19,7 +19,7 @@ import ratings   # noqa: E402
 import league    # noqa: E402
 import paths  # noqa: E402
 
-OUT = paths.repo_data(HERE, "pbp", league=league.current())
+OUT = paths.league_cache(HERE, "pbp", league=league.current())   # D3 women's data/pbp; others their untracked cache/pbp
 
 
 REFRESH_DAYS = 3        # scorers fix box scores for a day or two after a game (as the stat sheets: update.py)

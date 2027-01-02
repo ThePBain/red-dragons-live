@@ -48,6 +48,9 @@ SEASON = os.environ.get("RDL_SEASON", "") if re.fullmatch(r"\d{4}-\d{2}", os.env
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
 import focus  # noqa: E402
 CORTLAND_SITE = focus.SITE      # the focus team's site (focus.json)
+# the build team (league.json build_team, DESIGN 12.2): D3 women's focus.json team, whose schedule seeds the crawl; None in
+# every other league, whose crawl starts from every registry team's site instead (registry_sites)
+BUILD_TEAM = focus.TEAM if _L.build_team else None
 PATHS = tuple(_L.schedule_paths)     # tried in order; a path's place is part of its cached page's name
 # conference and NCAA sites linked from schedule pages, not schools (opponent_sites)
 SKIP_HOSTS = tuple(_L.crawl_skip_hosts)
@@ -235,9 +238,13 @@ def registry_name(name, context=None):
 RESOLVER = canon if paths.legacy(_L) else registry_name
 
 
-def resolve(name):
+def resolve(name, context=None):
     """A name from a page or feed -> the league's canonical team name (RESOLVER: D3 women's canon; elsewhere
-    the registry's exact match, None when there is none)."""
+    the registry's exact match, None when there is none). context: ids of the teams the page already names for sure
+    (the school whose site it came from), which a short code two teams share needs (registry_name; D3 women's canon
+    takes none)."""
+    if context and RESOLVER is registry_name:
+        return RESOLVER(name, context=context)
     return RESOLVER(name)
 
 
@@ -260,10 +267,23 @@ def unmatched_report(here=None):
 
 # ---------------------------------------------------------------- crawling
 
+def registry_sites():
+    """{canonical team: site root} for every team of the league's registry that has a site (ids.REGISTRY)."""
+    import ids
+    out = {}
+    for t in ids.load(ids.REGISTRY)["teams"]:
+        if t.get("site") and t.get("canon"):
+            out[t["canon"]] = t["site"].rstrip("/").replace("http://", "https://")
+    return out
+
+
 def team_sites():
-    """{canonical team: site root} from Cortland's schedule (it links every opponent)."""
+    """{canonical team: site root} from Cortland's schedule (it links every opponent); in a league without a build team
+    (every league but D3 women's), from its registry: no one team's page is fetched first."""
+    if not BUILD_TEAM:
+        return registry_sites()
     page = get(CORTLAND_SITE + PATHS[0].format(s=SEASON))
-    sites = {focus.TEAM: CORTLAND_SITE}
+    sites = {BUILD_TEAM: CORTLAND_SITE}
     for li in re.findall(r'<li[^>]*class="[^"]*sidearm-schedule-game [^"]*"[^>]*>.*?</li>\s*(?=<li|</ul>)', page, re.S):
         opp = re.search(r'sidearm-schedule-game-opponent-name[^>]*>(.*?)</div>', li, re.S)
         link = re.search(r'href="(https?://(?!cortlandreddragons)[^"/]+)', li)
@@ -314,8 +334,15 @@ def schedule_boxscores(site, want_page=False):
     return ([], "") if want_page else []
 
 
-def parse_box(page):
-    """Final score + shots from a box score page."""
+def _team_id(team):
+    """A canonical team name's registry id, or None: the context resolve takes for a page from that team's site."""
+    import ids
+    return ids.by_canon().get(team)
+
+
+def parse_box(page, context=None):
+    """Final score + shots from a box score page. context: the ids of the teams the page is known to be about (the
+    school whose schedule linked it), for resolve."""
     head = re.search(r"<h[23][^>]*>([^<]*-VS-[^<]*)</h[23]>", page)
     m = re.match(r"\s*(.*?)\s*\(.*?\)\s*-VS-\s*(.*?)\s*\(", html.unescape(head.group(1))) if head else None
     if not m:
@@ -340,8 +367,8 @@ def parse_box(page):
     def shots_against(team):
         # captions can drop or reformat ranking marks ("#  Albertus Magnus"), so match on the canonical name
         tb = tables.get(f"{team} - Goalkeeping") or next(
-            (t for cap, t in tables.items() if cap.endswith("- Goalkeeping") and resolve(team) is not None
-             and resolve(cap[:-len("- Goalkeeping")]) == resolve(team)), None)
+            (t for cap, t in tables.items() if cap.endswith("- Goalkeeping") and resolve(team, context) is not None
+             and resolve(cap[:-len("- Goalkeeping")], context) == resolve(team, context)), None)
         if not tb:
             return None
         for r in re.findall(r"<tr.*?</tr>", tb, re.S):
@@ -355,7 +382,7 @@ def parse_box(page):
     dm = re.search(r"(\d{1,2})/(\d{1,2})/(\d{4})", page)
     d = f"{dm.group(3)}-{int(dm.group(1)):02d}-{int(dm.group(2)):02d}" if dm else ""
     neutral = bool(re.search(r"neutral", page[:20000], re.I) and False)
-    return {"date": d, "home": resolve(home), "away": resolve(visitor), "gh": gh, "ga": gv,
+    return {"date": d, "home": resolve(home, context), "away": resolve(visitor, context), "gh": gh, "ga": gv,
             "sh": shots_against(visitor), "sa": shots_against(home), "ot": ot, "so": so,
             "neutral": neutral, "names": [home, visitor]}
 
@@ -373,9 +400,10 @@ def load_cache():
     for k, g in old.items():
         by_season.setdefault(season_for(date.fromisoformat(g["date"])), {})[k] = g
     for s, games in by_season.items():
-        path = paths.repo_data(HERE, f"boxscores-{s}.json", league=_L)
+        path = paths.league_cache(HERE, f"boxscores-{s}.json", league=_L)   # others: untracked cache/
         arch = json.load(open(path)) if os.path.exists(path) else {"games": {}, "skip": []}
         arch["games"].update(games)
+        os.makedirs(os.path.dirname(path), exist_ok=True)      # another league's cache/ may not exist yet
         with open(path, "w") as f:
             json.dump(arch, f, indent=1, sort_keys=True)
         print(f"new season: moved {len(games)} {s} box scores to {os.path.basename(path)}")
@@ -393,7 +421,8 @@ def crawl(verbose=True, depth=2, max_sites=140):
     cache = load_cache()
     sites = team_sites()
     level = {t: 1 for t in sites}
-    level[focus.TEAM] = 0
+    if BUILD_TEAM:
+        level[BUILD_TEAM] = 0
     # every Division III team (ncaa.py finds their sites), so the national projection has ratings for all
     d3 = paths.repo_data(HERE, "d3-sites.json", league=_L)
     if os.path.exists(d3):
@@ -435,7 +464,7 @@ def crawl(verbose=True, depth=2, max_sites=140):
                 print(f"    {url}: {e}")
                 continue
             try:
-                g = parse_box(page)
+                g = parse_box(page, context=[t for t in [_team_id(team)] if t])
             except Exception as e:             # a page we can't read: don't download it again every crawl
                 print(f"    {url}: unreadable box score, skipped ({e})")
                 g = None

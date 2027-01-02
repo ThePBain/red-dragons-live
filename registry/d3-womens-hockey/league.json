@@ -3,6 +3,7 @@
  "id": "d3-womens-hockey",
  "code": "w3",
  "name": "Division III women's",
+ "short": "D3 women's",
  "sport": "whockey",
  "gender": "women",
  "level": "D3",
@@ -350,7 +351,7 @@
  },
  "rules_text": {
   "npi": "25% winning percentage, 75% strength of schedule (opponents' NPI); road win / home loss weighted 1.1, home win / road loss 0.9; a quality-win bonus of 0.5 x (opponent NPI - 53); regular-season overtime win 0.67, loss 0.33 (full credit in the postseason); shootouts are ties; wins that would lower a team's NPI are dropped as long as 9 wins remain.",
-  "bracket": "The top 3 get byes and host quarterfinals. Five first-round games at the higher-ranked team, four quarterfinals. The semifinals and final (Mar. 2027) are at Plattsburgh's Stafford Ice Arena.",
+  "bracket": "The top 3 get byes and host quarterfinals. Five first-round games at the higher-ranked team, four quarterfinals.",
   "approximations": [
    "Pairings: the committee groups teams by geography (within 500 miles) and keeps conference rivals apart; the projection pairs the 5 best unseeded teams at home with the 5 lowest, as the 2026 bracket roughly did.",
    "Seeds: the top 3 in NPI. Selection uses NPI only, as the manual says.",
@@ -381,7 +382,8 @@
    ],
    [
     "USCHO: 2027 D3 women's finals at Plattsburgh",
-    "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours"
+    "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours",
+    "2026-27"
    ],
    [
     "The Ice Garden: first official D3 women's NPI table (Feb. 2025)",
@@ -443,6 +445,9 @@
    "selection": "2026-03-08"
   }
  },
+ "rules_checks": [
+  "Reproduces the NCAA's first published D3 women's NPI table (Feb. 2025) within 0.7 points on average (Middlebury, Augsburg, Gustavus, UW-River Falls in its top 7)."
+ ],
  "selection_day": {
   "rule": "weeks_before_last_sunday",
   "month": 3,
@@ -465,7 +470,9 @@
    "selection_day",
    "venues",
    "regional_sites",
-   "dates"
+   "dates",
+   "finals_site",
+   "finals_text"
   ]
  },
  "seasons": {
@@ -744,7 +751,9 @@
      "gd_tied"
     ]
    },
-   "finals_host": "Plattsburgh"
+   "finals_host": "Plattsburgh",
+   "finals_site": "Plattsburgh (Stafford Ice Arena)",
+   "finals_text": "The semifinals and final (Mar. 2027) are at Plattsburgh's Stafford Ice Arena."
   }
  },
  "notes": {
@@ -768,7 +777,7 @@
   "default_tiebreak": "SUNYAC, CNE: not published anywhere reachable",
   "aq_sources": "where the tournament formats of aq_formats come from (names in rules_text.sources)",
   "rule_sources": "rule -> [status, source, note] for each conference's rule labels (see ncaa.py's comment at RULE_SOURCES); each source is recorded in rules_text.sources or standings.RULES sources",
-  "rules_text": "the NCAA page's rule texts (ncaa.RULES; its \"field\" line is written from this season's field)",
+  "rules_text": "the NCAA page's rule texts (ncaa.RULES; its \"field\" line is written from this season's field); a source with a third item, a season, is listed only in that season's (the 2027 finals venue)",
   "real_fields": "the real fields (NCAA selections) of past seasons (ncaa.check)",
   "selection_day": "NCAA selection Sunday for the season: three weeks before the last Sunday of March (the championship weekend). Matches 2024-2026, and the 2027 first round on Cortland's schedule (Mar 13); no 2026-27 source gives the day, so it's inferred (ncaa.selection_day)",
   "season_keys": "per-season values. carry_over: a season without its own value uses the latest earlier season's (labelled 'inferred: carried over from <season>'), and a season before the first listed uses the first listed one, as ncaa.field_rules always did. never_carry: only the season's own value, else not recorded (modelled neutral)",
@@ -779,6 +788,10 @@
   "seasons.conferences": "2025-26 regional alignment (pre-championship manual, Appendix B): every eligible team; plus the programs that began varsity play in 2026-27, each in the conference its own or its rivals' schedule pages mark (Dec 2026): Roger Williams in the CNE, Western Connecticut State in the LEC, Saint Joseph (Conn.) in the MASCAC and Hiram as an independent. Teams are appended, never reordered",
   "seasons.conf_rules": "points (reg win, OT/SO win, OT/SO loss, tie), shootout flag and tournament format; each \"verified\" says where it comes from",
   "seasons.aq_formats": "conferences with an automatic bid whose points and tiebreakers aren't recorded: their tournament, as last played, decides the bid, seeded by conference record (an assumption)",
-  "seasons.tiebreaks": "MIAC: policy book (June 2026) 7.2.1.1, first 4 of 10 steps. NESCAC: not sourced (no link to its rules is recorded). NCHA: tiebreaker criteria, step 1 and step 2's win counts. UCHC: women's tiebreakers (2020-21, the latest found), in part. MAC: tie-breaking procedures (all sports): head-to-head, record against the conference from the top down, goal differential among the tied teams (its 4th step left out)"
+  "seasons.tiebreaks": "MIAC: policy book (June 2026) 7.2.1.1, first 4 of 10 steps. NESCAC: not sourced (no link to its rules is recorded). NCHA: tiebreaker criteria, step 1 and step 2's win counts. UCHC: women's tiebreakers (2020-21, the latest found), in part. MAC: tie-breaking procedures (all sports): head-to-head, record against the conference from the top down, goal differential among the tied teams (its 4th step left out)",
+  "short": "the league's chip label in the app (leagues.json leagues[].short); chosen in the R1 review fixes from the wording the site already uses (\"D3 women's\")",
+  "rules_checks": "the NCAA page's fixed \"Checked\" lines (ncaa.rules_checks, before the at-large check it works out from real_fields): what the NPI reproduction was checked against",
+  "seasons.finals_site": "the 2027 finals venue as the NCAA bracket names it (ncaa.simulate bracket finals_site); never carried: another season's is not recorded until its own source",
+  "seasons.finals_text": "the NCAA page's sentence on where the 2027 semifinals and final are (appended to rules_text.bracket for its own season only)"
  }
 }

@@ -29,11 +29,18 @@ SKIP = ("site/", "sheets/", "games/", "data/", "tools/ocr", "__pycache__")
 # stand-alone scripts' own copies of D3 women's layout (the alert tracker and the health check run from the
 # published site without this repo's modules), and this file's SKIP. Lower a number when its file loses one.
 DATA_LITERALS = {
-    "alerts/tracker.py": 3, "check_site.py": 20, "cloud/health.py": 7, "export_site.py": 3, "lint.py": 2,
-    "ncaa.py": 2, "test.py": 1, "tools/empty_net.py": 2, "tools/golden.py": 7, "tools/golden_synth.py": 4,
+    "alerts/tracker.py": 4, "check_site.py": 20, "cloud/health.py": 7, "export_site.py": 3, "lint.py": 1,
+    "ncaa.py": 2, "test.py": 1, "tools/golden.py": 9, "tools/golden_synth.py": 6,
     "tools/preview_publish.py": 1, "tools/supabase_backup.py": 1, "update.py": 12, "watch.py": 1,
 }
+# R1 review: the count also takes in f-strings and + / pathlib-/ joins (path_literals); tools/golden.py and
+# tools/golden_synth.py went up by 2 each and alerts/tracker.py by 1 then (their own copies of the layout, already there:
+# the tracker's gh-pages URL), tools/empty_net.py to 0.
 DATA_LITERAL_EXEMPT = ("paths.py",)
+# The same ratchet for "fixtures" path literals in engine and tool code (test_*.py left out): a league's fixture file goes
+# through paths.fixture (D3 women's fixtures/<kind>/..., others fixtures/<kind>/<league>/...). Today's count (R1 review):
+# ids.py's frozen registry ratchet (every league's, named by its id) and the golden harness's own fixture folder.
+FIXTURE_LITERALS = {"ids.py": 1, "tools/golden.py": 2, "tools/golden_synth.py": 1}
 
 
 def files(pattern):
@@ -83,42 +90,58 @@ def unread_locals(path, tree):
     return out
 
 
-def data_literals(tree):
-    """[(line, literal)] for each "data" path literal in a parsed file: the string "data" as an argument of a
-    path join (os.path.join(HERE, "data", ...)), or a string (or an f-string's text) starting "data/", docstrings
-    left out."""
+def _docstrings(tree):
     docs = set()
     for node in [tree] + [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]:
         body = getattr(node, "body", [])
         if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
             docs.add(id(body[0].value))
+    return docs
+
+
+def path_literals(tree, root):
+    """[(line, literal)] for each `root` path literal in a parsed file ("data" or "fixtures"), docstrings left out: the
+    string root as an argument of a path join at any depth (os.path.join(HERE, "data", ...)), as an operand of + or
+    pathlib's / (HERE + "/data", "data" + os.sep, Path(HERE) / "data"), or a string (an f-string's text too) that starts
+    "<root>/", holds "/<root>/" or ends "/<root>" (f"{HERE}/data/x.json")."""
+    docs = _docstrings(tree)
     joins = lambda f: (f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None) == "join"
     args = {id(a) for n in ast.walk(tree) if isinstance(n, ast.Call) and joins(n.func) for a in n.args}
+    args |= {id(x) for n in ast.walk(tree) if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Div))
+             for x in (n.left, n.right)}
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
-            if (n.value == "data" and id(n) in args) or n.value.startswith("data/"):
-                out.append((n.lineno, n.value))
+            v = n.value
+            if (v == root and id(n) in args) or v.startswith(root + "/") or f"/{root}/" in v or v.endswith("/" + root):
+                out.append((n.lineno, v))
     return sorted(out)
 
 
-def data_literal_problems(pys, baseline=None):
-    """The ratchet: a file with more "data" path literals than DATA_LITERALS allows (a file not listed: none)."""
-    baseline = DATA_LITERALS if baseline is None else baseline
+def data_literals(tree):
+    """[(line, literal)] for each "data" path literal in a parsed file (path_literals)."""
+    return path_literals(tree, "data")
+
+
+def data_literal_problems(pys, baseline=None, root="data"):
+    """The ratchet: a file with more `root` ("data", "fixtures") path literals than its baseline (DATA_LITERALS,
+    FIXTURE_LITERALS) allows (a file not listed: none)."""
+    if baseline is None:
+        baseline = DATA_LITERALS if root == "data" else FIXTURE_LITERALS
     out = []
     for p in pys:
         rel = os.path.relpath(p, HERE).replace(os.sep, "/")
         if os.path.basename(p).startswith("test_") or rel in DATA_LITERAL_EXEMPT:
             continue
         try:
-            found = data_literals(ast.parse(open(p).read(), p))
+            found = path_literals(ast.parse(open(p).read(), p), root)
         except SyntaxError:
             continue
         allowed = baseline.get(rel, 0)
         if len(found) > allowed:
             where = ", ".join(f"{line}: {v!r}" for line, v in found[:6])
-            out.append(f"{rel}: {len(found)} \"data\" path literal(s), {allowed} allowed ({where}): build league paths "
-                       "with paths.py (repo_data, site_data, site_rel, shared_data, cache_dir)")
+            out.append(f"{rel}: {len(found)} \"{root}\" path literal(s), {allowed} allowed ({where}): build league paths "
+                       "with paths.py (repo_data, site_data, site_rel, shared_data, cache_dir, league_cache, fixture)")
     return out
 
 
@@ -133,6 +156,7 @@ def main():
             continue
         problems += unused_imports(p, tree) + unread_locals(p, tree)
     problems += data_literal_problems(pys + files("alerts/*.py"))
+    problems += data_literal_problems(pys + files("alerts/*.py"), root="fixtures")
     if os.path.exists(OLD_PY):
         code = "import sys\nbad=[]\nfor p in sys.argv[1:]:\n  try: compile(open(p).read(), p, 'exec')\n  except SyntaxError as e: bad.append(f'{p}:{e.lineno}: {e.msg}')\nprint('\\n'.join(bad))"
         r = subprocess.run([OLD_PY, "-c", code, *pys], capture_output=True, text=True)

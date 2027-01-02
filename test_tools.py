@@ -215,6 +215,26 @@ class SiteCheck(unittest.TestCase):
         import check_site
         self.assertEqual(check_site.check(self.tmp), [])
 
+    def test_site_with_the_league_index_passes(self):
+        # every build writes data/leagues.json and data/today.json last (export_site.write_index): a site that has them
+        # must pass too, whether or not the working tree's site/ was built before they existed (R1 review: a stale
+        # site/ hid that neither had a size budget, which would have stopped every publish)
+        import check_site
+        import export_site
+        for f in export_site.INDEX_FILES:
+            p = os.path.join(self.tmp, "data", f)
+            if os.path.exists(p):
+                os.remove(p)
+        export_site.write_index(self.tmp)
+        for f in export_site.INDEX_FILES:
+            self.assertTrue(os.path.isfile(os.path.join(self.tmp, "data", f)), f)
+        self.assertEqual(check_site.check(self.tmp), [])
+        self.assertEqual(check_site.check(self.tmp, refs=False), [])
+        # and the index's own checks catch a broken one
+        with open(os.path.join(self.tmp, "data", "today.json"), "w") as f:
+            json.dump({"rows": [{"id": "x"}]}, f)
+        self.assertIn("today.json: a row without its league, game or teams", "\n".join(check_site.check(self.tmp)))
+
     def test_catches_broken_data(self):
         import check_site
         S = self.season()

@@ -19,7 +19,7 @@ import paths  # noqa: E402
 
 
 def main(season):
-    out_path = paths.repo_data(HERE, f"boxscores-{season}.json")
+    out_path = paths.league_cache(HERE, f"boxscores-{season}.json")
     cache = json.load(open(out_path)) if os.path.exists(out_path) else {"games": {}, "skip": []}
     sites = json.load(open(ncaa.SITES))
     done = {(g["date"], frozenset((g["home"], g["away"]))) for g in cache["games"].values()}

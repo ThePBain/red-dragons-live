@@ -96,3 +96,22 @@ def cache_key(name, lg=None):
     ("d3-mens-hockey--sched-....html"), so two leagues' pages of one school never share a copy."""
     L = _league(lg)
     return name if legacy(L) else f"{L.id}--{name}"
+
+
+def league_cache(here, *parts, league=None):
+    """Where a league keeps its big raw data (DESIGN 12.5 storage DEFAULT: play-by-play, past seasons' crawls): D3 women's
+    where it always has (here/data/pbp, data/pbp-<season>, data/boxscores-<season>.json: tracked); every other league in
+    its untracked cache folder, here/data/leagues/<league>/cache/... (gitignored; linked, never copied, into a build's
+    staging folder), so none of it is ever committed to the public repo."""
+    L = _league(league)
+    return repo_data(here, *parts, league=L) if legacy(L) else repo_data(here, CACHE, *parts, league=L)
+
+
+def fixture(here, kind, *parts, league=None):
+    """A league's file among the repo's test and backtest fixtures (here/fixtures/<kind>/...): D3 women's keeps its
+    paths (fixtures/ncaa/2025-26-added.json); another league's are in a folder of its own (fixtures/ncaa/<league>/...),
+    so one league never reads another's."""
+    L = _league(league)
+    if legacy(L):
+        return os.path.join(here, "fixtures", kind, *parts)
+    return os.path.join(here, "fixtures", kind, L.id, *parts)

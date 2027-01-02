@@ -80,6 +80,12 @@ AQ_CONFERENCES = field_rules(ratings.SEASON)["aq"]     # this season's
 AT_LARGE = field_rules(ratings.SEASON)["at_large"]
 NCAA_BYES = _L.season_value("ncaa_byes", ratings.SEASON)         # the top seeds skip the first round and host quarterfinals
 FINALS_HOST = _L.season_value("finals_host", ratings.SEASON)     # this season's finals host (None: not recorded, neutral)
+# the finals venue as the bracket names it, and the NCAA page's sentence on it: never carried over (None: not recorded)
+FINALS_SITE = _L.season_value("finals_site", ratings.SEASON)
+FINALS_TEXT = _L.season_value("finals_text", ratings.SEASON)
+# the build team (league.json build_team, DESIGN 12.2): D3 women's focus.json team, whose what_matters the projection
+# carries and whose site seeds the crawl; None in every other league (no team has a privilege there)
+BUILD_TEAM = focus.TEAM if _L.build_team else None
 
 # The committee's NPI settings ("NPI dials"; D3 women's: the 2025-26 manual section 2.4)
 NPI = _L.season_value("npi", ratings.SEASON)
@@ -131,7 +137,8 @@ def rows(page):
 def discover_sites(verbose=True):
     """{team: site root} for every team in TEAMS, found by walking schedule pages' opponent links."""
     sites = json.load(open(SITES)) if os.path.exists(SITES) else {}
-    sites.setdefault(focus.TEAM, ratings.CORTLAND_SITE)
+    if BUILD_TEAM:
+        sites.setdefault(BUILD_TEAM, ratings.CORTLAND_SITE)
     seen, queue = set(), list(sites.values())
     while queue and len([t for t in TEAMS if t in sites]) < len(TEAMS):
         site = queue.pop(0)
@@ -401,7 +408,8 @@ def season_games(season, sites=None, verbose=False):
     given = sites is not None
     if _REUSE is not None and not given and season in _REUSE:
         return copy.deepcopy(_REUSE[season])
-    sites = sites or json.load(open(SITES))
+    # the league's schedule sites (ncaa.discover_sites); a league that has none found yet reads its registry's sites
+    sites = sites or (json.load(open(SITES)) if os.path.exists(SITES) or BUILD_TEAM else ratings.registry_sites())
     copies = []
     exhib = set()          # (date, pair) any school's page calls an exhibition: it isn't a result, whoever else lists it
     UNREAD.clear()
@@ -1594,12 +1602,23 @@ def play_ncaa(br, nv, S, host=None):
 
 # ---------------------------------------------------------------- the projection
 
+def _season_rules_text(text, season, finals_text):
+    """league.json rules_text for one season: the bracket line with that season's finals sentence (never carried over:
+    none when it isn't recorded), and only the sources that are every season's or that season's (a source with a third
+    item, a season, is that season's only), as [name, link] pairs."""
+    out = dict(text)
+    if finals_text:
+        out["bracket"] = f"{out['bracket']} {finals_text}"
+    out["sources"] = [src[:2] for src in out.get("sources", []) if len(src) < 3 or src[2] == season]
+    return out
+
+
 RULES = {
     "field": (lambda f: f"{len(f['aq']) + f['at_large']} teams: the champions of the {len(f['aq'])} automatic-qualifier "
               f"conferences ({', '.join(f['aq'])}) plus {f['at_large']} at-large teams, the highest in the NCAA Power Index "
               f"(NPI) after the conference tournaments. From {f['note']}.")(field_rules(ratings.SEASON)),
-    # npi, bracket, approximations, checks, sources (league.json rules_text)
-    **_L.rules_text,
+    # npi, bracket, approximations, checks, sources (league.json rules_text, this season's: _season_rules_text)
+    **_season_rules_text(_L.rules_text, ratings.SEASON, FINALS_TEXT),
 }
 
 
@@ -1631,7 +1650,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
     ruled = [c for c in aq_confs if c in CONF_RULES]
     by_record = [c for c in aq_confs if c not in CONF_RULES]
     champs = {c: Counter() for c in aq_confs}
-    FOCUS = focus.TEAM
+    FOCUS = BUILD_TEAM
     # every team's season in every simulation, one byte per simulation (SimCounts): made the NCAA field,
     # won its conference's automatic bid, its conference finish (0: not ranked, outside the AQ
     # conferences), its wins in the games left; and each remaining game's result (0 home win, 1 tie, 2 away)
@@ -1748,10 +1767,10 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
         "aq": likely_aq, "at_large": large, "path": path,
         "first_out": [t for t in (r["team"] for r in sorted(table, key=lambda r: -r["at_large"]))
                       if t not in auto and t not in large][:4],
-        "finals_site": "Plattsburgh (Stafford Ice Arena)",
+        "finals_site": FINALS_SITE,
     }
     return {"sims": sims, "games_played": len(played), "games_left": len(todo), "table": table, "bracket": bracket,
-            "what_matters": counts.matters(FOCUS, today, byes=byes_of(CONF.get(FOCUS)), key="top2"),
+            **({"what_matters": counts.matters(FOCUS, today, byes=byes_of(CONF.get(FOCUS)), key="top2")} if FOCUS else {}),
             "conference_champions": {c: {t: round(n / sims, 3) for t, n in champs[c].most_common(5)} for c in aq_confs},
             "rules": RULES, "conference_rules": {c: r["verified"] for c, r in CONF_RULES.items()},
             **({"matters": {t: counts.matters(t, today, byes=byes_of(CONF[t]), key="bye", show=None) for t in TEAMS},
@@ -1872,7 +1891,31 @@ def conference_rules(conf):
                              "inferred", src, AQ_FORMATS[conf]["verified"]))
     out.append(entry("automatic_bid", aq, "The tournament champion gets an automatic NCAA bid" if aq
                      else "No automatic NCAA bid: its teams can only get in at large", "sourced", AQ_SOURCE, AQ_NOTE))
-    return out
+    return [carried_over(conf, e) for e in out]
+
+
+# the season each per-season rule value was recorded for (league.json seasons; DESIGN 12.3): one carried over from an
+# earlier season is labelled so (carried_over). D3 women's 2026-27 records its own of each.
+SEASON_FROM = {k: _L.season_entry(k, ratings.SEASON)[1] for k in ("conf_rules", "aq_formats", "tiebreaks", "field")}
+
+
+def carried_over(conf, e):
+    """A conference rule entry, relabelled when the value it rests on is another season's (carried over): "sourced"
+    becomes "inferred" and the note says from which season. Rules resting on no per-season value are unchanged."""
+    rule = e["rule"]
+    if rule == "automatic_bid":
+        key = "field"
+    elif rule == "tiebreak":
+        key = "tiebreaks" if conf in TIEBREAKS else None          # DEFAULT_TIEBREAK is no season's
+    elif rule in ("points", "shootout_points", "format", "playoff_teams", "byes"):
+        key = "conf_rules" if conf in CONF_RULES else "aq_formats"
+    else:
+        key = None
+    frm = SEASON_FROM.get(key) if key else None
+    if not frm or frm == ratings.SEASON:
+        return e
+    return dict(e, status="inferred" if e["status"] == "sourced" else e["status"],
+                note=f"carried over from {frm}: {e['note']}" if e.get("note") else f"carried over from {frm}")
 
 
 RULE_LABEL = {"points": "points", "shootout_points": "shootout points", "tiebreak": "tiebreak", "format": "format"}
@@ -2139,7 +2182,7 @@ def what_matters(todo, outcomes, focus, today, days=21, show=8, byes=2):
 # it lacks that the schools' own pages show (fixtures/ncaa/<season>-added.json: 39 for 2025-26, among them
 # Colby at Middlebury on Mar. 7 and the Middlebury-Williams series)
 PAST_GAMES = paths.repo_data(HERE, "ncaa-fixtures", "{season}.json", league=_L)
-PAST_ADDED = os.path.join(HERE, "fixtures", "ncaa", "{season}-added.json")
+PAST_ADDED = paths.fixture(HERE, "ncaa", "{season}-added.json", league=_L)     # D3 women's fixtures/ncaa/; others fixtures/ncaa/<league>/
 # the real fields (NCAA selections) of past seasons
 REAL_FIELDS = {s: {"aq": set(f["aq"]), "at_large": set(f["at_large"]), "selection": f["selection"]}
                for s, f in _L.real_fields.items()}
@@ -2212,11 +2255,22 @@ def disclose_gaps(out, gaps):
     return out
 
 
+# the NCAA page's fixed "Checked" lines (league.json rules_checks: D3 women's NPI table reproduction; [] elsewhere)
+CHECKS = _L.get("rules_checks") or []
+
+
+def check_season(season=None):
+    """The season rules_checks checks: the one before `season` (default this one; the sentence says "last season"),
+    or None when no real field is recorded for it (REAL_FIELDS; D3 women's 2026-27: 2025-26)."""
+    last = ratings.prev_season(season or ratings.SEASON)
+    return last if last in REAL_FIELDS else None
+
+
 def rules_checks():
-    """The NCAA page's "Checked" lines; the at-large one is worked out from check(), never written by hand."""
-    return ["Reproduces the NCAA's first published D3 women's NPI table (Feb. 2025) within 0.7 points on average "
-            "(Middlebury, Augsburg, Gustavus, UW-River Falls in its top 7).",
-            check_sentence(check("2025-26"))]
+    """The NCAA page's "Checked" lines; the at-large one is worked out from check(), never written by hand. A league
+    with no past real field recorded has no at-large check (not recorded: nothing to check against)."""
+    s = check_season()
+    return list(CHECKS) + ([check_sentence(check(s))] if s else [])
 
 
 if __name__ == "__main__":
@@ -2240,5 +2294,6 @@ if __name__ == "__main__":
     for g in b["first_round"]:
         print(f"  {g['away']} at {g['home']} ({g['home_win']:.0%})")
     print("first four out:", b["first_out"])
-    c = next(r for r in out["table"] if r["team"] == focus.TEAM)
-    print("Cortland:", c)
+    c = next((r for r in out["table"] if r["team"] == BUILD_TEAM), None)
+    if c:
+        print(f"{BUILD_TEAM}:", c)

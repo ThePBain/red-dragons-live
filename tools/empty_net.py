@@ -7,6 +7,7 @@ import glob
 import json
 import os
 import re
+import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -71,7 +72,9 @@ def analyse(paths):
 
 
 if __name__ == "__main__":
-    paths = glob.glob(os.path.join(HERE, "data", "pbp", "*.json")) + glob.glob(os.path.join(HERE, "data", "pbp-*", "*.json"))
+    sys.path.insert(0, HERE)
+    import paths as league_paths      # this process's league (RDL_LEAGUE; D3 women's: data/pbp, data/pbp-<season>)
+    paths = glob.glob(league_paths.league_cache(HERE, "pbp", "*.json")) + glob.glob(league_paths.league_cache(HERE, "pbp-*", "*.json"))
     pulls, ng, ns = analyse(paths)
     base = ng / ns                              # one team's goals per second, normal play
     secs = sum(p[0] for p in pulls)
