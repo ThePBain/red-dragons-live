@@ -15,10 +15,11 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import ncaa      # noqa: E402
 import ratings   # noqa: E402
+import paths  # noqa: E402
 
 
 def main(season):
-    out_path = os.path.join(HERE, "data", f"boxscores-{season}.json")
+    out_path = paths.repo_data(HERE, f"boxscores-{season}.json")
     cache = json.load(open(out_path)) if os.path.exists(out_path) else {"games": {}, "skip": []}
     sites = json.load(open(ncaa.SITES))
     done = {(g["date"], frozenset((g["home"], g["away"]))) for g in cache["games"].values()}
@@ -48,7 +49,7 @@ def main(season):
             if not g:
                 cache["skip"].append(url)
                 continue
-            g["home"], g["away"] = ratings.canon(g["names"][0]), ratings.canon(g["names"][1])
+            g["home"], g["away"] = ratings.resolve(g["names"][0]), ratings.resolve(g["names"][1])
             g["date"] = g["date"] or r["date"]
             g["neutral"] = r["venue"] == "neutral"
             g["post"] = r["post"]

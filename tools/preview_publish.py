@@ -29,6 +29,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+import paths  # noqa: E402
 
 DEFAULT_OUT = os.path.join(tempfile.gettempdir(), "rdl-preview")
 ROBOTS_TXT = "User-agent: *\nDisallow: /\n"
@@ -127,7 +128,7 @@ def plan(a, b=None):
              f"\"{name}\" (design/brand.json targets.{brand.preview_target()})",
              f"  build into: {a.out}",
              f"  app from:   {os.path.join(HERE, 'web')}",
-             f"  data from:  {os.path.join(a.data, 'data')}",
+             f"  data from:  {paths.site_data(a.data, league='d3-womens-hockey')}",
              "  left out:   goal alerts (alerts/, the health file), Web Push sign-up, error reports",
              "  added:      robots.txt and a robots tag, so search engines stay away"]
     if a.push:
@@ -144,7 +145,7 @@ def build(out, data_site, domain=None):
     problem = out_problem(out)
     if problem:
         raise SystemExit(f"preview: {problem}; not building")
-    if not os.path.isfile(os.path.join(data_site, "data", "season.json")):
+    if not os.path.isfile(paths.site_data(data_site, "season.json", league="d3-womens-hockey")):
         raise SystemExit(f"preview: no data/season.json in {data_site} (--data: a built site, such as site/ after an "
                          "update, or a copy of the published branch)")
     if os.path.isdir(out):                       # an earlier preview: start clean (its .git stays)
@@ -157,7 +158,7 @@ def build(out, data_site, domain=None):
         dst = os.path.join(out, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(os.path.join(data_site, rel), dst)
-    p = os.path.join(out, "data", "season.json")
+    p = paths.site_data(out, "season.json", league="d3-womens-hockey")
     with open(p) as f:
         season = json.load(f)
     for k in PREVIEW_OFF:

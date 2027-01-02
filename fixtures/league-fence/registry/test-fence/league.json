@@ -1,0 +1,284 @@
+{
+ "schema": 1,
+ "id": "test-fence",
+ "code": "tf",
+ "name": "Test fence league (made up: tests only)",
+ "sport": "mhockey",
+ "gender": "men",
+ "level": "test",
+ "sidearm_path": "mens-ice-hockey",
+ "ncaa_com": "icehockey-men/test",
+ "scoreboard_division": "TEST",
+ "build_team": null,
+ "own_race_conf": null,
+ "schedule_paths": [
+  "/sports/mens-ice-hockey/schedule/{s}"
+ ],
+ "roster_paths": [
+  "/sports/mens-ice-hockey/roster"
+ ],
+ "crawl_skip_hosts": [
+  "ncaa.com"
+ ],
+ "site_fixes": {},
+ "presto_schools": [],
+ "round_regex": "TFA|TFB|NCAA",
+ "ratings_settings": {
+  "prior_sd": 0.5,
+  "few_games": 4,
+  "prior_scale": [
+   1.0,
+   1.0
+  ],
+  "blend_goal_weight": 0.5,
+  "spread": 0.0
+ },
+ "west_conferences": [],
+ "display_names": {},
+ "conference_names": {
+  "TFA": [
+   "Test Fence Conference A",
+   null
+  ],
+  "TFB": [
+   "Test Fence Conference B",
+   null
+  ]
+ },
+ "known_outside": [
+  "Outside Tech"
+ ],
+ "not_playing": {},
+ "default_tiebreak": [
+  "h2h",
+  "wins"
+ ],
+ "aq_sources": {},
+ "rule_sources": {
+  "TFA": {
+   "points": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ],
+   "shootout_points": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ],
+   "tiebreak": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ],
+   "format": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ]
+  },
+  "TFB": {
+   "points": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ],
+   "shootout_points": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ],
+   "tiebreak": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ],
+   "format": [
+    "not recorded",
+    null,
+    "a made-up league: no source"
+   ]
+  }
+ },
+ "rules_text": {
+  "npi": "25% winning percentage, 75% strength of schedule (opponents' NPI); road win / home loss weighted 1.1, home win / road loss 0.9; a quality-win bonus of 0.5 x (opponent NPI - 53); regular-season overtime win 0.67, loss 0.33 (full credit in the postseason); shootouts are ties; wins that would lower a team's NPI are dropped as long as 9 wins remain.",
+  "bracket": "The top 3 get byes and host quarterfinals. Five first-round games at the higher-ranked team, four quarterfinals. The semifinals and final (Mar. 2027) are at Plattsburgh's Stafford Ice Arena.",
+  "approximations": [
+   "Pairings: the committee groups teams by geography (within 500 miles) and keeps conference rivals apart; the projection pairs the 5 best unseeded teams at home with the 5 lowest, as the 2026 bracket roughly did.",
+   "Seeds: the top 3 in NPI. Selection uses NPI only, as the manual says.",
+   "Conference standings points: MIAC from its policy book; CNE, MAC and NCHA from their standings legends; SUNYAC checked against USCHO's 2025-26 table. The UCHC states none (its points are the ones that add up to the 2025-26 table), and the NESCAC publishes no women's legend for wins and overtime (a tie after the shootout is 1.5 points each, from school reports). Tiebreakers follow the MIAC (2026), NCHA, MAC and UCHC (2020-21) orders only in part (some steps are left out, and the MAC's won-loss steps compare points instead), so they're labelled inferred; each conference's page says which steps. The NESCAC order used (head-to-head regulation wins, then regulation and overtime wins, then all wins) is not sourced: no link to its rules is recorded here. SUNYAC and CNE publish none we could reach, so head-to-head then wins is assumed.",
+   "The WIAC tournament (no automatic bid) isn't simulated; its games would move NPI a little. The LEC and MASCAC have automatic bids from 2026-27 but no points system recorded here: their tournaments are simulated in their 2026 formats with the seeds in order of conference record, which is our assumption."
+  ],
+  "checks": [],
+  "sources": [
+   [
+    "NCAA 2025-26 D3 women's ice hockey pre-championship manual",
+    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"
+   ],
+   [
+    "NCAA D3 women's ice hockey Coaches Connect minutes (Sept. 16, 2026): 9 automatic bids, 4 at-large",
+    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf"
+   ],
+   [
+    "LEC 2026 tournament: quarterfinals and semifinal pairings",
+    "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx"
+   ],
+   [
+    "Rivier: 2026 MASCAC semifinals preview",
+    "https://rivierathletics.com/news/2026/2/27/womens-ice-hockey-postseason-preview-womens-ice-hockey-set-to-host-salem-st-in-mascac-semifinals.aspx"
+   ],
+   [
+    "NCAA.com: 2026 selections (7 automatic, 6 at-large)",
+    "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced"
+   ],
+   [
+    "USCHO: 2027 D3 women's finals at Plattsburgh",
+    "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours"
+   ],
+   [
+    "The Ice Garden: first official D3 women's NPI table (Feb. 2025)",
+    "https://www.theixsports.com/the-ice-garden/ncaa-hockey/ncaa-d3/ncaa-d3-womens-hockey-npi-ncaa-power-index-is-here/"
+   ],
+   [
+    "MIAC women's hockey policy book (revised June 2026)",
+    "https://miac_ftp.sidearmsports.com/custompages/policy_book/WHOCKEY.pdf"
+   ],
+   [
+    "CNE women's standings (points legend)",
+    "https://cnesports.org/standings.aspx?standings=303"
+   ],
+   [
+    "MAC women's standings (points legend)",
+    "https://gomacsports.com/standings.aspx?path=whockey"
+   ],
+   [
+    "MAC tie-breaking procedures",
+    "https://static.gomacsports.com/custompages/FactBooks/9.%20Tiebreakers.pdf"
+   ],
+   [
+    "NCHA women's standings (points legend)",
+    "https://nchahockey.org/standings.aspx?path=whockey"
+   ],
+   [
+    "NCHA tiebreaker criteria",
+    "https://nchahockey.org/sports/2023/10/14/tiebreaker_criteria.aspx?path=general"
+   ],
+   [
+    "UCHC women's tiebreakers (2020-21)",
+    "https://theuchc.com/sports/2021/3/19/Playoffs2021.aspx"
+   ],
+   [
+    "NESCAC shootouts: 1.5 points each (Wesleyan, Jan 2026)",
+    "https://athletics.wesleyan.edu/news/2026/1/18/womens-ice-hockey-amelia-molin-shakes-shootout-as-cardinals-tie-hamilton.aspx"
+   ]
+  ]
+ },
+ "real_fields": {},
+ "selection_day": {
+  "rule": "weeks_before_last_sunday",
+  "month": 3,
+  "weeks": 3,
+  "status": "inferred",
+  "note": "three weeks before the last Sunday of March, as in 2024-2026"
+ },
+ "season_keys": {
+  "carry_over": [
+   "field",
+   "npi",
+   "ncaa_byes",
+   "conferences",
+   "conf_rules",
+   "aq_formats",
+   "tiebreaks"
+  ],
+  "never_carry": [
+   "finals_host",
+   "selection_day",
+   "venues",
+   "regional_sites",
+   "dates"
+  ]
+ },
+ "seasons": {
+  "2026-27": {
+   "field": {
+    "aq": [
+     "TFA",
+     "TFB"
+    ],
+    "at_large": 2,
+    "source": "NCAA D3 women's ice hockey Coaches Connect minutes",
+    "note": "made up (tests only); the source is D3 women's, borrowed only because the code says an automatic bid is a sourced rule and checks the link exists"
+   },
+   "npi": {
+    "win_pct": 0.25,
+    "sos": 0.75,
+    "home_win": 0.9,
+    "road_win": 1.1,
+    "home_loss": 1.1,
+    "road_loss": 0.9,
+    "qwb": 53.0,
+    "qwb_mult": 0.5,
+    "ot_regular": [
+     67,
+     33
+    ],
+    "min_wins": 9
+   },
+   "ncaa_byes": 0,
+   "conferences": {
+    "TFA": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "TFB": [
+     "Echo",
+     "Foxtrot",
+     "Golf",
+     "Hotel"
+    ]
+   },
+   "conf_rules": {
+    "TFA": {
+     "points": [
+      3,
+      2,
+      1,
+      null
+     ],
+     "shootout": true,
+     "format": "four",
+     "verified": "made up (tests only)"
+    },
+    "TFB": {
+     "points": [
+      3,
+      2,
+      1,
+      null
+     ],
+     "shootout": true,
+     "format": "four",
+     "verified": "made up (tests only)"
+    }
+   },
+   "aq_formats": {},
+   "tiebreaks": {
+    "TFA": [
+     "h2h",
+     "wins"
+    ],
+    "TFB": [
+     "h2h",
+     "wins"
+    ]
+   },
+   "finals_host": null
+  }
+ },
+ "notes": {
+  "file": "A made-up league for the write-fence test (test_league_fence.py): it builds with every D3 women's path hashed before and after. Read only through RDL_TEST_REGISTRY under the gate's network block (league.py). Its values are copies of D3 women's settings or made up; none is a real rule."
+ }
+}

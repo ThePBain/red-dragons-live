@@ -1,0 +1,245 @@
+{
+ "games": {
+  "fence0.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/100": {
+   "date": "2026-11-06",
+   "home": "No. 3 Alpha",
+   "away": "#12/13 Bravo University",
+   "gh": 4,
+   "ga": 2,
+   "sh": 33,
+   "sa": 25,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "No. 3 Alpha",
+    "#12/13 Bravo University"
+   ]
+  },
+  "fence1.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/101": {
+   "date": "2026-11-07",
+   "home": "Charlie University",
+   "away": "(8) Delta",
+   "gh": 1,
+   "ga": 1,
+   "sh": 28,
+   "sa": 30,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Charlie University",
+    "(8) Delta"
+   ]
+  },
+  "fence2.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/102": {
+   "date": "2026-11-13",
+   "home": "<span>No. 6</span> Echo",
+   "away": "Foxtrot  ",
+   "gh": 3,
+   "ga": 0,
+   "sh": 35,
+   "sa": 20,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "<span>No. 6</span> Echo",
+    "Foxtrot  "
+   ]
+  },
+  "fence3.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/103": {
+   "date": "2026-11-14",
+   "home": "Golf",
+   "away": "HOT ",
+   "gh": 2,
+   "ga": 3,
+   "sh": 27,
+   "sa": 31,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Golf",
+    "HOT "
+   ]
+  },
+  "fence4.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/104": {
+   "date": "2026-11-20",
+   "home": "Bravo",
+   "away": "Alpha University",
+   "gh": 2,
+   "ga": 5,
+   "sh": 24,
+   "sa": 36,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Bravo",
+    "Alpha University"
+   ]
+  },
+  "fence5.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/105": {
+   "date": "2026-11-21",
+   "home": "Delta University",
+   "away": "RV Charlie",
+   "gh": 3,
+   "ga": 2,
+   "sh": 29,
+   "sa": 26,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Delta University",
+    "RV Charlie"
+   ]
+  },
+  "fence6.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/106": {
+   "date": "2026-11-27",
+   "home": "Foxtrot",
+   "away": "Ã‰cho",
+   "gh": 1,
+   "ga": 4,
+   "sh": 22,
+   "sa": 34,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Foxtrot",
+    "Ã‰cho"
+   ]
+  },
+  "fence7.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/107": {
+   "date": "2026-11-28",
+   "home": "Hotel University",
+   "away": "Univ of Golf",
+   "gh": 2,
+   "ga": 2,
+   "sh": 30,
+   "sa": 30,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Hotel University",
+    "Univ of Golf"
+   ]
+  },
+  "fence8.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/108": {
+   "date": "2026-12-04",
+   "home": "Alpha",
+   "away": "Echo",
+   "gh": 3,
+   "ga": 1,
+   "sh": 31,
+   "sa": 27,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Alpha",
+    "Echo"
+   ]
+  },
+  "fence9.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/109": {
+   "date": "2026-12-05",
+   "home": "Delta",
+   "away": "Hotel",
+   "gh": 0,
+   "ga": 2,
+   "sh": 25,
+   "sa": 28,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Delta",
+    "Hotel"
+   ]
+  },
+  "fence10.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/110": {
+   "date": "2026-12-11",
+   "home": "Bravo",
+   "away": "Golf",
+   "gh": 4,
+   "ga": 4,
+   "sh": 33,
+   "sa": 33,
+   "ot": true,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Bravo",
+    "Golf"
+   ]
+  },
+  "fence11.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/111": {
+   "date": "2026-12-12",
+   "home": "Charlie",
+   "away": "Foxtrot",
+   "gh": 5,
+   "ga": 1,
+   "sh": 38,
+   "sa": 19,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Charlie",
+    "Foxtrot"
+   ]
+  },
+  "fence12.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/112": {
+   "date": "2026-10-31",
+   "home": "Alpha",
+   "away": "Zulu State",
+   "gh": 6,
+   "ga": 0,
+   "sh": 45,
+   "sa": 12,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Alpha",
+    "Zulu State"
+   ]
+  },
+  "fence13.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/113": {
+   "date": "2026-11-01",
+   "home": "Outside Tech",
+   "away": "Bravo",
+   "gh": 2,
+   "ga": 3,
+   "sh": 20,
+   "sa": 29,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Outside Tech",
+    "Bravo"
+   ]
+  },
+  "fence14.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/114": {
+   "date": "2026-11-08",
+   "home": "ASU",
+   "away": "Delta",
+   "gh": 1,
+   "ga": 2,
+   "sh": 21,
+   "sa": 28,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "ASU",
+    "Delta"
+   ]
+  }
+ },
+ "skip": []
+}

@@ -8,3 +8,76 @@ _HOME_TRACKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "alerts
 _SITE_TRACKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site", "alerts")
 TRACKER = os.environ.get("RDL_TRACKER_DIR") or (_HOME_TRACKER if os.path.exists(os.path.join(_HOME_TRACKER, "tracker.py")) else _SITE_TRACKER)
 CLOUD = bool(os.environ.get("RDL_CLOUD"))
+
+# ------------------------------------------------------------------ league data (DESIGN 3.3, 12.1)
+# The one place that knows where a league's files live. D3 women's keeps every path it ever had (its
+# league.json data_root is "data": data/ratings.json, data/pbp/, ... and site/data/...); every other league
+# has its own folders, data/leagues/<league>/ in the repo and data/<league>/ in the built site, with the same
+# file names inside. Everything is a function of the caller's own folder (its HERE, or the site folder it
+# writes), called each time, so a test that points a module's HERE elsewhere moves its files with it.
+# lint.py counts "data" path literals anywhere else (a ratchet): new code builds its paths here.
+DATA = "data"
+CACHE = "cache"           # data/cache: the pages the build reads (untracked; shared, keys qualified per league)
+
+
+def _league(lg=None):
+    import league
+    if lg is None:
+        return league.current()
+    return league.load(lg) if isinstance(lg, str) else lg
+
+
+def repo_root(lg=None):
+    """A league's tracked-data folder under the repo, "/"-separated: "data" for D3 women's (league.json
+    data_root), "data/leagues/<league>" for every other league."""
+    L = _league(lg)
+    return L.get("data_root") or "/".join((DATA, "leagues", L.id))
+
+
+def legacy(lg=None):
+    """Does the league keep the original layout (D3 women's): bare ids, unqualified cache keys, its data at
+    the top of data/ and site/data/?"""
+    return repo_root(lg) == DATA
+
+
+def site_root(lg=None):
+    """A league's folder in the built site, "/"-separated: "data" for D3 women's, "data/<league>" otherwise."""
+    L = _league(lg)
+    return DATA if legacy(L) else "/".join((DATA, L.id))
+
+
+def repo_data(here, *parts, league=None):
+    """A path in a league's tracked data under the repo folder `here` (D3 women's: here/data/...;
+    others: here/data/leagues/<league>/...). league: a League, a league id, or None (this process's)."""
+    return os.path.join(here, *repo_root(league).split("/"), *parts)
+
+
+def site_data(site, *parts, league=None):
+    """A path in a league's data in the built site folder `site` (D3 women's: site/data/...; others:
+    site/data/<league>/...)."""
+    return os.path.join(site, *site_root(league).split("/"), *parts)
+
+
+def site_rel(*parts, league=None):
+    """A league's site path relative to the site's top, "/"-separated ("data/season.json",
+    "data/<league>/teams.json"): what the app requests and what check_site's budgets are keyed by."""
+    return "/".join((site_root(league),) + parts)
+
+
+def shared_data(here, *parts):
+    """A path in the repo's data/ shared by every league (data/cache, the pages the build reads; data/supabase,
+    the owner's backup): never a league's own file."""
+    return os.path.join(here, DATA, *parts)
+
+
+def cache_dir(here):
+    """data/cache under the repo folder `here`: one folder for every league; the names in it are
+    qualified per league (cache_key)."""
+    return shared_data(here, CACHE)
+
+
+def cache_key(name, lg=None):
+    """A page's name in data/cache: D3 women's keeps its names; another league's gain its id
+    ("d3-mens-hockey--sched-....html"), so two leagues' pages of one school never share a copy."""
+    L = _league(lg)
+    return name if legacy(L) else f"{L.id}--{name}"

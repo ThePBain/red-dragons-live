@@ -12,7 +12,8 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PBP = os.path.join(HERE, "data", "pbp")
+import paths  # noqa: E402
+PBP = paths.repo_data(HERE, "pbp")       # this process's league (D3 women's: data/pbp)
 
 import feedread  # noqa: E402
 import ratings  # noqa: E402
@@ -44,7 +45,7 @@ def team_stats(team, feeds, skaters=False):
             if t in sog and (p["Type"] == "Goal" or (p["Type"] == "Shot" and "save " in (p.get("Narrative") or ""))):
                 sog[t] += 1
         sog_for, sog_against = sog[us], sog[them]
-        games.append({"date": feed.get("Meta", {}).get("date") or "", "opp": ratings.canon(g[them]["Name"]),
+        games.append({"date": feed.get("Meta", {}).get("date") or "", "opp": ratings.resolve(g[them]["Name"]),
                       "gf": gf, "ga": ga, "sf": sog_for, "sa": sog_against, "home": us == "HomeTeam"})
         score, first, at2 = [0, 0], None, None
         for p in feed["Plays"]:
@@ -141,7 +142,7 @@ def load_feeds(extra_paths=(), season=None):
         try:
             g = feed["Game"]
             key = ((feed.get("Meta") or {}).get("date") or g.get("Date"),
-                   frozenset(ratings.canon(g[s]["Name"]) for s in ("HomeTeam", "VisitingTeam")),
+                   frozenset(ratings.resolve(g[s]["Name"]) for s in ("HomeTeam", "VisitingTeam")),
                    frozenset((str(g["HomeTeam"].get("Score")), str(g["VisitingTeam"].get("Score")))))
         except (KeyError, TypeError):
             key = None

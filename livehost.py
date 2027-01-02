@@ -36,10 +36,14 @@ from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import league  # noqa: E402
+import paths  # noqa: E402
 _L = league.current()               # read once, here (registry/<league>/league.json)
-PATH = _L.data_path(HERE, "live-folders.json")
-SITES = _L.data_path(HERE, "d3-sites.json")
+PATH = paths.repo_data(HERE, "live-folders.json", league=_L)
+SITES = paths.repo_data(HERE, "d3-sites.json", league=_L)
 SPORT = _L.sport
+# the file's keys: D3 women's the bare host (as ever); another league's "<host>/<sport>", since one school's men's
+# and women's teams have different folders (DESIGN 3.3)
+LEGACY_KEYS = paths.legacy(_L)
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1", "Accept": "*/*"}
 TTL_OK = 30          # days before an "ok" entry is checked again
 TTL_RETRY = 7        # days before a "none" or "error" entry is checked again
@@ -70,6 +74,13 @@ def host_of(url):
     if host.startswith("www."):
         host = host[4:]
     return host or None
+
+
+def cache_key(host):
+    """The file's key for a host (host_of's answer): the host itself for D3 women's, else "<host>/<sport>"."""
+    if not host:
+        return None
+    return host if LEGACY_KEYS else f"{host}/{SPORT}"
 
 
 def never_fetch(host):
@@ -164,6 +175,7 @@ def save(cache, path=None):
     """Atomic: a reader never sees half a file."""
     path = path or PATH
     tmp = path + ".tmp"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(tmp, "w") as f:
         json.dump({k: cache[k] for k in sorted(cache)}, f, indent=1, sort_keys=True)
         f.write("\n")
@@ -214,7 +226,8 @@ def resolve_all(hosts, fetch=None, path=None, today=None, force=False, sleep=tim
         if not host or host in seen:
             continue
         seen.add(host)
-        old = cache.get(host)
+        key = cache_key(host)
+        old = cache.get(key)
         if force or stale(old, today):
             if never_fetch(host):
                 status, folder, note = "none", None, never_fetch_note(host)
@@ -223,12 +236,12 @@ def resolve_all(hosts, fetch=None, path=None, today=None, force=False, sleep=tim
                     sleep(pause)
                 asked = True
                 status, folder, note = check(site if "//" in site else "https://" + site, fetch)
-            cache[host] = merge(old, status, folder, note, today)
+            cache[key] = merge(old, status, folder, note, today)
             changed = True
             if log:
-                log(f"  {host}: {status} {cache[host].get('folder') or '-'}"
-                    + (f"  ({cache[host]['note']})" if cache[host].get("note") else ""))
-        out[host] = cache[host].get("folder")
+                log(f"  {host}: {status} {cache[key].get('folder') or '-'}"
+                    + (f"  ({cache[key]['note']})" if cache[key].get("note") else ""))
+        out[host] = cache[key].get("folder")
     if changed:
         save(cache, path)
     return out
@@ -241,8 +254,8 @@ def folder_for(site, cache=None):
     if not host:
         return None
     cache = load() if cache is None else cache
-    if host in cache:
-        return cache[host].get("folder")
+    if cache_key(host) in cache:
+        return cache[cache_key(host)].get("folder")
     # a link on the host a school's old domain now redirects to (Colby: gocolbymules.com -> colbyathletics.com)
     return next((e.get("folder") for e in cache.values() if e.get("via") == host and e.get("folder")), None)
 
@@ -257,7 +270,7 @@ def main(argv):
         sites = site_hosts()
         res = resolve_all(sites, force="--force" in argv, log=print)
         cache = load()
-        n_ok = sum(1 for h in res if (cache.get(h) or {}).get("status") == "ok")
+        n_ok = sum(1 for h in res if (cache.get(cache_key(h)) or {}).get("status") == "ok")
         print(f"{n_ok} of {len(res)} hosts have a live stats folder; "
               f"{sum(1 for h in res if res[h])} with a folder in the file")
         return 0

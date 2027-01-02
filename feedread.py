@@ -45,7 +45,7 @@ def side_of(feed, team, loose=False):
         return None
     import ratings
     for s in SIDES:
-        if ratings.canon(g[s]["Name"]) == team:
+        if team is not None and ratings.resolve(g[s]["Name"]) == team:      # None: a name no registry team has
             return s
     return None
 
@@ -53,13 +53,13 @@ def side_of(feed, team, loose=False):
 def teams(feed):
     """{side: canonical team name}."""
     import ratings
-    return {s: ratings.canon(feed["Game"][s]["Name"]) for s in SIDES}
+    return {s: ratings.resolve(feed["Game"][s]["Name"]) for s in SIDES}
 
 
 def ids(feed):
     """{the feed's team code (Id): canonical team name}."""
     import ratings
-    return {feed["Game"][s].get("Id"): ratings.canon(feed["Game"][s]["Name"]) for s in SIDES}
+    return {feed["Game"][s].get("Id"): ratings.resolve(feed["Game"][s]["Name"]) for s in SIDES}
 
 
 def abbrev(feed, side):

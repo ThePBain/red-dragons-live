@@ -35,6 +35,7 @@ import ids       # noqa: E402
 import livehost  # noqa: E402
 import ratings   # noqa: E402
 import league    # noqa: E402
+import paths     # noqa: E402
 
 _L = league.current()               # read once, here (registry/<league>/league.json)
 SPORT = _L.sport                    # Sidearm's sport shortname for the league's games
@@ -54,7 +55,7 @@ def canon(name):
     """The pipeline's name for a listed team: the registry's, matched exactly ("SUNY Buffalo State",
     "Castleton University"), else ratings.canon's guess (a team outside the league)."""
     tid = ids.id_of(name)
-    return ids.canon_of(tid) if tid else ratings.canon(name)
+    return ids.canon_of(tid) if tid else ratings.resolve(name)
 
 
 def shown(tid, raw=None):
@@ -232,7 +233,7 @@ def schedule_records(R, site_dir=None):
         return teams.game_records(played, remaining, R)
     import glob
     seen = {}
-    for path in sorted(glob.glob(os.path.join(site_dir or os.path.join(HERE, "site"), "data", "teams", "*.json"))):
+    for path in sorted(glob.glob(paths.site_data(site_dir or os.path.join(HERE, "site"), "teams", "*.json", league=_L))):
         try:
             with open(path) as f:
                 for g in json.load(f).get("games") or []:

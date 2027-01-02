@@ -32,7 +32,10 @@ os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH"
 # this process builds D3 women's: a stray RDL_LEAGUE in the environment never changes it (league.py; another
 # league builds in its own process, which is given its RDL_LEAGUE)
 os.environ.pop("RDL_LEAGUE", None)
+os.environ.pop("RDL_TEST_REGISTRY", None)      # tests' made-up leagues (league.py) never reach a real build
 sys.path.insert(0, HERE)
+import paths  # noqa: E402
+D3W = "d3-womens-hockey"          # the league this process builds (league.DEFAULT)
 
 
 def app_name():
@@ -158,7 +161,7 @@ def older_than_site(git):
         return False
     try:
         theirs = json.loads(git("show", f"origin/{SITE_BRANCH}:data/season.json").stdout)["ratings"]
-        with open(os.path.join(SITE, "data", "season.json")) as f:
+        with open(paths.site_data(SITE, "season.json", league=D3W)) as f:
             mine = json.load(f)["ratings"]
         return (theirs["updated"], theirs["games"]) > (mine["updated"], mine["games"])
     except (ValueError, KeyError, TypeError, OSError):
@@ -178,7 +181,7 @@ def notable_changes():
     try:
         import diff_site
         old = subprocess.run(["git", "-C", SITE, "show", "HEAD:data/season.json"], capture_output=True, text=True).stdout
-        with open(os.path.join(SITE, "data", "season.json")) as f:
+        with open(paths.site_data(SITE, "season.json", league=D3W)) as f:
             new = json.load(f)
         for line in diff_site.compare(json.loads(old), new) if old else []:
             log("  change: " + line)
@@ -248,21 +251,35 @@ def is_data(f):
     return f.endswith(".json") and f.startswith(("data/", "sheets/", "feeds/"))
 
 
+# another league's tracked data: data/leagues/<league>/<the same names D3 women's has under data/> (paths.py)
+LEAGUE_DATA = re.compile(r"^data/leagues/([a-z0-9]+(?:-[a-z0-9]+)*)/(.+)$")
+
+
+def data_kind(f):
+    """The D3 women's name a data file merges as: itself for D3 women's (data/predlog.json); for another
+    league's copy, the same name under data/ (data/leagues/d3-mens-hockey/predlog.json -> data/predlog.json),
+    so every league's predlog, box scores and schedules merge by the same rules."""
+    m = LEAGUE_DATA.match(f)
+    return "data/" + m.group(2) if m else f
+
+
 def settle_data(git, repo, bad, label, github_stage=2):
     """Merge conflicted generated data files. In a rebase stage 2 is GitHub's side and 3 this Mac's;
-    in a merge it's the other way round (github_stage=3). A conflict in anything else is a CodeConflict."""
+    in a merge it's the other way round (github_stage=3). A conflict in anything else is a CodeConflict.
+    Each league's files merge by their names (data_kind): data/leagues/<league>/predlog.json as data/predlog.json."""
     code = [f for f in bad if not is_data(f)]
     if code:
         raise CodeConflict(f"merge conflict in {', '.join(code)} ({label}): fix by hand, nothing published")
     stage = lambda n, f: json.loads(git(repo, "show", f":{n}:{f}").stdout or "{}")
     for f in bad:
         cloud, mine = stage(github_stage, f), stage(5 - github_stage, f)
-        if f == "data/predictions.json":       # logged pregame odds: newest entry per game
+        kind = data_kind(f)
+        if kind == "data/predictions.json":       # logged pregame odds: newest entry per game
             merged = dict(cloud)
             for k, v in mine.items():
                 if k not in merged or v.get("at", "") > merged[k].get("at", ""):
                     merged[k] = v
-        elif f == "data/predlog.json":         # logged odds: every game either side logged, the first odds
+        elif kind == "data/predlog.json":         # logged odds: every game either side logged, the first odds
             merged = {}                        # published kept, the result from whichever side has it
             for k in set(cloud) | set(mine):
                 both = [x for x in (cloud.get(k), mine.get(k)) if x]
@@ -271,19 +288,19 @@ def settle_data(git, repo, bad, label, github_stage=2):
                 if res is not None:
                     first["result"] = res
                 merged[k] = first
-        elif f.startswith("data/schedules/"):   # saved schedules: per team, the copy that changed last
+        elif kind.startswith("data/schedules/"):   # saved schedules: per team, the copy that changed last
             teams = dict(cloud.get("teams", {}))
             for t, v in mine.get("teams", {}).items():
                 if t not in teams or v.get("updated", "") > teams[t].get("updated", ""):
                     teams[t] = v
             merged = {"v": 1, "teams": teams}
-        elif f == "data/boxscores.json":       # crawl cache: every game either side has
+        elif kind == "data/boxscores.json":       # crawl cache: every game either side has
             merged = {"games": {**cloud.get("games", {}), **mine.get("games", {})},
                       "skip": sorted(set(cloud.get("skip", [])) | set(mine.get("skip", [])))}
         else:                                  # anything else generated: the cloud's copy (rebuilt later)
             merged = cloud
         with open(os.path.join(repo, f), "w") as fh:
-            json.dump(merged, fh, indent=1, sort_keys=f in ("data/predictions.json", "data/predlog.json"))
+            json.dump(merged, fh, indent=1, sort_keys=kind in ("data/predictions.json", "data/predlog.json"))
     log(f"settled data conflicts with the cloud's update ({label}): {', '.join(bad)}")
 
 
@@ -377,7 +394,7 @@ def sync():
 def stats_stale(days=2):
     """True if the cloud hasn't refreshed ratings for `days` (then the Mac does it itself)."""
     try:
-        with open(os.path.join(HERE, "data", "ratings.json")) as f:
+        with open(paths.repo_data(HERE, "ratings.json", league=D3W)) as f:
             updated = datetime.date.fromisoformat(json.load(f)["updated"])
         return (datetime.date.today() - updated).days >= days
     except Exception:
@@ -768,7 +785,7 @@ def dry_run():
     tmp = tempfile.mkdtemp(prefix="rdl-dry-")
     keep = {}
     for f in ("predictions.json", "predlog.json"):          # a practice build must not log odds
-        p = os.path.join(HERE, "data", f)
+        p = paths.repo_data(HERE, f, league=D3W)
         if os.path.exists(p):
             keep[p] = open(p, "rb").read()
     try:
@@ -783,9 +800,9 @@ def dry_run():
         if live:
             old = json.loads(live)                       # what phones have now
         else:
-            with open(os.path.join(SITE, "data", "season.json")) as f:
+            with open(paths.site_data(SITE, "season.json", league=D3W)) as f:
                 old = json.load(f)
-        with open(os.path.join(tmp, "data", "season.json")) as f:
+        with open(paths.site_data(tmp, "season.json", league=D3W)) as f:
             new = json.load(f)
         lines = diff_site.compare(old, new)
         print("compared with what's published: " + ("no big changes" if not lines else ""))

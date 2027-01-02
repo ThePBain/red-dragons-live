@@ -28,6 +28,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import league  # noqa: E402
+import paths  # noqa: E402
 
 
 def _repo():
@@ -47,8 +49,8 @@ def _repo():
 
 REPO = _repo()
 STATE = os.path.join(HERE, ".cloudwatch-state.json")
-SEASON = os.path.join(HERE, "site", "data", "season.json")
-SCOREBOARD = os.path.join(HERE, "site", "data", "scoreboard.json")
+SEASON = paths.site_data(os.path.join(HERE, "site"), "season.json", league=league.DEFAULT)
+SCOREBOARD = paths.site_data(os.path.join(HERE, "site"), "scoreboard.json", league=league.DEFAULT)
 SUPABASE = os.path.join(HERE, "supabase.json")      # the app's public database address and key
 LOG = os.path.join(HERE, "update.log")
 

@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import ncaa      # noqa: E402
 import ratings   # noqa: E402
+import paths  # noqa: E402
 
 class _Prev(dict):
     def __getitem__(self, s):
@@ -30,7 +31,7 @@ PREV = _Prev()
 
 def season_games(season):
     """Unique games with goals and shots for a season's box scores (this season: the live cache)."""
-    path = ratings.CACHE if season == ratings.SEASON else os.path.join(HERE, "data", f"boxscores-{season}.json")
+    path = ratings.CACHE if season == ratings.SEASON else paths.repo_data(HERE, f"boxscores-{season}.json")
     return ratings.d3_games(ratings.unique_games(json.load(open(path))))      # the same games the fit uses
 
 
@@ -40,7 +41,7 @@ _prev = {}
 def prev_fit(season):
     """The previous season's goal ratings, fitted exactly as ratings.last_season() does."""
     if season not in _prev:
-        games = json.load(open(os.path.join(HERE, "data", "ncaa-fixtures", f"{PREV[season]}.json")))
+        games = json.load(open(paths.repo_data(HERE, "ncaa-fixtures", f"{PREV[season]}.json")))
         _prev[season] = ratings.fit(games, ("gh", "ga"), 1.0, iters=80, few=0)
     return _prev[season]
 
@@ -181,7 +182,7 @@ def main(season, write=False):
     out = {"season": season, "frozen_settings": frozen, "models": results,
            "calibration": calibration(cur), "breakdown": breakdown(cur)}
     if write:
-        with open(os.path.join(HERE, "data", f"evaluation-{season}.json"), "w") as f:
+        with open(paths.repo_data(HERE, f"evaluation-{season}.json"), "w") as f:
             json.dump(out, f, indent=1)
     return out
 

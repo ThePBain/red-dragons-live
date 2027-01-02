@@ -52,7 +52,8 @@ def us_side(feed):
 
 
 # a schedule row whose opponent isn't known yet names its playoff round instead (league.json round_regex)
-ROUND = re.compile(league.current().round_regex)
+_L = league.current()               # read once, here (registry/<league>/league.json)
+ROUND = re.compile(_L.round_regex)
 
 
 def playoff_flag(opponent, team, day, games=None):
@@ -93,9 +94,9 @@ def schedule(page=None, cfg=None, games=None):
             (v for k, v in cfg.get("known_folders", {}).items() if k in key or key in k), None)
         rank = re.match(r"#(\d+)", opp)
         out.append({"id": g["id"], "start": g["start"], "date": g["start"][:10], "opponent": clean,
-                    "team": ratings.canon(clean), "rank": int(rank.group(1)) if rank else None,
+                    "team": ratings.resolve(clean), "rank": int(rank.group(1)) if rank else None,
                     "venue": g["venue"], "folder": folder, "exhibition": exhibition, "tba": g.get("tba", False), "status": g.get("status"),
-                    "playoff": playoff_flag(clean, ratings.canon(clean), g["start"][:10], games)})
+                    "playoff": playoff_flag(clean, ratings.resolve(clean), g["start"][:10], games)})
     return out
 
 
@@ -441,7 +442,7 @@ def goalie_factors(feeds, prior_shots=300, strength=0.5):
     goalies, teams, sv_all, sh_all = {}, {}, 0, 0
     for f in feeds:
         for side in ("HomeTeam", "VisitingTeam"):
-            team = ratings.canon(f["Game"][side]["Name"])
+            team = ratings.resolve(f["Game"][side]["Name"])
             for r in f["Stats"][side]["PlayerGroups"]["Goalies"]["Values"]:
                 sv, ga = int(r.get("Saves") or 0), int(r.get("GoalsAllowed") or 0)
                 if sv + ga == 0:
@@ -465,7 +466,7 @@ def tested_summary():
     """The honest tests (tools/evaluate.py, evaluate_live.js, evaluate_ncaa.py), pooled over every
     season tested, for More -> Model record: each game predicted only from games before it."""
     import glob
-    pre = [load(p) for p in sorted(glob.glob(os.path.join(HERE, "data", "evaluation-*.json")))]
+    pre = [load(p) for p in sorted(glob.glob(paths.repo_data(HERE, "evaluation-*.json", league=_L)))]
     pre = [e for e in pre if e and e.get("calibration")]
     if not pre:
         return None
@@ -481,14 +482,14 @@ def tested_summary():
            "log_loss": round(avg(cur), 4), "no_ratings": round(avg(none), 4),
            "calibration": [{"range": k, "n": n, "predicted": round(p / n, 3), "actual": round(a / n, 3)}
                            for k, (n, p, a) in sorted(bins.items(), key=lambda kv: int(kv[0].split("-")[0])) if n]}
-    live = [load(p) for p in sorted(glob.glob(os.path.join(HERE, "data", "live-evaluation-*.json")))]
+    live = [load(p) for p in sorted(glob.glob(paths.repo_data(HERE, "live-evaluation-*.json", league=_L)))]
     live = [e for e in live if e and e.get("puck_drop") and e["puck_drop"].get("league_average") is not None]
     if live:
         n = sum(e["puck_drop"]["games"] for e in live)
         out["puck_drop"] = {"games": n,
                             "log_loss": round(sum(e["puck_drop"]["log_loss"] * e["puck_drop"]["games"] for e in live) / n, 4),
                             "league_average": round(sum(e["puck_drop"]["league_average"] * e["puck_drop"]["games"] for e in live) / n, 4)}
-    nc = [load(p) for p in sorted(glob.glob(os.path.join(HERE, "data", "ncaa-evaluation-*.json")))]
+    nc = [load(p) for p in sorted(glob.glob(paths.repo_data(HERE, "ncaa-evaluation-*.json", league=_L)))]
     nc = [e for e in nc if e and e.get("dates")]
     if nc:
         out["ncaa"] = [{"season": e["season"], "dates": [{"cut": d["cut"], "in_field": d["likeliest_13_in_real_field"],
@@ -572,7 +573,7 @@ def write_health(out_dir, season):
     age = (datetime.now().date() - datetime.fromisoformat(upd).date()).days if upd else 99
     check("Team ratings", age <= 2, f"{R.get('games', 0)} box scores, refit {age} day(s) ago")
     try:
-        ix = load(os.path.join(out_dir, "data", "teams.json"), {})
+        ix = load(paths.site_data(out_dir, "teams.json", league=_L), {})
         with_games = sum(1 for t in ix.get("teams", []) if t.get("record") not in (None, "0-0-0"))
         month = datetime.now().month
         need = 70 if month in (11, 12, 1, 2) else 0          # every team has played by mid-November
@@ -678,13 +679,13 @@ def write_health(out_dir, season):
               + ("" if fresh else " (on the Mac: python3 livehost.py --refresh, then commit data/live-folders.json)"))
     except Exception as e:
         check("Live-stats folders", False, f"couldn't check ({e})")
-    sb = load(os.path.join(out_dir, "data", "scoreboard.json"), {})
+    sb = load(paths.site_data(out_dir, "scoreboard.json", league=_L), {})
     check("D3 scoreboard", sb.get("date") == today, f"for {sb.get('date')}, {len(sb.get('games', []))} games")
     g = next((x for x in games if x.get("date") == today and not x.get("exhibition")), None)
     if g:
         check("Today's game: live stats feed", bool(g.get("folder")), f"feed: {g.get('folder') or 'unknown'}")
         check("Today's game: odds", bool(g.get("pre")), "pregame odds ready" if g.get("pre") else "no odds")
-    with open(os.path.join(out_dir, "data", "health.json"), "w") as f:
+    with open(paths.site_data(out_dir, "health.json", league=_L), "w") as f:
         json.dump({"built": datetime.now().isoformat(timespec="minutes"), "season": season.get("season"),
                    "today_game": {"opponent": g["opponent"], "start": g["start"], "folder": g.get("folder")} if g else None,
                    "checks": checks}, f, indent=1)
@@ -832,7 +833,7 @@ def build(out_dir):
     R = load(ratings.OUT)
     if not R:
         sys.exit("no ratings.json yet: run  python3 ratings.py crawl && python3 ratings.py fit")
-    os.makedirs(os.path.join(out_dir, "data", "games"), exist_ok=True)
+    os.makedirs(paths.site_data(out_dir, "games", league=_L), exist_ok=True)
     season = write_data(out_dir, R)
     finish_site(out_dir)
     played = [g for g in season["games"] if g.get("final")]
@@ -856,7 +857,7 @@ def write_data(out_dir, R):
     sheets = feeds.all_sheets()
     all_games = ratings.unique_games(load(ratings.CACHE, {"games": {}}))
     # prediction log: the opening odds each game had on the last publish before it started
-    pred_path = os.path.join(HERE, "data", "predictions.json")
+    pred_path = paths.repo_data(HERE, "predictions.json", league=_L)
     predictions = load(pred_path, {})
     now_iso = datetime.now().astimezone().isoformat()
     season = {"updated": datetime.now().isoformat(timespec="minutes"), "team": focus.TEAM, "focus": published_focus(), "season": ratings.SEASON,
@@ -895,7 +896,7 @@ def write_data(out_dir, R):
             side = us_side(feed)
             other = "VisitingTeam" if side == "HomeTeam" else "HomeTeam"
             name = os.path.basename(path)
-            with open(os.path.join(out_dir, "data", "games", name), "w") as f:
+            with open(paths.site_data(out_dir, "games", name, league=_L), "w") as f:
                 json.dump(compact(feed), f, separators=(",", ":"))
             ot = any(p["Period"] > 3 for p in feed["Plays"])
             rec["final"] = {"us": int(feed["Game"][side]["Score"]), "them": int(feed["Game"][other]["Score"]), "ot": ot,
@@ -929,7 +930,7 @@ def write_data(out_dir, R):
     with open(pred_path, "w") as f:
         json.dump(predictions, f, indent=1, sort_keys=True)
     season["est_toi"] = estimate_toi(sheets, set(totals))
-    cal = load(os.path.join(HERE, "data", "calibration.json"))
+    cal = load(paths.repo_data(HERE, "calibration.json", league=_L))
     if cal:
         season["calibration"] = {k: cal[k] for k in ("games", "snapshots", "outOfSample", "calibration", "updated")}
     season["tested"] = tested_summary()
@@ -943,7 +944,7 @@ def write_data(out_dir, R):
     season["scouting"] = {t: st for t in sorted(upcoming) if (st := scouting.team_stats(t, pbp))}
     try:
         import scoreboard
-        with open(os.path.join(out_dir, "data", "scoreboard.json"), "w") as f:
+        with open(paths.site_data(out_dir, "scoreboard.json", league=_L), "w") as f:
             json.dump(scoreboard.build(), f, separators=(",", ":"), sort_keys=True)
     except Exception as e:
         print(f"  scoreboard skipped: {e}", file=sys.stderr)
@@ -979,7 +980,7 @@ def write_data(out_dir, R):
     except Exception as e:
         print(f"  conference and what-matters pages skipped: {e}", file=sys.stderr)
     try:
-        write_keeping_stamp(os.path.join(out_dir, "data", "league.json"),
+        write_keeping_stamp(paths.site_data(out_dir, "league.json", league=_L),
                             league_data(R, season["goalies"], season["pp"], season["updated"]))
     except Exception as e:      # the league file is for new screens; season.json still has its copies
         print(f"  league.json skipped: {e}", file=sys.stderr)
@@ -989,11 +990,11 @@ def write_data(out_dir, R):
         season["push"] = push
     write_health(out_dir, season)
     # keep the old timestamp if nothing else changed, so phones don't reload for nothing
-    old = load(os.path.join(out_dir, "data", "season.json"), {})
+    old = load(paths.site_data(out_dir, "season.json", league=_L), {})
     if old and {k: v for k, v in old.items() if k != "updated"} == \
             json.loads(json.dumps({k: v for k, v in season.items() if k != "updated"})):
         season["updated"] = old["updated"]
-    with open(os.path.join(out_dir, "data", "season.json"), "w") as f:
+    with open(paths.site_data(out_dir, "season.json", league=_L), "w") as f:
         json.dump(season, f, separators=(",", ":"), sort_keys=True)   # stable bytes -> stable version
     return season
 

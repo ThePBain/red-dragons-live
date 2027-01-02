@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import evaluate  # noqa: E402
 import ncaa      # noqa: E402
 import ratings   # noqa: E402
+import paths  # noqa: E402
 
 CUTS = {"2025-26": ["2025-12-01", "2026-01-05", "2026-02-01"]}
 SPREADS = (0, 0.5, 1.0, 1.5, 2.0, 3.0)
@@ -45,7 +46,7 @@ def run(season, cut, spreads=SPREADS, sims=SIMS):
         R = ratings.fit_all(box, S0["prior_sd"], S0["prior_scale"], S0["blend_goal_weight"], prior=prior)
     finally:
         ratings.FEW_GAMES = saved
-    fixtures = json.load(open(os.path.join(HERE, "data", "ncaa-fixtures", f"{season}.json")))
+    fixtures = json.load(open(paths.repo_data(HERE, "ncaa-fixtures", f"{season}.json")))
     regular = [g for g in fixtures if not g.get("post")]
     played = [g for g in regular if g["date"] < cut]
     todo = [g for g in regular if g["date"] >= cut]

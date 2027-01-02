@@ -12,6 +12,10 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import league  # noqa: E402
+import paths  # noqa: E402
+_L = league.current()               # read once, here: the league whose built data this checks
 
 # biggest a file may get before it's worth a look (bytes, uncompressed; phones get them gzipped)
 BUDGET = {"data/season.json": 400_000, "data/players.json": 300_000, "data/teams.json": 60_000,
@@ -206,7 +210,7 @@ def check(site, refs=False):
         rows = T.get("teams") or []
         if len(rows) < 60:
             P.append(f"teams.json: only {len(rows)} teams")
-        missing = [r.get("slug") for r in rows if not os.path.exists(os.path.join(site, "data", "teams", f"{r.get('slug')}.json"))]
+        missing = [r.get("slug") for r in rows if not os.path.exists(paths.site_data(site, "teams", f"{r.get('slug')}.json", league=_L))]
         if missing:
             P.append(f"team pages missing: {', '.join(map(str, missing[:8]))}")
         for r in rows[:200]:
@@ -221,7 +225,7 @@ def check(site, refs=False):
     if sb is not None and not isinstance(sb.get("games"), list):
         P.append("scoreboard.json: no games list")
     load(site, "data/players.json", P)
-    if os.path.exists(os.path.join(site, "data", "league.json")):
+    if os.path.exists(paths.site_data(site, "league.json", league=_L)):
         L = load(site, "data/league.json", P) or {}
         if (L.get("tournament") or {}).get("rules"):
             P += rule_problems("data/league.json", L["tournament"]["rules"])
@@ -283,7 +287,7 @@ def stale_versions(site):
 
 def unbudgeted_data(site):
     """Every data file published at the top of data/ has a size budget here: a new file needs one."""
-    d = os.path.join(site, "data")
+    d = paths.site_data(site, league=_L)
     if not os.path.isdir(d):
         return []
     return [f"data/{f}: published but has no size budget here (add it to BUDGET)"
@@ -342,7 +346,7 @@ def league_pages(site, T, projected):
 
 if __name__ == "__main__":
     site = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "site")
-    if not os.path.exists(os.path.join(site, "data", "season.json")):
+    if not os.path.exists(paths.site_data(site, "season.json", league=_L)):
         print("no built site here; skipping")
         sys.exit(0)
     problems = check(site, refs=True)

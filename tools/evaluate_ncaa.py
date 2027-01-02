@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import evaluate  # noqa: E402
 import ncaa      # noqa: E402
 import ratings   # noqa: E402
+import paths  # noqa: E402
 
 # the real fields (NCAA selections): ncaa.REAL_FIELDS
 FIELDS = ncaa.REAL_FIELDS
@@ -94,7 +95,7 @@ def main(season, spread=None):
     print(f"\nmean Brier {sum(r['brier']['model'] for r in res) / len(res):.4f}, "
           f"mean log loss {sum(r['log_loss']['model'] for r in res) / len(res):.4f} (spread {ncaa.ncaa_spread() if spread is None else spread})")
     if spread is None:                  # a trial spread is for comparing, never the saved evaluation
-        with open(os.path.join(HERE, "data", f"ncaa-evaluation-{season}.json"), "w") as f:
+        with open(paths.repo_data(HERE, f"ncaa-evaluation-{season}.json"), "w") as f:
             json.dump({"season": season, "sims": SIMS, "dates": res}, f, indent=1)
     return res
 

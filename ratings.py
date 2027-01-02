@@ -26,9 +26,10 @@ from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import league  # noqa: E402
+import paths  # noqa: E402
 _L = league.current()           # read once, here: the code reads the names below (registry/<league>/league.json)
-CACHE = _L.data_path(HERE, "boxscores.json")
-OUT = _L.data_path(HERE, "ratings.json")
+CACHE = paths.repo_data(HERE, "boxscores.json", league=_L)
+OUT = paths.repo_data(HERE, "ratings.json", league=_L)
 def season_for(d=None):
     """The hockey season a date belongs to: it turns over on August 1 ('2026-27')."""
     d = d or date.today()
@@ -184,6 +185,79 @@ def canon(name):
     return n.title()
 
 
+# ---------------------------------------------------------------- names -> teams, per league (DESIGN 3.4, 12.3)
+# Every place that turns a name from a page or a feed into a team calls resolve(), which is RESOLVER: D3 women's
+# canon above, exactly as it always was; every other league registry_name below, exact matches through its own
+# registry only (never canon's prefix rules, never D3 women's ALIASES). A name it can't place is None: that game
+# is left out of the ratings, the NPI and the standings, and the name goes in UNMATCHED (unmatched_report).
+UNMATCHED = {}      # {name as read: times seen}, this run, outside D3 women's
+_MOJIBAKE = re.compile("[\u00c2\u00c3\u00e2][\u0080-\u00bf\u20ac\u201a-\u2122]")
+# rank marks in front of a name: "No. 3", "#12/13", "# 9", "(8)", "(No. 3)", "RV", "(RV)", "NR", "RV / No. 15"
+_RANK_MARK = re.compile(r"^(?:\(\s*(?:no\.?\s*\d+|#\s*\d+|\d+|rv|nr)\s*\)|#\s*\d+(?:\s*/\s*#?\s*\d+)*|no\.?\s*\d+|rv|nr)"
+                        r"(?:\s*/\s*(?:#?\s*\d+|no\.?\s*\d+|rv|nr))*(?=\s|$)\s*", re.I)
+
+
+def preclean(name):
+    """A page's or feed's team name made ready for exact matching, nothing guessed: tags out ("<span>No.
+    6</span> Minnesota"), entities decoded, double-encoded UTF-8 repaired ("QuÃ©bec" -> "Québec"), rank
+    marks in front dropped ("No. 3", "#12/13", "(8)", "RV"), runs of spaces one space, none at either end."""
+    s = html.unescape(re.sub(r"<[^>]*>", " ", name or ""))
+    if _MOJIBAKE.search(s):
+        try:
+            s = s.encode("cp1252").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            try:
+                s = s.encode("latin-1").decode("utf-8")
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                pass
+    s = " ".join(s.split())
+    prev = None
+    while prev != s:                 # "RV / No. 15 Bowdoin": more than one mark
+        prev, s = s, _RANK_MARK.sub("", s, count=1).lstrip("/ ")
+    return s.strip()
+
+
+def registry_name(name, context=None):
+    """A name -> the league's canonical name for the registry team it is, exactly (ids.match: an id, the
+    canonical or display name, an alias, or a short code the registry gives one team only), after preclean;
+    else None, recorded in UNMATCHED. context: the other names the game gives (folder owner, schedule row),
+    passed to ids.match for a code two teams share; without one that code stays unmatched, never guessed."""
+    import ids
+    tid = ids.match(preclean(name), context=context)
+    if tid:
+        return ids.canon_of(tid)
+    if name is not None and str(name).strip():
+        key = " ".join(str(name).split())
+        UNMATCHED[key] = UNMATCHED.get(key, 0) + 1
+    return None
+
+
+RESOLVER = canon if paths.legacy(_L) else registry_name
+
+
+def resolve(name):
+    """A name from a page or feed -> the league's canonical team name (RESOLVER: D3 women's canon; elsewhere
+    the registry's exact match, None when there is none)."""
+    return RESOLVER(name)
+
+
+def unmatched_report(here=None):
+    """Write the names this run couldn't place (UNMATCHED) to the league's unmatched-names.json (outside D3
+    women's; each with how often it was seen, and whether league.json lists it as a known outside name).
+    Returns the path, or None for D3 women's (canon places every name)."""
+    if paths.legacy(_L):
+        return None
+    path = paths.repo_data(here or HERE, "unmatched-names.json", league=_L)
+    known = set(_L.get("known_outside") or [])
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump({"league": _L.id, "names": {n: {"seen": c, "known_outside": n in known or preclean(n) in known}
+                                              for n, c in sorted(UNMATCHED.items())}}, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(path + ".tmp", path)
+    return path
+
+
 # ---------------------------------------------------------------- crawling
 
 def team_sites():
@@ -194,8 +268,8 @@ def team_sites():
         opp = re.search(r'sidearm-schedule-game-opponent-name[^>]*>(.*?)</div>', li, re.S)
         link = re.search(r'href="(https?://(?!cortlandreddragons)[^"/]+)', li)
         if opp and link and "sunyac" not in link.group(1) and "ncaa.com" not in link.group(1) \
-                and canon(clean(opp.group(1))) not in ("Tbd", "Tba"):
-            sites.setdefault(canon(clean(opp.group(1))), link.group(1).replace("http://", "https://"))
+                and resolve(clean(opp.group(1))) not in ("Tbd", "Tba", None):
+            sites.setdefault(resolve(clean(opp.group(1))), link.group(1).replace("http://", "https://"))
     return sites
 
 
@@ -213,8 +287,8 @@ def opponent_sites(page, own):
         # matched gochathamcougars.com and norwichathletics.com)
         if any(x in host for x in SKIP_HOSTS + (own,)):
             continue
-        name = canon(clean(opp.group(1)))
-        if name not in ("Tbd", "Tba") and not re.search(r"round|semifinal|final|tournament|classic|consolation", name, re.I):
+        name = resolve(clean(opp.group(1)))
+        if name is not None and name not in ("Tbd", "Tba") and not re.search(r"round|semifinal|final|tournament|classic|consolation", name, re.I):
             out.setdefault(name, host)
     return out
 
@@ -266,7 +340,8 @@ def parse_box(page):
     def shots_against(team):
         # captions can drop or reformat ranking marks ("#  Albertus Magnus"), so match on the canonical name
         tb = tables.get(f"{team} - Goalkeeping") or next(
-            (t for cap, t in tables.items() if cap.endswith("- Goalkeeping") and canon(cap[:-len("- Goalkeeping")]) == canon(team)), None)
+            (t for cap, t in tables.items() if cap.endswith("- Goalkeeping") and resolve(team) is not None
+             and resolve(cap[:-len("- Goalkeeping")]) == resolve(team)), None)
         if not tb:
             return None
         for r in re.findall(r"<tr.*?</tr>", tb, re.S):
@@ -280,7 +355,7 @@ def parse_box(page):
     dm = re.search(r"(\d{1,2})/(\d{1,2})/(\d{4})", page)
     d = f"{dm.group(3)}-{int(dm.group(1)):02d}-{int(dm.group(2)):02d}" if dm else ""
     neutral = bool(re.search(r"neutral", page[:20000], re.I) and False)
-    return {"date": d, "home": canon(home), "away": canon(visitor), "gh": gh, "ga": gv,
+    return {"date": d, "home": resolve(home), "away": resolve(visitor), "gh": gh, "ga": gv,
             "sh": shots_against(visitor), "sa": shots_against(home), "ot": ot, "so": so,
             "neutral": neutral, "names": [home, visitor]}
 
@@ -298,7 +373,7 @@ def load_cache():
     for k, g in old.items():
         by_season.setdefault(season_for(date.fromisoformat(g["date"])), {})[k] = g
     for s, games in by_season.items():
-        path = os.path.join(HERE, "data", f"boxscores-{s}.json")
+        path = paths.repo_data(HERE, f"boxscores-{s}.json", league=_L)
         arch = json.load(open(path)) if os.path.exists(path) else {"games": {}, "skip": []}
         arch["games"].update(games)
         with open(path, "w") as f:
@@ -320,7 +395,7 @@ def crawl(verbose=True, depth=2, max_sites=140):
     level = {t: 1 for t in sites}
     level[focus.TEAM] = 0
     # every Division III team (ncaa.py finds their sites), so the national projection has ratings for all
-    d3 = os.path.join(HERE, "data", "d3-sites.json")
+    d3 = paths.repo_data(HERE, "d3-sites.json", league=_L)
     if os.path.exists(d3):
         for t, s in json.load(open(d3)).items():
             if t not in sites:
@@ -394,7 +469,9 @@ def unique_games(cache):
     seen, out = set(), []
     for g in sorted(cache["games"].values(), key=lambda g: g["date"]):
         if g.get("names"):          # names are re-read so alias fixes apply to games cached earlier
-            g = dict(g, home=canon(g["names"][0]), away=canon(g["names"][1]))
+            g = dict(g, home=resolve(g["names"][0]), away=resolve(g["names"][1]))
+        if g["home"] is None or g["away"] is None:      # a name no registry team has (outside D3 women's): left out
+            continue
         k = (g["date"], frozenset((g["home"], g["away"])), frozenset((g["gh"], g["ga"])))
         if k in seen or g["home"] == g["away"]:
             continue
@@ -481,7 +558,7 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
     return base, home, att, dfn
 
 
-LAST_SEASON = _L.data_path(HERE, "ncaa-fixtures", f"{prev_season(SEASON)}.json")
+LAST_SEASON = paths.repo_data(HERE, "ncaa-fixtures", f"{prev_season(SEASON)}.json", league=_L)
 _last = None
 
 
@@ -696,7 +773,7 @@ def cmd_fit():
     FEW_GAMES = few
     bt = backtest(games, prior_sd=sd, scale=scale)
     bt["prior_sd"], bt["few_games"], bt["prior_scale"] = sd, few, list(scale)
-    ev = os.path.join(HERE, "data", "evaluation-2025-26.json")
+    ev = paths.repo_data(HERE, "evaluation-2025-26.json", league=_L)
     if os.path.exists(ev):           # the honest out-of-sample test (frozen settings, a season it never saw)
         e = json.load(open(ev))
         bt["validation"] = {"season": e["season"], **{k: e["models"]["current model (frozen settings)"][k]

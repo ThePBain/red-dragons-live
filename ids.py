@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Team ids: the committed registry, registry/d3-womens-hockey/teams.json, read in one place.
+"""Team ids: the committed registry, registry/<league>/teams.json (D3 women's: registry/d3-womens-hockey/teams.json),
+read in one place.
 
 Every team has a frozen id (its slug as of Dec 3, 2026: "cortland", "buffalo-state", "king-s"). Ids are
 in URLs, saved follows, push subscriptions and file names, so one never changes, even if the team's
@@ -9,6 +10,19 @@ Names are matched EXACTLY, never by prefix: a name is a team's id, its canonical
 key, ratings.canon), its display name, or, after norm(), one of its aliases. "Colby-Sawyer" is not
 Colby, "Worcester Polytechnic" is not Worcester State, "Buffalo" is not Buffalo State, "Connecticut"
 (UConn) is not Connecticut College. Anything else is None: not a team in the league.
+
+D3 women's ids are bare and frozen ("cortland"). Every other league's are "<code>--<slug>" ("m3--cortland"):
+"--" never occurs in a slug, so two leagues' ids can't collide. A game against a team outside the league gets
+an opaque record id, "<date>-<code>--x-<slug>-<opponent slug>" (outside_record_id), that a parser looking for
+two team ids in a game id (the app's splitGameId) never reads as a pair: no team's slug is "x" or starts "x-".
+Each league's frozen ids are fixtures/registry/<league>-ids.json (frozen_path): an id may be added, never
+removed or renamed.
+
+Registry fields (each team): id, canon, name, short, nickname, conference, site, live_host, color, aliases;
+optional (new leagues; D3 women's file unchanged): codes (more short codes its feeds use), tz (IANA time zone
+of its home rink; D3 women's comes from league.json central_teams: tz_of), coverage (full / opponents-only /
+scores-only), layout (classic / nextgen / none), formerly (old ids), status (full / transition), membership
+({season: conference}).
 
   python3 ids.py "SUNY Cortland" "Colby-Sawyer"     # what a name matches
   python3 ids.py --draft > /tmp/teams.json          # a fresh draft from today's sources, to review by hand
@@ -21,10 +35,20 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import league  # noqa: E402
+import paths  # noqa: E402
 _L = league.current()               # read once, here (registry/<league>/league.json)
 LEAGUE = _L.id
 SPORT = _L.sport
-REGISTRY = os.path.join(HERE, "registry", LEAGUE, "teams.json")
+CODE = _L.code
+REGISTRY = _L.registry_path("teams.json")
+QUALIFIED = not paths.legacy(_L)    # ids "<code>--<slug>" (every league but D3 women's)
+# D3 women's time zones: Eastern, but for the teams league.json lists as Central (central_teams; the same
+# list the app's start times have always used)
+CENTRAL = set(_L.central_teams) if paths.legacy(_L) else set()
+OPTIONAL = ("codes", "tz", "coverage", "layout", "formerly", "status", "membership")
+COVERAGE = ("full", "opponents-only", "scores-only")
+LAYOUTS = ("classic", "nextgen", "none")
+STATUSES = ("full", "transition")
 
 _cache = {}
 
@@ -35,7 +59,7 @@ def load(path=None):
     if path not in _cache:
         with open(path, encoding="utf-8") as f:
             reg = json.load(f)
-        ids, names, aliases, canon = {}, {}, {}, {}
+        ids, names, aliases, canon, codes = {}, {}, {}, {}, {}
         for t in reg["teams"]:
             ids[t["id"]] = t
             canon[t["canon"]] = t["id"]
@@ -43,7 +67,9 @@ def load(path=None):
                 names[n] = t["id"]
             for a in t["aliases"] + [t["canon"], t["name"]]:
                 aliases[norm(a)] = t["id"]
-        _cache[path] = (reg, ids, names, aliases, canon)
+            for c in dict.fromkeys(x.strip().upper() for x in [t.get("short") or ""] + list(t.get("codes") or []) if x and x.strip()):
+                codes.setdefault(c, []).append(t["id"])      # a code two teams share keeps both (match: context)
+        _cache[path] = (reg, ids, names, aliases, canon, codes)
     return _cache[path][0]
 
 
@@ -76,6 +102,111 @@ def id_of(name, path=None):
         return None
     names, aliases = _tables(path)[2:4]
     return names.get(name) or aliases.get(norm(name))
+
+
+def match(name, context=None, path=None):
+    """The team id for a name, exactly (id_of), else for a short code the feeds use ('DART', 'BGSU', 'BC ':
+    the registry's short and codes, in this league only). A code two teams share ('ASU') names one only when
+    context, the ids of teams the game already names (the live folder's owner, the schedule row's team), holds
+    exactly one of them; otherwise None, never a guess."""
+    tid = id_of(name, path)
+    if tid or not name:
+        return tid
+    hit = _tables(path)[5].get(name.strip().upper()) or []
+    if len(hit) == 1:
+        return hit[0]
+    pick = [t for t in hit if t in set(context or ())]
+    return pick[0] if len(pick) == 1 else None
+
+
+def qualify(slug):
+    """A team id from a slug: the slug itself in D3 women's, "<code>--<slug>" in every other league."""
+    return f"{CODE}--{slug}" if QUALIFIED else slug
+
+
+def slug_of(team_id):
+    """A team id's slug (the part after "<code>--"; D3 women's ids are their slugs)."""
+    return team_id.split("--", 1)[1] if QUALIFIED and "--" in team_id else team_id
+
+
+def slugify(name):
+    """Lower case, every run of other characters one "-" (how ids were first made)."""
+    return re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
+
+
+def outside_record_id(day, team_id, opponent, n=0):
+    """A game record id for a league team's game against a team outside the league (not D3 women's, whose
+    records are league games only): "<date>-<code>--x-<team slug>-<opponent slug>[-n]". Opaque: no team's slug
+    is "x" or starts "x-" (check), so no split of it is two team ids."""
+    if not QUALIFIED:
+        raise ValueError("outside-opponent record ids are for leagues with qualified ids")
+    return f"{day}-{CODE}--x-{slug_of(team_id)}-{slugify(opponent) or 'unknown'}" + (f"-{n + 1}" if n else "")
+
+
+def tz_of(team_id, path=None):
+    """A team's home time zone (IANA): the registry's tz; in D3 women's America/Chicago for league.json's
+    central_teams and America/New_York for the rest, as it has always been."""
+    e = entry(team_id, path)
+    if e.get("tz"):
+        return e["tz"]
+    if not QUALIFIED:
+        return "America/Chicago" if e["canon"] in CENTRAL else "America/New_York"
+    return None
+
+
+def frozen_path(league_id=None, root=None):
+    """The league's frozen-id ratchet: fixtures/registry/<league>-ids.json."""
+    return os.path.join(root or os.path.join(HERE, "fixtures", "registry"), f"{league_id or LEAGUE}-ids.json")
+
+
+def check(reg=None, code=None, frozen=None):
+    """Problems with a registry (a list of strings; [] is fine): ids qualified as the league's are ("<code>--<slug>"
+    outside D3 women's, a bare slug in it), one "--" at most, no slug "x" or starting "x-" (outside_record_id's
+    marker), ids unique, an alias or code naming two teams only where match can't be fooled (codes may be
+    shared; match needs context), the optional fields well formed, and every frozen id still there."""
+    reg = reg or load()
+    code = code if code is not None else (CODE if QUALIFIED else None)
+    out, seen, alias = [], set(), {}
+    for t in reg["teams"]:
+        tid = t.get("id") or ""
+        if tid in seen:
+            out.append(f"{tid}: id used twice")
+        seen.add(tid)
+        if code:
+            if not re.fullmatch(rf"{re.escape(code)}--[a-z0-9]+(?:-[a-z0-9]+)*", tid):
+                out.append(f"{tid}: not a {code}--<slug> id")
+        elif not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tid):
+            out.append(f"{tid}: not a bare slug")
+        sl = tid.split("--", 1)[1] if code and "--" in tid else tid
+        if sl == "x" or sl.startswith("x-"):
+            out.append(f"{tid}: slug x / x-... is the outside-opponent marker")
+        for a in t.get("aliases") or []:
+            if alias.setdefault(norm(a), tid) != tid:
+                out.append(f"alias {a!r} names both {alias[norm(a)]} and {tid}")
+        if t.get("tz") is not None:
+            try:
+                from zoneinfo import ZoneInfo
+                ZoneInfo(t["tz"])
+            except Exception:
+                out.append(f"{tid}: tz {t['tz']!r} isn't an IANA time zone")
+        if t.get("coverage") is not None and t["coverage"] not in COVERAGE:
+            out.append(f"{tid}: coverage {t['coverage']!r} not one of {COVERAGE}")
+        if t.get("layout") is not None and t["layout"] not in LAYOUTS:
+            out.append(f"{tid}: layout {t['layout']!r} not one of {LAYOUTS}")
+        if t.get("status") is not None and t["status"] not in STATUSES:
+            out.append(f"{tid}: status {t['status']!r} not one of {STATUSES}")
+        if t.get("formerly") is not None and not (isinstance(t["formerly"], list) and all(isinstance(x, str) for x in t["formerly"])):
+            out.append(f"{tid}: formerly must be a list of old ids")
+        if t.get("membership") is not None and not (isinstance(t["membership"], dict) and
+                                                    all(re.fullmatch(r"\d{4}-\d{2}", k) for k in t["membership"])):
+            out.append(f"{tid}: membership must be {{season: conference}}")
+        if t.get("codes") is not None and not (isinstance(t["codes"], list) and all(isinstance(x, str) for x in t["codes"])):
+            out.append(f"{tid}: codes must be a list of strings")
+    if frozen:
+        with open(frozen, encoding="utf-8") as f:
+            gone = sorted(set(json.load(f)["ids"]) - seen)
+        out += [f"frozen id {g} is gone from the registry" for g in gone]
+    return out
 
 
 def entry(team_id, path=None):
@@ -172,14 +303,14 @@ def observed_names():
         n = re.sub(r"\s+", " ", (n or "").strip())
         if n:
             seen[n] = seen.get(n, 0) + 1
-    for p in glob.glob(os.path.join(HERE, "data", "cache", "sched-*.html")):
+    for p in glob.glob(os.path.join(paths.cache_dir(HERE), paths.cache_key("sched-*.html", _L))):
         with open(p, encoding="utf-8", errors="replace") as f:
             page = f.read()
         for seg in ncaa.rows(page):
             m = re.search(r"opponent-name[^>]*>(.*?)</div>", seg, re.S)
             if m:
                 add(ratings.clean(re.sub(r"<span[^>]*>\s*#?[\d/ ]*\s*</span>", "", m.group(1))))
-    for d in glob.glob(os.path.join(HERE, "data", "pbp*")):
+    for d in glob.glob(paths.repo_data(HERE, "pbp*", league=_L)):
         for p in glob.glob(os.path.join(d, "*.json")):
             try:
                 with open(p) as f:
@@ -188,7 +319,7 @@ def observed_names():
                     add(g[s]["Name"])
             except (OSError, ValueError, KeyError, TypeError):
                 continue
-    for p in glob.glob(os.path.join(HERE, "data", "boxscores*.json")):
+    for p in glob.glob(paths.repo_data(HERE, "boxscores*.json", league=_L)):
         try:
             with open(p) as f:
                 games = json.load(f)["games"]
@@ -221,7 +352,7 @@ def draft():
     import ratings
     import teams
     from collections import Counter, defaultdict
-    with open(os.path.join(HERE, "data", "d3-sites.json")) as f:
+    with open(paths.repo_data(HERE, "d3-sites.json", league=_L)) as f:
         sites = json.load(f)
     try:
         old = {t["canon"]: t for t in load()["teams"]}
@@ -233,11 +364,11 @@ def draft():
     for team, names in EXTRA_ALIASES.items():
         aliases[team].update(norm(n) for n in names)
     for raw in observed_names():
-        team = ratings.canon(raw)
+        team = ratings.resolve(raw)
         if team in ncaa.CONF and not _NOT_A_NAME.search(raw):
             aliases[team].add(norm(raw))
     codes = defaultdict(Counter)
-    for d in glob.glob(os.path.join(HERE, "data", "pbp*")):
+    for d in glob.glob(paths.repo_data(HERE, "pbp*", league=_L)):
         for p in glob.glob(os.path.join(d, "*.json")):
             try:
                 with open(p) as f:
@@ -245,7 +376,7 @@ def draft():
                 for s in ("HomeTeam", "VisitingTeam"):
                     code = (g[s].get("Id") or "").strip()
                     if re.fullmatch(r"[A-Z]{2,4}", code):
-                        codes[ratings.canon(g[s]["Name"])][code] += 1
+                        codes[ratings.resolve(g[s]["Name"])][code] += 1
             except (OSError, ValueError, KeyError, TypeError):
                 continue
     out = []

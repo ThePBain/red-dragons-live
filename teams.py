@@ -30,6 +30,7 @@ import focus     # noqa: E402
 import ids       # noqa: E402
 import scouting   # noqa: E402
 import league     # noqa: E402
+import paths      # noqa: E402
 
 
 # how team names read on screen (the canonical names are short keys for matching; league.json display_names)
@@ -38,6 +39,11 @@ DISPLAY = _L.display_names
 
 # conferences' full names and where each is from (teams.json conference_names; league.json conference_names)
 CONFERENCE_NAMES = {c: tuple(v) for c, v in _L.conference_names.items()}
+# the conference whose race standings.py simulates (league.json own_race_conf; None: no such race)
+OWN_RACE_CONF = _L.own_race_conf
+# ids outside the registry: D3 women's makes one from the name, as its ids were first made; other leagues
+# leave them null (not linkable), never a bare slug (DESIGN 12.3)
+FALLBACK_IDS = paths.legacy(_L)
 
 
 def conference_names():
@@ -125,7 +131,7 @@ def box_lines(team, feeds):
             continue
         k = len(seen) + 1
         opp = f["Game"][feedread.other(us)]["Name"]
-        seen.append((feedread.date_of(f), slug(ratings.canon(opp)), k, opp))
+        seen.append((feedread.date_of(f), slug(ratings.resolve(opp)), k, opp))
         groups = f["Stats"][us]["PlayerGroups"]
         for r in groups["Skaters"]["Values"]:
             rows["skaters"].setdefault((r["Name"], r["Uni"]), []).append(
@@ -193,7 +199,7 @@ def box_coverage(team, feeds, games, results):
     order = sorted(box_lines(team, feeds)[0], key=lambda x: (x[0], x[2])) if feeds else []
     idx = match_box_scores(order, games)
     known = set(ids.all_ids())
-    shown = lambda n: DISPLAY.get(ratings.canon(n), ratings.canon(n))
+    shown = lambda n: DISPLAY.get(ratings.resolve(n), ratings.resolve(n))
     unlisted = [{"date": d, "id": o if o in known else None, "name": shown(n) if o in known else n}
                 for (d, o, _, n), i in zip(order, idx) if i is None]
     return {"have": len(order), "games": len(results) + len(unlisted), "listed": len(order) - len(unlisted),
@@ -203,8 +209,11 @@ def box_coverage(team, feeds, games, results):
 def slug(name):
     """A team's id: the registry's (ids.py), matched exactly on the canonical name, for every team in
     the league; ids are frozen, so a later change to a name never moves a team's file or URL. A name
-    outside the registry gets the same rule the ids were first made with (lower case, words joined by -)."""
-    return ids.by_canon().get(name) or re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    outside the registry gets the same rule the ids were first made with (lower case, words joined by -) in
+    D3 women's; in any other league it has no id (None: not linkable), as has a name nothing matched (None)."""
+    if name is None:
+        return None
+    return ids.by_canon().get(name) or (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") if FALLBACK_IDS else None)
 
 
 def live_folders(cache=None):
@@ -234,7 +243,7 @@ def live_status(cache=None):
             out[tid] = True
             continue
         host = livehost.host_of(ids.entry(tid).get("site"))
-        e = cache.get(host) if host else None
+        e = cache.get(livehost.cache_key(host)) if host else None
         out[tid] = False if e and e.get("status") == "none" else None
     return out
 
@@ -410,10 +419,9 @@ def conference_page(conf, played, race=None, season=None, updated=None, gap=None
     tournament and its bracket by seed; `race` (ncaa.race, from the projection's simulations) for the
     conferences the projection simulates, except the one standings.py simulates on its own (its race
     stays season.json `standings`)."""
-    import standings
     season = season or ratings.SEASON
     rules = ncaa.conference_rules(conf)
-    own_race = bool(standings.MEMBERS) and ncaa.CONF.get(standings.MEMBERS[0]) == conf
+    own_race = bool(OWN_RACE_CONF) and conf == OWN_RACE_CONF
     fmt = ncaa.CONF_RULES.get(conf, {}).get("format")
     return {
         "id": conf.lower(), "code": conf, "season": season, "updated": updated,
@@ -484,7 +492,7 @@ def write_league_pages(out_dir, played, ncaa_out=None, updated=None):
                                         for c in ncaa.CONFERENCES}),
                        ("matters", {slug(t): matters_page(t, m, rows.get(t), nc.get("sims"), updated=updated)
                                     for t, m in matters.items() if m})):
-        d = os.path.join(out_dir, "data", sub)
+        d = paths.site_data(out_dir, sub, league=_L)      # this league's own folder: the clean-up below stays in it
         os.makedirs(d, exist_ok=True)
         for name, page in pages.items():
             write_keeping_stamp(os.path.join(d, f"{name}.json"), page)
@@ -544,7 +552,7 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
     conf_tables = {c: [table_row({"team": t, "slug": slug(t), "pts": p, "rec": rec}, n) for t, p, rec, n in conf_table(c, played)]
                    for c in ncaa.CONFERENCES if c != "Independent"}
 
-    os.makedirs(os.path.join(out_dir, "data", "teams"), exist_ok=True)
+    os.makedirs(paths.site_data(out_dir, "teams", league=_L), exist_ok=True)
     index, people = [], []
     for team in ncaa.TEAMS:
         mine = []
@@ -594,7 +602,7 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             # no games this season, and why (ncaa.NOT_PLAYING): {"text", "source"}, or null
             "not_playing": ({k: ncaa.not_playing(team)[k] for k in ("text", "source")} if ncaa.not_playing(team) else None),
         }
-        with open(os.path.join(out_dir, "data", "teams", f"{slug(team)}.json"), "w") as f:
+        with open(paths.site_data(out_dir, "teams", f"{slug(team)}.json", league=_L), "w") as f:
             json.dump(page, f, separators=(",", ":"), sort_keys=True)
         index.append({"team": team, "slug": slug(team), "conf": conf, "record": page["record"], "npi": page["npi"],
                       "npi_rank": page["npi_rank"], "field": o["field"] if o else None, "live_stats": page["live_stats"],
@@ -607,10 +615,10 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
                 people.append([k.get("full") or k["name"], k["num"], slug(team)])
     index.sort(key=lambda x: (x["npi_rank"] or 999, x["team"]))
     out = {"teams": index, "conferences": list(ncaa.CONFERENCES), "display": DISPLAY, "conference_names": conference_names()}
-    with open(os.path.join(out_dir, "data", "teams.json"), "w") as f:
+    with open(paths.site_data(out_dir, "teams.json", league=_L), "w") as f:
         json.dump(out, f, separators=(",", ":"), sort_keys=True)
     # the player list is only needed for search: its own file, loaded the first time someone searches
-    with open(os.path.join(out_dir, "data", "players.json"), "w") as f:
+    with open(paths.site_data(out_dir, "players.json", league=_L), "w") as f:
         json.dump(people, f, separators=(",", ":"), sort_keys=True)
     return dict(out, players=people)
 
@@ -618,7 +626,7 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
 if __name__ == "__main__":
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "site")
     try:      # reuse the NCAA projection from the last site build
-        nc = json.load(open(os.path.join(out_dir, "data", "season.json"))).get("ncaa")
+        nc = json.load(open(paths.site_data(out_dir, "season.json", league=_L))).get("ncaa")
     except (OSError, ValueError):
         nc = None
     out = build(out_dir, ncaa_out=nc)

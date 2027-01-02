@@ -9,6 +9,15 @@
 - RDL_LEAGUE hygiene: a stray RDL_LEAGUE never reaches a D3 women's build (update.py, the golden) or a gate suite
   (test.py's test_env).
 - Gate cleanliness: test.py's check that the suites left data/, registry/ and sheets/ as committed.
+- Paths (R1b, DESIGN 3.3): paths.py places every league's files (D3 women's exactly where they were; others under
+  data/leagues/<league>/ and site/data/<league>/, cache names qualified), the made-up test registry is read only
+  under the gate's network block, and the lint ratchet counts "data" path literals.
+- Names and ids (DESIGN 3.4, 12.3): ratings.resolve is D3 women's canon unchanged and elsewhere an exact registry
+  match after a pre-clean; qualified ids, opaque outside-opponent record ids, per-league frozen ids, registry
+  time zones (D3 women's from its Central list).
+- The standings split (DESIGN 12.2): poisson in sampling.py, standings.py with no top-level ncaa import, its race
+  and sources only where league.json names an own race.
+  (The write fence itself, a whole build of a made-up league, is test_league_fence.py.)
 """
 import contextlib
 import io
@@ -41,8 +50,15 @@ import boxscore     # noqa: E402
 import ids          # noqa: E402
 import export_site  # noqa: E402
 import test         # noqa: E402
+import paths        # noqa: E402
+import netcache     # noqa: E402
+import scouting     # noqa: E402
+import sampling     # noqa: E402
+import lint         # noqa: E402
 
 D3W = "d3-womens-hockey"
+FENCE = os.path.join(HERE, "fixtures", "league-fence")
+FENCE_REGISTRY = os.path.join(FENCE, "registry")
 
 
 def tmpdir(case):
@@ -514,6 +530,341 @@ class GateClean(unittest.TestCase):
         with mock.patch.object(test, "tracked_data_changes", lambda root=None: self.fail("checked")), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(test.run())                                     # quick and programmatic runs don't
+
+
+def fence_env(**extra):
+    """The environment a module of the made-up league runs in (test_league_fence.py's)."""
+    env = dict(test.test_env(), RDL_LEAGUE="test-fence", RDL_TEST_REGISTRY=FENCE_REGISTRY, **extra)
+    env.pop("RDL_TEST_TODAY", None)
+    return env
+
+
+def run_in(env, code):
+    r = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=env, capture_output=True, text=True, timeout=180)
+    if r.returncode:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+class Paths(unittest.TestCase):
+    """paths.py: where each league's files live (DESIGN 3.3)."""
+
+    def test_d3_womens_keeps_every_path(self):
+        self.assertTrue(paths.legacy(D3W))
+        self.assertEqual(paths.repo_data("/r", "ratings.json", league=D3W), os.path.join("/r", "data", "ratings.json"))
+        self.assertEqual(paths.repo_data("/r", "pbp", league=D3W), os.path.join("/r", "data", "pbp"))
+        self.assertEqual(paths.site_data("/s", "teams", "x.json", league=D3W), os.path.join("/s", "data", "teams", "x.json"))
+        self.assertEqual(paths.site_data("/s", league=D3W), os.path.join("/s", "data"))
+        self.assertEqual(paths.site_rel("season.json", league=D3W), "data/season.json")
+        self.assertEqual(paths.cache_key("sched-x-2026-27-0.html", D3W), "sched-x-2026-27-0.html")
+        data = lambda *p: os.path.join(HERE, "data", *p)
+        self.assertEqual((ratings.CACHE, ratings.OUT, ncaa.SITES, livehost.PATH, livehost.SITES, netcache.DIR, scouting.PBP,
+                          predlog.LOG, pbp.OUT, rosters.PATH, ratings.LAST_SEASON),
+                         (data("boxscores.json"), data("ratings.json"), data("d3-sites.json"), data("live-folders.json"),
+                          data("d3-sites.json"), data("cache"), data("pbp"), data("predlog.json"), data("pbp"),
+                          data("rosters.json"), data("ncaa-fixtures", f"{ratings.prev_season(ratings.SEASON)}.json")))
+        self.assertEqual(ids.REGISTRY, os.path.join(HERE, "registry", D3W, "teams.json"))
+        self.assertEqual(netcache.key("ncaa-sb-2026-12-04.html"), "ncaa-sb-2026-12-04.html")
+        self.assertEqual(livehost.cache_key("colby.edu"), "colby.edu")
+
+    def test_another_league_has_its_own_folders(self):
+        out = run_in(fence_env(), "import json, paths, ratings, ncaa, livehost, netcache, scouting, predlog, pbp, rosters, ids\n"
+                     "print(json.dumps([paths.repo_root(), paths.site_root(), paths.site_rel('teams.json'), ratings.CACHE, ncaa.SITES,"
+                     " livehost.PATH, netcache.DIR, scouting.PBP, predlog.LOG, pbp.OUT, rosters.PATH, ids.REGISTRY,"
+                     " netcache.key('sched-x.html'), livehost.cache_key('a.example'), paths.site_data('/s', 'teams.json')]))")
+        own = lambda *p: os.path.join(HERE, "data", "leagues", "test-fence", *p)
+        self.assertEqual(out, ["data/leagues/test-fence", "data/test-fence", "data/test-fence/teams.json", own("boxscores.json"),
+                               own("d3-sites.json"), own("live-folders.json"), os.path.join(HERE, "data", "cache"), own("pbp"),
+                               own("predlog.json"), own("pbp"), own("rosters.json"),
+                               os.path.join(FENCE_REGISTRY, "test-fence", "teams.json"), "test-fence--sched-x.html",
+                               "a.example/mhockey", os.path.join("/s", "data", "test-fence", "teams.json")])
+
+    def test_prune_reads_another_leagues_names(self):
+        d = tmpdir(self)
+        for name in ("ncaa-sb-2020-01-01.html", "test-fence--ncaa-sb-2020-01-01.html", "test-fence--keep.html"):
+            with open(os.path.join(d, name), "w") as f:
+                f.write("x")
+            t = 1_000_000_000 if "ncaa-sb" in name else None
+            if t:
+                os.utime(os.path.join(d, name), (t, t))
+        with mock.patch.object(netcache, "DIR", d):
+            netcache.prune(max_age_days=100000)
+        self.assertEqual(os.listdir(d), ["test-fence--keep.html"])
+
+    def test_the_made_up_registry_is_for_tests_only(self):
+        env = {"RDL_TEST_REGISTRY": FENCE_REGISTRY}
+        with mock.patch.dict(os.environ, env):
+            os.environ.pop("RDL_TEST_OFFLINE", None)
+            with self.assertRaises(league.UnknownLeague):          # not under the gate's network block: no such league
+                league.load("test-fence")
+            os.environ["RDL_TEST_OFFLINE"] = "1"
+            self.assertEqual(league.load("test-fence").folder, os.path.join(FENCE_REGISTRY, "test-fence"))
+            self.assertEqual(league.load(D3W).folder, os.path.join(HERE, "registry", D3W))     # never shadows a real one
+            self.assertNotIn("test-fence", league.leagues())                             # never listed as a league
+        d = tmpdir(self)
+        write(os.path.join(d, "fake-league", "league.json"), {"id": "fake-league"})
+        with mock.patch.dict(os.environ, {"RDL_TEST_REGISTRY": d, "RDL_TEST_OFFLINE": "1"}), self.assertRaises(league.UnknownLeague):
+            league.load("fake-league")                              # only "test-" ids
+        with mock.patch.dict(os.environ, {"RDL_TEST_REGISTRY": FENCE_REGISTRY}):
+            self.assertNotIn("RDL_TEST_REGISTRY", test.test_env())
+
+    def test_update_drops_the_test_registry(self):
+        env = dict(test.test_env(), RDL_TEST_REGISTRY=FENCE_REGISTRY, RDL_LEAGUE="test-fence")
+        r = subprocess.run([sys.executable, "-c", "import update, os, league; print(league.current().id, 'RDL_TEST_REGISTRY' in os.environ)"],
+                           cwd=HERE, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.stdout.strip(), f"{D3W} False", r.stderr[-1500:])
+
+
+class PathCanaries(unittest.TestCase):
+    """The module names R1b added steer the code (module-globals rule)."""
+
+    def test_league_pages_write_into_the_league_folder(self):
+        d = tmpdir(self)
+        with mock.patch.object(teams, "_L", league.load(D3W)):
+            teams.write_league_pages(d, [], None)
+        self.assertTrue(os.path.isfile(os.path.join(d, "data", "conferences", "sunyac.json")))
+        other = tmpdir(self)
+        os.makedirs(os.path.join(other, "data", "conferences"))
+        with open(os.path.join(other, "data", "conferences", "keep.json"), "w") as f:
+            f.write("{}")                                           # D3 women's page: another league's clean-up never sees it
+        with mock.patch.dict(os.environ, {"RDL_TEST_REGISTRY": FENCE_REGISTRY, "RDL_TEST_OFFLINE": "1"}):
+            with mock.patch.object(teams, "_L", league.load("test-fence")):
+                teams.write_league_pages(other, [], None)
+        self.assertTrue(os.path.isfile(os.path.join(other, "data", "test-fence", "conferences", "sunyac.json")))
+        self.assertTrue(os.path.isfile(os.path.join(other, "data", "conferences", "keep.json")))
+
+    def test_own_race(self):
+        page = teams.conference_page("SUNYAC", [])
+        self.assertEqual(page["race_source"], "standings")
+        with mock.patch.object(teams, "OWN_RACE_CONF", None):
+            self.assertIsNone(teams.conference_page("SUNYAC", [])["race_source"])
+        tb = lambda c: next(r["text"] for r in ncaa.conference_rules(c) if r["rule"] == "tiebreak")
+        self.assertTrue(tb("SUNYAC").endswith("then a coin flip"))
+        self.assertFalse(tb("UCHC").endswith("then a coin flip"))
+        with mock.patch.object(ncaa, "OWN_RACE_CONF", "UCHC"):
+            self.assertTrue(tb("UCHC").endswith("then a coin flip"))
+        only_standings = set(dict(standings.RULES["sources"])) - set(dict(ncaa.RULES["sources"]))
+        self.assertTrue(only_standings and only_standings <= set(ncaa.recorded_sources()))
+        with mock.patch.object(ncaa, "OWN_RACE_CONF", None):           # standings.py's sources merge only in its league
+            self.assertFalse(only_standings & set(ncaa.recorded_sources()))
+
+    def test_fallback_ids(self):
+        self.assertEqual(teams.slug("Westfield St."), "westfield-st")
+        with mock.patch.object(teams, "FALLBACK_IDS", False):
+            self.assertIsNone(teams.slug("Westfield St."))
+            self.assertEqual(teams.slug("Cortland"), "cortland")
+        self.assertIsNone(teams.slug(None))
+
+    def test_resolver(self):
+        self.assertIs(ratings.RESOLVER, ratings.canon)
+        self.assertEqual(ncaa.name("SUNY Cortland"), "Cortland")
+        with mock.patch.object(ratings, "RESOLVER", lambda n: "X:" + n):
+            self.assertEqual(ncaa.name("SUNY Cortland"), "X:SUNY Cortland")
+            self.assertEqual(ratings.resolve("a"), "X:a")
+
+    def test_live_folder_keys(self):
+        with mock.patch.object(livehost, "LEGACY_KEYS", False):
+            self.assertEqual(livehost.cache_key("a.example"), "a.example/whockey")
+            self.assertEqual(livehost.folder_for("https://a.example", {"a.example/whockey": {"folder": "af"}}), "af")
+            self.assertIsNone(livehost.folder_for("https://a.example", {"a.example": {"folder": "af"}}))
+
+    def test_netcache_key(self):
+        with mock.patch.object(netcache, "_L", mock.Mock(id="d3-mens-hockey", get=lambda k, d=None: None)):
+            self.assertEqual(netcache.key("p.html"), "d3-mens-hockey--p.html")
+
+    def test_registry_tz(self):
+        with mock.patch.object(ncaa, "REGISTRY_TZ", True), mock.patch.object(ids, "tz_of", lambda tid: "America/Denver"):
+            self.assertEqual(ncaa.tz_of("Cortland"), "America/Denver")
+        with mock.patch.object(ncaa, "REGISTRY_TZ", True):
+            self.assertIsNone(ncaa.tz_of("Not A Team"))
+        self.assertIsNone(ncaa.start_utc("2027-01-08T19:00:00", None))      # no zone: the time stays unknown
+
+
+class Names(unittest.TestCase):
+    """The resolver (DESIGN 3.4, 12.3)."""
+
+    def test_d3_womens_is_canon_unchanged(self):
+        for t in ids.load()["teams"]:
+            for n in t["aliases"] + [t["name"], t["canon"], "#3 " + t["name"], "No. 12 " + t["canon"]]:
+                self.assertEqual(ratings.resolve(n), ratings.canon(n), n)
+        self.assertEqual(ratings.UNMATCHED, {})
+
+    def test_preclean(self):
+        for raw, want in (("No. 3 Minnesota", "Minnesota"), ("#12/13 Boston College", "Boston College"), ("(8) Duluth", "Duluth"),
+                          ("RV Bemidji State", "Bemidji State"), ("<span>No. 6</span> Wisconsin", "Wisconsin"),
+                          ("Ohio State  ", "Ohio State"), ("Qu\u00c3\u00a9bec", "Qu\u00e9bec"), ("Saint Anselm\u00e2\u20ac\u2122s", "Saint Anselm\u2019s"),
+                          ("RV / No. 15 Bowdoin", "Bowdoin"), ("(RV) Colby", "Colby"), ("# 9/9 Utica", "Utica"),
+                          ("Rivier", "Rivier"), ("Norwich", "Norwich"), ("Nrthrn", "Nrthrn"), ("BC ", "BC"), ("", "")):
+            self.assertEqual(ratings.preclean(raw), want, raw)
+
+    def _registry(self):
+        d = tmpdir(self)
+        return write(os.path.join(d, "teams.json"), {"league": "zz", "sport": "mhockey", "season": "2026-27", "teams": [
+            {"id": "m3--cortland", "canon": "Cortland", "name": "SUNY Cortland", "short": "CORT", "codes": ["CRT"], "aliases": ["cortland state"]},
+            {"id": "m3--arizona-state", "canon": "Arizona State", "name": "Arizona State", "short": "AZST", "codes": ["ASU"], "aliases": []},
+            {"id": "m3--app-state", "canon": "App State", "name": "Appalachian State", "short": "APP", "codes": ["ASU"], "aliases": []}]})
+
+    def test_exact_only_elsewhere(self):
+        reg = self._registry()
+        with mock.patch.object(ids, "REGISTRY", reg), mock.patch.dict(ratings.UNMATCHED, clear=True):
+            r = ratings.registry_name
+            self.assertEqual(r("No. 4 SUNY Cortland"), "Cortland")
+            self.assertEqual(r("Cortland State"), "Cortland")
+            self.assertEqual(r("CRT "), "Cortland")
+            self.assertEqual(r("cort"), "Cortland")                             # codes: any case, spaces off
+            self.assertIsNone(r("Cortland St"))                                  # canon's rules would say Cortland: not here
+            self.assertIsNone(r("Cortland Red Dragons"))                         # never a prefix match
+            self.assertIsNone(r("ASU"))                                          # two teams' code: no guess
+            self.assertEqual(r("ASU", context=["m3--app-state"]), "App State")   # the game's other name decides
+            self.assertIsNone(r("ASU", context=["m3--cortland"]))
+            self.assertIsNone(r(None))
+            self.assertEqual(ratings.UNMATCHED, {"Cortland St": 1, "Cortland Red Dragons": 1, "ASU": 2})
+            self.assertEqual(ids.match("ASU", context={"m3--arizona-state", "m3--cortland"}), "m3--arizona-state")
+
+    def test_unmatched_games_stay_out_of_the_ratings(self):
+        cache = {"games": {"a": {"date": "2026-11-01", "home": "A", "away": "B", "gh": 1, "ga": 0, "names": ["Cortland", "Nowhere"]},
+                           "b": {"date": "2026-11-02", "home": "A", "away": "B", "gh": 1, "ga": 0, "names": ["Cortland", "Utica"]}}}
+        self.assertEqual(len(ratings.unique_games(cache)), 2)                  # D3 women's: canon places every name
+        with mock.patch.object(ratings, "RESOLVER", lambda n: n if n != "Nowhere" else None):
+            self.assertEqual([g["away"] for g in ratings.unique_games(cache)], ["Utica"])
+
+    def test_unmatched_report(self):
+        self.assertIsNone(ratings.unmatched_report())                          # D3 women's: nothing to report
+        out = run_in(fence_env(), "import json, ratings\nratings.resolve('Zulu State'); ratings.resolve('Alpha')\n"
+                     "import tempfile, os\nd = tempfile.mkdtemp()\np = ratings.unmatched_report(d)\n"
+                     "print(json.dumps([os.path.relpath(p, d), json.load(open(p))]))")
+        self.assertEqual(out, ["data/leagues/test-fence/unmatched-names.json",
+                               {"league": "test-fence", "names": {"Zulu State": {"seen": 1, "known_outside": False}}}])
+
+
+class Ids(unittest.TestCase):
+    """Team and game ids, the registry's new fields, time zones (DESIGN 3.4, 12.3)."""
+
+    def test_qualified_ids_and_outside_records(self):
+        self.assertEqual((ids.qualify("cortland"), ids.slug_of("cortland")), ("cortland", "cortland"))
+        with self.assertRaises(ValueError):
+            ids.outside_record_id("2027-01-09", "cortland", "RIT")             # D3 women's records are league games only
+        with mock.patch.object(ids, "QUALIFIED", True), mock.patch.object(ids, "CODE", "m3"):
+            self.assertEqual(ids.qualify("cortland"), "m3--cortland")
+            self.assertEqual(ids.slug_of("m3--cortland"), "cortland")
+            rid = ids.outside_record_id("2027-01-09", "m3--cortland", "R.I.T. (N.Y.)")
+            self.assertEqual(rid, "2027-01-09-m3--x-cortland-r-i-t-n-y")
+            self.assertEqual(ids.outside_record_id("2027-01-09", "m3--cortland", "RIT", n=1), "2027-01-09-m3--x-cortland-rit-2")
+
+        def split_game_id(gid, known):         # web/app.js splitGameId, line for line
+            m = re.match(r"^(\d{4}-\d{2}-\d{2})-(.+)$", gid)
+            parts = m.group(2).split("-")
+            for i in range(1, len(parts)):
+                home, rest = "-".join(parts[:i]), "-".join(parts[i:])
+                away = rest if rest in known else re.sub(r"-\d+$", "", rest)
+                if home in known and away in known:
+                    return home, away
+            return None
+        known = {"m3--cortland", "m3--rit", "m3--x", "m3--cortland-rit"}
+        known.discard("m3--x")                  # ids.check refuses these two: the marker's shape
+        known.discard("m3--cortland-rit")
+        with mock.patch.object(ids, "QUALIFIED", True), mock.patch.object(ids, "CODE", "m3"):
+            for opp in ("RIT", "Cortland", "m3 cortland", "x"):
+                for n in (0, 1):
+                    self.assertIsNone(split_game_id(ids.outside_record_id("2027-01-09", "m3--cortland", opp, n), known), opp)
+        self.assertEqual(split_game_id("2027-01-09-m3--cortland-m3--rit-2", known), ("m3--cortland", "m3--rit"))
+
+    def test_registry_checks(self):
+        self.assertEqual(ids.check(frozen=ids.frozen_path()), [])             # D3 women's: bare ids, every frozen one there
+        self.assertEqual(ids.frozen_path(), os.path.join(HERE, "fixtures", "registry", "d3-womens-hockey-ids.json"))
+        with open(os.path.join(FENCE_REGISTRY, "test-fence", "teams.json")) as f:
+            fence = json.load(f)
+        self.assertEqual(ids.check(fence, code="tf"), [])
+        self.assertEqual(ids.check(fence, code="tf", frozen=os.path.join(FENCE, "test-fence-ids.json")), [])
+        bad = {"teams": [{"id": "cortland", "aliases": ["a"]}, {"id": "tf--x", "aliases": ["a"]}, {"id": "tf--x-y", "aliases": []},
+                         {"id": "tf--a--b", "aliases": [], "tz": "Mars/Base", "coverage": "some", "layout": "grid",
+                          "status": "gone", "formerly": "old", "membership": {"2026": "A"}, "codes": "ASU"},
+                         {"id": "tf--ok", "aliases": []}, {"id": "tf--ok", "aliases": []}]}
+        got = ids.check(bad, code="tf")
+        for want in ("cortland: not a tf--<slug> id", "tf--x: slug x", "tf--x-y: slug x", "alias 'a' names both",
+                     "tf--a--b: not a tf--<slug> id", "isn't an IANA time zone", "coverage 'some'", "layout 'grid'",
+                     "status 'gone'", "formerly must be", "membership must be", "codes must be", "tf--ok: id used twice"):
+            self.assertTrue(any(want in g for g in got), (want, got))
+        self.assertIn("frozen id gone-team is gone from the registry",
+                      ids.check(fence, code="tf", frozen=write(os.path.join(tmpdir(self), "f.json"), {"ids": {"gone-team": "G"}})))
+
+    def test_every_league_has_its_frozen_ids(self):
+        for lid in league.leagues():
+            self.assertTrue(os.path.isfile(ids.frozen_path(lid)), lid)
+
+    def test_d3_womens_time_zones_are_its_central_list(self):
+        for t in ids.load()["teams"]:
+            self.assertNotIn("tz", t)                                           # the file is unchanged: no new fields
+            self.assertEqual(ids.tz_of(t["id"]), ncaa.tz_of(t["canon"]), t["id"])
+        self.assertEqual(ids.tz_of("hamline"), "America/Chicago")
+        self.assertEqual(ids.tz_of("cortland"), "America/New_York")
+
+    def test_mountain_arizona_and_alaska_home_games(self):
+        out = run_in(fence_env(), "import json, ncaa\nz = {t: ncaa.tz_of(t) for t in ('Alpha', 'Bravo', 'Charlie', 'Delta')}\n"
+                     "print(json.dumps([z] + [ncaa.start_utc(d, z[t]) for d in ('2026-10-17T19:00:00', '2027-01-16T19:00:00')"
+                     " for t in ('Alpha', 'Bravo', 'Charlie')]))")
+        self.assertEqual(out[0], {"Alpha": "America/Denver", "Bravo": "America/Phoenix", "Charlie": "America/Anchorage",
+                                  "Delta": "America/New_York"})
+        # October: Denver on daylight time (UTC-6), Arizona never (UTC-7), Alaska daylight (UTC-8); January: -7, -7, -9
+        self.assertEqual(out[1:], ["2026-10-18T01:00:00Z", "2026-10-18T02:00:00Z", "2026-10-18T03:00:00Z",
+                                   "2027-01-17T02:00:00Z", "2027-01-17T02:00:00Z", "2027-01-17T04:00:00Z"])
+
+
+class StandingsSplit(unittest.TestCase):
+    """standings.py stays D3 women's SUNYAC race; what ncaa.py shares with it lives elsewhere (DESIGN 12.2)."""
+
+    def test_poisson_is_shared(self):
+        self.assertIs(standings.poisson, sampling.poisson)
+        with open(os.path.join(HERE, "ncaa.py")) as f:
+            self.assertNotIn("standings.poisson", f.read())
+        a, b = random.Random(3), random.Random(3)
+        draws = [sampling.poisson(2.7, a) for _ in range(200)]
+
+        def knuth(lam, rnd):                    # the function as it was in standings.py
+            import math
+            lim, k, p = math.exp(-lam), 0, 1.0
+            while True:
+                p *= rnd.random()
+                if p <= lim:
+                    return k
+                k += 1
+        self.assertEqual(draws, [knuth(2.7, b) for _ in range(200)])
+        self.assertEqual(a.random(), b.random())                               # the same number of calls
+
+    def test_no_top_level_ncaa_import(self):
+        import ast
+        with open(os.path.join(HERE, "standings.py")) as f:
+            tree = ast.parse(f.read())
+        top = {a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names} | \
+              {n.module for n in tree.body if isinstance(n, ast.ImportFrom)}
+        self.assertNotIn("ncaa", top)
+
+    def test_outside_d3_womens(self):
+        out = run_in(fence_env(), "import json, standings, ncaa, teams\n"
+                     "print(json.dumps([standings.MEMBERS, standings.OWN_RACE_CONF, ncaa.OWN_RACE_CONF,"
+                     " sorted(set(dict(standings.RULES['sources'])) & set(ncaa.recorded_sources())),"
+                     " teams.conference_page('TFA', [])['race_source'], list(ncaa.CONFERENCES)]))")
+        self.assertEqual(out, [[], None, None, [], None, ["TFA", "TFB"]])
+
+
+class DataLiterals(unittest.TestCase):
+    """lint.py's ratchet on "data" path literals (DESIGN 12.1)."""
+
+    def test_what_counts(self):
+        import ast
+        src = ('"""data/teams.json in a docstring is not counted"""\nimport os\n'
+               'a = os.path.join(HERE, "data", "x.json")\nb = f"data/teams/{a}.json"\nc = {}.get("data")\n'
+               'd = "data/season.json"\ne = ("data",)\n')
+        self.assertEqual([v for _, v in lint.data_literals(ast.parse(src))], ["data", "data/teams/", "data/season.json"])
+
+    def test_a_new_one_fails(self):
+        d = tmpdir(self)
+        p = os.path.join(d, "mod.py")
+        with open(p, "w") as f:
+            f.write('import os\nP = os.path.join("r", "data", "x.json")\n')
+        self.assertTrue(lint.data_literal_problems([p], baseline={}))
+        self.assertEqual(lint.data_literal_problems([p], baseline={os.path.relpath(p, HERE).replace(os.sep, "/"): 1}), [])
+        self.assertEqual(lint.data_literal_problems([os.path.join(HERE, "paths.py")], baseline={}), [])   # the helper itself
 
 
 if __name__ == "__main__":

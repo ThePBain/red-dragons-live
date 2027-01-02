@@ -3,6 +3,9 @@
 Quick publishes (every change) use a copy up to MAX_AGE old, so they're fast and work offline.
 The full morning/night update sets REFRESH so it always fetches. If a fetch fails, the last
 good copy is used (and said so), so a dropped connection never stops a publish.
+
+One folder (data/cache) for every league: D3 women's keeps its names, another league's names gain its id
+(paths.cache_key, fixed when this module is imported: one process builds one league).
 """
 import json
 import os
@@ -10,12 +13,21 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DIR = os.path.join(HERE, "data", "cache")
+import paths  # noqa: E402
+import league  # noqa: E402
+_L = league.current()               # read once, here
+DIR = paths.cache_dir(HERE)
 MAX_AGE = 6 * 3600
 REFRESH = False          # update.py sets this for full runs
 
 
+def key(name):
+    """A page's file name in DIR for this process's league (paths.cache_key: D3 women's names unchanged)."""
+    return paths.cache_key(name, _L)
+
+
 def cached(name, fetch, max_age=None):
+    name = key(name)
     path = os.path.join(DIR, name)
     age = time.time() - os.path.getmtime(path) if os.path.exists(path) else None
     limit = MAX_AGE if max_age is None else max_age
@@ -54,9 +66,10 @@ def prune(max_age_days=45):
     for f in os.listdir(DIR):
         p = os.path.join(DIR, f)
         age = (now - os.path.getmtime(p)) / 86400
-        old_board = f.startswith("ncaa-sb-") and age > 5
-        m = re.search(r"-(\d{4}-\d{2,4})-\d\.html$", f)
-        old_season = f.startswith("sched-") and m and m.group(1) not in keep_season
+        base = f.split("--", 1)[1] if "--" in f else f      # another league's page: its name after the league id
+        old_board = base.startswith("ncaa-sb-") and age > 5
+        m = re.search(r"-(\d{4}-\d{2,4})-\d\.html$", base)
+        old_season = base.startswith("sched-") and m and m.group(1) not in keep_season
         if old_board or old_season or age > max_age_days:
             freed += os.path.getsize(p)
             os.remove(p)

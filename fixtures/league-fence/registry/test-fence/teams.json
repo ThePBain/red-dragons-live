@@ -1,0 +1,215 @@
+{
+ "league": "test-fence",
+ "sport": "mhockey",
+ "season": "2026-27",
+ "teams": [
+  {
+   "id": "tf--alpha",
+   "canon": "Alpha",
+   "name": "Alpha University",
+   "short": "ALP",
+   "nickname": null,
+   "conference": "TFA",
+   "site": "https://alpha.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "alpha",
+    "alpha university",
+    "univ of alpha"
+   ],
+   "codes": [
+    "ASU"
+   ],
+   "tz": "America/Denver",
+   "coverage": "full",
+   "layout": "classic",
+   "formerly": [],
+   "status": "full",
+   "membership": {
+    "2026-27": "TFA"
+   }
+  },
+  {
+   "id": "tf--bravo",
+   "canon": "Bravo",
+   "name": "Bravo University",
+   "short": "BRA",
+   "nickname": null,
+   "conference": "TFA",
+   "site": "https://bravo.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "bravo",
+    "bravo university",
+    "univ of bravo"
+   ],
+   "codes": [],
+   "tz": "America/Phoenix",
+   "coverage": "full",
+   "layout": "classic",
+   "formerly": [],
+   "status": "full",
+   "membership": {
+    "2026-27": "TFA"
+   }
+  },
+  {
+   "id": "tf--charlie",
+   "canon": "Charlie",
+   "name": "Charlie University",
+   "short": "CHA",
+   "nickname": null,
+   "conference": "TFA",
+   "site": "https://charlie.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "charlie",
+    "charlie university",
+    "univ of charlie"
+   ],
+   "codes": [],
+   "tz": "America/Anchorage",
+   "coverage": "full",
+   "layout": "classic",
+   "formerly": [],
+   "status": "full",
+   "membership": {
+    "2026-27": "TFA"
+   }
+  },
+  {
+   "id": "tf--delta",
+   "canon": "Delta",
+   "name": "Delta University",
+   "short": "DEL",
+   "nickname": null,
+   "conference": "TFA",
+   "site": "https://delta.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "delta",
+    "delta university",
+    "univ of delta"
+   ],
+   "codes": [],
+   "tz": "America/New_York",
+   "coverage": "full",
+   "layout": "classic",
+   "formerly": [],
+   "status": "full",
+   "membership": {
+    "2026-27": "TFA"
+   }
+  },
+  {
+   "id": "tf--echo",
+   "canon": "Echo",
+   "name": "Echo University",
+   "short": "ECH",
+   "nickname": null,
+   "conference": "TFB",
+   "site": "https://echo.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "echo",
+    "echo university",
+    "univ of echo",
+    "écho"
+   ],
+   "codes": [],
+   "tz": "America/Chicago",
+   "coverage": "full",
+   "layout": "classic",
+   "formerly": [
+    "tf--echo-old"
+   ],
+   "status": "full",
+   "membership": {
+    "2026-27": "TFB"
+   }
+  },
+  {
+   "id": "tf--foxtrot",
+   "canon": "Foxtrot",
+   "name": "Foxtrot University",
+   "short": "FOX",
+   "nickname": null,
+   "conference": "TFB",
+   "site": "https://foxtrot.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "foxtrot",
+    "foxtrot university",
+    "univ of foxtrot"
+   ],
+   "codes": [],
+   "tz": "America/New_York",
+   "coverage": "full",
+   "layout": "classic",
+   "formerly": [],
+   "status": "full",
+   "membership": {
+    "2026-27": "TFB"
+   }
+  },
+  {
+   "id": "tf--golf",
+   "canon": "Golf",
+   "name": "Golf University",
+   "short": "GOL",
+   "nickname": null,
+   "conference": "TFB",
+   "site": "https://golf.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "golf",
+    "golf university",
+    "univ of golf"
+   ],
+   "codes": [],
+   "tz": "America/New_York",
+   "coverage": "scores-only",
+   "layout": "nextgen",
+   "formerly": [],
+   "status": "full",
+   "membership": {
+    "2026-27": "TFB"
+   }
+  },
+  {
+   "id": "tf--hotel",
+   "canon": "Hotel",
+   "name": "Hotel University",
+   "short": "HOT",
+   "nickname": null,
+   "conference": "TFB",
+   "site": "https://hotel.example",
+   "live_host": null,
+   "color": null,
+   "aliases": [
+    "hotel",
+    "hotel university",
+    "univ of hotel"
+   ],
+   "codes": [
+    "ASU",
+    "HOT "
+   ],
+   "tz": "America/Chicago",
+   "coverage": "full",
+   "layout": "classic",
+   "formerly": [],
+   "status": "transition",
+   "membership": {
+    "2026-27": "TFB"
+   }
+  }
+ ]
+}

@@ -30,13 +30,15 @@ import netcache  # noqa: E402
 import paths     # noqa: E402
 import ratings   # noqa: E402
 import league    # noqa: E402
+from sampling import poisson  # noqa: E402,F401  (shared with ncaa.py; standings.poisson is still this function)
 
 sys.path.insert(0, paths.TRACKER)
 
 # the build team's conference race (league.json own_race_conf; ncaa.CONFERENCES holds this very list); none
-# in a league without one
+# in a league without one (every league but D3 women's: standings.py is D3 women's SUNYAC race, DESIGN 12.2)
 _L = league.current()
-MEMBERS = (_L.season_value("conferences", ratings.SEASON)[_L.own_race_conf] if _L.own_race_conf else [])
+OWN_RACE_CONF = _L.own_race_conf
+MEMBERS = (_L.season_value("conferences", ratings.SEASON)[OWN_RACE_CONF] if OWN_RACE_CONF else [])
 SIMS = 10000
 # Playoff format (sources above): top 6; 1 and 2 get byes; first round 3v6 and 4v5; reseeded each
 # round; higher seed hosts; playoff overtime until a goal.
@@ -88,7 +90,7 @@ def remaining_games(sites, today=None):
             print(f"  {team}: schedule unavailable ({e})", file=sys.stderr)
             continue
         for g in games:
-            opp = ratings.canon(g["opponent"])
+            opp = ratings.resolve(g["opponent"])
             if opp not in MEMBERS or ratings.is_exhibition(g["opponent"]) or re.search(r"SUNYAC|NCAA", g["opponent"]):
                 continue
             if g["start"][:10] < today:
@@ -129,15 +131,6 @@ def played_games(cache, season=None):
     if not conf:                                   # no labels found (early season, pages changed): don't guess
         return [g for g in games if not near(g, post)]
     return [g for g in games if near(g, conf)]
-
-
-def poisson(lam, rnd):
-    l, k, p = math.exp(-lam), 0, 1.0
-    while True:
-        p *= rnd.random()
-        if p <= l:
-            return k
-        k += 1
 
 
 def simulate(played, remaining, R, sims=SIMS, seed=7, today=None):

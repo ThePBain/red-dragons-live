@@ -32,14 +32,17 @@ import netcache    # noqa: E402
 import ratings
 import focus     # noqa: E402
 import standings   # noqa: E402
+import sampling    # noqa: E402
 import league      # noqa: E402
+import ids         # noqa: E402
+import paths       # noqa: E402
 
 # The league's constants (registry/<league>/league.json, where each one's notes say where it comes from),
 # read once, here, into the names the code reads when it runs. Per-season ones are this season's.
 _L = league.current()
 
 SIMS = 6000
-SITES = _L.data_path(HERE, "d3-sites.json")
+SITES = paths.repo_data(HERE, "d3-sites.json", league=_L)
 # checked by hand: links on other schools' pages pointed these at the wrong school (league.json site_fixes)
 SITE_FIXES = _L.site_fixes
 
@@ -47,7 +50,8 @@ SITE_FIXES = _L.site_fixes
 # regional alignment plus 2026-27's new programs). Teams are appended, never reordered: the order is the
 # simulations' random-number order. The build team's own race conference (standings.py's) is the very list
 # standings.MEMBERS.
-CONFERENCES = {c: (standings.MEMBERS if c == _L.own_race_conf else ts)
+OWN_RACE_CONF = _L.own_race_conf     # standings.py's race (league.json own_race_conf; None outside D3 women's)
+CONFERENCES = {c: (standings.MEMBERS if c == OWN_RACE_CONF else ts)
                for c, ts in _L.season_value("conferences", ratings.SEASON).items()}
 WEST = set(_L.west_conferences)
 CONF = {t: c for c, ts in CONFERENCES.items() for t in ts}
@@ -86,8 +90,9 @@ NCAA_COM = _L.ncaa_com
 SELECTION = _L.selection_day
 
 def name(raw):
-    """A schedule-page opponent name -> one of TEAMS (or canon() of it)."""
-    return ratings.canon(re.sub(r"\bRV\b/?|\(RV\)|\*", " ", raw or ""))
+    """A schedule-page opponent name -> one of TEAMS (or canon() of it): ratings.resolve, the league's resolver
+    (outside D3 women's None for a name no registry team has)."""
+    return ratings.resolve(re.sub(r"\bRV\b/?|\(RV\)|\*", " ", raw or ""))
 
 
 # ---------------------------------------------------------------- data
@@ -171,11 +176,18 @@ MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", 
 # A schedule page writes its times in its own school's time zone, without saying which (checked Dec 2026:
 # Adrian and Trine list every game with a Central-time school an hour later than their opponents' pages
 # do). Everyone else is on Eastern time.
-CENTRAL = set(_L.central_teams)     # the teams on Central time (league.json central_teams)
+CENTRAL = set(_L.get("central_teams") or [])     # the teams on Central time (league.json central_teams)
+# every other league: each team's own time zone from its registry entry (tz, IANA; DESIGN 12.3)
+REGISTRY_TZ = not paths.legacy(_L)
 
 
 def tz_of(team):
-    """The time zone a team's own schedule page writes its times in."""
+    """The time zone a team's own schedule page writes its times in. D3 women's: CENTRAL, else Eastern, as
+    always. Other leagues: the registry's tz for the team (ids.tz_of), None when it has none (a time with no
+    offset then stays unknown: start_utc None, never a guessed zone)."""
+    if REGISTRY_TZ:
+        tid = ids.by_canon().get(team)
+        return ids.tz_of(tid) if tid else None
     return "America/Chicago" if team in CENTRAL else "America/New_York"
 
 
@@ -214,7 +226,7 @@ def start_utc(text, tz):
     except ValueError:
         return None
     if t.tzinfo is None:
-        if (t.hour, t.minute) == (0, 0):
+        if (t.hour, t.minute) == (0, 0) or not tz:
             return None
         t = t.replace(tzinfo=ZoneInfo(tz))
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -583,7 +595,7 @@ def manual_entries(season):
     away shots on goal) fill in shots for a game no readable box score has. Names are
     matched like schedule pages' ("MCLA" works). Only this season's entries apply; an entry that
     can't be understood is skipped and listed in the health check, never stops a run."""
-    path = MANUAL_PATH or os.path.join(HERE, "data", "manual.json")
+    path = MANUAL_PATH or paths.repo_data(HERE, "manual.json", league=_L)
     MANUAL["problems"] = []
     try:
         with open(path) as f:
@@ -691,7 +703,7 @@ SAVED_SCHEDULES = {}    # team -> date of its saved schedule copy, for pages tha
 
 
 def _schedule_store(season):
-    return os.path.join(HERE, "data", "schedules", f"{season}.json")
+    return paths.repo_data(HERE, "schedules", f"{season}.json", league=_L)
 
 
 def _load_schedules(season):
@@ -910,7 +922,7 @@ def _games_from(day, saved, unknown=None):
         return [dict(g) for g in saved]
     games = []
     for r in saved["games"]:
-        th, ta = ratings.canon(r["h"]), ratings.canon(r["a"])
+        th, ta = ratings.resolve(r["h"]), ratings.resolve(r["a"])
         if th not in CONF or ta not in CONF:
             if unknown is not None:
                 unknown.update(x for x, t in ((r["h"], th), (r["a"], ta)) if t not in CONF)
@@ -929,7 +941,7 @@ def _games_from(day, saved, unknown=None):
 def saved_games():
     """Every game in the saved NCAA.com days (data/ncaa-days.json), names matched now."""
     try:
-        store = json.load(open(os.path.join(HERE, "data", "ncaa-days.json")))
+        store = json.load(open(paths.repo_data(HERE, "ncaa-days.json", league=_L)))
     except (OSError, ValueError):
         return []
     return [g for key, saved in sorted(store.items()) for g in _games_from(key, saved)]
@@ -942,7 +954,7 @@ def ncaa_results(first, last, verbose=False):
     out, day, end = [], _d.fromisoformat(first), _d.fromisoformat(last)
     unknown = set()
     # finished days are kept in the repo (the cloud job starts without the Mac's cache)
-    store_path = os.path.join(HERE, "data", "ncaa-days.json")
+    store_path = paths.repo_data(HERE, "ncaa-days.json", league=_L)
     try:
         store = json.load(open(store_path))
     except (OSError, ValueError):
@@ -1020,7 +1032,7 @@ def ncaa_upcoming(first, last, fetch=None, today=None, pause=1.0, verbose=False)
     import time
     fetch = fetch or ratings.get
     today = _d.fromisoformat(today) if today else _d.today()
-    path = UPCOMING_PATH or os.path.join(HERE, "data", "ncaa-upcoming.json")
+    path = UPCOMING_PATH or paths.repo_data(HERE, "ncaa-upcoming.json", league=_L)
     try:
         with open(path) as f:
             store = json.load(f)
@@ -1047,7 +1059,7 @@ def ncaa_upcoming(first, last, fetch=None, today=None, pause=1.0, verbose=False)
                 if verbose:
                     print(f"  NCAA.com {key}: {e}", file=sys.stderr)
         for r in (saved or {}).get("games", []):
-            th, ta = ratings.canon(r["h"]), ratings.canon(r["a"])
+            th, ta = ratings.resolve(r["h"]), ratings.resolve(r["a"])
             if th in CONF and ta in CONF:
                 out.append({"date": key, "home": th, "away": ta, "neutral": False, "post": False, "conf": None, "src": "ncaa",
                             "start_utc": (datetime.fromtimestamp(r["t"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1211,7 +1223,7 @@ class Season:
     def regular(self, g, shootout):
         """One regular-season game: 60 minutes, 5 minutes of overtime, then (maybe) a shootout."""
         lh, la = self.rates(g["home"], g["away"], g.get("neutral"))
-        h, a = standings.poisson(lh, self.rnd), standings.poisson(la, self.rnd)
+        h, a = sampling.poisson(lh, self.rnd), sampling.poisson(la, self.rnd)
         ot = so = False
         if h == a:
             if self.rnd.random() < 1 - math.exp(-(lh + la) * 5 / 60):
@@ -1229,7 +1241,7 @@ class Season:
     def playoff(self, home, away, neutral=False):
         """(winner, game record) for a single playoff game."""
         lh, la = self.rates(home, away, neutral)
-        h, a = standings.poisson(lh, self.rnd), standings.poisson(la, self.rnd)
+        h, a = sampling.poisson(lh, self.rnd), sampling.poisson(la, self.rnd)
         ot = h == a
         if ot:
             if self.rnd.random() < lh / (lh + la):
@@ -1345,7 +1357,7 @@ def postseason(home, away, day, games=None):
         if not LAST_RUN:
             season_games(ratings.SEASON)
         games = LAST_RUN.get("played", []) + LAST_RUN.get("remaining", [])
-    h, a = ratings.canon(home), ratings.canon(away)
+    h, a = ratings.resolve(home), ratings.resolve(away)
     pair = frozenset((h, a))
     d = date.fromisoformat(day)
     if day > selection_day(day):                  # an NCAA tournament game, whatever its schedule rows say
@@ -1794,8 +1806,9 @@ FORMAT_TEXT = {
 
 
 def recorded_sources():
-    """{name: url} for every source link recorded in the code (RULES and standings.RULES)."""
-    return dict(RULES["sources"] + standings.RULES["sources"])
+    """{name: url} for every source link recorded in the code (RULES, and standings.RULES in the league whose race
+    standings.py simulates: OWN_RACE_CONF)."""
+    return dict(RULES["sources"] + (standings.RULES["sources"] if OWN_RACE_CONF else []))
 
 
 def source_url(name):
@@ -1833,7 +1846,7 @@ def conference_rules(conf):
                          else "A tie after overtime stays a tie in the standings", *src["shootout_points"]))
         order = TIEBREAKS.get(conf, DEFAULT_TIEBREAK)
         # the SUNYAC race (standings.rank) ends with a coin flip; the projection's tables use names there
-        flip = ", then a coin flip" if standings.MEMBERS and CONF.get(standings.MEMBERS[0]) == conf else ""
+        flip = ", then a coin flip" if OWN_RACE_CONF and conf == OWN_RACE_CONF else ""
         out.append(entry("tiebreak", order, "Teams level on points: " + ", then ".join(TIEBREAK_TEXT[k] for k in order) + flip,
                          *src["tiebreak"]))
         fmt = FORMATS[r["format"]]
@@ -2125,7 +2138,7 @@ def what_matters(todo, outcomes, focus, today, days=21, show=8, byes=2):
 # a past season's games: the frozen file the backtests use (data/ncaa-fixtures/<season>.json) plus the games
 # it lacks that the schools' own pages show (fixtures/ncaa/<season>-added.json: 39 for 2025-26, among them
 # Colby at Middlebury on Mar. 7 and the Middlebury-Williams series)
-PAST_GAMES = _L.data_path(HERE, "ncaa-fixtures", "{season}.json")
+PAST_GAMES = paths.repo_data(HERE, "ncaa-fixtures", "{season}.json", league=_L)
 PAST_ADDED = os.path.join(HERE, "fixtures", "ncaa", "{season}-added.json")
 # the real fields (NCAA selections) of past seasons
 REAL_FIELDS = {s: {"aq": set(f["aq"]), "at_large": set(f["at_large"]), "selection": f["selection"]}

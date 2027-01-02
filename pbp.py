@@ -17,8 +17,9 @@ sys.path.insert(0, HERE)
 import boxscore  # noqa: E402
 import ratings   # noqa: E402
 import league    # noqa: E402
+import paths  # noqa: E402
 
-OUT = league.current().data_path(HERE, "pbp")
+OUT = paths.repo_data(HERE, "pbp", league=league.current())
 
 
 REFRESH_DAYS = 3        # scorers fix box scores for a day or two after a game (as the stat sheets: update.py)
@@ -44,7 +45,7 @@ def main():
     seen, wanted = set(), []
     for key, g in sorted(cache["games"].items(), key=lambda kv: kv[1]["date"]):
         names = g.get("names") or [g["home"], g["away"]]
-        home, away = ratings.canon(names[0]), ratings.canon(names[1])
+        home, away = ratings.resolve(names[0]), ratings.resolve(names[1])
         k = (g["date"], frozenset((home, away)), frozenset((g["gh"], g["ga"])))
         if k in seen or home == away:
             continue

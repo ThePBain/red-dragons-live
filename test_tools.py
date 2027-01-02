@@ -111,6 +111,49 @@ class DataMerge(unittest.TestCase):
                          {"Cortland": "2026-12-02", "Oswego": "2026-12-01", "Utica": "2026-11-30"})
 
 
+    def test_every_leagues_files_merge_by_their_names(self):
+        """settle_data on data/leagues/<league>/...: the same rules by file name as D3 women's (DESIGN 12.5)."""
+        from unittest import mock
+        import update
+        sides = {   # file: (GitHub's side, this Mac's side)
+            "data/leagues/d3-mens-hockey/predlog.json": (
+                {"g1": {"at": "2026-12-02T06:40", "p": [0.5, 0.2, 0.3], "result": 0}, "g2": {"at": "2026-12-02T06:40", "p": [0.4, 0.2, 0.4]}},
+                {"g2": {"at": "2026-12-01T23:45", "p": [0.6, 0.1, 0.3]}, "g3": {"at": "2026-12-02T06:41", "p": [0.3, 0.2, 0.5]}}),
+            "data/leagues/d3-mens-hockey/boxscores.json": (
+                {"games": {"a": {"gh": 1}, "b": {"gh": 2}}, "skip": ["x"]}, {"games": {"b": {"gh": 2}, "c": {"gh": 3}}, "skip": ["y"]}),
+            "data/leagues/d1-mens-hockey/schedules/2026-27.json": (
+                {"v": 1, "teams": {"m1--a": {"updated": "2026-12-02"}, "m1--b": {"updated": "2026-11-20"}}},
+                {"v": 1, "teams": {"m1--a": {"updated": "2026-12-01"}, "m1--b": {"updated": "2026-12-01"}}}),
+            "data/leagues/d1-mens-hockey/ratings.json": ({"updated": "cloud"}, {"updated": "mac"}),
+            "data/predlog.json": ({"d3w": {"at": "2026-12-02T06:40", "p": [1, 0, 0]}}, {"d3w2": {"at": "2026-12-02T06:40", "p": [0, 0, 1]}}),
+        }
+        tmp = tempfile.mkdtemp()
+        try:
+            for f in sides:
+                os.makedirs(os.path.dirname(os.path.join(tmp, f)), exist_ok=True)
+            git = lambda repo, *a: subprocess.CompletedProcess(a, 0, json.dumps(sides[a[1][3:]][0 if a[1].startswith(":2:") else 1]), "")
+            with mock.patch.object(update, "log", lambda *a: None):
+                update.settle_data(git, tmp, sorted(sides), "test")
+            out = {f: json.load(open(os.path.join(tmp, f))) for f in sides}
+            # one that isn't data (a league's code or notes) is a code conflict, whatever folder it's in
+            with mock.patch.object(update, "log", lambda *a: None), self.assertRaises(update.CodeConflict):
+                update.settle_data(git, tmp, ["data/leagues/d3-mens-hockey/notes.md"], "test")
+        finally:
+            shutil.rmtree(tmp)
+        pl = out["data/leagues/d3-mens-hockey/predlog.json"]
+        self.assertEqual(sorted(pl), ["g1", "g2", "g3"])                     # every game either side logged
+        self.assertEqual(pl["g2"]["p"], [0.6, 0.1, 0.3])                      # the first odds published
+        box = out["data/leagues/d3-mens-hockey/boxscores.json"]
+        self.assertEqual((sorted(box["games"]), box["skip"]), (["a", "b", "c"], ["x", "y"]))
+        sched = out["data/leagues/d1-mens-hockey/schedules/2026-27.json"]["teams"]
+        self.assertEqual({t: v["updated"] for t, v in sched.items()}, {"m1--a": "2026-12-02", "m1--b": "2026-12-01"})
+        self.assertEqual(out["data/leagues/d1-mens-hockey/ratings.json"], {"updated": "cloud"})   # rebuilt later
+        self.assertEqual(sorted(out["data/predlog.json"]), ["d3w", "d3w2"])     # D3 women's own, untouched by the others
+        self.assertEqual(update.data_kind("data/leagues/d3-mens-hockey/schedules/2026-27.json"), "data/schedules/2026-27.json")
+        self.assertEqual(update.data_kind("data/predlog.json"), "data/predlog.json")
+        self.assertEqual(update.data_kind("data/leagues/../predlog.json"), "data/leagues/../predlog.json")
+
+
 class Cache(unittest.TestCase):
     def test_an_empty_answer_never_replaces_a_saved_page(self):
         import netcache

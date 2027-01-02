@@ -20,7 +20,9 @@ from datetime import date, datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import league  # noqa: E402
-LOG = league.current().data_path(HERE, "predlog.json")
+import paths  # noqa: E402
+_L = league.current()               # read once, here
+LOG = paths.repo_data(HERE, "predlog.json", league=_L)
 
 
 def rates(R, g):
@@ -99,7 +101,7 @@ def base_rates(season=None):
     results, neutral sites left out; a shootout is a tie). What anyone would say knowing nothing about
     the two teams, so it's the bar the model has to beat. None if last season's file is missing."""
     import ratings
-    path = os.path.join(HERE, "data", "ncaa-fixtures", f"{ratings.prev_season(season or ratings.SEASON)}.json")
+    path = paths.repo_data(HERE, "ncaa-fixtures", f"{ratings.prev_season(season or ratings.SEASON)}.json", league=_L)
     try:
         games = [g for g in json.load(open(path)) if not g.get("neutral")]
     except (OSError, ValueError):

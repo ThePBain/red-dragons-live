@@ -104,7 +104,8 @@ NORMALIZE = {
                                       "it's the build's own length in seconds (the version hash \"v\" is kept)"),
 }
 ENV_DROP = ("RDL_TEST_TODAY", "RDL_SEASON", "RDL_CLOUD", "RDL_TEAMS", "RDL_TEST_SITE", "GITHUB_TOKEN", "GH_TOKEN", "NTFY_TOPIC",
-            "NTFY_OPS_TOPIC", "GITHUB_REPOSITORY", "GITHUB_WORKFLOW_REF", "FOCUS_PLAYER", "PYTHONSTARTUP", "RDL_LEAGUE")
+            "NTFY_OPS_TOPIC", "GITHUB_REPOSITORY", "GITHUB_WORKFLOW_REF", "FOCUS_PLAYER", "PYTHONSTARTUP", "RDL_LEAGUE",
+            "RDL_TEST_REGISTRY")
 # the clock runs on from 12:00:00 at real speed, and some times are written to the minute late in the build
 # (data/health.json "built", predlog.py's): a build longer than this may cross into 12:01 (it took ~37 s in R0)
 MINUTE_STAMPS = 50

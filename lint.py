@@ -5,7 +5,11 @@
     syntax would break the overnight update), and under this Python;
   - imports that are never used, and names assigned in a function but never read (often a typo);
   - every JavaScript file parses (node --check): all of web/*.js, tools/*.js and test_*.js, found by glob,
-    so a new script is checked without being listed here.
+    so a new script is checked without being listed here;
+  - "data" path literals (DESIGN 12.1): where a league's files live is paths.py's business (repo_data,
+    site_data, ...), so a "data" argument to a path join (os.path.join(HERE, "data", ...)) or a string starting
+    "data/" anywhere else is counted, file by file, and a count may only go down (DATA_LITERALS, the ratchet;
+    docstrings, test_*.py and paths.py itself aren't counted). A new one fails: use paths.py instead.
 
   python3 lint.py        prints each problem; exits 1 if there are any"""
 import ast
@@ -18,6 +22,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OLD_PY = "/usr/bin/python3"           # the LaunchAgents' Python (3.9 on this Mac)
 NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), "node")
 SKIP = ("site/", "sheets/", "games/", "data/", "tools/ocr", "__pycache__")
+# The "data" path literals each file may still have (data_literals), as of R1b (66, down from 129 before it): each
+# may only go down. What's left isn't a league's file path built by hand: site-relative names the checks and the
+# publish step key things by
+# ("data/season.json" in check_site's budgets, update.py's data-file merge rules), the golden harness's and the
+# stand-alone scripts' own copies of D3 women's layout (the alert tracker and the health check run from the
+# published site without this repo's modules), and this file's SKIP. Lower a number when its file loses one.
+DATA_LITERALS = {
+    "alerts/tracker.py": 3, "check_site.py": 20, "cloud/health.py": 7, "export_site.py": 3, "lint.py": 2,
+    "ncaa.py": 2, "test.py": 1, "tools/empty_net.py": 2, "tools/golden.py": 7, "tools/golden_synth.py": 4,
+    "tools/preview_publish.py": 1, "tools/supabase_backup.py": 1, "update.py": 12, "watch.py": 1,
+}
+DATA_LITERAL_EXEMPT = ("paths.py",)
 
 
 def files(pattern):
@@ -67,6 +83,45 @@ def unread_locals(path, tree):
     return out
 
 
+def data_literals(tree):
+    """[(line, literal)] for each "data" path literal in a parsed file: the string "data" as an argument of a
+    path join (os.path.join(HERE, "data", ...)), or a string (or an f-string's text) starting "data/", docstrings
+    left out."""
+    docs = set()
+    for node in [tree] + [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]:
+        body = getattr(node, "body", [])
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+            docs.add(id(body[0].value))
+    joins = lambda f: (f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None) == "join"
+    args = {id(a) for n in ast.walk(tree) if isinstance(n, ast.Call) and joins(n.func) for a in n.args}
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
+            if (n.value == "data" and id(n) in args) or n.value.startswith("data/"):
+                out.append((n.lineno, n.value))
+    return sorted(out)
+
+
+def data_literal_problems(pys, baseline=None):
+    """The ratchet: a file with more "data" path literals than DATA_LITERALS allows (a file not listed: none)."""
+    baseline = DATA_LITERALS if baseline is None else baseline
+    out = []
+    for p in pys:
+        rel = os.path.relpath(p, HERE).replace(os.sep, "/")
+        if os.path.basename(p).startswith("test_") or rel in DATA_LITERAL_EXEMPT:
+            continue
+        try:
+            found = data_literals(ast.parse(open(p).read(), p))
+        except SyntaxError:
+            continue
+        allowed = baseline.get(rel, 0)
+        if len(found) > allowed:
+            where = ", ".join(f"{line}: {v!r}" for line, v in found[:6])
+            out.append(f"{rel}: {len(found)} \"data\" path literal(s), {allowed} allowed ({where}): build league paths "
+                       "with paths.py (repo_data, site_data, site_rel, shared_data, cache_dir)")
+    return out
+
+
 def main():
     problems = []
     pys = files("*.py") + files("tools/*.py") + files("cloud/*.py") + files("design/*.py")
@@ -77,6 +132,7 @@ def main():
             problems.append(f"{os.path.relpath(p, HERE)}:{e.lineno}: syntax error: {e.msg}")
             continue
         problems += unused_imports(p, tree) + unread_locals(p, tree)
+    problems += data_literal_problems(pys + files("alerts/*.py"))
     if os.path.exists(OLD_PY):
         code = "import sys\nbad=[]\nfor p in sys.argv[1:]:\n  try: compile(open(p).read(), p, 'exec')\n  except SyntaxError as e: bad.append(f'{p}:{e.lineno}: {e.msg}')\nprint('\\n'.join(bad))"
         r = subprocess.run([OLD_PY, "-c", code, *pys], capture_output=True, text=True)

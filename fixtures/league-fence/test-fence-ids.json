@@ -1,0 +1,15 @@
+{
+ "about": "The made-up test league's ids (test_league.py checks ids.check against them, the way fixtures/registry/<league>-ids.json freezes a real league's).",
+ "league": "test-fence",
+ "frozen": "2027-01-02",
+ "ids": {
+  "tf--alpha": "Alpha",
+  "tf--bravo": "Bravo",
+  "tf--charlie": "Charlie",
+  "tf--delta": "Delta",
+  "tf--echo": "Echo",
+  "tf--foxtrot": "Foxtrot",
+  "tf--golf": "Golf",
+  "tf--hotel": "Hotel"
+ }
+}

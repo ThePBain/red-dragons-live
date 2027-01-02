@@ -359,9 +359,9 @@ def roundtrip(page, feed, record):
     r = ratings.parse_box(page)
     keep = {k: v for k, v in record.items() if k != "shots_retried"}
     if keep.get("names"):            # the names are what the page says; home/away their canon as of now (unique_games)
-        keep.update(home=ratings.canon(keep["names"][0]), away=ratings.canon(keep["names"][1]))
+        keep.update(home=ratings.resolve(keep["names"][0]), away=ratings.resolve(keep["names"][1]))
     if r and r.get("names"):
-        r.update(home=ratings.canon(r["names"][0]), away=ratings.canon(r["names"][1]))
+        r.update(home=ratings.resolve(r["names"][0]), away=ratings.resolve(r["names"][1]))
     if r != keep:
         diffs.append(f"parse_box: {r} vs {keep}")
     return diffs

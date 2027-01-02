@@ -9,6 +9,11 @@ changes what the code does. D3 women's league.json holds exactly the values the 
 
 A league id that isn't a folder of registry/ with a league.json is refused (UnknownLeague), never guessed.
 
+Tests only: RDL_TEST_REGISTRY names a folder of made-up leagues (fixtures/league-fence/registry: <id>/league.json
+and teams.json), read only when the gate's network block is on (RDL_TEST_OFFLINE=1) and only for ids starting
+"test-". A real build never sets either (update.py and test.py's suites drop RDL_TEST_REGISTRY), and a made-up
+league never shadows a real one.
+
 Values by season ("seasons": {"2026-27": {...}}): a carry-over value (season_keys.carry_over: the NCAA field,
 NPI dials, formats, membership) holds until a later season replaces it, labelled "inferred: carried over from
 <season>"; a season before the first listed uses the first listed one. A never-carry value (finals host,
@@ -24,6 +29,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT = "d3-womens-hockey"
 ENV = "RDL_LEAGUE"
+TEST_ENV = "RDL_TEST_REGISTRY"      # tests only (see above)
+TEST_PREFIX = "test-"
 NOT_RECORDED = "not recorded"
 
 _cache = {}
@@ -35,6 +42,22 @@ class UnknownLeague(ValueError):
 
 def registry_dir():
     return os.path.join(HERE, "registry")
+
+
+def test_registry_dir():
+    """The made-up leagues' folder (RDL_TEST_REGISTRY), or None: honoured only under the gate's network block."""
+    d = os.environ.get(TEST_ENV)
+    return d if d and os.environ.get("RDL_TEST_OFFLINE") == "1" and os.path.isdir(d) else None
+
+
+def folder_of(league_id):
+    """The registry folder holding a league's league.json and teams.json, or None if there's no such league."""
+    if os.path.isfile(os.path.join(registry_dir(), league_id, "league.json")):
+        return os.path.join(registry_dir(), league_id)
+    t = test_registry_dir()
+    if t and league_id.startswith(TEST_PREFIX) and os.path.isfile(os.path.join(t, league_id, "league.json")):
+        return os.path.join(t, league_id)
+    return None
 
 
 def leagues():
@@ -51,9 +74,10 @@ class League:
     """One league's league.json. Every value it hands out is a fresh copy, so a module (or a test) that
     changes its own copy never changes another module's or the file's."""
 
-    def __init__(self, data):
+    def __init__(self, data, folder=None):
         self._data = data
         self.id = data["id"]
+        self.folder = folder or os.path.join(registry_dir(), data["id"])     # its registry folder
 
     def __repr__(self):
         return f"League({self.id!r})"
@@ -109,23 +133,31 @@ class League:
 
     # -- paths (per call: from the calling module's own folder, which tests may point elsewhere)
     def data_path(self, here, *parts):
-        """A path in this league's tracked data under the repo folder `here` (D3 women's: here/data/...)."""
-        return os.path.join(here, *self._data["data_root"].split("/"), *parts)
+        """A path in this league's tracked data under the repo folder `here` (paths.repo_data: D3 women's
+        here/data/..., others here/data/leagues/<league>/...)."""
+        import paths
+        return paths.repo_data(here, *parts, league=self)
+
+    def registry_path(self, *parts):
+        """A file in this league's registry folder (teams.json)."""
+        return os.path.join(self.folder, *parts)
 
 
 def load(league_id):
     """The League for an id (read once); UnknownLeague if registry/ has no such league."""
-    if league_id not in _cache:
-        known = leagues()
-        if league_id not in known:
+    folder = folder_of(league_id) if isinstance(league_id, str) and league_id else None
+    key = (league_id, folder)
+    if key not in _cache:
+        if not folder:
+            known = leagues()
             raise UnknownLeague(f"no league {league_id!r} (registry/<league>/league.json); the leagues are: "
                                 + (", ".join(known) or "none"))
-        with open(os.path.join(registry_dir(), league_id, "league.json"), encoding="utf-8") as f:
+        with open(os.path.join(folder, "league.json"), encoding="utf-8") as f:
             data = json.load(f)
         if data.get("id") != league_id:
             raise UnknownLeague(f"registry/{league_id}/league.json says it's {data.get('id')!r}")
-        _cache[league_id] = League(data)
-    return _cache[league_id]
+        _cache[key] = League(data, folder)
+    return _cache[key]
 
 
 def current_id():

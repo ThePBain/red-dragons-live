@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import evaluate   # noqa: E402
 import ratings    # noqa: E402
+import paths  # noqa: E402
 
 if "--stretch" in sys.argv:        # just the stretch, finer
     IDEAS = [("current model", {})] + [(f"stretch {k}", {"k": k}) for k in (1.08, 1.15, 1.22, 1.3, 1.4)]
@@ -89,4 +90,4 @@ if __name__ == "__main__":
         print(f"{label:22s} " + " ".join(f"{c:>20s}" for c in cells))
     print("games: " + ", ".join(f"{s} {next(r[4] for r in res if r[0] == s)}" for s in seasons))
     json.dump([dict(zip(("season", "idea", "log_loss", "brier", "games"), r)) for r in res],
-              open(os.path.join(HERE, "data", "ideas-test.json"), "w"), indent=1)
+              open(paths.repo_data(HERE, "ideas-test.json"), "w"), indent=1)

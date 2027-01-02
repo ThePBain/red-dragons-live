@@ -22,7 +22,7 @@ def main(path, through=None):
         if not m:
             continue
         name = re.sub(r"^\s*\d+\s+|\s+\d{2}\.\d+.*$", "", line).strip()
-        team = ratings.canon(re.sub(r"\s{2,}.*$", "", name))
+        team = ratings.resolve(re.sub(r"\s{2,}.*$", "", name))
         if team in ncaa.CONF:
             official[team] = float(m.group(1))
     played, _ = ncaa.season_games(ratings.SEASON)

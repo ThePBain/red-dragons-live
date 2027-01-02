@@ -17,6 +17,7 @@ update.log
 .publish-state.json
 .update.lock
 data/cache/
+data/leagues/*/cache/
 .backup-state.json
 .cloudwatch-state.json
 # goal alerts: config.json holds the private alert channel (see alerts/config.example.json); the rest is runtime

@@ -74,7 +74,7 @@ def parse(page, date=None):
     rosters, lines = {}, {}
     def canon_name(x):
         import ratings
-        return ratings.canon(x)
+        return ratings.resolve(x)
 
     def team_table(team, suffix_re):
         """A team's table by caption; captions sometimes name the team differently from the
@@ -82,7 +82,7 @@ def parse(page, date=None):
         hit = next((rows for cap, rows in T if re.fullmatch(re.escape(team) + suffix_re, cap)), None)
         if hit is None:
             hit = next((rows for cap, rows in T if (m := re.fullmatch(r"(.+?)" + suffix_re, cap))
-                        and canon_name(m.group(1)) == canon_name(team)), [])
+                        and canon_name(team) is not None and canon_name(m.group(1)) == canon_name(team)), [])
         return hit
 
     for side, team in (("VisitingTeam", visitor), ("HomeTeam", home)):

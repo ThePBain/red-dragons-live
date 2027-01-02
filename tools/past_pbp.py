@@ -11,11 +11,12 @@ import time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import boxscore  # noqa: E402
+import paths  # noqa: E402
 
 
 def main(season):
-    src = json.load(open(os.path.join(HERE, "data", f"boxscores-{season}.json")))
-    out = os.path.join(HERE, "data", f"pbp-{season}")
+    src = json.load(open(paths.repo_data(HERE, f"boxscores-{season}.json")))
+    out = paths.repo_data(HERE, f"pbp-{season}")
     os.makedirs(out, exist_ok=True)
     done = fail = 0
     for url, g in src["games"].items():

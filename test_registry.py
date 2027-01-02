@@ -14,7 +14,7 @@ sys.path.insert(0, HERE)
 import ids      # noqa: E402
 import ncaa     # noqa: E402
 
-FROZEN = os.path.join(HERE, "fixtures", "registry", "d3-womens-hockey-ids.json")
+FROZEN = ids.frozen_path("d3-womens-hockey")     # fixtures/registry/<league>-ids.json, one per league
 FIELDS = ["id", "canon", "name", "short", "nickname", "conference", "site", "live_host", "color", "aliases"]
 
 
