@@ -1,5 +1,5 @@
 {
- "built": "2027-01-02T06:40",
+ "built": "2027-01-02T06:54",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -11,7 +11,7 @@
   {
    "name": "Team ratings",
    "ok": true,
-   "detail": "420 box scores, refit 1 day(s) ago"
+   "detail": "421 box scores, refit 0 day(s) ago"
   },
   {
    "name": "Every team's results",
@@ -67,6 +67,11 @@
    "name": "Teams in the ratings",
    "ok": true,
    "detail": "82 teams; outside the NCAA's D3 list but playing D3 teams (new programs?): Hiram, Roger Williams, Saint Joseph, Westconn"
+  },
+  {
+   "name": "Cloud minutes",
+   "ok": true,
+   "detail": "season job: 81 minutes this month over 9 runs (about 9.0 min each; free in a public repo; a warning means runs are getting slow)"
   },
   {
    "name": "NCAA projection",
