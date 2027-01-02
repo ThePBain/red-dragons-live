@@ -12041,6 +12041,38 @@
     "MSOE",
     "Wis.-Superior"
    ]
+  },
+  "beloitcollegeathletics.com/sports/womens-hockey/stats/2026-2027/lawrence-university/boxscore/5181": {
+   "date": "2027-01-01",
+   "home": "Beloit",
+   "away": "Lawrence",
+   "gh": 5,
+   "ga": 2,
+   "sh": 37,
+   "sa": 20,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Beloit",
+    "Lawrence"
+   ]
+  },
+  "vikings.lawrence.edu/sports/womens-ice-hockey/stats/2026/beloit-college/boxscore/6213": {
+   "date": "2027-01-01",
+   "home": "Beloit",
+   "away": "Lawrence",
+   "gh": 5,
+   "ga": 2,
+   "sh": 37,
+   "sa": 20,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Beloit",
+    "Lawrence"
+   ]
   }
  },
  "skip": [
