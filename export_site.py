@@ -432,12 +432,11 @@ _hudl_games = None
 
 # The alert settings the published copy may carry (an allowlist): what the cloud alert job and the build
 # read from it (alerts/tracker.py, export_site.schedule). Anything else in alerts/config.json, such as the
-# alert channels (ntfy_topic, ntfy_ops_topic: repository secrets in the cloud) or a key added later, stays
-# on the Mac. focus_player is here only because the cloud tracker reads it from this file; once the tracker
-# can read it from a secret it should come off this list (TODO.md). team_id is the team's public id in the
-# app (its slug, the same one data/teams.json publishes), not a secret.
+# alert channels (ntfy_topic, ntfy_ops_topic) and the followed player (focus_player), all repository secrets
+# in the cloud, or a key added later, stays on the Mac. team_id is the team's public id in the app (its slug,
+# the same one data/teams.json publishes), not a secret.
 PUBLISHED_ALERT_KEYS = ("team_name", "team_id", "team_match", "sport", "schedule_url", "home_folder", "known_folders",
-                        "ntfy_server", "focus_player")
+                        "ntfy_server")
 
 
 def published_alert_settings(cfg):
@@ -460,10 +459,10 @@ def sync_alerts(out_dir):
     dst = os.path.join(out_dir, "alerts")
     os.makedirs(dst, exist_ok=True)
     shutil.copy(os.path.join(src, "tracker.py"), dst)
-    # your settings, or (a fresh clone, the next worktree) the example's. The example leaves some settings
-    # empty (the followed player): a setting it leaves empty keeps what the site already publishes, so a
-    # build from a clone never switches off the cloud job's followed-player alerts. Never an empty file,
-    # which would leave the published alerts without a team to follow.
+    # your settings, or (a fresh clone, the next worktree) the example's. A setting the example leaves empty
+    # (team_id) keeps what the site already publishes, so a build from a clone never switches off part of the
+    # cloud job's alerts; only settings that may be published are kept. Never an empty file, which would leave
+    # the published alerts without a team to follow.
     own = load(os.path.join(src, "config.json"), None)
     cfg = published_alert_settings(own or load(os.path.join(src, "config.example.json"), {}))
     if not own:

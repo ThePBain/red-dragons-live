@@ -998,9 +998,10 @@ class OpsChannel(unittest.TestCase):
         self.assertNotIn("fake", text)
         self.assertEqual(json.loads(text).get("team_match"), "cortland")
 
-    def test_a_build_from_a_clone_keeps_the_published_followed_player(self):
-        # no alerts/config.json (a fresh clone, the next worktree): the example's settings are published, but a
-        # setting it leaves empty (focus_player) keeps the site's, or the cloud job's player alerts would stop
+    def test_a_build_from_a_clone_keeps_published_settings_but_never_the_followed_player(self):
+        # no alerts/config.json (a fresh clone, the next worktree): the example's settings are published, and a
+        # setting it leaves empty (team_id) keeps the site's. The followed player is private (the FOCUS_PLAYER
+        # secret in the cloud): one an older build published is dropped, and your own settings never publish one
         import export_site
         import paths
         src = tempfile.mkdtemp()
@@ -1008,7 +1009,7 @@ class OpsChannel(unittest.TestCase):
         shutil.copy(os.path.join(HERE, "alerts", "tracker.py"), src)
         with open(os.path.join(HERE, "alerts", "config.example.json")) as f:
             example = json.load(f)
-        self.assertEqual(example.get("focus_player"), "")
+        self.assertEqual((example.get("focus_player"), example.get("team_id")), ("", ""))
         with open(os.path.join(src, "config.example.json"), "w") as f:
             json.dump(example, f)
         for attr, v in (("TRACKER", src), ("CLOUD", False)):
@@ -1018,17 +1019,19 @@ class OpsChannel(unittest.TestCase):
         self.addCleanup(shutil.rmtree, out)
         os.makedirs(os.path.join(out, "alerts"))
         with open(os.path.join(out, "alerts", "config.json"), "w") as f:
-            json.dump({"team_match": "cortland", "focus_player": "10"}, f)
+            json.dump({"team_match": "cortland", "team_id": "cortland", "focus_player": "98"}, f)
         export_site.sync_alerts(out)
         with open(os.path.join(out, "alerts", "config.json")) as f:
             got = json.load(f)
-        self.assertEqual(got["focus_player"], "10")
-        self.assertEqual(got["team_match"], example["team_match"])
+        self.assertNotIn("focus_player", got)
+        self.assertEqual((got["team_id"], got["team_match"]), ("cortland", example["team_match"]))
         with open(os.path.join(src, "config.json"), "w") as f:          # your own settings always win
-            json.dump(dict(example, focus_player="7"), f)
+            json.dump(dict(example, team_id="oswego", focus_player="97"), f)
         export_site.sync_alerts(out)
         with open(os.path.join(out, "alerts", "config.json")) as f:
-            self.assertEqual(json.load(f)["focus_player"], "7")
+            got = json.load(f)
+        self.assertEqual(got["team_id"], "oswego")
+        self.assertNotIn("focus_player", got)
 
     def test_system_messages_go_to_the_ops_topic(self):
         import update
@@ -1306,7 +1309,7 @@ class PublishedSettings(unittest.TestCase):
     def test_alert_settings_are_an_allowlist(self):
         import export_site
         cfg = {"team_name": "T", "team_id": "t", "team_match": "t", "sport": "whockey", "schedule_url": "https://x/s", "home_folder": "t",
-               "known_folders": {"a": "b"}, "ntfy_server": "https://ntfy.sh", "focus_player": "1",
+               "known_folders": {"a": "b"}, "ntfy_server": "https://ntfy.sh", "focus_player": "private-0",
                "ntfy_topic": "private-1", "ntfy_ops_topic": "private-2", "new_private_key": "private-3", "phone": "private-4"}
         out = export_site.published_alert_settings(cfg)
         self.assertEqual(set(out), set(export_site.PUBLISHED_ALERT_KEYS))
@@ -1322,12 +1325,17 @@ class PublishedSettings(unittest.TestCase):
 
     def test_every_key_the_alert_job_reads_is_published(self):
         # the other direction: a setting the tracker reads that the allowlist drops would quietly change the
-        # cloud's goal alerts (only the alert channels stay private: repository secrets in the cloud)
+        # cloud's goal alerts (only the alert channels and the followed player stay private: repository secrets
+        # in the cloud, which the alerts workflow passes to the job)
         with open(os.path.join(HERE, "alerts", "tracker.py")) as f:
             read = set(re.findall(r"cfg(?:\.get\(|\[)[\"']([a-z_]+)[\"']", f.read()))
         import export_site
         self.assertIn("team_match", read)
-        self.assertEqual(sorted(read - {"ntfy_topic", "ntfy_ops_topic"} - set(export_site.PUBLISHED_ALERT_KEYS)), [])
+        private = {"ntfy_topic", "ntfy_ops_topic", "focus_player"}
+        self.assertEqual(sorted(read - private - set(export_site.PUBLISHED_ALERT_KEYS)), [])
+        self.assertEqual(private & set(export_site.PUBLISHED_ALERT_KEYS), set())
+        with open(os.path.join(HERE, ".github", "workflows", "alerts.yml")) as f:      # or its alerts would just stop
+            self.assertRegex(f.read(), r"FOCUS_PLAYER: \$\{\{ secrets\.FOCUS_PLAYER \}\}")
 
     def test_season_focus_has_no_app_name(self):
         # the app's name comes from design/brand.json; focus.json's old app_name isn't published

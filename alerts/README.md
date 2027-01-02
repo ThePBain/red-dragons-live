@@ -173,13 +173,11 @@ The ntfy channel can call out one player: her goals and assists in the title, he
 ends and finals, her penalties. Her number comes from the `FOCUS_PLAYER` repository secret in the
 cloud (`gh secret set FOCUS_PLAYER -R ThePBain/red-dragons-live`, then type the number), or
 `focus_player` in `config.json` on the Mac. Unset: no player lines. It never goes into app alerts or
-the job's log. (Until the build stops publishing it, which waits on the `FOCUS_PLAYER` secret being
-set, a build still copies `focus_player` from the Mac's `config.json` into the published
-`alerts/config.json`.)
+the job's log, and a build never copies it into the published `alerts/config.json`.
 
 GitHub hides every secret's value wherever it appears in a public run log, so with a short number like
-`10` any "10" in the log shows as `***` (for example a game clock of `10:30` reads `***:30`). That only
-affects reading the logs; the alerts themselves are unchanged.
+`98` any "98" in the log shows as `***`. That only affects reading the logs; the alerts themselves are
+unchanged.
 
 ## Feed quirks it handles
 

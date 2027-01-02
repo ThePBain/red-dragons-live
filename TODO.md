@@ -26,9 +26,9 @@ Worked through one at a time, in this order. Check off as each lands.
 11. [ ] **Tag from iPad/phone**: the tagger on the site, saving tags to Supabase (chosen Dec 2) instead of the
     Mac. Tags stay off the public repo.
 12. [x] **All-D3 live scoreboard**: the original bigger idea, from the crawler's 60+ schools.
-13. [ ] **Followed player off the published site**: the cloud alert job still reads `focus_player` from the
-    published alerts/config.json. Have alerts/tracker.py read it from a repository secret (like the ntfy
-    topic) and the alerts workflow pass it, then drop it from `PUBLISHED_ALERT_KEYS` in export_site.py.
+13. [x] **Followed player off the published site**: alerts/tracker.py reads the number from the `FOCUS_PLAYER`
+    repository secret, the alerts workflow passes it, and builds no longer publish `focus_player`. The
+    workflow on main must be this one by the time the site without it is up, or the player alerts stop.
 14. [ ] **Per-phone limit on push sign-ups before Web Push goes on**: run supabase/004_push_signup_limits.sql
     (docs/decisions/0006-push-signup-limits.md); until then the 5,000-address cap can be filled by fakes.
 15. [ ] **Pick the published name** (doesn't block merging `next`): the public address keeps "Red Dragons Live"
