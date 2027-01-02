@@ -3,7 +3,8 @@
 added, removed, the JSON keys that differ, allowed paths, the D3W manifest and --all), what it counts as the
 build's output, that the copy it builds in leaves the Mac-only files out and never changes the tree it's copied
 from, and the replay's parts: the pages' cache names, the stub network, the tracked data it starts from, the
-lines it may print, and that its steps are still update.py --cloud's. The real builds are never run here (the
+lines it may print, the URLs it requests and what its readers did, that its steps are still update.py --cloud's,
+and that the committed replay fixture shows its readers ran (golden_synth.py's made pages marked as made). The real builds are never run here (the
 site golden takes a minute: python3 tools/golden.py --compare; the replay is its own gate suite).
     python3 test_golden.py
 """
@@ -310,9 +311,39 @@ class Replay(unittest.TestCase):
         out, bad = golden.check_lines(got[:2], got)
         self.assertTrue(bad)
         self.assertIn("  unexpected:   OFFLINE? using the copy", out)
-        out, bad = golden.check_lines(got, got[:1])            # no longer printed: noted, not a failure
-        self.assertFalse(bad)
-        self.assertIn("3 expected line(s) no longer printed", out[0])
+        out, bad = golden.check_lines(got, got[:1])            # no longer printed: what it reads changed, a failure
+        self.assertTrue(bad)
+        self.assertEqual(out, ["  no longer printed:   x: schedule unavailable (skipped)",
+                               "  no longer printed:   OFFLINE? using the copy", "  no longer printed:   y: unreadable box score"])
+
+    def test_what_the_readers_did(self):
+        text = ("2026-12-04 12:00:00 stat sheets: 1 fetched\n4 new box scores, 540 cached, shots filled in for 1\n"
+                "4 converted, 0 failed, 309 cached\n")
+        sb = {"listing": True, "games": [{"listed": True, "rec": "a"}, {"listed": False, "rec": "b"}, {"listed": True, "rec": None}],
+              "prev": {"listing": False, "games": []}, "next": {"listing": True, "games": [{"listed": True, "rec": "c"}]}}
+        reads = golden.replay_reads(text, {"site/data/scoreboard.json": j(sb)})
+        self.assertEqual(reads, {"sheets_fetched": 1, "new_box_scores": 4, "shots_filled": 1, "pbp_converted": 4, "pbp_failed": 0,
+                                 "listing_days": 2, "listed_joined": 2})
+        self.assertEqual(golden.floor_failures(reads), [])
+        offline = golden.replay_reads("sheets failed: offline\n0 new box scores, 540 cached\n0 converted, 7 failed, 309 cached\n", {})
+        self.assertEqual(offline["shots_filled"], 0)                # the crawl prints it only when it's above 0
+        self.assertIsNone(offline["sheets_fetched"])
+        bad = golden.floor_failures(offline)
+        self.assertEqual([x.split(" ")[0] for x in bad], list(golden.READ_FLOOR))
+        self.assertEqual(golden.check_reads(reads, reads), ([], False))
+        out, failed = golden.check_reads(reads, dict(reads, pbp_converted=3))
+        self.assertTrue(failed)
+        self.assertIn("  reads: pbp_converted 4 -> 3", out[0])
+
+    def test_the_requests_must_be_the_recorded_ones(self):
+        old = {"asked": ["https://a", "https://b", "https://c"], "not_answered": ["https://c"]}
+        self.assertEqual(golden.check_requests(old, dict(old)), ([], False))
+        out, bad = golden.check_requests(old, {"asked": ["https://a", "https://c", "https://d"], "not_answered": ["https://a"]})
+        self.assertTrue(bad)
+        self.assertEqual(out, ["  newly requested: https://d", "  no longer requested: https://b", "  now answered: https://c",
+                               "  no longer answered: https://a"])
+        out, bad = golden.check_requests({"not_answered": []}, old)   # a fixture from before the list: re-record it
+        self.assertTrue(bad)
 
     def test_the_replay_starts_from_data0_with_no_cache(self):
         import subprocess
@@ -354,7 +385,10 @@ class Replay(unittest.TestCase):
                              "https://aggregation-service.sidearmsports.com/services/games.ashx?a=1", "https://elsewhere.org/"])
         self.assertEqual(c["recorded"], {"schedule page": 1})
         self.assertEqual(c["not_recorded"], {"box score": 1, "NCAA.com day": 1, "Sidearm game list": 1, "other": 1})
+        self.assertEqual(c["synthetic"], {})
         self.assertIn("parse_box", c["note"])
+        c = golden.coverage({}, [], synthetic=["https://a.edu/sports/w/stats/2026-27/x/boxscore/1"])
+        self.assertEqual(c["synthetic"], {"box score": 1})
 
     def test_the_steps_are_update_pys_cloud_steps(self):
         import ast
@@ -375,8 +409,10 @@ class Replay(unittest.TestCase):
     def test_record_then_compare_a_replay_through_main(self):
         files = {"site/data/season.json": j({"games": 1}), "site/app.js": b"x", "data/ratings.json": j({"teams": {"x": 1}})}
         info = {"clock": golden.CLOCK, "tz": golden.TZ, "python": "3.9.6", "corpus": "c", "data0": "d", "tree_head": "abc"}
+        reads = {"sheets_fetched": 1, "new_box_scores": 2, "shots_filled": 1, "pbp_converted": 2, "pbp_failed": 0,
+                 "listing_days": 3, "listed_joined": 4}
         report = {"requests": [["https://a", True], ["https://b", False], ["https://b", False]], "failed": ["sheets"],
-                  "lines": ["sheets failed: offline replay"]}
+                  "lines": ["sheets failed: offline replay"], "reads": dict(reads, sheets_fetched=None)}
         saved = golden.replay_build
         self.addCleanup(setattr, golden, "replay_build", saved)
         golden.replay_build = lambda tree, fixture, keep=None: (dict(files), dict(info), json.loads(json.dumps(report)))
@@ -387,12 +423,19 @@ class Replay(unittest.TestCase):
             with contextlib.redirect_stdout(buf):
                 code = golden.main(["--replay"] + list(args) + ["--fixture", fixture, "--tree", self.tmp])
             return code, buf.getvalue()
+        with self.assertRaises(SystemExit) as e:                 # a reader that didn't run: not recorded
+            run("--record")
+        self.assertIn("sheets_fetched = None", str(e.exception))
+        self.assertFalse(os.path.exists(fixture))
+        report["reads"] = dict(reads)
         self.assertEqual(run("--record")[0], 0)
         with open(fixture) as f:
             doc = json.load(f)
         self.assertEqual(doc["expected_lines"], report["lines"])
         self.assertEqual(doc["failed_steps"], ["sheets"])
-        self.assertEqual(doc["requests"], {"total": 3, "urls": 2, "answered": 1, "not_answered": ["https://b"]})
+        self.assertEqual(doc["reads"], reads)
+        self.assertEqual(doc["requests"], {"total": 3, "urls": 2, "answered": 1, "asked": ["https://a", "https://b"],
+                                           "not_answered": ["https://b"]})
         code, out = run("--compare")
         self.assertEqual(code, 0, out)
         files["site/app.js"] = b"y"                              # not in the manifest: only --all sees it
@@ -410,10 +453,71 @@ class Replay(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("steps that failed: []", out)
         report["failed"] = ["sheets"]
+        report["lines"] = []                                       # an expected line no longer printed
+        code, out = run("--compare")
+        self.assertEqual(code, 1)
+        self.assertIn("no longer printed: sheets failed: offline replay", out)
+        report["lines"] = ["sheets failed: offline replay"]
+        report["requests"] = [["https://a", True]]                 # the crawl stopped asking for a page
+        code, out = run("--compare")
+        self.assertEqual(code, 1)
+        self.assertIn("no longer requested: https://b", out)
+        report["requests"] = [["https://a", True], ["https://b", False]]
+        report["reads"] = dict(reads, new_box_scores=0)           # the same files, but a reader read nothing
+        code, out = run("--compare")
+        self.assertEqual(code, 1)
+        self.assertIn("reader didn't run: new_box_scores = 0", out)
+        report["reads"] = dict(reads)
+        self.assertEqual(run("--compare")[0], 0)
         del files["site/data/season.json"]                        # a D3W path that disappears
         code, out = run("--compare")
         self.assertEqual(code, 1)
         self.assertIn("removed  site/data/season.json", out)
+
+
+class ReplayFixture(unittest.TestCase):
+    """The committed replay fixture and corpus: the readers ran (no step failed, READ_FLOOR above 0), and every
+    made page is marked as made and says so."""
+    FIXTURE = golden.REPLAY_FIXTURE
+
+    def test_the_replay_ran_the_readers(self):
+        with open(self.FIXTURE) as f:
+            doc = json.load(f)
+        self.assertEqual(doc["failed_steps"], [])
+        self.assertEqual(golden.floor_failures(doc["reads"]), [])
+        self.assertFalse([x for x in doc["expected_lines"] if x.startswith("sheets failed") or "Sidearm's list" in x])
+        self.assertIn("asked", doc["requests"])
+
+    def test_the_made_pages_are_marked(self):
+        import gzip
+        corpus, _ = golden.corpus_paths(self.FIXTURE)
+        with open(os.path.join(corpus, "index.json")) as f:
+            index = json.load(f)
+        with open(os.path.join(corpus, "synthetic.json")) as f:
+            made = json.load(f)["pages"]
+        flagged = {u for u, e in index["responses"].items() if e.get("synthetic")}
+        self.assertEqual(flagged, set(made))
+        for url in flagged:
+            with open(os.path.join(corpus, index["responses"][url]["file"]), "rb") as f:
+                body = gzip.decompress(f.read()).decode()
+            if "/boxscore/" in url:
+                self.assertIn("SYNTHETIC: made by tools/golden_synth.py", body, url)
+            else:
+                self.assertTrue(json.loads(body)["data"], url)
+        kinds = {golden.coverage({}, [], [u])["synthetic"].popitem()[0] for u in flagged}
+        self.assertEqual(kinds, {"box score", "Sidearm game list"})
+
+    def test_a_made_box_score_reads_back_as_its_game(self):
+        import golden_synth
+        _, data0 = golden.corpus_paths(self.FIXTURE)
+        key = golden_synth.BACKFILL[0]
+        with open(os.path.join(data0, "data", "pbp", golden_synth.pbp_name(key))) as f:
+            feed = json.load(f)
+        with open(os.path.join(data0, "data", "boxscores.json")) as f:
+            record = json.load(f)["games"][key]
+        sys.path.insert(0, HERE)
+        page = golden_synth.render_box(feed, record, "test")
+        self.assertEqual(golden_synth.roundtrip(page, feed, record), [])
 
 
 def inspect_source(fn):

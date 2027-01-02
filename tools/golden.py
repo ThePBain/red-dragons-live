@@ -14,12 +14,22 @@ lock, sync, push, backup, offsite, video or game-day marker) from committed inpu
   - fixtures/golden/http/: the pages the build requests (schedule pages, NCAA.com days, ...), recorded from
     data/cache (gzip; index.json: url -> file, and "not_recorded": the URLs it asked for that data/cache
     didn't have). A Stub answers urlopen (every urllib opener) from it; any other URL fails as offline.
-  - fixtures/golden/data0/: the tracked data (data/, sheets/) the build reads, as it was when recorded; the
-    copy's own data/ and sheets/ are replaced by it and data/cache starts empty, so the cloud job's later
-    data commits never move the replay.
+    data/cache never keeps a box score or Sidearm's game list, so tools/golden_synth.py MADE those (index.json
+    "synthetic": true; http/synthetic.json says from what): box scores rebuilt from games data0 holds converted,
+    which read back as the same games, and game lists from the schedule's records. With them backfill, the
+    crawl's parse_box, pbp's conversion and the scoreboard's join really run (its docstring says which page tests
+    what).
+  - fixtures/golden/data0/: the tracked data (data/, sheets/) the build reads, as it was when recorded (less the
+    games golden_synth.py took out so the crawl reads them again); the copy's own data/ and sheets/ are replaced
+    by it and data/cache starts empty, so the cloud job's later data commits never move the replay.
   - the lines the build prints (stdout and stderr) matching WATCH (offline?|skipped|failed|unreadable), its
-    time stamps taken off: each must be on the fixture's expected list, and the steps that failed must be
-    the recorded ones. See the corpus's index.json for what the recorded pages can't cover.
+    time stamps taken off: each must be on the fixture's expected list and each expected one still printed, and
+    the steps that failed must be the recorded ones (none).
+  - every URL the build requests (sorted, and which the corpus answers): one newly requested, no longer
+    requested, or answered differently fails.
+  - READS, what the readers did (stat sheets fetched, new box scores, shots filled in, play-by-play converted,
+    game lists loaded, listed games joined to a record): each must be what was recorded, and READ_FLOOR's above 0
+    (--record refuses otherwise), so the replay can't drift back to a run where these readers fail offline.
 It takes ~40 s, so it runs in the gate (test.py "golden replay").
 
 THE COMPARE checks the D3W manifest (in_manifest, DESIGN 12.1): D3W tracked data (data/*.json, data/pbp*/,
@@ -35,9 +45,10 @@ screen tests. --all compares every file instead (everything the build wrote, the
                                                      that differ; exits 1 on any difference not allowed
   python3 tools/golden.py --build-corpus [--tree DIR]
                                                      record the replay's inputs (http/ and data0/) from DIR's
-                                                     data/cache and tracked data, then check a replay from them
-                                                     builds the same. Done once (R0b); these are pinned: never
-                                                     re-record them to make a compare pass
+                                                     data/cache and tracked data, check a replay from them
+                                                     builds the same, then add golden_synth.py's pages. Done
+                                                     once (R0b); these are pinned: never re-record them to
+                                                     make a compare pass
   options: --fixture PATH (default fixtures/golden/d3w.json, or d3w-replay.json with --replay; the replay's
            http/ and data0/ are the ones next to it), --keep DIR (keep the build there to look at)
 
@@ -608,6 +619,7 @@ def replay_build(tree, fixture, keep=None, log=print, discover=None):
         report["lines"] = watched(r.stdout + "\n" + r.stderr)
         report["took"] = took
         files = outputs(root, out, before)
+        report["reads"] = replay_reads(r.stdout + "\n" + r.stderr, files)
         info = {"clock": CLOCK, "tz": TZ, "python": subprocess.run([python(), "-c", "import platform; print(platform.python_version())"],
                                                                    capture_output=True, text=True).stdout.strip(),
                 "corpus": tree_fingerprint(corpus) if not discover else None,
@@ -627,20 +639,25 @@ KINDS = (("box score", r"/boxscore/"), ("Sidearm game list", r"aggregation-servi
          ("Hudl replay list", r"blueframetech\.com"))
 
 
-def coverage(responses, missing):
-    """What the recorded pages cover and what they can't, by kind of page (for the corpus's index.json)."""
+def coverage(responses, missing, synthetic=()):
+    """What the recorded pages cover, what tools/golden_synth.py made, and what the corpus can't answer, by kind of
+    page (for the corpus's index.json)."""
     kind = lambda u: next((k for k, pat in KINDS if re.search(pat, u)), "other")
-    out = {"recorded": {}, "not_recorded": {}}
-    for part, urls in (("recorded", responses), ("not_recorded", missing)):
+    out = {"recorded": {}, "synthetic": {}, "not_recorded": {}}
+    for part, urls in (("recorded", responses), ("synthetic", synthetic), ("not_recorded", missing)):
         for u in urls:
             out[part][kind(u)] = out[part].get(kind(u), 0) + 1
     out["note"] = ("data/cache keeps schedule pages, rosters and NCAA.com days, never a raw box score or Sidearm's game "
                    "list (ratings.crawl, boxscore.backfill, pbp.main and scoreboard.day_games fetch those without "
-                   "netcache), and no fetch was allowed when this was recorded: so the replay runs those readers only "
-                   "as they run offline (each request fails as offline, on the expected list), the crawl's BFS, "
-                   "unique_games, scoreboard.merge from the schedules and export fully, and parse_box, "
-                   "boxscore.parse, pbp's conversion and scoreboard.listed_games/folder_for not at all. Roster pages: the "
-                   "build reads data/rosters.json only (rosters.refresh isn't one of update.py's steps), so none")
+                   "netcache), and no fetch was allowed when this was recorded. So tools/golden_synth.py made those "
+                   "pages (\"synthetic\": true; http/synthetic.json says from what): box scores rebuilt from games "
+                   "data0 holds converted, which read back as the same games, and Sidearm game lists from the "
+                   "schedule's records. With them the replay runs boxscore.backfill, ratings.parse_box (new games, the "
+                   "shot retry, a page without a box score), boxscore.parse and pbp's conversion, and "
+                   "scoreboard.listed_games/folder_for/merge's join. The box scores still not in the corpus are crawl "
+                   "links data0's crawl cache never got (in neither its games nor its skip list: the live crawl "
+                   "doesn't read them either), each failing as offline, on the expected list. Roster pages: the build reads data/rosters.json only (rosters.refresh isn't one of "
+                   "update.py's steps), so none")
     return out
 
 
@@ -706,6 +723,11 @@ def build_corpus(tree, fixture, log=print):
         raise SystemExit("golden: the replay from the recorded corpus and data0 differs from the build that recorded "
                          "them:\n" + "\n".join(lines))
     log("golden: the replay from the recorded corpus and data0 builds the same files")
+    import importlib.util                 # then the pages data/cache never holds (box scores, Sidearm's game lists)
+    spec = importlib.util.spec_from_file_location("golden_synth", os.path.join(HERE, "tools", "golden_synth.py"))
+    synth = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(synth)
+    synth.apply(fixture, log=log)
     return report2
 
 
@@ -727,25 +749,86 @@ def record(files, info, path, extra=None):
         f.write(head[:-2] + ',\n "files": {\n' + body + "\n }\n}\n")
 
 
+# what the replay's readers did, from the lines the build prints and the scoreboard it writes: {name: (pattern or
+# None, why)}. Each must be above 0 (READ_FLOOR: a replay where these readers only fail offline proves nothing about
+# them), and each must be what the fixture recorded
+READS = {
+    "sheets_fetched": (r"stat sheets: (\d+) fetched", "boxscore.backfill read Cortland's box scores (boxscore.parse)"),
+    "new_box_scores": (r"(\d+) new box scores", "ratings.crawl read new box scores (parse_box)"),
+    "shots_filled": (r"shots filled in for (\d+)", "the crawl's shot retry read a box score again"),
+    "pbp_converted": (r"(\d+) converted, \d+ failed", "pbp.main converted box scores (boxscore.parse)"),
+    "pbp_failed": (r"\d+ converted, (\d+) failed", "pbp.main's box scores that failed"),
+    "listing_days": (None, "days whose Sidearm game list loaded (site/data/scoreboard.json \"listing\")"),
+    "listed_joined": (None, "Sidearm-listed games joined to a schedule record (scoreboard.merge's join: listed and rec)"),
+}
+READ_FLOOR = ("sheets_fetched", "new_box_scores", "shots_filled", "pbp_converted", "listing_days", "listed_joined")
+
+
+def replay_reads(text, files):
+    """{READS name: count} for a replay build's output text and files (None: the line wasn't printed)."""
+    out = {}
+    for k, (pat, _) in READS.items():
+        if pat:
+            m = re.findall(pat, text)
+            out[k] = int(m[-1]) if m else (0 if k == "shots_filled" else None)   # the crawl names it only if > 0
+    try:
+        sb = json.loads(files.get("site/data/scoreboard.json") or b"{}")
+    except ValueError:
+        sb = {}
+    parts = [p for p in (sb, sb.get("prev"), sb.get("next")) if isinstance(p, dict) and "listing" in p]
+    out["listing_days"] = sum(1 for p in parts if p.get("listing"))
+    out["listed_joined"] = sum(1 for p in parts for g in p.get("games") or [] if g.get("listed") and g.get("rec"))
+    return out
+
+
+def floor_failures(reads):
+    """The READ_FLOOR readers a replay's reads say didn't run (0 or not printed): ["name (why)"]."""
+    return [f"{k} = {reads.get(k)} ({READS[k][1]})" for k in READ_FLOOR if not reads.get(k)]
+
+
 def replay_extra(report):
-    """What a replay fixture keeps besides the files: the lines it's allowed to print (WATCH) and its requests."""
+    """What a replay fixture keeps besides the files: the lines it's allowed to print (WATCH), the steps that
+    failed, what its readers did (READS) and every URL it requested (sorted; "not_answered": the ones the corpus
+    doesn't hold)."""
     asked = {}
     for url, ok in report["requests"]:
         asked[url] = asked.get(url) or ok
-    return {"expected_lines": report["lines"], "failed_steps": report["failed"],
+    return {"expected_lines": report["lines"], "failed_steps": report["failed"], "reads": report.get("reads") or {},
             "requests": {"total": len(report["requests"]), "urls": len(asked),
                          "answered": sum(1 for ok in asked.values() if ok),
+                         "asked": sorted(asked),
                          "not_answered": sorted(u for u, ok in asked.items() if not ok)}}
 
 
 def check_lines(expected, lines):
-    """(output lines, failed): each WATCH line the build printed that isn't on the expected list fails; an
-    expected one it no longer prints is only noted (what used to fail now works: the files say what changed)."""
+    """(output lines, failed): each WATCH line the build printed that isn't on the expected list fails, and so
+    does an expected one it no longer prints (what it read changed: re-record, saying why)."""
     out = [f"  unexpected: {x}" for x in lines if x not in expected]
     gone = [x for x in expected if x not in lines]
-    if gone:
-        out.append(f"  note: {len(gone)} expected line(s) no longer printed, e.g. {gone[0]}")
-    return out, any(x not in expected for x in lines)
+    out += [f"  no longer printed: {x}" for x in gone]
+    return out, bool(gone) or any(x not in expected for x in lines)
+
+
+def check_requests(old, new, show=10):
+    """(output lines, failed) comparing a fixture's requests with a replay's (replay_extra's "requests"): a URL
+    newly requested or no longer requested fails, and so does one the corpus now answers or no longer answers."""
+    if "asked" not in old:
+        return ["  the fixture has no list of requested URLs (recorded before R0b's fixes): re-record it"], True
+    was, now = set(old["asked"]), set(new["asked"])
+    was_no, now_no = set(old["not_answered"]), set(new["not_answered"])
+    out = []
+    for what, urls in (("newly requested", sorted(now - was)), ("no longer requested", sorted(was - now)),
+                       ("now answered", sorted((was_no - now_no) & now)),
+                       ("no longer answered", sorted((now_no - was_no) & was))):
+        out += [f"  {what}: {u}" for u in urls[:show]] + ([f"  ... {len(urls) - show} more {what}"] if len(urls) > show else [])
+    return out, bool(out)
+
+
+def check_reads(old, new):
+    """(output lines, failed): the READS counts must be what the fixture recorded, and READ_FLOOR's above 0."""
+    out = [f"  reads: {k} {old.get(k)} -> {new.get(k)} ({READS[k][1]})" for k in READS if old.get(k) != new.get(k)]
+    out += [f"  reader didn't run: {x}" for x in floor_failures(new)]
+    return out, bool(out)
 
 
 def main(argv=None):
@@ -776,6 +859,11 @@ def main(argv=None):
     else:
         files, info = build(a.tree, a.keep)
         report = None
+    if a.record and replay:
+        bad = floor_failures(report.get("reads") or {})
+        if bad:
+            raise SystemExit("golden: not recorded: the replay's box-score or game-list readers didn't run (the corpus "
+                             "lacks their pages?):\n  " + "\n  ".join(bad))
     if a.record:
         record(files, info, fixture, replay_extra(report) if replay else None)
         print(f"golden: recorded {len(files)} files ({info['tree_head']}) in {fixture}")
@@ -807,12 +895,24 @@ def main(argv=None):
               ("DIFFERENT" if failed else "only allowed differences"))
     if replay:
         extra = replay_extra(report)
-        print(f"golden: {extra['requests']['urls']} URLs requested, {extra['requests']['answered']} answered from the corpus")
+        print(f"golden: {extra['requests']['urls']} URLs requested, {extra['requests']['answered']} answered from the corpus; "
+              "read: " + ", ".join(f"{k} {v}" for k, v in extra["reads"].items()))
         out, bad = check_lines(old.get("expected_lines", []), report["lines"])
         if out:
             print("\n".join(out))
         if bad:
-            print("golden: the replay printed lines saying something wasn't read that aren't on the expected list: DIFFERENT")
+            print("golden: the lines saying something wasn't read aren't the expected ones: DIFFERENT")
+        out, bad_req = check_requests(old.get("requests") or {}, extra["requests"])
+        if out:
+            print("\n".join(out))
+        if bad_req:
+            print("golden: the replay didn't request the same URLs (or the corpus answers differently): DIFFERENT")
+        out, bad_reads = check_reads(old.get("reads") or {}, extra["reads"])
+        if out:
+            print("\n".join(out))
+        if bad_reads:
+            print("golden: the readers didn't read what they did when recorded: DIFFERENT")
+        bad = bad or bad_req or bad_reads
         if old.get("failed_steps", []) != report["failed"]:
             print(f"golden: steps that failed: {report['failed']}, recorded: {old.get('failed_steps')}: DIFFERENT")
             bad = True

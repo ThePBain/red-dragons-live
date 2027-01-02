@@ -55,12 +55,13 @@ more, so a busy computer can't fail a screen).
                                                python3 tools/golden.py --compare, takes a minute and isn't in the gate)
   golden replay     tools/golden.py --replay --compare   D3 women's engine output unchanged: update.py --cloud's build
                                                steps replayed offline from the recorded pages (fixtures/golden/http,
-                                               data0), compared file by file (about 40 s; not in --quick: its numbers
-                                               are the Mac's Python 3.9's, and the cloud's publish runs on Linux)
+                                               data0), compared file by file (about 40 s; in --quick on the Mac only,
+                                               so the Mac's publish runs it: its numbers are the Mac's Python 3.9's,
+                                               and the cloud's publish runs on Linux)
   first load        python3 test_firstload.py  what a phone downloads before the first screen, 4 kinds of phone, on a
-                                               busy Saturday: within 10% of fixtures/firstload/baseline.json (not in --quick)
+                                               busy Saturday: within 10% of fixtures/firstload/baseline.json
   old links         python3 test_oldlinks.py   every old address and saved phone state opens what it opened when
-                                               recorded (fixtures/oldlinks/expected.json); push rows' team ids (not in --quick)
+                                               recorded (fixtures/oldlinks/expected.json); push rows' team ids
 """
 import os
 import re
@@ -79,7 +80,8 @@ PY39 = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executa
 NODE = next((p for p in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(p)), "node")
 PY = sys.executable
 
-SUITES = [   # (name, command, cwd, quick?)
+MAC = "mac"  # quick? for a suite every publish runs on the Mac, not the cloud's (paths.CLOUD)
+SUITES = [   # (name, command, cwd, quick?: True, False or MAC)
     ("lint", [PY, "lint.py"], HERE, True),
     ("leak lint", [PY, "lint_leaks.py"], HERE, True),
     ("odds model", [NODE, "test_odds.js"], HERE, True),
@@ -117,9 +119,9 @@ SUITES = [   # (name, command, cwd, quick?)
     ("Mac alert backup", [PY, "-W", "ignore", "test_cloudwatch.py"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
     ("golden tool", [PY, "test_golden.py"], HERE, True),
-    ("golden replay", [PY, "tools/golden.py", "--replay", "--compare"], HERE, False),
-    ("first load", [PY, "test_firstload.py"], HERE, False),
-    ("old links", [PY, "test_oldlinks.py"], HERE, False),
+    ("golden replay", [PY, "tools/golden.py", "--replay", "--compare"], HERE, MAC),
+    ("first load", [PY, "test_firstload.py"], HERE, True),
+    ("old links", [PY, "test_oldlinks.py"], HERE, True),
 ]
 # checks that read today's real data (saved schedule pages, the box-score cache) and may need the network:
 # useful to look at, never part of the gate (a date, a season turnover or one school's site being down
@@ -203,6 +205,12 @@ def run_suite(cmd, cwd, env, timeout):
         raise
 
 
+def in_quick(is_quick, cloud=None):
+    """Does a suite run in --quick (every publish)? MAC: on the Mac's publish, not the cloud's."""
+    cloud = paths.CLOUD if cloud is None else cloud
+    return is_quick is True or (is_quick == MAC and not cloud)
+
+
 def run(quick=False, strict=False, today=None, online=False, timeout=None):
     """strict (every publish): a skipped test or a missing suite is a failure, not a pass. Something
     the publish depends on that couldn't be checked hasn't been checked. Every suite runs offline (see
@@ -212,7 +220,7 @@ def run(quick=False, strict=False, today=None, online=False, timeout=None):
     env = test_env(today)
     limit = suite_timeout(timeout)
     for name, cmd, cwd, is_quick in SUITES:
-        if quick and not is_quick:
+        if quick and not in_quick(is_quick):
             continue
         if not os.path.exists(os.path.join(cwd, script_of(cmd))):
             print(f"  {'FAIL' if strict else 'skip'} {name:14s} (not here: {os.path.join(cwd, script_of(cmd))})")

@@ -7,9 +7,17 @@ Each case opens the app in headless Chrome (test_screens.py's frozen site, serve
 day, no network) at an address, on a phone whose storage holds the case's keys (raw localStorage values, set
 before any of the app's scripts run: st:v1:* as store.js keeps them, or the one-team app's rdl-* keys), and
 records where it ended: the address, the tab, the first headings, what the phone follows and its perspective
-team, the first section, whether the page is neutral, its st:v1:* storage after the visit, script errors
-(test_routes_screen.js, which also checks the game screens) and any of test_screens' never-shown patterns.
-A case passes when all of that is what was recorded.
+team, the first section, whether the page is neutral, the look and theme it drew in (<html data-look>,
+data-theme), the goal-alert switches it shows (each team's id and whether it's on) and the header's alert bell,
+its st:v1:* and rdl-* storage after the visit, script errors (test_routes_screen.js, which also checks the game
+screens) and any of test_screens' never-shown patterns. A case passes when all of that is what was recorded.
+
+Alert sign-ups (R-4): a phone that turned goal alerts on keeps which teams it did (st:v1:alerts = {endpoint,
+teams: [bare ids]}, web/alerts.js alertRecord()). The published site has no push key today (flags.json web_push
+off), so those cases are walked twice: as the site is, and with the case option push=signed-up, a test double of
+a build with web_push on (season.json gets a push block: a key that isn't a real one and a same-origin database
+address that answers nothing) and of the phone that signed up (notifications allowed, its push address the
+record's endpoint), so the alerts page draws its switches from the record.
 
 CASES lists the addresses the app's router and store.js read (web/app.js route(), savedTab(), pickSub(),
 pickHubSub(), todayTab(); web/store.js migrate() and importFromAddress(); web/sw.js's notification tap
@@ -49,6 +57,9 @@ LEGACY = "cortland"                 # the legacy team: <meta name="legacy-team">
 OLD = lambda tab="cortland", player="12": {"rdl-tab": tab, "rdl-player": player}      # a phone of the one-team app
 F = lambda *ids: {"st:v1:follows": json.dumps(list(ids))}
 ST = lambda **kv: {f"st:v1:{k.replace('__', ':')}": json.dumps(v) for k, v in kv.items()}
+ENDPOINT = "https://push.example/x"          # a signed-up phone's push address (made up: never contacted)
+ALERTS = lambda teams=("cortland", "williams"), check=False: ST(alerts=dict({"endpoint": ENDPOINT, "teams": list(teams)},
+                                                                           **({"check": True} if check else {})))
 
 # name -> (address after the page, storage before the visit, the routes script's own options)
 CASES = {
@@ -138,26 +149,63 @@ CASES = {
     "rdl-look tide only (not a legacy phone)": ("", {"rdl-look": "tide"}, {}),
     "rdl-* with st:v1 follows already": ("", dict(OLD(), **F("williams")), {}),
     "?look=old": ("", {}, {"look": "old"}),
+    # ---- goal-alert sign-ups (st:v1:alerts, web/alerts.js alertRecord(); see the top)
+    "st:v1 alerts at #alerts (site as it is)": ("#alerts", ALERTS(), {}),
+    "st:v1 alerts at the bare address (site as it is)": ("", ALERTS(), {}),
+    "st:v1 alerts at #alerts (push on, signed-up phone)": ("#alerts", ALERTS(), {"push": "signed-up"}),
+    "st:v1 alerts at #alerts, to check (push on, signed-up phone)": ("#alerts", ALERTS(check=True), {"push": "signed-up"}),
+    "st:v1 alerts + follows at #alerts (push on, signed-up phone)": ("#alerts", dict(ALERTS(), **F("middlebury", "cortland")),
+                                                                      {"push": "signed-up"}),
+    "st:v1 alerts at the bare address (push on, signed-up phone)": ("", ALERTS(), {"push": "signed-up"}),
+    "st:v1 alerts with an id the database can't take (push on)": ("#alerts", ALERTS(teams=["cortland", "Williams", "d3w:cortland"]),
+                                                                  {"push": "signed-up"}),
 }
 
-# before every other script: the phone's storage (once a visit), then, once test_routes_screen.js has written
-# its result, the st:v1 keys as the visit left them
+# before every other script: the phone's storage (once a visit) and, with push=signed-up, the push test doubles
+# (see the top); then, once test_routes_screen.js has written its result (and the alerts page, if that's where it
+# is, has drawn its switches), the st:v1 and rdl-* keys as the visit left them, the look and theme, the alert
+# switches and the bell
+PUSH_KEY = "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"   # not a real key
 SEED = r"""(() => {
   const q = new URLSearchParams(location.search);
   try { if (!sessionStorage.getItem("ol-seeded")) { sessionStorage.setItem("ol-seeded", "1");
     const s = JSON.parse(q.get("ls") || "{}"); for (const k of Object.keys(s)) localStorage.setItem(k, s[k]); } } catch (e) {}
+  if (q.get("push") === "signed-up") {
+    const real = window.fetch.bind(window);
+    window.fetch = async (url, o) => {
+      const r = await real(url, o);
+      if (!String(url).startsWith("data/season.json")) return r;
+      const s = await r.json();
+      s.push = { url: location.origin + "/no-database", key: "not-a-key", vapid_public_key: "%PUSH_KEY%" };
+      return new Response(JSON.stringify(s), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    let endpoint = "";
+    try { endpoint = (JSON.parse(localStorage.getItem("st:v1:alerts") || "null") || {}).endpoint || ""; } catch (e) {}
+    const sub = { endpoint, toJSON: () => ({ endpoint, keys: { p256dh: "not-a-key", auth: "not-a-secret" } }),
+                  unsubscribe: async () => true };
+    const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub } };
+    try { Object.defineProperty(Notification, "permission", { get: () => "granted" }); } catch (e) {}
+    try { Object.defineProperty(navigator.serviceWorker, "ready", { get: () => Promise.resolve(reg) }); } catch (e) {}
+  }
+  let tries = 0;
   const dump = () => {
     if (!document.getElementById("routeresult")) return setTimeout(dump, 50);
+    const panel = document.getElementById("alertsp");
+    if (panel && !document.getElementById("alertstatus") && tries++ < 60) return setTimeout(dump, 50);
     const o = {};
-    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf("st:v1:") === 0) o[k] = localStorage.getItem(k); } } catch (e) {}
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf("st:v1:") === 0 || k.indexOf("rdl-") === 0) o[k] = localStorage.getItem(k); } } catch (e) {}
+    const root = document.documentElement, bell = document.getElementById("bellbtn");
     const pre = document.createElement("pre");
     pre.id = "lsresult";
-    pre.textContent = JSON.stringify(o);
+    pre.textContent = JSON.stringify({ storage: o, look: root.dataset.look || null, theme: root.dataset.theme || null,
+      alerts: [...document.querySelectorAll("#alertsp [data-alert]")].map((b) => [b.dataset.alert, b.dataset.on === "1"]),
+      alertstatus: panel && document.getElementById("alertstatus") ? document.getElementById("alertstatus").textContent : null,
+      bell: bell ? !bell.hidden : null });
     document.body.appendChild(pre);
   };
   window.addEventListener("load", () => setTimeout(dump, 0));
 })();
-"""
+""".replace("%PUSH_KEY%", PUSH_KEY)
 
 
 class Handler(T._Quiet):
@@ -207,9 +255,11 @@ def outcome(dom):
     if not (m and s):
         return None
     r = json.loads(html.unescape(m.group(1)))
+    d = json.loads(html.unescape(s.group(1)))
     return {"hash": r["hash"], "tab": r["tab"], "h2": r["h2"][:4], "follows": r["follows"], "persp": r["persp"],
             "first": r["first"], "neutral": r["neutral"], "errors": r["errors"],
-            "storage": json.loads(html.unescape(s.group(1))),
+            "storage": d["storage"], "look": d["look"], "theme": d["theme"], "alerts": d["alerts"],
+            "alertstatus": d["alertstatus"], "bell": d["bell"],
             "never": [n for n in T.NEVER if re.search(n, dom.split('<pre id="routeresult">')[0])]}
 
 
@@ -305,8 +355,25 @@ class Cases(unittest.TestCase):
                     r"^#standings/sunyac$", r"^#standings/ncaa$", r"^#standings/conf$", r"^#williams$"):
             self.assertTrue(any(re.search(pat, a) for a in addresses), pat)
         kinds = [k for _, st, _ in CASES.values() for k in st]
-        for k in ("st:v1:follows", "st:v1:persp", "st:v1:player:cortland:2026-27", "st:v1:sub:standings", "rdl-tab", "rdl-player"):
+        for k in ("st:v1:follows", "st:v1:persp", "st:v1:player:cortland:2026-27", "st:v1:sub:standings", "st:v1:alerts",
+                  "rdl-tab", "rdl-player", "rdl-look"):
             self.assertIn(k, kinds)
+
+    def test_the_look_and_alert_cases_pin_something(self):
+        # recorded values that make these cases say something (a vacuous case passes whatever the app does)
+        got = load()["cases"]
+        self.assertIsNone(got["rdl-look old only (not a legacy phone)"]["look"])      # the old look: no data-look
+        self.assertIsNone(got["?look=old"]["look"])
+        self.assertEqual(got["?look=old"]["storage"].get("rdl-look"), "old")
+        self.assertEqual(got["rdl-look tide only (not a legacy phone)"]["look"], "tide")
+        self.assertEqual(got["bare address new phone"]["look"], "tide")
+        on = got["st:v1 alerts at #alerts (push on, signed-up phone)"]["alerts"]
+        self.assertEqual(sorted(t for t, is_on in on if is_on), ["cortland", "williams"])
+        self.assertEqual(sorted(t for t, is_on in got["st:v1 alerts at #alerts, to check (push on, signed-up phone)"]["alerts"]
+                                if is_on), ["cortland", "williams"])
+        self.assertTrue(got["st:v1 alerts at the bare address (push on, signed-up phone)"]["bell"])
+        for case in ("st:v1 alerts at #alerts (site as it is)", "st:v1 alerts at the bare address (site as it is)"):
+            self.assertEqual(json.loads(got[case]["storage"]["st:v1:alerts"])["teams"], ["cortland", "williams"], case)
 
 
 @unittest.skipUnless(T.CHROME and T.CLOCK is not None, "headless Chrome or test_screens' frozen site isn't available")

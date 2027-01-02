@@ -809,6 +809,20 @@ class HermeticGate(unittest.TestCase):
             self.assertNotIn(cmd[-1], gate, name)
             self.assertTrue(os.path.exists(os.path.join(HERE, cmd[-1])), cmd[-1])
 
+    def test_every_publish_runs_the_old_links_walk_and_first_load_budget(self):
+        # R-4 and R-5: in --quick, which update.py's publish gate runs; the replay golden on the Mac's publish only
+        import test
+        quick = {name: q for name, _, _, q in test.SUITES}
+        self.assertIs(quick["old links"], True)
+        self.assertIs(quick["first load"], True)
+        self.assertEqual(quick["golden replay"], test.MAC)
+        self.assertTrue(test.in_quick(test.MAC, cloud=False))
+        self.assertFalse(test.in_quick(test.MAC, cloud=True))
+        self.assertTrue(test.in_quick(True, cloud=True))
+        self.assertFalse(test.in_quick(False, cloud=False))
+        with open(os.path.join(HERE, "update.py")) as f:
+            self.assertIn("test.run(quick=True, strict=True)", f.read())
+
     def test_a_hung_suite_fails_instead_of_hanging_the_gate(self):
         # test.py stops a suite that runs past its time limit, with what it started, and fails it by name
         import contextlib

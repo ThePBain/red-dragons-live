@@ -5,21 +5,22 @@
   "not_recorded": {
    "Hudl replay list": 1,
    "NCAA.com day": 84,
-   "Sidearm game list": 3,
-   "box score": 33,
+   "box score": 25,
    "schedule page": 57
   },
-  "note": "data/cache keeps schedule pages, rosters and NCAA.com days, never a raw box score or Sidearm's game list (ratings.crawl, boxscore.backfill, pbp.main and scoreboard.day_games fetch those without netcache), and no fetch was allowed when this was recorded: so the replay runs those readers only as they run offline (each request fails as offline, on the expected list), the crawl's BFS, unique_games, scoreboard.merge from the schedules and export fully, and parse_box, boxscore.parse, pbp's conversion and scoreboard.listed_games/folder_for not at all. Roster pages: the build reads data/rosters.json only (rosters.refresh isn't one of update.py's steps), so none",
+  "note": "data/cache keeps schedule pages, rosters and NCAA.com days, never a raw box score or Sidearm's game list (ratings.crawl, boxscore.backfill, pbp.main and scoreboard.day_games fetch those without netcache), and no fetch was allowed when this was recorded. So tools/golden_synth.py made those pages (\"synthetic\": true; http/synthetic.json says from what): box scores rebuilt from games data0 holds converted, which read back as the same games, and Sidearm game lists from the schedule's records. With them the replay runs boxscore.backfill, ratings.parse_box (new games, the shot retry, a page without a box score), boxscore.parse and pbp's conversion, and scoreboard.listed_games/folder_for/merge's join. The box scores still not in the corpus are crawl links data0's crawl cache never got (in neither its games nor its skip list: the live crawl doesn't read them either), each failing as offline, on the expected list. Roster pages: the build reads data/rosters.json only (rosters.refresh isn't one of update.py's steps), so none",
   "recorded": {
    "NCAA.com day": 4,
    "schedule page": 114
+  },
+  "synthetic": {
+   "Sidearm game list": 3,
+   "box score": 18
   }
  },
  "not_recorded": [
-  "https://cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-4-7-williams/boxscore/12167",
   "https://athletics.sjfc.edu/sports/womens-ice-hockey/stats/2026-27/suny-canton/boxscore/12108",
   "https://www.rooathletics.com/sports/womens-ice-hockey/stats/2026-27/st-john-fisher/boxscore/12702",
-  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/8334",
   "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/suffolk-university/boxscore/8335",
   "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/8336",
   "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/wesleyan-university/boxscore/8337",
@@ -100,12 +101,6 @@
   "https://www.wiacsports.com/sports/womens-ice-hockey/schedule/2026-27",
   "https://www.wiacsports.com/sports/whockey/schedule/2026-27",
   "https://www.wiacsports.com/sports/womens-hockey/schedule/2026-27",
-  "https://athletics.elmira.edu/sports/womens-ice-hockey/stats/2026-27/wilkes-university/boxscore/14871",
-  "https://ucpioneers.com/sports/womens-ice-hockey/stats/2026-2027/hamilton-college/boxscore/16369",
-  "https://gocolbymules.com/sports/womens-ice-hockey/stats/2026-27/university-of-new-england/boxscore/20401",
-  "https://nicholsathletics.com/sports/womens-ice-hockey/stats/2026-27/salem-state-university/boxscore/12122",
-  "https://bantamsports.com/sports/womens-ice-hockey/stats/2026-27/suffolk-university/boxscore/11087",
-  "https://stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-river-falls/boxscore/5182",
   "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/05/all-conf",
   "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/06/all-conf",
   "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/07/all-conf",
@@ -190,13 +185,31 @@
   "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/24/all-conf",
   "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/25/all-conf",
   "https://www.ncaa.com/scoreboard/icehockey-women/d3/2027/02/26/all-conf",
-  "https://vcloud.blueframetech.com/api/viewer/broadcast?site_id=1901&section_id=4701&list=archived&page=1&per_page=60&include_durations=true",
-  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-04T05%3A00%3A00.000Z&end_date=2026-12-05T05%3A00%3A00.000Z",
-  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-03T05%3A00%3A00.000Z&end_date=2026-12-04T05%3A00%3A00.000Z",
-  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-05T05%3A00%3A00.000Z&end_date=2026-12-06T05%3A00%3A00.000Z"
+  "https://vcloud.blueframetech.com/api/viewer/broadcast?site_id=1901&section_id=4701&list=archived&page=1&per_page=60&include_durations=true"
  ],
  "recorded_from": "669712b+changes",
  "responses": {
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-03T05%3A00%3A00.000Z&end_date=2026-12-04T05%3A00%3A00.000Z": {
+   "file": "pages/synth-aggregation-service-sidearmsports-com-services-games-ashx-livestats-1-start-date-2026-12-03t05-3a00-3a00-000z-end-date-2.json.gz",
+   "from": "the replay's schedule records for 2026-12-03",
+   "sha256": "de14b27b2ebd717ce6cc2d62b606cd3d6ddd6b187868b64ccd0a95d2d4221f29",
+   "size": 728,
+   "synthetic": true
+  },
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-04T05%3A00%3A00.000Z&end_date=2026-12-05T05%3A00%3A00.000Z": {
+   "file": "pages/synth-aggregation-service-sidearmsports-com-services-games-ashx-livestats-1-start-date-2026-12-04t05-3a00-3a00-000z-end-date-2.json.gz",
+   "from": "the replay's schedule records for 2026-12-04",
+   "sha256": "fbd4dbabcea62c84d680d68f7f70ae22124ad1d4cf44e4bf0a1e10b354947186",
+   "size": 2132,
+   "synthetic": true
+  },
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-05T05%3A00%3A00.000Z&end_date=2026-12-06T05%3A00%3A00.000Z": {
+   "file": "pages/synth-aggregation-service-sidearmsports-com-services-games-ashx-livestats-1-start-date-2026-12-05t05-3a00-3a00-000z-end-date-2.json.gz",
+   "from": "the replay's schedule records for 2026-12-05",
+   "sha256": "86988d1e1755af421f807b3e7486cc764095081103c103dd5128b059ac32a6e7",
+   "size": 785,
+   "synthetic": true
+  },
   "https://arcadiaknights.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpsarcadiaknightscom-2026-27-0.html.gz",
    "from": "data/cache/sched-httpsarcadiaknightscom-2026-27-0.html",
@@ -244,6 +257,13 @@
    "from": "data/cache/sched-httpsathleticselmiraedu-2026-27-0.html",
    "sha256": "fc3a13506962749257a286f2b97c3ae13b284bc15486134b08c8306efb643fd7",
    "size": 816795
+  },
+  "https://athletics.elmira.edu/sports/womens-ice-hockey/stats/2026-27/wilkes-university/boxscore/14871": {
+   "file": "pages/synth-athletics-elmira-edu-sports-womens-ice-hockey-stats-2026-27-wilkes-university-boxscore-14871.html.gz",
+   "from": "data0/data/pbp/6e48766d92180763.json",
+   "sha256": "bbc550f4c8c06ae0ff3d2a7ce7876cfdbc40d689c357406b058e39558a58b4eb",
+   "size": 75323,
+   "synthetic": true
   },
   "https://athletics.hamilton.edu/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpsathleticshamiltonedu-2026-27-0.html.gz",
@@ -323,11 +343,39 @@
    "sha256": "92393bc32083ec2d4b201a24b4fb33fd31ac6f5f71b434a65486987fd7267c48",
    "size": 882867
   },
+  "https://athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/albertus-magnus/boxscore/27808": {
+   "file": "pages/synth-athletics-wesleyan-edu-sports-womens-ice-hockey-stats-2026-27-albertus-magnus-boxscore-27808.html.gz",
+   "from": "data0/data/pbp/cd1116cf1e959dae.json",
+   "sha256": "c685939d67e19752d85cba466fac23f62ceffb424f8d94fff7a639fe347190a9",
+   "size": 80560,
+   "synthetic": true
+  },
+  "https://athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/conn-college/boxscore/27807": {
+   "file": "pages/synth-athletics-wesleyan-edu-sports-womens-ice-hockey-stats-2026-27-conn-college-boxscore-27807.html.gz",
+   "from": "data0/data/pbp/685a0f69a8cb90f7.json",
+   "sha256": "388cd6e23df88ac51aec0c547b68433849cc347964f7a128bf7394a28c1e4682",
+   "size": 68819,
+   "synthetic": true
+  },
   "https://bantamsports.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpsbantamsportscom-2026-27-0.html.gz",
    "from": "data/cache/sched-httpsbantamsportscom-2026-27-0.html",
    "sha256": "38feb12ccd047482144cc37c69f1519cc7ebda85ed333275d90dff4b60231174",
    "size": 582094
+  },
+  "https://bantamsports.com/sports/womens-ice-hockey/stats/2026-27/albertus-magnus-college/boxscore/11083": {
+   "file": "pages/synth-bantamsports-com-sports-womens-ice-hockey-stats-2026-27-albertus-magnus-college-boxscore-11083.html.gz",
+   "from": "data0/data/pbp/937749b4c5847b2d.json",
+   "sha256": "616afc2c3ff0792c70db9e0f54468f2cff12793670252d694d615fbba855e9e2",
+   "size": 74432,
+   "synthetic": true
+  },
+  "https://bantamsports.com/sports/womens-ice-hockey/stats/2026-27/suffolk-university/boxscore/11087": {
+   "file": "pages/synth-bantamsports-com-sports-womens-ice-hockey-stats-2026-27-suffolk-university-boxscore-11087.html.gz",
+   "from": "data0/data/pbp/d1927b22804fa7b3.json",
+   "sha256": "68a2e78d8828365c49bc1c1d303335ca78e19140dd64a04e663050ffc3ac2720",
+   "size": 80653,
+   "synthetic": true
   },
   "https://beloitcollegeathletics.com/sports/whockey/schedule/2026-27": {
    "file": "pages/sched-httpsbeloitcollegeathleticscom-2026-27-1.html.gz",
@@ -359,11 +407,25 @@
    "sha256": "bb044049e01ad3ce98eca2dbed45e13d111a992ec07deadb02e3b5f9cc1ba298",
    "size": 683528
   },
+  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/8334": {
+   "file": "pages/synth-camelathletics-com-sports-womens-ice-hockey-stats-2026-27-williams-college-boxscore-8334.html.gz",
+   "from": "(none: a page without a box score)",
+   "sha256": "0d81d66eef1e7edbfb752bae290d11be24cd923ce74dbe1a63f9c0576ca59040",
+   "size": 393,
+   "synthetic": true
+  },
   "https://cortlandreddragons.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpscortlandreddragonscom-2026-27-0.html.gz",
    "from": "data/cache/sched-httpscortlandreddragonscom-2026-27-0.html",
    "sha256": "0d7db029ee3d4696cccc8401cb9cb9557b45b96d4090dfe56e7f7858a4a3940f",
    "size": 584883
+  },
+  "https://cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-4-7-williams/boxscore/12167": {
+   "file": "pages/synth-cortlandreddragons-com-sports-womens-ice-hockey-stats-2026-27-4-7-williams-boxscore-12167.html.gz",
+   "from": "data0/data/pbp/c7a7afdb52bc06b1.json",
+   "sha256": "3685e8b9790d15a6188e4532dd088ffbf372f6e943c9c8ca0607b1c04eac533a",
+   "size": 69477,
+   "synthetic": true
   },
   "https://csssaints.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpscsssaintscom-2026-27-0.html.gz",
@@ -394,6 +456,13 @@
    "from": "data/cache/sched-httpsephsportswilliamsedu-2026-27-0.html",
    "sha256": "6de96bed060413d9aa84d1b74c0e19dbf6240589fddc4fb9b8dc905f8ac3c844",
    "size": 594416
+  },
+  "https://ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/18139": {
+   "file": "pages/synth-ephsports-williams-edu-sports-womens-ice-hockey-stats-2026-27-endicott-college-boxscore-18139.html.gz",
+   "from": "data0/data/pbp/1ba5411c47c78fb3.json",
+   "sha256": "5810a0b24d297709d82c549e61d54a3279038b5988af6206d435717c9f29c55f",
+   "size": 69336,
+   "synthetic": true
   },
   "https://goamcats.com/sports/whockey/schedule/2026-27": {
    "file": "pages/sched-httpsgoamcatscom-2026-27-1.html.gz",
@@ -436,6 +505,13 @@
    "from": "data/cache/sched-httpsgocolbymulescom-2026-27-0.html",
    "sha256": "c3c677e9b3519d79df9c16a58037a41e60b956d7c0e4d3a5146f600b172d94e6",
    "size": 666090
+  },
+  "https://gocolbymules.com/sports/womens-ice-hockey/stats/2026-27/university-of-new-england/boxscore/20401": {
+   "file": "pages/synth-gocolbymules-com-sports-womens-ice-hockey-stats-2026-27-university-of-new-england-boxscore-20401.html.gz",
+   "from": "data0/data/pbp/3e0922bc6f42abe9.json",
+   "sha256": "93a5a886094af05c7a74e28adcf5ff7da870caf9034296206449f40f85abbc16",
+   "size": 80969,
+   "synthetic": true
   },
   "https://gogusties.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpsgogustiescom-2026-27-0.html.gz",
@@ -496,6 +572,20 @@
    "from": "data/cache/sched-httpsmsoeraiderscom-2026-27-0.html",
    "sha256": "ad25bd2ec30ae08fd5b41be33f4e06b7534c613825128db21426003fa1971e6c",
    "size": 626869
+  },
+  "https://nazathletics.com/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/10925": {
+   "file": "pages/synth-nazathletics-com-sports-womens-ice-hockey-stats-2026-27-endicott-college-boxscore-10925.html.gz",
+   "from": "data0/data/pbp/c0bf0081e9b4274b.json",
+   "sha256": "c9719188843e6521963b777908067824ec8265a932da03ee9b3b2d8cadab51b2",
+   "size": 91570,
+   "synthetic": true
+  },
+  "https://nicholsathletics.com/sports/womens-ice-hockey/stats/2026-27/salem-state-university/boxscore/12122": {
+   "file": "pages/synth-nicholsathletics-com-sports-womens-ice-hockey-stats-2026-27-salem-state-university-boxscore-12122.html.gz",
+   "from": "data0/data/pbp/bf536d09a1e20a36.json",
+   "sha256": "8214dbd21eb323afd9cb76ab3d46648bd1adb72afdcf82805f0e470165d43c28",
+   "size": 68317,
+   "synthetic": true
   },
   "https://oswegolakers.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpsoswegolakerscom-2026-27-0.html.gz",
@@ -563,11 +653,25 @@
    "sha256": "c4b55e653622796dfdb698296a7454fa30fbbf50add8744296d80eede3c9dade",
    "size": 805611
   },
+  "https://stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-river-falls/boxscore/5182": {
+   "file": "pages/synth-stkatesathletics-com-sports-womens-ice-hockey-stats-2026-27-university-of-wisconsin-river-falls-boxscore-5182.html.gz",
+   "from": "data0/data/pbp/d577e86159dc5604.json",
+   "sha256": "ea2bba733ede7fc9d94feefb7669181d996e0d799d1aa2b23a8717d88d2997dc",
+   "size": 74189,
+   "synthetic": true
+  },
   "https://trinethunder.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpstrinethundercom-2026-27-0.html.gz",
    "from": "data/cache/sched-httpstrinethundercom-2026-27-0.html",
    "sha256": "42e63a6fe6672a23e1b2afda0d1d4ee528a41bfd6a9168f8a6a108500d54aaa1",
    "size": 642195
+  },
+  "https://ucpioneers.com/sports/womens-ice-hockey/stats/2026-2027/hamilton-college/boxscore/16369": {
+   "file": "pages/synth-ucpioneers-com-sports-womens-ice-hockey-stats-2026-2027-hamilton-college-boxscore-16369.html.gz",
+   "from": "data0/data/pbp/579a9865ff50b176.json",
+   "sha256": "3701bc85950813898c1c621e05ae7647e31776988743b8e5ebeb6b0726872506",
+   "size": 68069,
+   "synthetic": true
   },
   "https://udspartans.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpsudspartanscom-2026-27-0.html.gz",
@@ -664,6 +768,13 @@
    "from": "data/cache/schedule.html",
    "sha256": "e79e0f0821960cf56702a64adf02c02f85bf877b7a802dd1e73b5ca0dcd582f3",
    "size": 584851
+  },
+  "https://www.cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-4-7-williams/boxscore/12167": {
+   "file": "pages/synth-cortlandreddragons-com-sports-womens-ice-hockey-stats-2026-27-4-7-williams-boxscore-12167.html.gz",
+   "from": "data0/data/pbp/c7a7afdb52bc06b1.json",
+   "sha256": "3685e8b9790d15a6188e4532dd088ffbf372f6e943c9c8ca0607b1c04eac533a",
+   "size": 69477,
+   "synthetic": true
   },
   "https://www.curryathletics.com/sports/whockey/schedule/2026-27": {
    "file": "pages/sched-httpswwwcurryathleticscom-2026-27-1.html.gz",
@@ -815,6 +926,13 @@
    "sha256": "245b79f3080316e2483609fc7f832834130d827c002ea4d2efd48c45e29cbee2",
    "size": 737941
   },
+  "https://www.nazathletics.com/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/10925": {
+   "file": "pages/synth-nazathletics-com-sports-womens-ice-hockey-stats-2026-27-endicott-college-boxscore-10925.html.gz",
+   "from": "data0/data/pbp/c0bf0081e9b4274b.json",
+   "sha256": "c9719188843e6521963b777908067824ec8265a932da03ee9b3b2d8cadab51b2",
+   "size": 91570,
+   "synthetic": true
+  },
   "https://www.ncaa.com/scoreboard/icehockey-women/d3/2026/12/01/all-conf": {
    "file": "pages/ncaa-sb-2026-12-01.html.gz",
    "from": "data/cache/ncaa-sb-2026-12-01.html",
@@ -850,6 +968,13 @@
    "from": "data/cache/sched-httpswwwnicholsathleticscom-2026-27-0.html",
    "sha256": "48cd70f154d0ae6fb1273be990dc3568ca9e2cf1f745cf2afd511e74b5e3c295",
    "size": 732902
+  },
+  "https://www.nicholsathletics.com/sports/womens-ice-hockey/stats/2026-27/salem-state-university/boxscore/12122": {
+   "file": "pages/synth-nicholsathletics-com-sports-womens-ice-hockey-stats-2026-27-salem-state-university-boxscore-12122.html.gz",
+   "from": "data0/data/pbp/bf536d09a1e20a36.json",
+   "sha256": "8214dbd21eb323afd9cb76ab3d46648bd1adb72afdcf82805f0e470165d43c28",
+   "size": 68317,
+   "synthetic": true
   },
   "https://www.norwichathletics.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpswwwnorwichathleticscom-2026-27-0.html.gz",
@@ -893,11 +1018,25 @@
    "sha256": "ac6470fc49054d7828f9e5a5d3691ebfab3208f06f1a03a5199faa5aca647fd0",
    "size": 689730
   },
+  "https://www.stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-river-falls/boxscore/5182": {
+   "file": "pages/synth-stkatesathletics-com-sports-womens-ice-hockey-stats-2026-27-university-of-wisconsin-river-falls-boxscore-5182.html.gz",
+   "from": "data0/data/pbp/d577e86159dc5604.json",
+   "sha256": "ea2bba733ede7fc9d94feefb7669181d996e0d799d1aa2b23a8717d88d2997dc",
+   "size": 74189,
+   "synthetic": true
+  },
   "https://www.ucpioneers.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpswwwucpioneerscom-2026-27-0.html.gz",
    "from": "data/cache/sched-httpswwwucpioneerscom-2026-27-0.html",
    "sha256": "878a09558a3692f7736a95b6b430df728d82e15ac2cbe69d4e6eb8562b20eb39",
    "size": 725813
+  },
+  "https://www.ucpioneers.com/sports/womens-ice-hockey/stats/2026-2027/hamilton-college/boxscore/16369": {
+   "file": "pages/synth-ucpioneers-com-sports-womens-ice-hockey-stats-2026-2027-hamilton-college-boxscore-16369.html.gz",
+   "from": "data0/data/pbp/579a9865ff50b176.json",
+   "sha256": "3701bc85950813898c1c621e05ae7647e31776988743b8e5ebeb6b0726872506",
+   "size": 68069,
+   "synthetic": true
   },
   "https://www.uwrfsports.com/sports/womens-ice-hockey/schedule/2026-27": {
    "file": "pages/sched-httpswwwuwrfsportscom-2026-27-0.html.gz",
@@ -905,5 +1044,9 @@
    "sha256": "c12b11ad8b93479e9d8cb98cfa073413bbac3a12bba7f8be36dfe61c7fcb71e3",
    "size": 692283
   }
+ },
+ "synthetic": {
+  "about": "pages made by tools/golden_synth.py, not recorded (see http/synthetic.json)",
+  "count": 21
  }
 }

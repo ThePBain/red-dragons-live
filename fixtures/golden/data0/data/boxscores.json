@@ -1209,22 +1209,6 @@
     "Connecticut Col."
    ]
   },
-  "ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/18139": {
-   "date": "2026-11-24",
-   "home": "Endicott",
-   "away": "Williams",
-   "gh": 0,
-   "ga": 4,
-   "sh": 19,
-   "sa": 30,
-   "ot": false,
-   "so": false,
-   "neutral": false,
-   "names": [
-    "Endicott",
-    "Williams"
-   ]
-  },
   "athletics.alvernia.edu/sports/womens-ice-hockey/stats/2026-27/cortland/boxscore/20490": {
    "date": "2026-10-30",
    "home": "Cortland",
@@ -7258,22 +7242,6 @@
     "St. Scholastica"
    ]
   },
-  "bantamsports.com/sports/womens-ice-hockey/stats/2026-27/albertus-magnus-college/boxscore/11083": {
-   "date": "2026-11-28",
-   "home": "Trinity",
-   "away": "Albertus Magnus",
-   "gh": 3,
-   "ga": 2,
-   "sh": 35,
-   "sa": 22,
-   "ot": false,
-   "so": false,
-   "neutral": false,
-   "names": [
-    "Trinity",
-    "Albertus Magnus"
-   ]
-  },
   "blugolds.com/sports/womens-ice-hockey/stats/2026-27/college-of-saint-benedict/boxscore/16391": {
    "date": "2026-10-30",
    "home": "Saint Benedict",
@@ -8186,22 +8154,6 @@
     "St. Norbert"
    ]
   },
-  "athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/conn-college/boxscore/27807": {
-   "date": "2026-11-28",
-   "home": "Connecticut Col",
-   "away": "Wesleyan",
-   "gh": 1,
-   "ga": 0,
-   "sh": 27,
-   "sa": 22,
-   "ot": true,
-   "so": false,
-   "neutral": false,
-   "names": [
-    "Connecticut Col.",
-    "Wesleyan"
-   ]
-  },
   "vikings.lawrence.edu/sports/womens-ice-hockey/stats/2026/university-of-wisconsin-superior/boxscore/6209": {
    "date": "2026-11-28",
    "home": "Wis Superior",
@@ -8216,22 +8168,6 @@
    "names": [
     "Wis.-Superior",
     "Lawrence"
-   ]
-  },
-  "nazathletics.com/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/10925": {
-   "date": "2026-11-29",
-   "home": "Endicott",
-   "away": "Nazareth",
-   "gh": 1,
-   "ga": 6,
-   "sh": 22,
-   "sa": 42,
-   "ot": false,
-   "so": false,
-   "neutral": false,
-   "names": [
-    "Endicott",
-    "Nazareth"
    ]
   },
   "gocardinalsports.com/sports/womens-ice-hockey/stats/2026-27/middlebury-college/boxscore/19244": {
@@ -8368,7 +8304,7 @@
    "away": "Albertus Magnus",
    "gh": 4,
    "ga": 1,
-   "sh": 39,
+   "sh": null,
    "sa": 25,
    "ot": false,
    "so": false,

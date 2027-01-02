@@ -3,6 +3,9 @@
  "cases": {
   "#alerts": {
    "address": "#alerts",
+   "alerts": [],
+   "alertstatus": "Goal alerts from the app aren't available yet. This page will offer them once they are.",
+   "bell": false,
    "errors": [],
    "first": "alertsp",
    "follows": [],
@@ -11,6 +14,7 @@
     "Add it to your home screen"
    ],
    "hash": "#alerts",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -18,10 +22,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#cortland": {
    "address": "#cortland",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -32,6 +40,7 @@
     "Results"
    ],
    "hash": "#t/cortland",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -39,10 +48,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#cortland legacy phone": {
    "address": "#cortland",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [
@@ -55,10 +68,13 @@
     "Results"
    ],
    "hash": "#t/cortland",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -69,10 +85,14 @@
     "rdl-player": "12",
     "rdl-tab": "cortland"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#cortland/<jersey>": {
    "address": "#cortland/12",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -82,6 +102,7 @@
     "Every player"
    ],
    "hash": "#t/cortland/players/12",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -89,10 +110,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#cortland/players": {
    "address": "#cortland/players",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -102,6 +127,7 @@
     "Every player"
    ],
    "hash": "#t/cortland/players",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -109,10 +135,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#cortland/schedule": {
    "address": "#cortland/schedule",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -123,6 +153,7 @@
     "Results"
    ],
    "hash": "#t/cortland/schedule",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -130,10 +161,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#cortland/team": {
    "address": "#cortland/team",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -142,6 +177,7 @@
     "Cortland team stats"
    ],
    "hash": "#t/cortland/stats",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -149,10 +185,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#g-<date> final": {
    "address": "#g-2026-12-01",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "gamePanel",
    "follows": [],
@@ -162,6 +202,7 @@
     "Cortland players"
    ],
    "hash": "#g/2026-12-01-williams-cortland",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -169,10 +210,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#g-<date> final, legacy phone": {
    "address": "#g-2026-12-01",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "gamePanel",
    "follows": [
@@ -183,10 +228,13 @@
     "Cortland players"
    ],
    "hash": "#g/2026-12-01-williams-cortland",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -196,10 +244,14 @@
     "rdl-player": "12",
     "rdl-tab": "cortland"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#g-<date> today": {
    "address": "#g-2026-12-04",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [],
@@ -207,6 +259,7 @@
     "Today, Fri, Dec 4"
    ],
    "hash": "#g/2026-12-04-utica-cortland",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -214,10 +267,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#g/<id> followed": {
    "address": "#g/2026-11-14-plattsburgh-cortland",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "gamePanel",
    "follows": [
@@ -228,6 +285,7 @@
     "Cortland players"
    ],
    "hash": "#g/2026-11-14-plattsburgh-cortland",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -238,10 +296,14 @@
    "storage_before": {
     "st:v1:follows": "[\"cortland\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#g/<id> legacy team's final": {
    "address": "#g/2026-11-14-plattsburgh-cortland",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "gamePanel",
    "follows": [],
@@ -251,6 +313,7 @@
     "Cortland players"
    ],
    "hash": "#g/2026-11-14-plattsburgh-cortland",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -258,10 +321,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#g/<id> two other teams": {
    "address": "#g/2026-12-04-williams-plattsburgh",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "gamePanel",
    "follows": [],
@@ -269,6 +336,7 @@
     "Today, Fri, Dec 4"
    ],
    "hash": "#g/2026-12-04-williams-plattsburgh",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -276,10 +344,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#home": {
    "address": "#home",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -288,6 +360,7 @@
     "Follow a team"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -296,10 +369,14 @@
     "st:v1:tab": "\"home\""
    },
    "storage_before": {},
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#import= cut off in an escape": {
    "address": "#import=1%3Bf%3Dwilliams%2",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -310,6 +387,7 @@
     "Williams"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -320,10 +398,14 @@
     "st:v1:tab": "\"home\""
    },
    "storage_before": {},
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#import= escaped": {
    "address": "#import=1%3Bf%3Dwilliams%2Cmiddlebury",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -336,6 +418,7 @@
     "Middlebury"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -346,10 +429,14 @@
     "st:v1:tab": "\"home\""
    },
    "storage_before": {},
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#import= follows legacy team": {
    "address": "#import=1;f=williams,plattsburgh",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -364,6 +451,7 @@
     "Coming up"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -376,10 +464,14 @@
    "storage_before": {
     "st:v1:follows": "[\"cortland\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#import= new phone": {
    "address": "#import=1;f=williams,plattsburgh",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -392,6 +484,7 @@
     "Plattsburgh"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -402,10 +495,14 @@
     "st:v1:tab": "\"home\""
    },
    "storage_before": {},
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#import= unknown team": {
    "address": "#import=1;f=no-such-team,williams",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -416,6 +513,7 @@
     "Williams"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -426,10 +524,14 @@
     "st:v1:tab": "\"home\""
    },
    "storage_before": {},
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#import= with player and theme": {
    "address": "#import=1;f=cortland;p=cortland:2026-27:12;t=dark",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -442,6 +544,7 @@
     "Coming up"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -454,10 +557,14 @@
     "st:v1:theme": "\"dark\""
    },
    "storage_before": {},
-   "tab": "home"
+   "tab": "home",
+   "theme": "dark"
   },
   "#live/<id> legacy team's game today": {
    "address": "#live/900013",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [],
@@ -465,6 +572,7 @@
     "Today, Fri, Dec 4"
    ],
    "hash": "#g/2026-12-04-utica-cortland",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -472,10 +580,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#live/<id> two other teams today": {
    "address": "#live/900025",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "gamePanel",
    "follows": [],
@@ -483,6 +595,7 @@
     "Today, Fri, Dec 4"
    ],
    "hash": "#g/2026-12-04-williams-plattsburgh",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -490,15 +603,20 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#live/<id> unknown": {
    "address": "#live/123456",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "gamePanel",
    "follows": [],
    "h2": [],
    "hash": "#live/123456",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -506,10 +624,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#more": {
    "address": "#more",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "scorecard",
    "follows": [],
@@ -519,6 +641,7 @@
     "Tested on past seasons"
    ],
    "hash": "#more",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -528,10 +651,14 @@
     "st:v1:tab": "\"more\""
    },
    "storage_before": {},
-   "tab": "more"
+   "tab": "more",
+   "theme": null
   },
   "#more/no-such-section": {
    "address": "#more/nope",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "scorecard",
    "follows": [],
@@ -541,6 +668,7 @@
     "Tested on past seasons"
    ],
    "hash": "#more/nope",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -550,10 +678,14 @@
     "st:v1:tab": "\"more\""
    },
    "storage_before": {},
-   "tab": "more"
+   "tab": "more",
+   "theme": null
   },
   "#more/ratings": {
    "address": "#more/ratings",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "ratings",
    "follows": [],
@@ -562,6 +694,7 @@
     "Team ratings"
    ],
    "hash": "#more/ratings",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -571,10 +704,14 @@
     "st:v1:tab": "\"more\""
    },
    "storage_before": {},
-   "tab": "more"
+   "tab": "more",
+   "theme": null
   },
   "#score (scorer mode)": {
    "address": "#score",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "scorer",
    "follows": [],
@@ -582,6 +719,7 @@
     "Scoring, Fri, Dec 4"
    ],
    "hash": "#score",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -589,10 +727,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#scores": {
    "address": "#scores",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -602,6 +744,7 @@
     "D3 women's hockey today"
    ],
    "hash": "#scores",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -610,10 +753,14 @@
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#standings legacy phone": {
    "address": "#standings",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "matters",
    "follows": [
@@ -626,10 +773,13 @@
     "If Cortland wins\u2026"
    ],
    "hash": "#standings",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -640,10 +790,14 @@
     "rdl-player": "12",
     "rdl-tab": "cortland"
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/<unknown>": {
    "address": "#standings/nope",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "ncaa",
    "follows": [],
@@ -653,6 +807,7 @@
     "Projected bracket"
    ],
    "hash": "#standings/nope",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -662,10 +817,14 @@
     "st:v1:tab": "\"standings\""
    },
    "storage_before": {},
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/conf": {
    "address": "#standings/conf",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "confs",
    "follows": [],
@@ -674,6 +833,7 @@
     "Conferences"
    ],
    "hash": "#standings/conf",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -683,10 +843,14 @@
     "st:v1:tab": "\"standings\""
    },
    "storage_before": {},
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/conf follows legacy team": {
    "address": "#standings/conf",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "confs",
    "follows": [
@@ -698,6 +862,7 @@
     "Playoff bracket"
    ],
    "hash": "#standings/conf",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -710,10 +875,14 @@
    "storage_before": {
     "st:v1:follows": "[\"cortland\"]"
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/matters": {
    "address": "#standings/matters",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "mattersprompt",
    "follows": [],
@@ -722,6 +891,7 @@
     "What matters"
    ],
    "hash": "#standings/matters",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -731,10 +901,14 @@
     "st:v1:tab": "\"standings\""
    },
    "storage_before": {},
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/matters follows legacy team": {
    "address": "#standings/matters",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "matters",
    "follows": [
@@ -747,6 +921,7 @@
     "If Cortland wins\u2026"
    ],
    "hash": "#standings/matters",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -759,10 +934,14 @@
    "storage_before": {
     "st:v1:follows": "[\"cortland\"]"
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/ncaa": {
    "address": "#standings/ncaa",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "ncaa",
    "follows": [],
@@ -772,6 +951,7 @@
     "Projected bracket"
    ],
    "hash": "#standings/ncaa",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -781,10 +961,14 @@
     "st:v1:tab": "\"standings\""
    },
    "storage_before": {},
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/sunyac": {
    "address": "#standings/sunyac",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "confs",
    "follows": [],
@@ -794,6 +978,7 @@
     "Playoff bracket"
    ],
    "hash": "#standings/sunyac",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -803,10 +988,14 @@
     "st:v1:tab": "\"standings\""
    },
    "storage_before": {},
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#standings/sunyac follows another team": {
    "address": "#standings/sunyac",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "confs",
    "follows": [
@@ -818,6 +1007,7 @@
     "Playoff bracket"
    ],
    "hash": "#standings/sunyac",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -830,10 +1020,14 @@
    "storage_before": {
     "st:v1:follows": "[\"williams\"]"
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "#t/<id> followed": {
    "address": "#t/williams",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [
@@ -846,6 +1040,7 @@
     "Results"
    ],
    "hash": "#t/williams",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -857,10 +1052,14 @@
    "storage_before": {
     "st:v1:follows": "[\"williams\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#t/<id> legacy team": {
    "address": "#t/cortland",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -871,6 +1070,7 @@
     "Results"
    ],
    "hash": "#t/cortland",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -878,10 +1078,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#t/<id> other team": {
    "address": "#t/williams",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -892,6 +1096,7 @@
     "Results"
    ],
    "hash": "#t/williams",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -899,10 +1104,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#t/<id>/<jersey> (old player link)": {
    "address": "#t/williams/5",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -912,6 +1121,7 @@
     "Every player"
    ],
    "hash": "#t/williams/players/5",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -919,10 +1129,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#t/<id>/players": {
    "address": "#t/williams/players",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -932,6 +1146,7 @@
     "Every player"
    ],
    "hash": "#t/williams/players",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -939,10 +1154,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#t/<id>/team (old section name)": {
    "address": "#t/cortland/team",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -951,6 +1170,7 @@
     "Cortland team stats"
    ],
    "hash": "#t/cortland/stats",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -958,15 +1178,20 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#t/<unknown id>": {
    "address": "#t/no-such-team",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "tp",
    "follows": [],
    "h2": [],
    "hash": "#t/no-such-team",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -974,10 +1199,14 @@
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#teams": {
    "address": "#teams",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "teamlist",
    "follows": [],
@@ -985,6 +1214,7 @@
     "Teams"
    ],
    "hash": "#teams",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -993,10 +1223,14 @@
     "st:v1:tab": "\"teams\""
    },
    "storage_before": {},
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "#today follows another team": {
    "address": "#today",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1008,6 +1242,7 @@
     "D3 women's hockey today"
    ],
    "hash": "#scores",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -1019,10 +1254,14 @@
    "storage_before": {
     "st:v1:follows": "[\"williams\"]"
    },
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "#today follows legacy team": {
    "address": "#today",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1035,6 +1274,7 @@
     "Coming up"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -1046,10 +1286,14 @@
    "storage_before": {
     "st:v1:follows": "[\"cortland\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#today follows today's opponent": {
    "address": "#today",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -1060,6 +1304,7 @@
     "Utica"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "utica",
@@ -1071,10 +1316,14 @@
    "storage_before": {
     "st:v1:follows": "[\"utica\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#today legacy phone": {
    "address": "#today",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1087,10 +1336,13 @@
     "Coming up"
    ],
    "hash": "#home",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -1101,10 +1353,14 @@
     "rdl-player": "12",
     "rdl-tab": "cortland"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "#today new phone": {
    "address": "#today",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1115,6 +1371,7 @@
     "D3 women's hockey today"
    ],
    "hash": "#scores",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1123,10 +1380,14 @@
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "?look=old": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1136,18 +1397,24 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": null,
    "neutral": true,
    "never": [],
    "persp": null,
    "storage": {
+    "rdl-look": "old",
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "bare address new phone": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1157,6 +1424,7 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1165,10 +1433,14 @@
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "bare id: other team": {
    "address": "#williams",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1178,6 +1450,7 @@
     "D3 women's hockey today"
    ],
    "hash": "#williams",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1186,10 +1459,14 @@
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "bare id: other team, followed": {
    "address": "#williams",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -1200,6 +1477,7 @@
     "Williams"
    ],
    "hash": "#williams",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -1211,10 +1489,14 @@
    "storage_before": {
     "st:v1:follows": "[\"williams\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "bare id: unknown": {
    "address": "#no-such-team",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1224,6 +1506,7 @@
     "D3 women's hockey today"
    ],
    "hash": "#no-such-team",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1232,10 +1515,14 @@
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {},
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "rdl-* already moved, then rolled back": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "matters",
    "follows": [
@@ -1248,10 +1535,13 @@
     "If Cortland wins\u2026"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "7",
+    "rdl-tab": "standings",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"standings\",\"player\":\"7\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"7\"",
@@ -1264,10 +1554,14 @@
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\": \"cortland\", \"player\": \"12\", \"legacy\": true, \"team\": \"cortland\"}"
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "rdl-* player only": {
    "address": "#t/cortland/players",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [
@@ -1279,10 +1573,12 @@
     "Every player"
    ],
    "hash": "#t/cortland/players",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":null,\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -1291,10 +1587,14 @@
    "storage_before": {
     "rdl-player": "12"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "rdl-* sub and tip": {
    "address": "#cortland",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [
@@ -1306,10 +1606,14 @@
     "Every player"
    ],
    "hash": "#t/cortland",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-sub-cortland": "players",
+    "rdl-tab": "cortland",
+    "rdl-tip-refresh": "1",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":null,\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:sub:cortland": "\"players\"",
@@ -1321,10 +1625,14 @@
     "rdl-tab": "cortland",
     "rdl-tip-refresh": "1"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "rdl-* tab legacy team + player": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1337,10 +1645,13 @@
     "Coming up"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -1351,10 +1662,14 @@
     "rdl-player": "12",
     "rdl-tab": "cortland"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "rdl-* tab standings": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "matters",
    "follows": [
@@ -1367,10 +1682,13 @@
     "If Cortland wins\u2026"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "standings",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"standings\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -1381,10 +1699,14 @@
     "rdl-player": "12",
     "rdl-tab": "standings"
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "rdl-* tab today": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1397,10 +1719,13 @@
     "Coming up"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "today",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"today\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -1411,10 +1736,14 @@
     "rdl-player": "12",
     "rdl-tab": "today"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "rdl-* tab unknown": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1427,10 +1756,12 @@
     "Coming up"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-tab": "no-such-tab",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"no-such-tab\",\"player\":null,\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:tab": "\"home\"",
@@ -1439,10 +1770,14 @@
    "storage_before": {
     "rdl-tab": "no-such-tab"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "rdl-* with st:v1 follows already": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -1453,10 +1788,13 @@
     "Williams"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
     "st:v1:follows": "[\"williams\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -1467,10 +1805,14 @@
     "rdl-tab": "cortland",
     "st:v1:follows": "[\"williams\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "rdl-look old only (not a legacy phone)": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1480,20 +1822,26 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": null,
    "neutral": true,
    "never": [],
    "persp": null,
    "storage": {
+    "rdl-look": "old",
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {
     "rdl-look": "old"
    },
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "rdl-look tide only (not a legacy phone)": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1503,20 +1851,170 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
    "storage": {
+    "rdl-look": "tide",
     "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
     "st:v1:tab": "\"scores\""
    },
    "storage_before": {
     "rdl-look": "tide"
    },
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
-  "st:v1 corrupt values": {
+  "st:v1 alerts + follows at #alerts (push on, signed-up phone)": {
+   "address": "#alerts",
+   "alerts": [
+    [
+     "middlebury",
+     false
+    ],
+    [
+     "cortland",
+     true
+    ],
+    [
+     "williams",
+     true
+    ]
+   ],
+   "alertstatus": "On for Cortland and Williams games. You can turn them on for Middlebury too.",
+   "bell": true,
+   "errors": [],
+   "first": "alertsp",
+   "follows": [
+    "middlebury",
+    "cortland"
+   ],
+   "h2": [
+    "Goal alerts",
+    "Add it to your home screen"
+   ],
+   "hash": "#alerts",
+   "look": "tide",
+   "neutral": true,
+   "never": [],
+   "persp": "middlebury",
+   "storage": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}",
+    "st:v1:follows": "[\"middlebury\", \"cortland\"]",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}",
+    "st:v1:follows": "[\"middlebury\", \"cortland\"]"
+   },
+   "tab": "home",
+   "theme": null
+  },
+  "st:v1 alerts at #alerts (push on, signed-up phone)": {
+   "address": "#alerts",
+   "alerts": [
+    [
+     "cortland",
+     true
+    ],
+    [
+     "williams",
+     true
+    ]
+   ],
+   "alertstatus": "On for Cortland and Williams games.",
+   "bell": true,
+   "errors": [],
+   "first": "alertsp",
+   "follows": [],
+   "h2": [
+    "Goal alerts",
+    "Add it to your home screen"
+   ],
+   "hash": "#alerts",
+   "look": "tide",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}"
+   },
+   "tab": "scores",
+   "theme": null
+  },
+  "st:v1 alerts at #alerts (site as it is)": {
+   "address": "#alerts",
+   "alerts": [],
+   "alertstatus": "Goal alerts from the app aren't available yet. This page will offer them once they are.",
+   "bell": false,
+   "errors": [],
+   "first": "alertsp",
+   "follows": [],
+   "h2": [
+    "Goal alerts",
+    "Add it to your home screen"
+   ],
+   "hash": "#alerts",
+   "look": "tide",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}"
+   },
+   "tab": "scores",
+   "theme": null
+  },
+  "st:v1 alerts at #alerts, to check (push on, signed-up phone)": {
+   "address": "#alerts",
+   "alerts": [
+    [
+     "cortland",
+     true
+    ],
+    [
+     "williams",
+     true
+    ]
+   ],
+   "alertstatus": "On for Cortland and Williams games.",
+   "bell": true,
+   "errors": [],
+   "first": "alertsp",
+   "follows": [],
+   "h2": [
+    "Goal alerts",
+    "Add it to your home screen"
+   ],
+   "hash": "#alerts",
+   "look": "tide",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"], \"check\": true}",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"], \"check\": true}"
+   },
+   "tab": "scores",
+   "theme": null
+  },
+  "st:v1 alerts at the bare address (push on, signed-up phone)": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": true,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1526,6 +2024,97 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": "tide",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}"
+   },
+   "tab": "scores",
+   "theme": null
+  },
+  "st:v1 alerts at the bare address (site as it is)": {
+   "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "look": "tide",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}",
+    "st:v1:tab": "\"scores\""
+   },
+   "storage_before": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"williams\"]}"
+   },
+   "tab": "scores",
+   "theme": null
+  },
+  "st:v1 alerts with an id the database can't take (push on)": {
+   "address": "#alerts",
+   "alerts": [
+    [
+     "cortland",
+     true
+    ]
+   ],
+   "alertstatus": "On for Cortland games.",
+   "bell": true,
+   "errors": [],
+   "first": "alertsp",
+   "follows": [],
+   "h2": [
+    "Goal alerts",
+    "Add it to your home screen"
+   ],
+   "hash": "#alerts",
+   "look": "tide",
+   "neutral": true,
+   "never": [],
+   "persp": null,
+   "storage": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"Williams\", \"d3w:cortland\"]}",
+    "st:v1:migrated": "{\"tab\":null,\"player\":null,\"legacy\":false,\"team\":null}"
+   },
+   "storage_before": {
+    "st:v1:alerts": "{\"endpoint\": \"https://push.example/x\", \"teams\": [\"cortland\", \"Williams\", \"d3w:cortland\"]}"
+   },
+   "tab": "scores",
+   "theme": null
+  },
+  "st:v1 corrupt values": {
+   "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
+   "errors": [],
+   "first": "followprompt",
+   "follows": [],
+   "h2": [
+    "Scores",
+    "Follow a team",
+    "D3 women's hockey today"
+   ],
+   "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1540,10 +2129,14 @@
     "st:v1:persp": "nope",
     "st:v1:tab": "{"
    },
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "st:v1 follows + persp": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -1557,6 +2150,7 @@
     "Tonight around D3"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -1570,10 +2164,14 @@
     "st:v1:follows": "[\"williams\", \"cortland\"]",
     "st:v1:persp": "\"cortland\""
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "st:v1 follows one": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -1584,6 +2182,7 @@
     "Williams"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -1595,10 +2194,14 @@
    "storage_before": {
     "st:v1:follows": "[\"williams\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "st:v1 follows several": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": null,
    "follows": [
@@ -1613,6 +2216,7 @@
     "Tonight around D3 for Cortland"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -1624,10 +2228,14 @@
    "storage_before": {
     "st:v1:follows": "[\"williams\", \"cortland\", \"middlebury\"]"
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "st:v1 legacy player waiting": {
    "address": "#t/cortland/players",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [
@@ -1639,10 +2247,13 @@
     "Every player"
    ],
    "hash": "#t/cortland/players",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
    "storage": {
+    "rdl-player": "12",
+    "rdl-tab": "cortland",
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:migrated": "{\"tab\":\"cortland\",\"player\":\"12\",\"legacy\":true,\"team\":\"cortland\"}",
     "st:v1:player:cortland:2026-27": "\"12\"",
@@ -1654,10 +2265,14 @@
     "rdl-tab": "cortland",
     "st:v1:legacy:player": "\"12\""
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "st:v1 persp without follows": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1667,6 +2282,7 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": "williams",
@@ -1678,10 +2294,14 @@
    "storage_before": {
     "st:v1:persp": "\"williams\""
    },
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "st:v1 player picked": {
    "address": "#t/cortland/players",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [
@@ -1693,6 +2313,7 @@
     "Every player"
    ],
    "hash": "#t/cortland/players",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -1706,10 +2327,14 @@
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:player:cortland:2026-27": "\"12\""
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "st:v1 sub <team> team (old name)": {
    "address": "#t/williams",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "hubhead",
    "follows": [],
@@ -1718,6 +2343,7 @@
     "Williams team stats"
    ],
    "hash": "#t/williams",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1728,10 +2354,14 @@
    "storage_before": {
     "st:v1:sub:williams": "\"team\""
    },
-   "tab": "teams"
+   "tab": "teams",
+   "theme": null
   },
   "st:v1 sub standings matters, follows legacy": {
    "address": "#standings",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "matters",
    "follows": [
@@ -1744,6 +2374,7 @@
     "If Cortland wins\u2026"
    ],
    "hash": "#standings",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -1757,10 +2388,14 @@
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:sub:standings": "\"matters\""
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "st:v1 sub standings ncaa": {
    "address": "#standings",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "ncaa",
    "follows": [],
@@ -1770,6 +2405,7 @@
     "Projected bracket"
    ],
    "hash": "#standings",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1781,10 +2417,14 @@
    "storage_before": {
     "st:v1:sub:standings": "\"ncaa\""
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "st:v1 tab = legacy team": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1797,6 +2437,7 @@
     "Coming up"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -1809,10 +2450,14 @@
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:tab": "\"cortland\""
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "st:v1 tab standings": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "ncaa",
    "follows": [],
@@ -1822,6 +2467,7 @@
     "Projected bracket"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1833,10 +2479,14 @@
    "storage_before": {
     "st:v1:tab": "\"standings\""
    },
-   "tab": "standings"
+   "tab": "standings",
+   "theme": null
   },
   "st:v1 tab today": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1846,6 +2496,7 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1856,10 +2507,14 @@
    "storage_before": {
     "st:v1:tab": "\"today\""
    },
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   },
   "st:v1 tab today, follows legacy team": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "live",
    "follows": [
@@ -1872,6 +2527,7 @@
     "Coming up"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": false,
    "never": [],
    "persp": "cortland",
@@ -1884,10 +2540,14 @@
     "st:v1:follows": "[\"cortland\"]",
     "st:v1:tab": "\"today\""
    },
-   "tab": "home"
+   "tab": "home",
+   "theme": null
   },
   "st:v1 tab unknown": {
    "address": "",
+   "alerts": [],
+   "alertstatus": null,
+   "bell": false,
    "errors": [],
    "first": "followprompt",
    "follows": [],
@@ -1897,6 +2557,7 @@
     "D3 women's hockey today"
    ],
    "hash": "",
+   "look": "tide",
    "neutral": true,
    "never": [],
    "persp": null,
@@ -1907,7 +2568,8 @@
    "storage_before": {
     "st:v1:tab": "\"nope\""
    },
-   "tab": "scores"
+   "tab": "scores",
+   "theme": null
   }
  },
  "day": "2026-12-04",
@@ -1935,5 +2597,5 @@
   "team_id_of('Cortland')": "cortland",
   "team_id_of('cortland')": "cortland"
  },
- "recorded_from": "669712b"
+ "recorded_from": "626bc52"
 }

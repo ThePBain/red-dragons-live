@@ -1,0 +1,211 @@
+{
+ "about": "tools/golden_synth.py: the pages it made (not recorded from any site) and what it took out of or changed in data0, so the replay runs the box-score and game-list readers. See its docstring.",
+ "data0_shots_blanked": {
+  "athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/albertus-magnus/boxscore/27808": {
+   "sa": 25,
+   "sh": 39,
+   "shots_retried": null
+  }
+ },
+ "data0_taken_out": {
+  "athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/conn-college/boxscore/27807": {
+   "pbp": "data/pbp/685a0f69a8cb90f7.json",
+   "pbp_sha256": "c0663a06075dc3a486cc5c365ec5c672974b787485341ed0255fa84c718a97fb",
+   "record": {
+    "away": "Wesleyan",
+    "date": "2026-11-28",
+    "ga": 0,
+    "gh": 1,
+    "home": "Connecticut Col",
+    "names": [
+     "Connecticut Col.",
+     "Wesleyan"
+    ],
+    "neutral": false,
+    "ot": true,
+    "sa": 22,
+    "sh": 27,
+    "so": false
+   }
+  },
+  "bantamsports.com/sports/womens-ice-hockey/stats/2026-27/albertus-magnus-college/boxscore/11083": {
+   "pbp": "data/pbp/937749b4c5847b2d.json",
+   "pbp_sha256": "29474f228edc6b70207fcb3bff06456f027fb2b53bccdbd7bcff64f9cacd6c8c",
+   "record": {
+    "away": "Albertus Magnus",
+    "date": "2026-11-28",
+    "ga": 2,
+    "gh": 3,
+    "home": "Trinity",
+    "names": [
+     "Trinity",
+     "Albertus Magnus"
+    ],
+    "neutral": false,
+    "ot": false,
+    "sa": 22,
+    "sh": 35,
+    "so": false
+   }
+  },
+  "ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/18139": {
+   "pbp": "data/pbp/1ba5411c47c78fb3.json",
+   "pbp_sha256": "4fc6da34252bd7f436464346e6746f61ce286eba8b13bb6f1880e1aeae3926d1",
+   "record": {
+    "away": "Williams",
+    "date": "2026-11-24",
+    "ga": 4,
+    "gh": 0,
+    "home": "Endicott",
+    "names": [
+     "Endicott",
+     "Williams"
+    ],
+    "neutral": false,
+    "ot": false,
+    "sa": 30,
+    "sh": 19,
+    "so": false
+   }
+  },
+  "nazathletics.com/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/10925": {
+   "pbp": "data/pbp/c0bf0081e9b4274b.json",
+   "pbp_sha256": "1bd5ae78a72f6cfd67746f6b7d8808095140c5f1d19e577bc75d655ffaec3260",
+   "record": {
+    "away": "Nazareth",
+    "date": "2026-11-29",
+    "ga": 6,
+    "gh": 1,
+    "home": "Endicott",
+    "names": [
+     "Endicott",
+     "Nazareth"
+    ],
+    "neutral": false,
+    "ot": false,
+    "sa": 42,
+    "sh": 22,
+    "so": false
+   }
+  }
+ },
+ "pages": {
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-03T05%3A00%3A00.000Z&end_date=2026-12-04T05%3A00%3A00.000Z": {
+   "for": "LISTINGS",
+   "from": "the replay's schedule records for 2026-12-03",
+   "rows": {
+    "900301": "both teams named; the folder from a sidearmstats.com link (the record has none); the record's final",
+    "900302": "men's hockey: not the women's list"
+   }
+  },
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-04T05%3A00%3A00.000Z&end_date=2026-12-05T05%3A00%3A00.000Z": {
+   "for": "LISTINGS",
+   "from": "the replay's schedule records for 2026-12-04",
+   "rows": {
+    "900401": "both teams named by aliases; listed first without a link",
+    "900402": "the same game listed by the other school, with a link: the folder comes from data/live-folders.json",
+    "900403": "one team named (Sidearm's own spelling of the other): joined by the start time; the record names the other",
+    "900404": "a neutral-site listing (\"A vs. B\"): the listing's home is the record's away, so the final is turned round",
+    "900405": "a game against a team outside the league the schedule doesn't have: listed on its own, no record",
+    "900406": "Division I: not the list's"
+   }
+  },
+  "https://aggregation-service.sidearmsports.com/services/games.ashx?livestats=1&start_date=2026-12-05T05%3A00%3A00.000Z&end_date=2026-12-06T05%3A00%3A00.000Z": {
+   "for": "LISTINGS",
+   "from": "the replay's schedule records for 2026-12-05",
+   "rows": {
+    "900501": "both teams named, not played yet (no final)",
+    "900502": "one team named, its start 2 hours off the record's: joined by the folder (from the link: the record's), though Sidearm lists Keene at home and the record has Keene away"
+   }
+  },
+  "https://athletics.elmira.edu/sports/womens-ice-hockey/stats/2026-27/wilkes-university/boxscore/14871": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/6e48766d92180763.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/albertus-magnus/boxscore/27808": {
+   "for": "NO_SHOTS",
+   "from": "data0/data/pbp/cd1116cf1e959dae.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://athletics.wesleyan.edu/sports/womens-ice-hockey/stats/2026-27/conn-college/boxscore/27807": {
+   "for": "RECRAWL",
+   "from": "data0/data/pbp/685a0f69a8cb90f7.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://bantamsports.com/sports/womens-ice-hockey/stats/2026-27/albertus-magnus-college/boxscore/11083": {
+   "for": "RECRAWL",
+   "from": "data0/data/pbp/937749b4c5847b2d.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://bantamsports.com/sports/womens-ice-hockey/stats/2026-27/suffolk-university/boxscore/11087": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/d1927b22804fa7b3.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://camelathletics.com/sports/womens-ice-hockey/stats/2026-27/williams-college/boxscore/8334": {
+   "for": "NOT_A_BOX",
+   "from": "(none: a page without a box score)"
+  },
+  "https://cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-4-7-williams/boxscore/12167": {
+   "for": "BACKFILL",
+   "from": "data0/data/pbp/c7a7afdb52bc06b1.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/18139": {
+   "for": "RECRAWL",
+   "from": "data0/data/pbp/1ba5411c47c78fb3.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://gocolbymules.com/sports/womens-ice-hockey/stats/2026-27/university-of-new-england/boxscore/20401": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/3e0922bc6f42abe9.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://nazathletics.com/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/10925": {
+   "for": "RECRAWL",
+   "from": "data0/data/pbp/c0bf0081e9b4274b.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://nicholsathletics.com/sports/womens-ice-hockey/stats/2026-27/salem-state-university/boxscore/12122": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/bf536d09a1e20a36.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-river-falls/boxscore/5182": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/d577e86159dc5604.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://ucpioneers.com/sports/womens-ice-hockey/stats/2026-2027/hamilton-college/boxscore/16369": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/579a9865ff50b176.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://www.cortlandreddragons.com/sports/womens-ice-hockey/stats/2026-27/-4-7-williams/boxscore/12167": {
+   "for": "BACKFILL",
+   "from": "data0/data/pbp/c7a7afdb52bc06b1.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://www.nazathletics.com/sports/womens-ice-hockey/stats/2026-27/endicott-college/boxscore/10925": {
+   "for": "RECRAWL",
+   "from": "data0/data/pbp/c0bf0081e9b4274b.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://www.nicholsathletics.com/sports/womens-ice-hockey/stats/2026-27/salem-state-university/boxscore/12122": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/bf536d09a1e20a36.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://www.stkatesathletics.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-river-falls/boxscore/5182": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/d577e86159dc5604.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  },
+  "https://www.ucpioneers.com/sports/womens-ice-hockey/stats/2026-2027/hamilton-college/boxscore/16369": {
+   "for": "PBP_STALE",
+   "from": "data0/data/pbp/579a9865ff50b176.json",
+   "read_back": "boxscore.parse gives the same feed; ratings.parse_box the same record"
+  }
+ }
+}
