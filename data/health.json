@@ -1,5 +1,5 @@
 {
- "built": "2027-01-01T20:02",
+ "built": "2027-01-01T21:47",
  "season": "2026-27",
  "today_game": null,
  "checks": [
@@ -11,7 +11,7 @@
   {
    "name": "Team ratings",
    "ok": true,
-   "detail": "418 box scores, refit 0 day(s) ago"
+   "detail": "419 box scores, refit 0 day(s) ago"
   },
   {
    "name": "Every team's results",
@@ -71,7 +71,7 @@
   {
    "name": "Cloud minutes",
    "ok": true,
-   "detail": "season job: 55 minutes this month over 6 runs (about 9.2 min each; free in a public repo; a warning means runs are getting slow)"
+   "detail": "season job: 64 minutes this month over 7 runs (about 9.1 min each; free in a public repo; a warning means runs are getting slow)"
   },
   {
    "name": "NCAA projection",
