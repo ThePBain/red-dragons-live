@@ -955,7 +955,8 @@ def today_rows(out_dir, entries, day):
         reg = {t["id"]: t for t in (load(L.registry_path("teams.json"), {}) or {}).get("teams", [])}
         for x in block.get("games") or []:
             h, a = x.get("home_id"), x.get("away_id")
-            rows.append({"l": L.id, "id": x.get("id"), "h": h, "a": a, "hn": x.get("home_name"), "an": x.get("away_name"),
+            gid = x.get("id")             # a string always: the legacy league's listed-only rows' Sidearm number too
+            rows.append({"l": L.id, "id": str(gid) if gid is not None else None, "h": h, "a": a, "hn": x.get("home_name"), "an": x.get("away_name"),
                          "hs": (reg.get(h) or {}).get("short"), "as": (reg.get(a) or {}).get("short"),
                          "f": x.get("folder"), "sp": L.sport, "st": x.get("start"), "pre": x.get("pre")})
             for t in (h, a):
@@ -1010,6 +1011,8 @@ def write_index(out_dir):
 
 
 def build(out_dir):
+    if not paths.legacy(_L):            # DESIGN 12.2: another league never gets season.json, sheets, Hudl or predictions
+        raise RuntimeError(f"build() builds {league.DEFAULT} only; {_L.id} builds with build_league.py (write_league)")
     brand.load(publish=True)    # no name chosen, or one not cleared or approved: stop now, before the crawl
     problem = site_folder_problem(out_dir, built=False)      # a mistyped --out: stop before writing into it
     if problem:
@@ -1190,6 +1193,43 @@ def write_data(out_dir, R):
 LEAGUE_SECTIONS = ("schedules", "scoreboard", "ncaa", "prediction log", "teams", "league pages", "league.json")
 
 
+def ncaa_with_ids(out, id_of):
+    """ncaa.build's projection as another league's ncaa.json names its teams (DESIGN 12.3: every new-league row that
+    names a team carries its id; docs/data-contracts.md section 14): table and seed rows get "id", first_round rows
+    "home_id"/"away_id", quarter rows "host_id"; what only lists or keys teams uses ids (bracket aq, at_large, first_out,
+    path; conference_champions; schedule_gaps' teams). id_of: canonical name -> id. A team with no id is an error
+    (every team in the projection is the league's), never a name left in its place."""
+    def tid(name):
+        t = id_of(name)
+        if not t:
+            raise ValueError(f"ncaa.json: no registry id for {name!r}")
+        return t
+    out = json.loads(json.dumps(out))            # a copy: the caller's projection (team pages, matters) keeps its names
+    for r in out.get("table") or []:
+        r["id"] = tid(r["team"])
+    br = out.get("bracket") or {}
+    for r in br.get("seeds") or []:
+        r["id"] = tid(r["team"])
+    for r in br.get("first_round") or []:
+        r["home_id"], r["away_id"] = tid(r["home"]), tid(r["away"])
+    for r in br.get("quarters") or []:
+        r["host_id"] = tid(r["host"]) if r.get("host") else None
+    if "aq" in br:
+        br["aq"] = {c: tid(t) if t else None for c, t in (br["aq"] or {}).items()}
+    for k in ("at_large", "first_out"):
+        if k in br:
+            br[k] = [tid(t) for t in br[k] or []]
+    if "path" in br:
+        br["path"] = {tid(t): v for t, v in (br["path"] or {}).items()}
+    if "conference_champions" in out:
+        out["conference_champions"] = {c: {tid(t): p for t, p in (v or {}).items()}
+                                       for c, v in (out["conference_champions"] or {}).items()}
+    for g in (out.get("schedule_gaps") or {}).values():
+        if isinstance(g, dict) and isinstance(g.get("teams"), dict):
+            g["teams"] = {tid(t): v for t, v in g["teams"].items()}
+    return out
+
+
 def write_league(out_dir):
     """This process's league (never the legacy league) into out_dir/data/<league>/: {section: "ok" | "skipped: ..."} for
     LEAGUE_SECTIONS. Never calls write_data, season.json, sheets, Hudl or predictions."""
@@ -1230,8 +1270,8 @@ def write_league(out_dir):
             # the season's NCAA projection (table, bracket, rules, schedule gaps; docs/data-contracts.md section 14), the
             # per-team parts (matters, races) going to data/<league>/matters and conferences instead
             out = ncaa.build(R, per_team=True)
-            write_keeping_stamp(paths.site_data(out_dir, "ncaa.json", league=_L),
-                                dict({k: v for k, v in out.items() if k not in ("matters", "races")}, updated=updated))
+            written = ncaa_with_ids({k: v for k, v in out.items() if k not in ("matters", "races")}, teams.slug)
+            write_keeping_stamp(paths.site_data(out_dir, "ncaa.json", league=_L), dict(written, updated=updated))
             return out
         nc = section("ncaa", projection) or {}
         per_team = {k: nc.pop(k) for k in ("matters", "races") if k in nc}

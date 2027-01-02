@@ -383,6 +383,24 @@ class Pieces(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(os.path.dirname(real_repo))), ["test-fence"])
         self.assertEqual(sorted(os.listdir(os.path.dirname(real_site))), ["test-fence"])
 
+    def test_a_first_build_that_fails_keeps_its_cache(self):
+        # R1 review: with no data/leagues/<league>/ yet, the cache the build wrote lived only in the staging copy and was
+        # removed with it when the build failed or was stopped (a first D3M build at Sidearm's crawl delay lost it each run)
+        import paths as P
+
+        def fetch_then_fail(*a):
+            p = P.league_cache(P.stage_dir(LEAGUE), "pbp", "fetched-slowly.json", league=LEAGUE)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write("slow")
+            raise KeyboardInterrupt("timeout stand-in")
+        h = self._build(fetch_then_fail)
+        self.assertFalse(h["ok"])
+        self.assertIn("stopped before it finished", h["error"])
+        self.assertEqual(self.text("data/leagues/test-fence/cache/pbp/fetched-slowly.json"), "slow")
+        self.assertEqual(sorted(os.listdir(os.path.join(self.d, "data", "leagues"))), ["test-fence"])    # no staging left
+        self.assertEqual(os.listdir(os.path.join(self.d, "data", "leagues", "test-fence")), ["cache"])
+
     def test_sigterm_is_held_through_the_swap(self):
         import signal
         if not hasattr(signal, "pthread_sigmask"):
@@ -600,6 +618,11 @@ class UpdateRuns(unittest.TestCase):
             t0 = datetime.now()
             self.assertIsNone(self.u.run_league("x", [], 1))
             self.assertLess((datetime.now() - t0).total_seconds(), 30)
+            # R1 review: a stop build_league.py held through its swap exits 0 (the new data in place): that's a build
+            with open(os.path.join(self.d, "h", "build_league.py"), "w") as f:
+                f.write("import signal, sys, time\nsignal.signal(signal.SIGTERM, lambda *a: sys.exit(0))\n"
+                        "print('ready', flush=True)\ntime.sleep(60)\n")
+            self.assertEqual(self.u.run_league("x", [], 3), 0)
         finally:
             self.u.HERE = saved
 
@@ -671,16 +694,30 @@ class Index(unittest.TestCase):
         self.assertEqual(check_site.index_problems(self.d), [])
         ix, td = read(os.path.join(self.d, "data", "leagues.json")), read(os.path.join(self.d, "data", "today.json"))
         ix["leagues"].append({"id": LEAGUE, "code": "tf", "root": f"data/{LEAGUE}/", "live_params": None})
-        td["rows"].append({"l": LEAGUE, "id": 112, "h": "tf--charlie", "a": None})
+        td["rows"].append({"l": LEAGUE, "id": "112", "h": "tf--charlie", "a": None})
         self.write("leagues.json", ix)
         self.write("today.json", td)
         self.assertEqual(check_site.index_problems(self.d), [f"leagues.json: {LEAGUE} has no live_params (league.json live_params)",
-                                                             f"today.json: a {LEAGUE} game id that isn't its own qualified one: 112"])
+                                                             f"today.json: a {LEAGUE} game id that isn't its own qualified one: '112'"])
         ix["leagues"][-1]["live_params"] = {"pp": 2.2}
         td["rows"][-1]["id"] = f"{self.day}-tf--x-charlie-asu"
         self.write("leagues.json", ix)
         self.write("today.json", td)
         self.assertEqual(check_site.index_problems(self.d), [])
+        # R1 review: every game id is a string (the legacy league's Sidearm numbers too: export_site.today_rows)
+        td["rows"].append({"l": "d3-womens-hockey", "id": 900023, "h": "new-england-college", "a": "plymouth-st"})
+        self.write("today.json", td)
+        self.assertEqual(check_site.index_problems(self.d), ["today.json: a game id that isn't a string: 900023"])
+        td["rows"][-1]["id"] = "900023"
+        self.write("today.json", td)
+        self.assertEqual(check_site.index_problems(self.d), [])
+        # R1 review: a malformed leagues.json or today.json is a problem reported, never a crash
+        self.write("leagues.json", dict(ix, legacy="d3-womens-hockey"))
+        self.assertIn("leagues.json: legacy isn't an object", check_site.index_problems(self.d))
+        self.write("leagues.json", [ix])
+        self.write("today.json", [td])
+        self.assertEqual(check_site.index_problems(self.d)[:2], ["leagues.json: not an object", "leagues.json: no 'app'"])
+        self.assertIn("today.json: not an object", check_site.index_problems(self.d))
 
     def test_the_same_data_writes_the_same_bytes(self):
         self.es.write_index(self.d)

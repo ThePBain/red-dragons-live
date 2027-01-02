@@ -1687,6 +1687,7 @@ def pick_push_games(board, counts, now, until, build=(), limit=PUSH_MAX_PICKS):
                 "us_names": names(side), "feed_names": names(side) + names(other),
                 "pre": x.get("pre") if side == "home" else _flip(x.get("pre")), "playoff": bool(x.get("playoff")),
                 "skip": list(build) if ids[other] in build else [ids[other]] if side == "away" and ids[other] else [],
+                **({"league": x["league"]} if x.get("league") else {}),     # a board row's league (_follow: its switches)
             })
     out.sort(key=lambda p: (-p["phones"], p["window"][0], p["key"]))       # most phones first when places run short
     return out[:limit]

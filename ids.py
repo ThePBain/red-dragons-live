@@ -45,6 +45,8 @@ QUALIFIED = not paths.legacy(_L)    # ids "<code>--<slug>" (every league but D3 
 # D3 women's time zones: Eastern, but for the teams league.json lists as Central (central_teams; the same
 # list the app's start times have always used)
 CENTRAL = set(_L.central_teams) if paths.legacy(_L) else set()
+# the build team (league.json build_team: D3 women's only) gets focus.json's short, nickname and site in a draft
+HAS_BUILD_TEAM = bool(_L.build_team)
 OPTIONAL = ("codes", "tz", "coverage", "layout", "formerly", "status", "membership")
 COVERAGE = ("full", "opponents-only", "scores-only")
 LAYOUTS = ("classic", "nextgen", "none")
@@ -69,7 +71,14 @@ def load(path=None):
                 aliases[norm(a)] = t["id"]
             for c in dict.fromkeys(x.strip().upper() for x in [t.get("short") or ""] + list(t.get("codes") or []) if x and x.strip()):
                 codes.setdefault(c, []).append(t["id"])      # a code two teams share keeps both (match: context)
-        _cache[path] = (reg, ids, names, aliases, canon, codes)
+        # a name that is one team's alias and another's code ('asu': Arizona State's alias, App State's short) names
+        # both, like a shared code: {norm(name): [ids]} (match: context)
+        clash = {}
+        for c, tids in codes.items():
+            a = aliases.get(norm(c))
+            if a and any(x != a for x in tids):
+                clash[norm(c)] = list(dict.fromkeys([a] + tids))
+        _cache[path] = (reg, ids, names, aliases, canon, codes, clash)
     return _cache[path][0]
 
 
@@ -108,11 +117,14 @@ def match(name, context=None, path=None):
     """The team id for a name, exactly (id_of), else for a short code the feeds use ('DART', 'BGSU', 'BC ':
     the registry's short and codes, in this league only). A code two teams share ('ASU') names one only when
     context, the ids of teams the game already names (the live folder's owner, the schedule row's team), holds
-    exactly one of them; otherwise None, never a guess."""
-    tid = id_of(name, path)
-    if tid or not name:
+    exactly one of them; otherwise None, never a guess. So does a name that is one team's alias and another's code."""
+    if not name:
+        return None
+    hit = None if name in _tables(path)[2] else _tables(path)[6].get(norm(name))    # an id, canon or name is exact
+    tid = None if hit else id_of(name, path)
+    if tid:
         return tid
-    hit = _tables(path)[5].get(name.strip().upper()) or []
+    hit = hit or _tables(path)[5].get(name.strip().upper()) or []
     if len(hit) == 1:
         return hit[0]
     pick = [t for t in hit if t in set(context or ())]
@@ -202,6 +214,15 @@ def check(reg=None, code=None, frozen=None):
             out.append(f"{tid}: membership must be {{season: conference}}")
         if t.get("codes") is not None and not (isinstance(t["codes"], list) and all(isinstance(x, str) for x in t["codes"])):
             out.append(f"{tid}: codes must be a list of strings")
+    code_of = {}                # a name one team has as an alias and another as a code: match needs context for it
+    for t in reg["teams"]:
+        for c in [t.get("short") or ""] + list(t.get("codes") or []):
+            if isinstance(c, str) and c.strip():
+                code_of.setdefault(norm(c), []).append(t.get("id") or "")
+    for n, owner in sorted(alias.items()):
+        for other in dict.fromkeys(code_of.get(n) or []):
+            if other != owner:
+                out.append(f"alias {n!r} of {owner} is {other}'s code")
     if frozen:
         with open(frozen, encoding="utf-8") as f:
             gone = sorted(set(json.load(f)["ids"]) - seen)
@@ -358,7 +379,9 @@ def _free_code(counts, old):
 def draft():
     """A registry built from today's sources (ncaa.CONFERENCES, teams.DISPLAY, data/d3-sites.json,
     ratings.ALIASES, the names the pipeline has seen, the feeds' team codes, focus.json), with the
-    ids of the committed registry kept as they are. For review by hand, never written by a build."""
+    ids of the committed registry kept as they are. For review by hand, never written by a build. Outside D3 women's
+    (QUALIFIED): new ids are "<code>--<slug>", D3 women's aliases (ratings.ALIASES, EXTRA_ALIASES) are never used
+    (DESIGN 3.4) and no team is the build team."""
     import glob
     import focus
     import ncaa
@@ -372,9 +395,9 @@ def draft():
     except (OSError, ValueError):
         old = {}
     aliases = defaultdict(set)
-    for key, team in ratings.ALIASES.items():
+    for key, team in (ratings.ALIASES.items() if not QUALIFIED else ()):
         aliases[team].add(norm(key))
-    for team, names in EXTRA_ALIASES.items():
+    for team, names in (EXTRA_ALIASES.items() if not QUALIFIED else ()):
         aliases[team].update(norm(n) for n in names)
     for raw in observed_names():
         team = ratings.resolve(raw)
@@ -394,9 +417,9 @@ def draft():
                 continue
     out = []
     for team in ncaa.TEAMS:
-        tid = old[team]["id"] if team in old else re.sub(r"[^a-z0-9]+", "-", team.lower()).strip("-")
+        tid = old[team]["id"] if team in old else qualify(slugify(team))
         al = {a for a in aliases[team] | {norm(team), norm(teams.DISPLAY.get(team, team))} if a and a not in NOT_ALIASES}
-        focus_team = team == focus.TEAM
+        focus_team = HAS_BUILD_TEAM and team == focus.TEAM
         out.append({"id": tid, "canon": team, "name": teams.DISPLAY.get(team, team),
                     "short": focus.SHORT if focus_team else (old[team].get("short") if old.get(team, {}).get("short") else
                                                              _free_code(codes[team], old)),

@@ -43,8 +43,8 @@ UNPLACED = {"Zulu State", "Outside Tech", "ASU"}
 # The network, answered at the fetch layer only (ratings.get: every page the crawl, the schedule reader, NCAA.com's
 # scoreboards and Sidearm's game list ask for; boxscore.get: play-by-play), from pages made here: each of six teams'
 # schedule page lists its one game on Dec 12 (Golf and Hotel have none: NCAA.com's upcoming list is read for them),
-# NCAA.com's days have no games, Sidearm's list has one game on Dec 4 (Charlie against Zulu State, outside the league).
-# Everything else fails as offline. ASKED: every URL asked.
+# NCAA.com's days have no games, Sidearm's list has one game on Dec 4 (Charlie against Zulu State, outside the league),
+# one box score (BOX_KEY) is pages/box.html, so play-by-play converts one game. Everything else fails as offline. ASKED: every URL asked.
 # Also the NCAA bracket, fence_bracket/fence_play: the made-up league's 4-team field has no bracket of its own until
 # the bracket templates (R3); only the bracket is stubbed, ncaa.build/simulate run.
 FETCH = r"""
@@ -86,8 +86,14 @@ def fake_get(url, tries=3):
     raise OSError("not one of the fence's pages: " + url)
 
 
+BOX_KEY = "fence0.example/sports/mens-ice-hockey/stats/2026-27/x/boxscore/100"      # Alpha-Bravo: pages/box.html
+
+
 def fake_box(url):
     ASKED.append(url)
+    if url == "https://" + BOX_KEY:        # one box score converts (pbp's write path); the rest fail (its failure branch)
+        with open("fixtures/league-fence/pages/box.html") as f:     # both children run in the tree's root
+            return f.read()
     raise OSError("no play-by-play page in the fence: " + url)
 
 
@@ -161,7 +167,7 @@ report["cached"] = netcache.cached("fence-probe.html", lambda: "<html>probe</htm
 report["folders"] = livehost.resolve_all(["https://alpha.example", "https://bravo.example"], sleep=lambda s: None,
     fetch=lambda url: ('livestats_foldername = "alphafold"' if "alpha" in url else "no folder here", url))
 try:
-    pbp.main()                      # the network is blocked: every box score fails, into the league's pbp folder
+    pbp.main()                      # one box score converts (FETCH), the rest fail, into the league's pbp folder
 except SystemExit:
     pass
 report["unmatched_report"] = ratings.unmatched_report()
@@ -365,6 +371,17 @@ class Build(unittest.TestCase):
         self.assertEqual(sorted((g["home"], g["away"]) for g in self.report["schedule"]),
                          [("Alpha", "Bravo"), ("Charlie", "Delta"), ("Echo", "Foxtrot")])
 
+    def test_play_by_play_is_converted_into_the_league_cache(self):
+        # R1 review: every box score failed in the fence, so pbp's write path never ran and a write into D3 women's data/pbp
+        # went unnoticed; one converts now, into the league's cache, after the writers' run and after the whole build
+        rel = "data/leagues/" + LEAGUE + "/cache/pbp/"
+        for when, snap in (("the writers' run", self.mid), ("the whole build", self.after)):
+            got = [r for r in snap if r.startswith(rel) and r.endswith(".json")]
+            self.assertTrue(got, f"no converted play-by-play in {rel} after {when}")
+            self.assertEqual(violations(self.before, snap), [], when)
+        for asked in (self.report["asked"], self.build["asked"]):
+            self.assertTrue([u for u in asked if "/boxscore/" in u and "fence0.example" not in u])     # and some failed
+
     def test_raw_data_goes_to_the_untracked_cache(self):
         # DESIGN 12.5 storage: last season's box scores (the Aug 1 turnover) and play-by-play in data/leagues/<league>/cache/
         own = os.path.join(self.root, "data", "leagues", LEAGUE)
@@ -432,6 +449,41 @@ class Build(unittest.TestCase):
                 with open(os.path.join(self.root, rel)) as f:
                     found = bare & set(strings(json.load(f)))
                 self.assertFalse(found, f"{rel}: bare ids {sorted(found)}")
+
+    def test_rows_that_name_a_team_carry_its_id(self):
+        # R1 review (DESIGN 12.3): ncaa.json's table and bracket and the team pages' results/upcoming rows named teams with
+        # no id; every object naming a league team carries the matching id, and no key is a team's name
+        with open(os.path.join(FIXTURE, "registry", LEAGUE, "teams.json")) as f:
+            reg = json.load(f)
+        rows = reg["teams"] if isinstance(reg, dict) else reg
+        canon = {t["canon"]: t["id"] for t in (rows.values() if isinstance(rows, dict) else rows)}
+        pair = {"team": ("id", "slug"), "opp": ("opp_id",), "home": ("home_id",), "away": ("away_id",), "host": ("host_id",),
+                "home_team": ("home_id",), "away_team": ("away_id",)}
+        bad, named = [], 0
+
+        def walk(x, where):
+            nonlocal named
+            if isinstance(x, dict):
+                bad.extend(f"{where}: key {k!r}" for k in x if k in canon)
+                for k, idk in pair.items():
+                    if x.get(k) in canon:
+                        named += 1
+                        if not any(x.get(i) == canon[x[k]] for i in idk):
+                            bad.append(f"{where}: {k} {x[k]!r} without {'/'.join(idk)}")
+                for k, v in x.items():
+                    walk(v, f"{where}/{k}")
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v, where + "[]")
+        for rel in self.after:
+            if rel.startswith("site/data/test-fence/") and rel.endswith(".json"):
+                with open(os.path.join(self.root, rel)) as f:
+                    walk(json.load(f), rel)
+        self.assertEqual(bad, [])
+        self.assertGreater(named, 0)
+        with open(os.path.join(self.root, "site", "data", LEAGUE, "ncaa.json")) as f:
+            br = json.load(f)["bracket"]
+        self.assertTrue(set(br["at_large"]) | set(br["aq"].values()) <= set(canon.values()), br)
 
     def test_live_folder_keys_name_the_sport(self):
         with open(os.path.join(self.root, "data", "leagues", "test-fence", "live-folders.json")) as f:

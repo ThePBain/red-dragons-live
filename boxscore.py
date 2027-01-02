@@ -17,12 +17,16 @@ import sys
 
 import feedread
 import league
+import paths
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHEETS = os.path.join(HERE, "sheets")
 SITE = "https://cortlandreddragons.com"
-SCHEDULE = SITE + "/sports/" + league.current().sidearm_path + "/schedule/{season}"
+_L = league.current()               # read once, here
+SCHEDULE = SITE + "/sports/" + _L.sidearm_path + "/schedule/{season}"
+# the build team's stat sheets (sheets/) are D3 women's tracked data: no other league's process fetches or writes them
+SAVES_SHEETS = paths.legacy(_L)
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
 
 
@@ -344,7 +348,9 @@ def schedule(season=None):
 
 def backfill(refresh_days=None):
     """Save every played game's sheet. With refresh_days, skip games already saved unless
-    they're that recent (scorers fix box scores for a day or two after a game)."""
+    they're that recent (scorers fix box scores for a day or two after a game). D3 women's only (SAVES_SHEETS)."""
+    if not SAVES_SHEETS:
+        raise RuntimeError(f"boxscore backfill saves the build team's stat sheets ({league.DEFAULT} only), not {_L.id}'s")
     os.makedirs(SHEETS, exist_ok=True)
     games = schedule()
     have = {f[:10] for f in os.listdir(SHEETS)}
@@ -412,6 +418,8 @@ def check(box_path, feed_path):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "backfill":
+        if not SAVES_SHEETS:
+            sys.exit(f"boxscore backfill saves the build team's stat sheets ({league.DEFAULT} only), not {_L.id}'s")
         backfill()
     elif cmd == "check":
         check(sys.argv[2], sys.argv[3])

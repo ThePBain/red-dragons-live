@@ -14,6 +14,8 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 import paths  # noqa: E402
 PBP = paths.league_cache(HERE, "pbp")    # this process's league (D3 women's: data/pbp; others: data/leagues/<league>/cache/pbp)
+# last5 rows carry the opponent's id too outside D3 women's (DESIGN 12.3: every new-league row that names a team carries its id)
+OPP_IDS = not paths.legacy()
 
 import feedread  # noqa: E402
 import ratings  # noqa: E402
@@ -112,7 +114,8 @@ def team_stats(team, feeds, skaters=False):
         "sf": round(sum(x["sf"] for x in games) / n, 1), "sa": round(sum(x["sa"] for x in games) / n, 1),
         "pp": {"goals": pp["goals"], "opp": pp["opp"], "pct": round(pp["goals"] / pp["opp"], 3) if pp["opp"] else None},
         "pk": {"against": pk["against"], "opp": pk["opp"], "pct": round(1 - pk["against"] / pk["opp"], 3) if pk["opp"] else None},
-        "last5": [{"date": x["date"], "opp": x["opp"], "gf": x["gf"], "ga": x["ga"], "home": x["home"]} for x in games[-5:]],
+        "last5": [dict({"date": x["date"], "opp": x["opp"], "gf": x["gf"], "ga": x["ga"], "home": x["home"]},
+                       **({"opp_id": opp_id(x["opp"])} if OPP_IDS else {})) for x in games[-5:]],
         "top": top, "goalies": gl,
         **({"skaters": sorted(scorers.values(), key=lambda s: (-(s["g"] + s["a"]), -s["g"], -s["sog"], s["name"]))}
            if skaters else {}),
@@ -121,6 +124,12 @@ def team_stats(team, feeds, skaters=False):
         "scoring_first": {k: wlt(v) for k, v in first_goal.items()},
         "after_two": {k: wlt(v) for k, v in after2.items()},
     }
+
+
+def opp_id(name):
+    """A canonical name's registry id, or None (a team outside the league, or a name nothing placed)."""
+    import ids
+    return ids.by_canon().get(name) if name else None
 
 
 def load_feeds(extra_paths=(), season=None):

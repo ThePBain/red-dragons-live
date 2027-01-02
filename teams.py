@@ -47,6 +47,9 @@ HAS_BUILD_TEAM = bool(_L.build_team)
 # ids outside the registry: D3 women's makes one from the name, as its ids were first made; other leagues
 # leave them null (not linkable), never a bare slug (DESIGN 12.3)
 FALLBACK_IDS = paths.legacy(_L)
+# rows that name an opponent (results[], upcoming[]) carry its id too outside D3 women's (DESIGN 12.3: every new-league
+# row that names a team carries its id); D3 women's files stay as they are
+OPP_IDS = not paths.legacy(_L)
 
 
 def conference_names():
@@ -574,6 +577,8 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             mine.append({"date": g["date"], "opp": g["away"] if home else g["home"], "venue": "neutral" if g.get("neutral") else "home" if home else "away",
                          "gf": g["gh"] if home else g["ga"], "ga": g["ga"] if home else g["gh"],
                          "ot": bool(g.get("ot")), "so": bool(g.get("so")), "conf": bool(g.get("conf")), "post": bool(g.get("post"))})
+            if OPP_IDS:
+                mine[-1]["opp_id"] = slug(mine[-1]["opp"])
         upcoming = []
         for g in remaining or []:
             if team not in (g["home"], g["away"]) or g["date"] < today:
@@ -583,6 +588,8 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             upcoming.append({"date": g["date"], "opp": g["away"] if home else g["home"],
                              "venue": "neutral" if g.get("neutral") else "home" if home else "away",
                              "win": hw if home else aw, "tie": t, "loss": aw if home else hw, "conf": bool(g.get("conf"))})
+            if OPP_IDS:
+                upcoming[-1]["opp_id"] = slug(upcoming[-1]["opp"])
         stats, lines = season_players(team, by_team.get(team, []), records.get(slug(team), []))
         roster_rows = roster(stats)
         # full names from the school's roster page where it can be read (rosters.py; data/rosters.json)

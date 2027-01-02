@@ -133,8 +133,12 @@ def roll_back(real, linked=()):
 
 def copy_into_stage(real, stage, linked=()):
     """stage = a copy of real (an empty folder if real doesn't exist yet); each name in linked is a link to real's
-    instead of a copy (untracked caches: big, and not part of what's swapped)."""
+    instead of a copy (untracked caches: big, and not part of what's swapped). Each linked folder is made in real first
+    if it isn't there (a league's first build), so what the build caches lives in the real folder from the start and a
+    first build that fails or is stopped keeps it."""
     os.makedirs(os.path.dirname(stage), exist_ok=True)
+    for n in linked:
+        os.makedirs(os.path.join(real, n), exist_ok=True)
     if os.path.isdir(real):
         shutil.copytree(real, stage, symlinks=True, ignore=lambda d, names: [n for n in names if d == real and n in linked])
         for n in linked:

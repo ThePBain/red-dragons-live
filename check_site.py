@@ -266,31 +266,43 @@ def index_problems(site):
     site has them: leagues.json with its app, legacy and leagues blocks (each league with an id and a data folder, and
     every league but the legacy one with its live_params: null is the legacy league's, odds.js's own settings);
     today.json with a rows list, each row naming its league, game and both teams, a game id outside the legacy league a
-    string "<date>-<league code>--..." (DESIGN 12.3)."""
+    string "<date>-<league code>--..." (DESIGN 12.3), every game id a string. A malformed file is a problem, never a crash."""
     P = []
-    ix = {}
+    ix, leg = {}, {}
     if os.path.exists(paths.site_data(site, "leagues.json", league=_L)):
         ix = load(site, paths.site_rel("leagues.json", league=_L), P) or {}
+        if not isinstance(ix, dict):
+            P.append("leagues.json: not an object")
+            ix = {}
         for k in ("app", "legacy", "leagues"):
             if k not in ix:
                 P.append(f"leagues.json: no '{k}'")
+        if "legacy" in ix and not isinstance(ix["legacy"], dict):
+            P.append("leagues.json: legacy isn't an object")
+        leg = ix.get("legacy") if isinstance(ix.get("legacy"), dict) else {}
         rows = ix.get("leagues")
         if not isinstance(rows, list) or not rows:
             P.append("leagues.json: no leagues list")
         for r in rows if isinstance(rows, list) else []:
             if not (isinstance(r, dict) and r.get("id") and r.get("root")):
                 P.append(f"leagues.json: a league without an id or a data folder: {r!r}"[:200])
-            elif r["id"] != (ix.get("legacy") or {}).get("league") and not isinstance(r.get("live_params"), dict):
+            elif r["id"] != leg.get("league") and not isinstance(r.get("live_params"), dict):
                 P.append(f"leagues.json: {r['id']} has no live_params (league.json live_params)")
-    legacy = (ix.get("legacy") or {}).get("league")
+    legacy = leg.get("league")
     codes = {r.get("id"): r.get("code") for r in ix.get("leagues") or [] if isinstance(r, dict)}
     if os.path.exists(paths.site_data(site, "today.json", league=_L)):
         td = load(site, paths.site_rel("today.json", league=_L), P) or {}
+        if not isinstance(td, dict):
+            P.append("today.json: not an object")
+            td = {}
         if not isinstance(td.get("rows"), list):
             P.append("today.json: no rows list")
         for r in td.get("rows") if isinstance(td.get("rows"), list) else []:
             if not (isinstance(r, dict) and all(k in r for k in ("l", "id", "h", "a"))):
                 P.append(f"today.json: a row without its league, game or teams: {r!r}"[:200])
+                break
+            if not isinstance(r["id"], str):
+                P.append(f"today.json: a game id that isn't a string: {r['id']!r}"[:200])
                 break
             if r["l"] != legacy and not (isinstance(r["id"], str) and r["id"].startswith(f"{td.get('date')}-{codes.get(r['l'])}--")):
                 P.append(f"today.json: a {r['l']} game id that isn't its own qualified one: {r['id']!r}"[:200])

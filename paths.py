@@ -31,13 +31,22 @@ def repo_root(lg=None):
     """A league's tracked-data folder under the repo, "/"-separated: "data" for D3 women's (league.json
     data_root), "data/leagues/<league>" for every other league."""
     L = _league(lg)
-    return L.get("data_root") or "/".join((DATA, "leagues", L.id))
+    if legacy(L):
+        return L.get("data_root") or DATA
+    return own_root(L.id)         # never league.json's data_root: only D3 women's may name data/
+
+
+def own_root(league_id):
+    """The tracked-data folder every league but D3 women's has, "/"-separated: "data/leagues/<league>"."""
+    return "/".join((DATA, "leagues", league_id))
 
 
 def legacy(lg=None):
     """Does the league keep the original layout (D3 women's): bare ids, unqualified cache keys, its data at
-    the top of data/ and site/data/?"""
-    return repo_root(lg) == DATA
+    the top of data/ and site/data/? Decided by the id (league.DEFAULT), never by a value in a league.json, so a
+    new league's file can't claim D3 women's folders."""
+    import league
+    return _league(lg).id == league.DEFAULT
 
 
 def site_root(lg=None):

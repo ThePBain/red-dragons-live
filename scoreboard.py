@@ -81,12 +81,17 @@ def teams_of(home, away, tidy=None):
 
 
 def link_owner(link):
-    """The registry team whose site hosts a live stats link (the live folder's owner), or None."""
+    """The registry team a live stats link belongs to (the live folder's owner), or None: the team whose live_host (its
+    bare Sidearm folder, docs/data-contracts.md section 1) the link names (https://sidearmstats.com/<folder>/...), or
+    whose site hosts it (https://<site>/sidearmstats/...)."""
     host = re.sub(r"^www\.", "", urllib.parse.urlsplit(link or "").netloc.lower())
     if not host:
         return None
+    m = re.search(r"sidearmstats\.com/([^/?]+)/", link or "")
+    folder = m.group(1).lower() if m else None
     own = [t["id"] for t in ids.load()["teams"]
-           if host in {re.sub(r"^www\.", "", urllib.parse.urlsplit(u or "").netloc.lower()) for u in (t.get("site"), t.get("live_host"))}]
+           if (folder and (t.get("live_host") or "").strip().lower() == folder)
+           or host == re.sub(r"^www\.", "", urllib.parse.urlsplit(t.get("site") or "").netloc.lower())]
     return own[0] if len(own) == 1 else None
 
 

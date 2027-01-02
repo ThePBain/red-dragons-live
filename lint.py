@@ -104,22 +104,38 @@ def path_literals(tree, root):
     """[(line, literal)] for each `root` path literal in a parsed file ("data" or "fixtures"), docstrings left out: the
     string root as an argument of a path join at any depth (os.path.join(HERE, "data", ...), pathlib's joinpath, or an
     item of a list or tuple given to one: os.sep.join([HERE, "data"])), of str.format or os.fspath ("{}/{}".format(HERE,
-    "data")), as an operand of + or pathlib's / (HERE + "/data", "data" + os.sep, Path(HERE) / "data"), or a string (an
-    f-string's text too) that starts "<root>/", holds "/<root>/" or ends "/<root>" (f"{HERE}/data/x.json")."""
+    "data")), of pathlib's Path, PurePath or PosixPath (Path(HERE, "data")), as an operand of + or pathlib's / (HERE +
+    "/data", "data" + os.sep, Path(HERE) / "data"), either branch of a conditional in one of those places ("data" if x
+    else y), or a string (an f-string's text too) that starts "<root>/", holds "/<root>/" or ends "/<root>"
+    (f"{HERE}/data/x.json"). In those argument places a name stands for the root too: a module-level name bound to the
+    string (D = "data"; os.path.join(HERE, D)) or paths.py's constant for it (paths.DATA), each counted as "<name>"."""
     docs = _docstrings(tree)
     called = lambda f: f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None
-    joins = lambda f: called(f) in ("join", "joinpath", "format", "fspath")
+    joins = lambda f: called(f) in ("join", "joinpath", "format", "fspath", "Path", "PurePath", "PosixPath")
     given = [a for n in ast.walk(tree) if isinstance(n, ast.Call) and joins(n.func) for a in n.args]
-    args = {id(a) for a in given}
-    args |= {id(x) for a in given if isinstance(a, (ast.List, ast.Tuple)) for x in a.elts}
-    args |= {id(x) for n in ast.walk(tree) if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Div))
-             for x in (n.left, n.right)}
+    given += [x for a in given if isinstance(a, (ast.List, ast.Tuple)) for x in a.elts]
+    given += [x for n in ast.walk(tree) if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Div))
+              for x in (n.left, n.right)]
+    args, todo = set(), list(given)
+    while todo:                          # a conditional's branches are in the same place as the conditional
+        a = todo.pop()
+        args.add(id(a))
+        if isinstance(a, ast.IfExp):
+            todo += [a.body, a.orelse]
+    bound = {t.id for n in getattr(tree, "body", []) if isinstance(n, (ast.Assign, ast.AnnAssign))
+             and isinstance(n.value, ast.Constant) and n.value.value == root
+             for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
             v = n.value
             if (v == root and id(n) in args) or v.startswith(root + "/") or f"/{root}/" in v or v.endswith("/" + root):
                 out.append((n.lineno, v))
+        elif id(n) in args and isinstance(n, ast.Name) and n.id in bound:
+            out.append((n.lineno, n.id))
+        elif id(n) in args and isinstance(n, ast.Attribute) and n.attr == root.upper() and \
+                isinstance(n.value, ast.Name) and n.value.id == "paths":
+            out.append((n.lineno, "paths." + n.attr))
     return sorted(out)
 
 

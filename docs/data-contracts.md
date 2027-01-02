@@ -570,7 +570,7 @@ Top level: `{"date": "2026-12-04", "built": "2026-12-04T12:00:00-05:00", "rows":
 | row field | type | meaning | example |
 |---|---|---|---|
 | `l` | string | league id (legacy league rows too) | `"d3-womens-hockey"` |
-| `id` | string | the scoreboard row's game id (team ids qualified outside the legacy league, where every row's is `"<date>-<code>--..."`: its game record's, else `"<date>-<home id>-<away id>"`, and a game against a team outside the league `ids.outside_record_id`'s `"<date>-<code>--x-<team slug>-<opponent slug>"`; the legacy league's listed-only rows keep Sidearm's number, as before) | `"2026-12-04-st-john-fisher-canton"` |
+| `id` | string | the scoreboard row's game id (team ids qualified outside the legacy league, where every row's is `"<date>-<code>--..."`: its game record's, else `"<date>-<home id>-<away id>"`, and a game against a team outside the league `ids.outside_record_id`'s `"<date>-<code>--x-<team slug>-<opponent slug>"`; the legacy league's listed-only rows keep Sidearm's number, written as a string: `"900023"`) | `"2026-12-04-st-john-fisher-canton"` |
 | `h`, `a` | string or null | home and away team ids: bare in the legacy league, `<code>--<slug>` elsewhere; null for a team outside the league | `"st-john-fisher"` |
 | `hn`, `an` | string | the names to show (scoreboard `home_name`/`away_name`) | `"St. John Fisher"` |
 | `hs`, `as` | string or null | short codes from the league's registry | `"SJF"` |
@@ -650,6 +650,14 @@ completeness check requires it (`EXPECTED_SITE`). Compact JSON, sorted keys, `up
 | `sims`, `games_played`, `games_left`, `updated` | the simulation count, the games behind it, when it was built |
 
 No `what_matters`: that is the build team's (league.json `build_team`, D3 women's only, DESIGN 12.2).
+
+Teams by id (DESIGN 12.3, `export_site.ncaa_with_ids`): `table[]` and `bracket.seeds[]` rows keep `team` (the
+canonical name) and add `id`; `bracket.first_round[]` rows add `home_id`/`away_id`, `bracket.quarters[]` rows `host_id`
+(null when the host is a game's winner). Everything that only lists or keys teams holds ids: `bracket.aq`
+(`{conf: id}`), `bracket.at_large` and `bracket.first_out` (`[id]`), `bracket.path` (`{id: {...}}`),
+`conference_champions` (`{conf: {id: chance}}`) and `schedule_gaps[conf].teams` (`{id: {...}}`). The legacy league's
+season.json `ncaa` keeps its names. Likewise each other league's team files add `opp_id` (the opponent's id, null for a
+team outside the league) to `results[]`, `upcoming[]` and `stats.last5[]` rows.
 
 ## Open questions
 

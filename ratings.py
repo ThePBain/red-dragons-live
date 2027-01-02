@@ -196,7 +196,7 @@ def canon(name):
 
 
 # ---------------------------------------------------------------- names -> teams, per league (DESIGN 3.4, 12.3)
-# Every place that turns a name from a page or a feed into a team calls resolve(), which is RESOLVER: D3 women's
+# Every place that turns a name from a page or a feed into a team calls resolve(): RESOLVER None is D3 women's
 # canon above, exactly as it always was; every other league registry_name below, exact matches through its own
 # registry only (never canon's prefix rules, never D3 women's ALIASES). A name it can't place is None: that game
 # is left out of the ratings, the NPI and the standings, and the name goes in UNMATCHED (unmatched_report).
@@ -242,17 +242,18 @@ def registry_name(name, context=None, note=True):
     return None
 
 
-RESOLVER = canon if paths.legacy(_L) else registry_name
+RESOLVER = None if paths.legacy(_L) else registry_name     # None: canon, looked up when resolve() runs (a patched canon counts)
 
 
 def resolve(name, context=None, note=True):
-    """A name from a page or feed -> the league's canonical team name (RESOLVER: D3 women's canon; elsewhere
+    """A name from a page or feed -> the league's canonical team name (RESOLVER, or canon when it is None: D3 women's; elsewhere
     the registry's exact match, None when there is none). context: ids of the teams the page already names for sure
     (the school whose site it came from), which a short code two teams share needs (registry_name; D3 women's canon
     takes none). note False: a name it can't place isn't recorded (UNMATCHED), for a lookup that isn't a sighting."""
-    if RESOLVER is registry_name and (context or not note):
-        return RESOLVER(name, context=context, note=note)
-    return RESOLVER(name)
+    fn = RESOLVER or canon
+    if fn is registry_name and (context or not note):
+        return fn(name, context=context, note=note)
+    return fn(name)
 
 
 def unmatched_report(here=None):

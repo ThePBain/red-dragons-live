@@ -101,6 +101,9 @@ NPI["ot_regular"] = tuple(NPI["ot_regular"])
 NCAA_COM = _L.ncaa_com
 # selection Sunday, when no source gives the day: a rule (selection_day)
 SELECTION = _L.selection_day
+# selection Sundays league.json records per season (seasons.<season>.selection_day, a never-carry value: DESIGN 12.3);
+# a season without one uses the rule above
+SELECTION_DAYS = _L.by_season("selection_day")
 
 def name(raw):
     """A schedule-page opponent name -> one of TEAMS (or canon() of it): ratings.resolve, the league's resolver
@@ -1389,17 +1392,29 @@ def postseason(home, away, day, games=None):
 
 
 def selection_day(any_date):
-    """NCAA selection Sunday for the season containing `any_date`, by the league's rule (SELECTION,
-    "weeks_before_last_sunday": that many weeks before the last Sunday of its month). D3 women's: three
-    weeks before the last Sunday of March (the championship weekend). Matches 2024-2026, and the 2027 first
-    round on Cortland's schedule (Mar 13); "the second Sunday of March" said Mar 14, a week late, for 2027."""
-    if SELECTION["rule"] != "weeks_before_last_sunday":
-        raise ValueError(f"unknown selection-day rule {SELECTION['rule']!r}")
+    """NCAA selection Sunday for the season containing `any_date`: the day league.json records for that season
+    (SELECTION_DAYS), else by the league's rule (SELECTION, "weeks_before_last_sunday": that many weeks before the last
+    Sunday of its month). D3 women's (none recorded): three weeks before the last Sunday of March (the championship
+    weekend). Matches 2024-2026, and the 2027 first round on Cortland's schedule (Mar 13); "the second Sunday of March"
+    said Mar 14, a week late, for 2027."""
+    return selection_day_entry(any_date)[0]
+
+
+def selection_day_entry(any_date):
+    """(selection Sunday, label) for the season containing `any_date`: ("recorded") when league.json records the
+    day for that season, else the rule's, labelled with its league.json status ("inferred: <note>")."""
     d = date.fromisoformat(any_date)
     y = d.year + 1 if d.month >= 8 else d.year
+    own = SELECTION_DAYS.get(f"{y - 1}-{str(y)[2:]}")
+    if own:
+        return date.fromisoformat(own).isoformat(), "recorded"
+    if SELECTION["rule"] != "weeks_before_last_sunday":
+        raise ValueError(f"unknown selection-day rule {SELECTION['rule']!r}")
+    label = SELECTION.get("status") or "not recorded"
+    label += f": {SELECTION['note']}" if SELECTION.get("note") else ""
     m = SELECTION["month"]
     last = (date(y, m + 1, 1) if m < 12 else date(y + 1, 1, 1)) - timedelta(days=1)
-    return (last - timedelta(days=(last.weekday() + 1) % 7 + 7 * SELECTION["weeks"])).isoformat()
+    return (last - timedelta(days=(last.weekday() + 1) % 7 + 7 * SELECTION["weeks"])).isoformat(), label
 
 
 def conference_tournament(conf, seeds, S, real=(), fmt=None):

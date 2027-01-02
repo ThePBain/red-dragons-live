@@ -161,7 +161,7 @@ def _seconds(name, default):
 
 def run_league(lid, args, timeout):
     """build_league.py for one league, in its own process, stopped after timeout seconds (SIGTERM, then SIGKILL):
-    its exit code (None: stopped)."""
+    its exit code (None: stopped). A stop it held through its swap and exits 0 on is a finished build (0)."""
     env = dict(os.environ)
     for k in ("RDL_LEAGUE", "RDL_LEAGUE_STAGE"):
         env.pop(k, None)
@@ -172,11 +172,12 @@ def run_league(lid, args, timeout):
     except subprocess.TimeoutExpired:
         p.terminate()                       # build_league.py keeps the old data on SIGTERM
         try:
-            p.wait(timeout=60)
+            code = p.wait(timeout=60)
         except subprocess.TimeoutExpired:
             p.kill()
             p.wait()
-        return None
+            return None
+        return 0 if code == 0 else None     # 0: the stop came during its swap, held, and the new data is in place
 
 
 def build_leagues(a, named=None, now=None, runner=None):

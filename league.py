@@ -24,6 +24,7 @@ dates, selection day, venues) is only its own season's, else not recorded (None)
 import copy
 import json
 import os
+import posixpath
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -150,6 +151,11 @@ def load(league_id):
             data = json.load(f)
         if data.get("id") != league_id:
             raise UnknownLeague(f"registry/{league_id}/league.json says it's {data.get('id')!r}")
+        import paths
+        if league_id != DEFAULT and "data_root" in data and \
+                posixpath.normpath(str(data["data_root"])) != paths.own_root(league_id):
+            raise UnknownLeague(f"registry/{league_id}/league.json sets data_root {data['data_root']!r}: only "
+                                f"{DEFAULT} keeps its data elsewhere than data/leagues/{league_id}")
         _cache[key] = League(data, folder)
     return _cache[key]
 

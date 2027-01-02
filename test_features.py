@@ -298,11 +298,16 @@ class TrackerKinds(unittest.TestCase):
             return True
         apps = tracker.AppAlertGames({}, {}, {}, now + timedelta(hours=4), lambda: {}, dry_run=True,
                                      push=lambda team, skip: None, follow=follow)
-        pick = {"key": "2026-02-25-m3--oswego", "date": "2026-02-25", "name": "Oswego", "folder": "oswego",
-                "start": "2026-02-25T19:00:00-05:00", "tba": False, "venue": "home", "opponent": "Potsdam", "pre": None,
-                "playoff": False, "feed_names": [], "us_names": [], "team": "m3--oswego", "skip": set(),
-                "window": [now, now + timedelta(hours=3)]}
-        for p in (dict(pick, league="d3-mens-hockey"), pick):
+        # the picks come from the tracker's own picker (pick_push_games), from board rows: one a league's, one D3 women's
+        # (no league on the row); R1 review: the picker dropped the row's league, so a real pick never carried one
+        row = {"date": "2026-02-25", "home": "Oswego", "away": "Potsdam", "home_name": "Oswego", "away_name": "Potsdam",
+               "folder": "oswego", "start": "2026-02-26T00:00:00Z", "final": False}
+        board = {"date": "2026-02-25", "games": [
+            dict(row, home_id="m3--oswego", away_id="m3--potsdam", league="d3-mens-hockey", sport="mhockey"),
+            dict(row, home_id="oswego", away_id="potsdam", sport="whockey")]}
+        picks = tracker.pick_push_games(board, {"m3--oswego": 3, "oswego": 2}, now, now + timedelta(hours=8))
+        self.assertEqual([(p["team"], p.get("league")) for p in picks], [("m3--oswego", "d3-mens-hockey"), ("oswego", None)])
+        for p in picks:
             apps._follow(p)
         (cfg_m, men), (cfg_w, women) = seen
         self.assertEqual((men["league"], women["league"]), ("d3-mens-hockey", "d3-womens-hockey"))
