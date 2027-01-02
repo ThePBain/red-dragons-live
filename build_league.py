@@ -266,15 +266,17 @@ def now_iso():
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def run_steps(L, stage_site_root, refresh, cloud):
+def run_steps(L, stage_site_root, refresh, cloud, done=None):
     """The build itself, in this process (RDL_LEAGUE and RDL_LEAGUE_STAGE already set): {step: "ok" | why not},
-    the export's {section: "ok" | "skipped: ..."} and the export's output lines."""
+    the export's {section: "ok" | "skipped: ..."} and the export's output lines. `done` (the caller's health steps) is
+    filled as each step ends, so a stop (SIGTERM, Ctrl-C), re-raised here, still leaves which steps had finished."""
     import netcache
     netcache.REFRESH = bool(refresh or cloud)           # passed explicitly (never left to a module default)
     import ratings
     import pbp
     import export_site
-    done, sections, lines = {}, {}, []
+    done = {} if done is None else done
+    sections, lines = {}, []
     for name in STEPS:
         try:
             if name == "crawl":
@@ -322,11 +324,13 @@ def build(league_id, out, refresh=False, cloud=False):
     before = digest(real_repo) if os.path.isdir(real_repo) else None
     swapped = False
     try:
+        if not isinstance(L.get("live_params"), dict):       # leagues.json would carry null: odds.js's D3 women's settings
+            raise ValueError(f"registry/{L.id}/league.json has no live_params (the live model's settings for the app)")
         copy_into_stage(real_repo, stage_repo, LINKED)
         copy_into_stage(real_site, stage_site)
         os.environ[league.ENV] = L.id
         os.environ[paths.STAGE_ENV] = f"{L.id}={stage_repo}"
-        done, sections, lines = run_steps(L, stage_site_top, refresh, cloud)
+        done, sections, lines = run_steps(L, stage_site_top, refresh, cloud, health["steps"])
         health["steps"], health["sections"] = done, sections
         problems = [f"{s}: {done.get(s, 'not run')}" for s in STEPS if done.get(s) != "ok"]
         problems += [f"export {k}: {v}" for k, v in sections.items() if v != "ok"]
@@ -347,11 +351,14 @@ def build(league_id, out, refresh=False, cloud=False):
             swap(stage_repo, real_repo, LINKED)
             swap(stage_site, real_site)
             swapped = True
-        health = good
+            health = good                  # before a held stop is let in: the new data is in place either way
         for real in (real_repo, real_site):
             finish_swap(real)
         return health
     except BaseException as e:      # noqa: B902  an error, SIGTERM (update.py's timeout) or Ctrl-C: keep the old data
+        if swapped:                    # the swap finished (a held stop let in as it ended, or finish_swap failed): built
+            health = dict(health, note=f"stopped after the swap ({type(e).__name__}: {e})"[:2000])
+            return health
         health["error"] = health["error"] or f"{type(e).__name__}: {e}"[:2000]
         if not isinstance(e, Exception):
             health["error"] = "stopped before it finished (" + health["error"] + ")"
@@ -409,7 +416,7 @@ def main(argv=None):
     h = build(a.league, os.path.abspath(a.out), refresh=a.refresh, cloud=a.cloud)
     secs = (datetime.now() - t0).total_seconds()
     if h["ok"]:
-        print(f"build_league: {a.league} built in {secs:.0f} s (data {h['v']})")
+        print(f"build_league: {a.league} built in {secs:.0f} s (data {h['v']})" + (f"; {h['note']}" if h.get("note") else ""))
         return 0
     print(f"build_league: {a.league} not built after {secs:.0f} s; it keeps its last good data "
           f"({h.get('last_good') or 'none yet'}): {h['error']}", file=sys.stderr)

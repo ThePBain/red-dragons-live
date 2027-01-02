@@ -1771,7 +1771,8 @@ class AppAlertGames:
                "team_name": p["name"], "home_folder": p["folder"], "known_folders": {}, "focus_player": ""}
         game = {"id": key, "date": p["date"], "start": p["start"], "tba": p["tba"], "venue": p["venue"],
                 "opponent": p["opponent"], "app_alerts": True, "pre": p["pre"], "playoff": p["playoff"],
-                "feed_names": p["feed_names"], "us_names": p["us_names"], "team_id": p["team"]}
+                "feed_names": p["feed_names"], "us_names": p["us_names"], "team_id": p["team"],
+                "league": p.get("league") or LEGACY_LEAGUE}      # the pick's league (alert_ctx; pick and state keys untouched)
         end = p["window"][1]
         deadline = min(end, self.job_end)
         try:

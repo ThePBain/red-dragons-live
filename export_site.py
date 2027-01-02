@@ -493,7 +493,7 @@ def goalie_factors(feeds, prior_shots=300, strength=0.5):
     goalies, teams, sv_all, sh_all = {}, {}, 0, 0
     for f in feeds:
         for side in ("HomeTeam", "VisitingTeam"):
-            team = ratings.resolve(f["Game"][side]["Name"])
+            team = ratings.resolve(f["Game"][side]["Name"], feedread.context_of(f))
             for r in f["Stats"][side]["PlayerGroups"]["Goalies"]["Values"]:
                 sv, ga = int(r.get("Saves") or 0), int(r.get("GoalsAllowed") or 0)
                 if sv + ga == 0:
@@ -781,8 +781,9 @@ def league_data(R, goalies, pp, updated):
         return {k: [r4(m[k][2].get(t, 0.0)), r4(m[k][3].get(t, 0.0))] for k in ("goals", "shots")}
     field = ncaa.field_rules(ratings.SEASON)
     manual = ncaa.source_url(ncaa.AQ_SOURCE)       # this season's field (9 + 4 for 2026-27: the coaches' minutes)
-    picks = next((u for n, u in ncaa.RULES["sources"] if "selections" in n), None)
-    host = next((u for n, u in ncaa.RULES["sources"] if "finals at" in n), None)     # this season's only (never carried)
+    sources = ncaa.rules()["sources"]
+    picks = next((u for n, u in sources if "selections" in n), None)
+    host = next((u for n, u in sources if "finals at" in n), None)     # this season's only (never carried)
     # season-aware labels (DESIGN 12.3): a value carried over from an earlier season is inferred and says so; a
     # never-carry value this season lacks (the finals host) is not recorded: the engine's "assumed" (neutral site)
     field_from = _L.season_entry("field", ratings.SEASON)[1]

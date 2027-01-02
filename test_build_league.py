@@ -186,6 +186,9 @@ class Build(unittest.TestCase):
         self.assertEqual((e["code"], e["root"], e["season"], e["updated"], e["sport"]),
                          ("tf", f"data/{LEAGUE}/", "2026-27", self.health_ok["updated"], "mhockey"))
         self.assertEqual(self.index["app"]["data_versions"][LEAGUE], self.health_ok["v"])
+        with open(os.path.join(HERE, "fixtures", "league-fence", "registry", LEAGUE, "league.json")) as f:
+            self.assertEqual(e["live_params"], json.load(f)["live_params"])         # its live model's settings, never null
+        self.assertIsNone(self.index["leagues"][0]["live_params"])               # the legacy league's: odds.js's own
         today = read(os.path.join(self.root, "site", "data", "today.json"))
         rows = [r for r in today["rows"] if r["l"] == LEAGUE]
         self.assertEqual(rows, [{"l": LEAGUE, "id": "2026-12-04-tf--alpha-tf--bravo", "h": "tf--alpha", "a": "tf--bravo",
@@ -290,7 +293,7 @@ class Pieces(unittest.TestCase):
         self.put("site/data/test-fence/health.json", json.dumps({"last_good": "t0", "season": "2026-27", "updated": "u0", "v": "v0"}))
         return os.path.join(self.d, "data", "leagues", "test-fence"), os.path.join(self.d, "site", "data", "test-fence")
 
-    def _build(self, steps, rename=None):
+    def _build(self, steps, rename=None, call=None):
         import paths as P
         env = {"RDL_TEST_REGISTRY": os.path.join(HERE, "fixtures", "league-fence", "registry"), "RDL_TEST_OFFLINE": "1"}
         saved_league = os.environ.get("RDL_LEAGUE")
@@ -298,7 +301,7 @@ class Pieces(unittest.TestCase):
                 unittest.mock.patch.object(build_league, "run_steps", steps), \
                 unittest.mock.patch.object(build_league.os, "rename", rename or RENAME):
             try:
-                return build_league.build(LEAGUE, os.path.join(self.d, "site"))
+                return (call or (lambda: build_league.build(LEAGUE, os.path.join(self.d, "site"))))()
             finally:
                 os.environ.pop(P.STAGE_ENV, None)
                 if saved_league is None:
@@ -387,6 +390,83 @@ class Pieces(unittest.TestCase):
         with build_league.sigterm_held():
             self.assertIn(signal.SIGTERM, signal.pthread_sigmask(signal.SIG_BLOCK, set()))
         self.assertNotIn(signal.SIGTERM, signal.pthread_sigmask(signal.SIG_BLOCK, set()))
+
+    def test_a_stop_held_through_the_swap_is_a_build(self):
+        # R1 review: update.py's SIGTERM held through the swaps and let in as they end was reported as "not built ... keeps
+        # its last good data" while the new data was already in place; it's a finished build (ok, exit 0), the stop noted
+        import signal
+        if not hasattr(signal, "pthread_sigmask"):
+            self.skipTest("no signal masks here")
+        real_repo, real_site = self._league_tree()
+        swap = build_league.swap
+        sent = []
+
+        def swap_then_stop(*a, **k):
+            if not sent:
+                sent.append(1)
+                os.kill(os.getpid(), signal.SIGTERM)     # held: delivered when both swaps are done
+            return swap(*a, **k)
+        old = signal.getsignal(signal.SIGTERM)
+        try:
+            with self._finishing(), unittest.mock.patch.object(build_league, "swap", swap_then_stop):
+                code = self._build(self._complete, call=lambda: build_league.main([LEAGUE, "--out", os.path.join(self.d, "site")]))
+        finally:
+            signal.signal(signal.SIGTERM, old)
+        self.assertEqual(sent, [1])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.text("data/leagues/test-fence/ratings.json"), "new")
+        self.assertEqual(self.text("site/data/test-fence/teams.json"), "new")
+        with open(os.path.join(real_site, "health.json")) as f:
+            self.assertTrue(json.load(f)["ok"])
+        self.assertEqual(sorted(os.listdir(os.path.dirname(real_repo))), ["test-fence"])
+        self.assertEqual(sorted(os.listdir(os.path.dirname(real_site))), ["test-fence"])
+
+    def test_a_stop_mid_build_keeps_the_steps_done(self):
+        # R1 review: a SIGTERM during a step left health.json with steps {}; the finished steps are kept
+        real_repo, real_site = self._league_tree()
+
+        def steps(*a):
+            a[4].update(crawl="ok", fit="ok", pbp="ok", export="failed: SystemExit: 143")
+            raise SystemExit(143)
+        h = self._build(steps)
+        self.assertFalse(h["ok"])
+        self.assertEqual(h["steps"], {"crawl": "ok", "fit": "ok", "pbp": "ok", "export": "failed: SystemExit: 143"})
+        self.assertIn("stopped before it finished", h["error"])
+        with open(os.path.join(real_site, "health.json")) as f:
+            self.assertEqual(json.load(f)["steps"]["pbp"], "ok")
+
+    def test_run_steps_fills_the_callers_steps_before_a_stop(self):
+        calls = []
+
+        def stop():
+            raise SystemExit(143)
+        fake = {"netcache": types.SimpleNamespace(REFRESH=None),
+                "ratings": types.SimpleNamespace(crawl=lambda verbose=True: calls.append("crawl"),
+                                                 cmd_fit=lambda: calls.append("fit")),
+                "pbp": types.SimpleNamespace(main=stop), "export_site": types.SimpleNamespace()}
+        done = {}
+        with unittest.mock.patch.dict(sys.modules, fake), unittest.mock.patch.object(build_league.traceback, "print_exc"):
+            with self.assertRaises(SystemExit):
+                build_league.run_steps(None, self.d, False, True, done)
+        self.assertEqual(calls, ["crawl", "fit"])
+        self.assertEqual(done, {"crawl": "ok", "fit": "ok", "pbp": "failed: SystemExit: 143"})
+
+    def test_a_league_without_live_params_is_not_built(self):
+        # R1 review: leagues.json would publish null (odds.js's D3 women's settings) for it without a word
+        real_repo, real_site = self._league_tree()
+        before = self._state(real_repo, real_site)
+        real = build_league.league.load
+        ran = []
+
+        def load(lid):
+            L = real(lid)
+            return build_league.league.League({k: v for k, v in L._data.items() if k != "live_params"}, L.folder)
+        with unittest.mock.patch.object(build_league.league, "load", load):
+            h = self._build(lambda *a: ran.append(a) or ({}, {}, []))
+        self.assertFalse(h["ok"])
+        self.assertIn("has no live_params", h["error"])
+        self.assertEqual(ran, [])
+        self.assertEqual(self._state(real_repo, real_site), before)
 
     def test_completeness(self):
         self.assertEqual(len(build_league.missing(self.d, self.d)),
@@ -582,6 +662,25 @@ class Index(unittest.TestCase):
                                           "f": "cortland", "sp": "whockey", "st": f"{self.day}T23:00:00Z",
                                           "pre": {"us": 2.0, "them": 3.0, "usShots": 25.0, "themShots": 33.0}}])
         self.assertEqual(today["c"], {})                 # no registry colour recorded for either team
+
+    def test_the_index_check(self):
+        # check_site (the publish check): a league but the legacy one with no live_params, or a today.json row of one whose
+        # game id isn't its own qualified string (Sidearm's number: R1 review), fails
+        import check_site
+        self.es.write_index(self.d)
+        self.assertEqual(check_site.index_problems(self.d), [])
+        ix, td = read(os.path.join(self.d, "data", "leagues.json")), read(os.path.join(self.d, "data", "today.json"))
+        ix["leagues"].append({"id": LEAGUE, "code": "tf", "root": f"data/{LEAGUE}/", "live_params": None})
+        td["rows"].append({"l": LEAGUE, "id": 112, "h": "tf--charlie", "a": None})
+        self.write("leagues.json", ix)
+        self.write("today.json", td)
+        self.assertEqual(check_site.index_problems(self.d), [f"leagues.json: {LEAGUE} has no live_params (league.json live_params)",
+                                                             f"today.json: a {LEAGUE} game id that isn't its own qualified one: 112"])
+        ix["leagues"][-1]["live_params"] = {"pp": 2.2}
+        td["rows"][-1]["id"] = f"{self.day}-tf--x-charlie-asu"
+        self.write("leagues.json", ix)
+        self.write("today.json", td)
+        self.assertEqual(check_site.index_problems(self.d), [])
 
     def test_the_same_data_writes_the_same_bytes(self):
         self.es.write_index(self.d)

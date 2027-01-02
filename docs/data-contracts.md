@@ -550,7 +550,7 @@ doesn't read it yet (R4 switches boot to it). Small: about 2 KB.
 | `leagues[].short` | string | the chip label: league.json `short` (the legacy league's is "D3 women's", added in the R1 review fixes) | `"D3 women's"` |
 | `leagues[].root` | string | the league's folder in the site, with a slash: `"data/"` for the legacy league, `"data/<league>/"` otherwise | `"data/"` |
 | `leagues[].season`, `.updated` | string | the legacy league's from season.json (`season`, `updated`); another's from its last good build (health.json) | `"2026-27"`, `"2026-12-04T11:05"` |
-| `leagues[].live_params` | object or null | the league's live-model settings for odds.js (league.json `live_params`); `null` means odds.js's own built-in settings (the legacy league's model) | `null` |
+| `leagues[].live_params` | object or null | the league's live-model settings for odds.js (league.json `live_params`); `null` means odds.js's own built-in settings (the legacy league's model, and only its: build_league.py won't build another league without them, and check_site fails a leagues.json that lists one with null) | `null` |
 
 The `<meta name="legacy-team" content="<id>">` in index.html (export_site.publish_web, every build including previews)
 carries `legacy.team` for store.js before any data has loaded.
@@ -570,7 +570,7 @@ Top level: `{"date": "2026-12-04", "built": "2026-12-04T12:00:00-05:00", "rows":
 | row field | type | meaning | example |
 |---|---|---|---|
 | `l` | string | league id (legacy league rows too) | `"d3-womens-hockey"` |
-| `id` | string | the scoreboard row's game id (team ids qualified outside the legacy league) | `"2026-12-04-st-john-fisher-canton"` |
+| `id` | string | the scoreboard row's game id (team ids qualified outside the legacy league, where every row's is `"<date>-<code>--..."`: its game record's, else `"<date>-<home id>-<away id>"`, and a game against a team outside the league `ids.outside_record_id`'s `"<date>-<code>--x-<team slug>-<opponent slug>"`; the legacy league's listed-only rows keep Sidearm's number, as before) | `"2026-12-04-st-john-fisher-canton"` |
 | `h`, `a` | string or null | home and away team ids: bare in the legacy league, `<code>--<slug>` elsewhere; null for a team outside the league | `"st-john-fisher"` |
 | `hn`, `an` | string | the names to show (scoreboard `home_name`/`away_name`) | `"St. John Fisher"` |
 | `hs`, `as` | string or null | short codes from the league's registry | `"SJF"` |
@@ -609,7 +609,14 @@ The named features that could one day be limited (owner requirement R-9; no paym
 | `stats.players` | player stats (a team's Players screen) | R4 |
 
 In the alert job a kind that's off isn't sent, and the game's state moves on exactly as if it had been (so turning
-a kind back on mid-game never replays old alerts). A game or pick that names no league is the legacy league's.
+a kind back on mid-game never replays old alerts). A game or pick that names no league is the legacy league's; an
+app-alert pick that names one is checked against that league's switches.
+
+`lint.py` (`feature_problems`) checks both halves: every alert kind tracker.py `_process` sends has a feature in
+`KIND_FEATURE` and is filtered through it, and every web/*.js line that shows a gated section (a win chance worked
+out with `O.prob(`, What matters, player stats) has a `Features.allowed("<name>"` call on it or in the 15 lines before.
+The screens call it from R4 on, so the UI half is a ratchet: each file keeps at most the ungated sections it had on
+Jan 2 2027 (`FEATURE_UNGATED`), to be none by the end of R4.
 
 ## 13. `site/data/<league>/health.json` (each other league's build)
 
@@ -620,9 +627,10 @@ job file: published, never loaded by phones, not part of the site version or the
 |---|---|
 | `league`, `ok`, `built` | the league, whether this build finished and was swapped in, when it ran |
 | `last_good`, `season`, `updated`, `v` | from the last build that finished: when, its season, its data stamp (unchanged while `v` is), its data version. A failed build keeps them |
-| `steps` | `{crawl, fit, pbp, export}`: `"ok"` or why not |
+| `steps` | `{crawl, fit, pbp, export}`: `"ok"` or why not; a build stopped mid-step (SIGTERM, Ctrl-C) keeps the ones that had finished |
 | `sections` | the export's sections (`export_site.LEAGUE_SECTIONS`): `"ok"` or `"skipped: ..."` |
 | `error` | null, or what made the build incomplete |
+| `note` | (returned and printed only, not in the file) a stop that arrived after the swap had finished: the build counts as done |
 | `repo_data` | after a failure: what happened to the league's tracked data (normally "left as it was": the build only ever wrote its staging copy; after a swap that stopped part-way, what was put back) |
 
 ## 14. `site/data/<league>/ncaa.json` (each other league's NCAA projection)

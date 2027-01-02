@@ -291,9 +291,21 @@ _NOT_A_NAME = re.compile(r"\bvs\b|\bor\b|/|\[|\bexh|exhibition|scrimmage|round|s
                          r"\buchc\b|\bnescac\b|\bmascac\b|\bcne\b", re.I)
 
 
+def observed_files():
+    """(play-by-play folders, box-score files) the league keeps: D3 women's where it always has (data/pbp*,
+    data/boxscores*.json); another league this season's box scores in its data and its play-by-play and past seasons'
+    box scores in its untracked cache (paths.league_cache, DESIGN 12.5)."""
+    import glob
+    pbp = glob.glob(paths.league_cache(HERE, "pbp*", league=_L))
+    if paths.legacy(_L):
+        return pbp, glob.glob(paths.repo_data(HERE, "boxscores*.json", league=_L))
+    return pbp, (glob.glob(paths.repo_data(HERE, "boxscores.json", league=_L))
+                 + sorted(glob.glob(paths.league_cache(HERE, "boxscores-*.json", league=_L))))
+
+
 def observed_names():
     """{raw name: count} from what the pipeline has read: saved schedule pages (data/cache), converted
-    box scores (data/pbp*), and box-score captions (data/boxscores*.json)."""
+    box scores (play-by-play) and box-score captions (observed_files)."""
     import glob
     import ncaa
     import ratings
@@ -310,7 +322,8 @@ def observed_names():
             m = re.search(r"opponent-name[^>]*>(.*?)</div>", seg, re.S)
             if m:
                 add(ratings.clean(re.sub(r"<span[^>]*>\s*#?[\d/ ]*\s*</span>", "", m.group(1))))
-    for d in glob.glob(paths.repo_data(HERE, "pbp*", league=_L)):
+    pbp_dirs, box_files = observed_files()
+    for d in pbp_dirs:
         for p in glob.glob(os.path.join(d, "*.json")):
             try:
                 with open(p) as f:
@@ -319,7 +332,7 @@ def observed_names():
                     add(g[s]["Name"])
             except (OSError, ValueError, KeyError, TypeError):
                 continue
-    for p in glob.glob(paths.repo_data(HERE, "boxscores*.json", league=_L)):
+    for p in box_files:
         try:
             with open(p) as f:
                 games = json.load(f)["games"]
@@ -368,7 +381,7 @@ def draft():
         if team in ncaa.CONF and not _NOT_A_NAME.search(raw):
             aliases[team].add(norm(raw))
     codes = defaultdict(Counter)
-    for d in glob.glob(paths.repo_data(HERE, "pbp*", league=_L)):
+    for d in observed_files()[0]:
         for p in glob.glob(os.path.join(d, "*.json")):
             try:
                 with open(p) as f:

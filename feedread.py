@@ -45,21 +45,28 @@ def side_of(feed, team, loose=False):
         return None
     import ratings
     for s in SIDES:
-        if team is not None and ratings.resolve(g[s]["Name"]) == team:      # None: a name no registry team has
+        if team is not None and ratings.resolve(g[s]["Name"], context_of(feed)) == team:      # None: no registry team's
             return s
     return None
+
+
+def context_of(feed):
+    """The team ids a feed's names are placed with (ratings.resolve context: a short code two teams share, DESIGN 3.4):
+    the ones the crawl placed its box score by (Meta "context", pbp.py: the school whose site it came from); None for
+    a feed without them (D3 women's, a live feed)."""
+    return (feed.get("Meta") or {}).get("context") or None
 
 
 def teams(feed):
     """{side: canonical team name}."""
     import ratings
-    return {s: ratings.resolve(feed["Game"][s]["Name"]) for s in SIDES}
+    return {s: ratings.resolve(feed["Game"][s]["Name"], context_of(feed)) for s in SIDES}
 
 
 def ids(feed):
     """{the feed's team code (Id): canonical team name}."""
     import ratings
-    return {feed["Game"][s].get("Id"): ratings.resolve(feed["Game"][s]["Name"]) for s in SIDES}
+    return {feed["Game"][s].get("Id"): ratings.resolve(feed["Game"][s]["Name"], context_of(feed)) for s in SIDES}
 
 
 def abbrev(feed, side):

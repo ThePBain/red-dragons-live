@@ -8,7 +8,9 @@ Two sources, joined:
     that involve a team in the league registry (ids.py: names matched exactly, so a Division I game a
     listing mislabels DIII stays out). It adds each game's live feed folder (from the link itself,
     else the committed data/live-folders.json via livehost.py: no lookups during a build), the
-    exact start, and the games against teams outside the league.
+    exact start, and the games against teams outside the league. Outside D3 women's each name goes through the
+    league's resolver instead (side_ids: rank marks and tags off, aliases, short codes), and every row's id is a
+    league-qualified string (listed_ids; a game against an outside team: ids.outside_record_id).
 A game the listing doesn't have keeps the schedule's folder (the home school's, when it has live
 stats). The phone app then reads each game's live feed directly.
 
@@ -69,12 +71,35 @@ def shown(tid, raw=None):
     return raw
 
 
-def teams_of(home, away):
-    """'A vs. B' as the away name means a neutral-site game between A and B."""
+def teams_of(home, away, tidy=None):
+    """'A vs. B' as the away name means a neutral-site game between A and B. tidy: how each name is cleaned (clean)."""
+    tidy = tidy or clean
     if re.search(r"\bvs\.?\s", away):
         a, b = re.split(r"\s+vs\.?\s+", away, maxsplit=1)
-        return clean(a), clean(b), home
-    return clean(away), home, None
+        return tidy(a), tidy(b), home
+    return tidy(away), home, None
+
+
+def link_owner(link):
+    """The registry team whose site hosts a live stats link (the live folder's owner), or None."""
+    host = re.sub(r"^www\.", "", urllib.parse.urlsplit(link or "").netloc.lower())
+    if not host:
+        return None
+    own = [t["id"] for t in ids.load()["teams"]
+           if host in {re.sub(r"^www\.", "", urllib.parse.urlsplit(u or "").netloc.lower()) for u in (t.get("site"), t.get("live_host"))}]
+    return own[0] if len(own) == 1 else None
+
+
+def side_ids(home, away, link="", note=True):
+    """(home id, away id) of a listed game's two names (None: not a league team). D3 women's: ids.id_of, exact, as
+    always. Every other league: its resolver (ratings.resolve: rank marks and tags off, aliases, short codes; DESIGN
+    12.3), a code two teams share placed only by the live link's host school (the folder's owner, when it's one of
+    them). note: record a name it can't place (ratings.UNMATCHED)."""
+    if paths.legacy(_L):
+        return ids.id_of(home), ids.id_of(away)
+    ctx = [t for t in [link_owner(link)] if t] or None
+    tid = lambda n: ids.by_canon().get(ratings.resolve(n, context=ctx, note=note))
+    return tid(home), tid(away)
 
 
 def day_games(day):
@@ -129,23 +154,39 @@ def listed_games(day, known, fetch=None):
     for g in (fetch or day_games)(day):
         if (g.get("sport") or {}).get("shortname") != SPORT:
             continue
-        host, listed_away = clean((g.get("home_team") or {}).get("name")), (g.get("away_team") or {}).get("name") or ""
-        away, home, site = teams_of(host, listed_away)
-        if (g.get("division") or {}).get("name") != DIVISION or not in_league(home, away):
-            continue
+        if paths.legacy(_L):
+            host, listed_away = clean((g.get("home_team") or {}).get("name")), (g.get("away_team") or {}).get("name") or ""
+            away, home, site = teams_of(host, listed_away)
+            if (g.get("division") or {}).get("name") != DIVISION or not in_league(home, away):
+                continue
+            home_id, away_id = ids.id_of(home), ids.id_of(away)
+            home_team, away_team = canon(home), canon(away)
+        else:                       # the league's resolver places each name (side_ids); shown without rank marks or tags
+            tidy = ratings.preclean
+            host, listed_away = tidy((g.get("home_team") or {}).get("name")), (g.get("away_team") or {}).get("name") or ""
+            away, home, site = teams_of(host, listed_away, tidy)
+            if (g.get("division") or {}).get("name") != DIVISION:
+                continue
+            link = (g.get("media") or {}).get("livestats") or ""
+            home_id, away_id = side_ids(home, away, link, note=False)
+            if not (home_id or away_id):
+                continue
+            side_ids(home, away, link)         # a league team's game: the name it can't place goes in the report
+            home_team, away_team = (ids.canon_of(t) if t else None for t in (home_id, away_id))
         link = (g.get("media") or {}).get("livestats") or ""
         folder = folder_for(link, known)
         info = g.get("date_info") or {}
-        key = (info.get("datetime_utc"), frozenset((canon(home), canon(away))))
+        key = (info.get("datetime_utc"), frozenset((home_team, away_team)) if paths.legacy(_L) else
+               frozenset((home_id or home, away_id or away)))
         prev = next((x for x in out if x["_key"] == key), None)
         if prev:                                   # the same game listed by both schools
             if not prev["folder"] and folder:
                 prev.update(folder=folder, link=link)
             continue
         out.append({"id": g.get("id"), "start": info.get("datetime_utc"), "time": tidy_time(info.get("datetime_utc"), info.get("time")),
-                    "home": home, "away": away, "home_team": canon(home), "away_team": canon(away),
-                    "home_id": ids.id_of(home), "away_id": ids.id_of(away),       # registry ids (None: not a league team)
-                    "home_name": shown(ids.id_of(home), home), "away_name": shown(ids.id_of(away), away),
+                    "home": home, "away": away, "home_team": home_team, "away_team": away_team,
+                    "home_id": home_id, "away_id": away_id,       # registry ids (None: not a league team)
+                    "home_name": shown(home_id, home), "away_name": shown(away_id, away),
                     "site": site, "neutral": bool(site), "folder": folder, "link": link, "listed": True,
                     "rec": None, "final": None, "_key": key})
     for x in out:
@@ -199,6 +240,8 @@ def merge(day, listed, records):
         f = r.get("final")
         if f:                                      # the record's home may be the listing's away (neutral ice)
             x["final"] = {"home": f["home"], "away": f["away"]} if r["home"] == x["home_id"] else {"home": f["away"], "away": f["home"]}
+    if not paths.legacy(_L):
+        listed_ids(d, listed, {r["id"] for r in recs})
     out = list(listed)
     for r in recs:
         if r["id"] in used:
@@ -213,6 +256,29 @@ def merge(day, listed, records):
                     "rec": r["id"], "final": r.get("final"), "playoff": bool(r.get("playoff")),
                     **({"pre": {"us": p["home"], "them": p["away"], "usShots": p["homeShots"], "themShots": p["awayShots"]}} if p else {})})
     return out
+
+
+def listed_ids(d, listed, taken=()):
+    """Outside D3 women's (which keeps Sidearm's id), each listed game's id a league-qualified string (DESIGN 12.3,
+    today.json "id"): its game record's when it has one; two league teams' "<date>-<home id>-<away id>", as a record's;
+    a game against a team outside the league ids.outside_record_id. A second game with the same id that day (or one a
+    record already has) gets the next number, in start-time order."""
+    taken = set(taken)
+    for x in listed:
+        if x["rec"]:
+            x["id"] = x["rec"]
+            taken.add(x["id"])
+    for x in sorted((x for x in listed if not x["rec"]), key=lambda x: (x["start"] or "~", x["home"] or "", x["away"] or "")):
+        if x["home_id"] and x["away_id"]:
+            make = lambda n: f'{d}-{x["home_id"]}-{x["away_id"]}' + (f"-{n + 1}" if n else "")
+        else:
+            one, other = (x["home_id"], x["away"]) if x["home_id"] else (x["away_id"], x["home"])
+            make = lambda n: ids.outside_record_id(d, one, other, n)
+        n = 0
+        while make(n) in taken:
+            n += 1
+        x["id"] = make(n)
+        taken.add(x["id"])
 
 
 def _in_build():

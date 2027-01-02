@@ -15,6 +15,7 @@
 import ast
 import glob
 import os
+import re
 import subprocess
 import sys
 
@@ -101,12 +102,16 @@ def _docstrings(tree):
 
 def path_literals(tree, root):
     """[(line, literal)] for each `root` path literal in a parsed file ("data" or "fixtures"), docstrings left out: the
-    string root as an argument of a path join at any depth (os.path.join(HERE, "data", ...)), as an operand of + or
-    pathlib's / (HERE + "/data", "data" + os.sep, Path(HERE) / "data"), or a string (an f-string's text too) that starts
-    "<root>/", holds "/<root>/" or ends "/<root>" (f"{HERE}/data/x.json")."""
+    string root as an argument of a path join at any depth (os.path.join(HERE, "data", ...), pathlib's joinpath, or an
+    item of a list or tuple given to one: os.sep.join([HERE, "data"])), of str.format or os.fspath ("{}/{}".format(HERE,
+    "data")), as an operand of + or pathlib's / (HERE + "/data", "data" + os.sep, Path(HERE) / "data"), or a string (an
+    f-string's text too) that starts "<root>/", holds "/<root>/" or ends "/<root>" (f"{HERE}/data/x.json")."""
     docs = _docstrings(tree)
-    joins = lambda f: (f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None) == "join"
-    args = {id(a) for n in ast.walk(tree) if isinstance(n, ast.Call) and joins(n.func) for a in n.args}
+    called = lambda f: f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None
+    joins = lambda f: called(f) in ("join", "joinpath", "format", "fspath")
+    given = [a for n in ast.walk(tree) if isinstance(n, ast.Call) and joins(n.func) for a in n.args]
+    args = {id(a) for a in given}
+    args |= {id(x) for a in given if isinstance(a, (ast.List, ast.Tuple)) for x in a.elts}
     args |= {id(x) for n in ast.walk(tree) if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Div))
              for x in (n.left, n.right)}
     out = []
@@ -145,6 +150,76 @@ def data_literal_problems(pys, baseline=None, root="data"):
     return out
 
 
+# Entitlements (DESIGN 12.7): every gated thing goes through one check, features.allowed / Features.allowed.
+# The UI sections a feature can switch off, found by what renders them (a line of web/*.js, comments aside); one is
+# gated when Features.allowed("<name>" is on that line or in the FEATURE_NEAR lines before it. The screens don't load
+# web/features.js yet (they do from R4 on), so this is a ratchet: each file keeps at most the ungated sites it has
+# (FEATURE_UNGATED, Jan 2 2027), to reach none by the end of R4; a new ungated one fails.
+FEATURE_GATES = {"odds.live": r"\bO\.prob\(",                                  # a win chance worked out to be shown
+                 "stats.whatmatters": r"what_matters|data/matters/",              # What matters
+                 "stats.players": r"players\.json|\.skaters\b|\.goalies\b"}      # player stats and the players list
+FEATURE_NEAR = 15
+FEATURE_NOT_UI = ("web/features.js", "web/sw.js")      # the check itself; the offline cache's file list
+FEATURE_UNGATED = {
+    "web/app.js": {"odds.live": 2, "stats.whatmatters": 1, "stats.players": 1},
+    "web/game.js": {"odds.live": 8, "stats.players": 1},
+    "web/hub.js": {"odds.live": 1, "stats.players": 6},
+    "web/standings.js": {"stats.whatmatters": 1},
+    "web/teams.js": {"stats.players": 1},
+    "web/today.js": {"odds.live": 4, "stats.whatmatters": 1},
+}
+
+
+def ungated_sites(text):
+    """{feature: [line numbers]} of the sections FEATURE_GATES finds in a web file that no Features.allowed call gates."""
+    lines = text.split("\n")
+    out = {}
+    for i, line in enumerate(lines):
+        if line.strip().startswith("//"):
+            continue
+        for name, pat in FEATURE_GATES.items():
+            near = "\n".join(lines[max(0, i - FEATURE_NEAR):i + 1])
+            if re.search(pat, line) and f'Features.allowed("{name}"' not in near:
+                out.setdefault(name, []).append(i + 1)
+    return out
+
+
+def feature_problems(jss=None, baseline=None, tracker_src=None):
+    """The entitlement lint: a web file with more ungated sections than FEATURE_UNGATED allows; a feature name there
+    that features.py doesn't have; and in alerts/tracker.py an alert kind _process sends with no feature
+    (KIND_FEATURE), or an alert not filtered through it."""
+    import features
+    baseline = FEATURE_UNGATED if baseline is None else baseline
+    out = [f"lint.py FEATURE_GATES: {n} isn't a feature (features.py NAMES)" for n in FEATURE_GATES if n not in features.NAMES]
+    for p in files("web/*.js") if jss is None else jss:
+        rel = os.path.relpath(p, HERE).replace(os.sep, "/")
+        if rel in FEATURE_NOT_UI:
+            continue
+        with open(p, encoding="utf-8") as f:
+            found = ungated_sites(f.read())
+        for name, where in sorted(found.items()):
+            allowed = (baseline.get(rel) or {}).get(name, 0)
+            if len(where) > allowed:
+                out.append(f"{rel}: {len(where)} section(s) shown without Features.allowed(\"{name}\") (lines "
+                           f"{', '.join(map(str, where[:8]))}), {allowed} allowed (lint.py FEATURE_UNGATED)")
+    if tracker_src is None:
+        with open(os.path.join(HERE, "alerts", "tracker.py"), encoding="utf-8") as f:
+            tracker_src = f.read()
+    tree = ast.parse(tracker_src)
+    kinds = next((ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                  and [getattr(t, "id", None) for t in n.targets] == ["KIND_FEATURE"]), None)
+    if not isinstance(kinds, dict):
+        return out + ["alerts/tracker.py: no KIND_FEATURE (each alert kind's feature)"]
+    out += [f"alerts/tracker.py KIND_FEATURE: {n} isn't a feature" for n in kinds.values() if n not in features.NAMES]
+    start = tracker_src.find("def _process(")
+    body = tracker_src[start:tracker_src.find("\ndef ", start + 1)]
+    sent = set(re.findall(r'\("(\w+)", (?:\{"title"|final_alert)', body))
+    out += [f"alerts/tracker.py: _process sends {k!r} alerts with no feature in KIND_FEATURE" for k in sorted(sent - set(kinds))]
+    if not sent or "feature_on(KIND_FEATURE[kind]" not in tracker_src:
+        out.append("alerts/tracker.py: the alerts _process makes aren't filtered through feature_on(KIND_FEATURE[kind], ctx)")
+    return out
+
+
 def main():
     problems = []
     pys = files("*.py") + files("tools/*.py") + files("cloud/*.py") + files("design/*.py")
@@ -157,6 +232,7 @@ def main():
         problems += unused_imports(p, tree) + unread_locals(p, tree)
     problems += data_literal_problems(pys + files("alerts/*.py"))
     problems += data_literal_problems(pys + files("alerts/*.py"), root="fixtures")
+    problems += feature_problems()
     if os.path.exists(OLD_PY):
         code = "import sys\nbad=[]\nfor p in sys.argv[1:]:\n  try: compile(open(p).read(), p, 'exec')\n  except SyntaxError as e: bad.append(f'{p}:{e.lineno}: {e.msg}')\nprint('\\n'.join(bad))"
         r = subprocess.run([OLD_PY, "-c", code, *pys], capture_output=True, text=True)

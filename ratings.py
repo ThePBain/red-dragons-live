@@ -48,9 +48,16 @@ SEASON = os.environ.get("RDL_SEASON", "") if re.fullmatch(r"\d{4}-\d{2}", os.env
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
 import focus  # noqa: E402
 CORTLAND_SITE = focus.SITE      # the focus team's site (focus.json)
-# the build team (league.json build_team, DESIGN 12.2): D3 women's focus.json team, whose schedule seeds the crawl; None in
-# every other league, whose crawl starts from every registry team's site instead (registry_sites)
-BUILD_TEAM = focus.TEAM if _L.build_team else None
+# whether the league has a build team (league.json build_team, DESIGN 12.2): D3 women's does, focus.json's team (read when
+# used, build_team()), whose schedule seeds the crawl; no other league has one: its crawl starts from every registry
+# team's site instead (registry_sites)
+HAS_BUILD_TEAM = bool(_L.build_team)
+
+
+def build_team():
+    """The build team now: focus.TEAM in a league that has one (HAS_BUILD_TEAM), else None."""
+    return focus.TEAM if HAS_BUILD_TEAM else None
+
 PATHS = tuple(_L.schedule_paths)     # tried in order; a path's place is part of its cached page's name
 # conference and NCAA sites linked from schedule pages, not schools (opponent_sites)
 SKIP_HOSTS = tuple(_L.crawl_skip_hosts)
@@ -193,7 +200,7 @@ def canon(name):
 # canon above, exactly as it always was; every other league registry_name below, exact matches through its own
 # registry only (never canon's prefix rules, never D3 women's ALIASES). A name it can't place is None: that game
 # is left out of the ratings, the NPI and the standings, and the name goes in UNMATCHED (unmatched_report).
-UNMATCHED = {}      # {name as read: times seen}, this run, outside D3 women's
+UNMATCHED = {}      # {name as read: times looked up}, this run, outside D3 women's (one game is read by several steps)
 _MOJIBAKE = re.compile("[\u00c2\u00c3\u00e2][\u0080-\u00bf\u20ac\u201a-\u2122]")
 # rank marks in front of a name: "No. 3", "#12/13", "# 9", "(8)", "(No. 3)", "RV", "(RV)", "NR", "RV / No. 15"
 _RANK_MARK = re.compile(r"^(?:\(\s*(?:no\.?\s*\d+|#\s*\d+|\d+|rv|nr)\s*\)|#\s*\d+(?:\s*/\s*#?\s*\d+)*|no\.?\s*\d+|rv|nr)"
@@ -220,16 +227,16 @@ def preclean(name):
     return s.strip()
 
 
-def registry_name(name, context=None):
+def registry_name(name, context=None, note=True):
     """A name -> the league's canonical name for the registry team it is, exactly (ids.match: an id, the
     canonical or display name, an alias, or a short code the registry gives one team only), after preclean;
-    else None, recorded in UNMATCHED. context: the other names the game gives (folder owner, schedule row),
-    passed to ids.match for a code two teams share; without one that code stays unmatched, never guessed."""
+    else None, recorded in UNMATCHED (unless note is False). context: the other names the game gives (folder owner,
+    schedule row), passed to ids.match for a code two teams share; without one that code stays unmatched, never guessed."""
     import ids
     tid = ids.match(preclean(name), context=context)
     if tid:
         return ids.canon_of(tid)
-    if name is not None and str(name).strip():
+    if note and name is not None and str(name).strip():
         key = " ".join(str(name).split())
         UNMATCHED[key] = UNMATCHED.get(key, 0) + 1
     return None
@@ -238,27 +245,40 @@ def registry_name(name, context=None):
 RESOLVER = canon if paths.legacy(_L) else registry_name
 
 
-def resolve(name, context=None):
+def resolve(name, context=None, note=True):
     """A name from a page or feed -> the league's canonical team name (RESOLVER: D3 women's canon; elsewhere
     the registry's exact match, None when there is none). context: ids of the teams the page already names for sure
     (the school whose site it came from), which a short code two teams share needs (registry_name; D3 women's canon
-    takes none)."""
-    if context and RESOLVER is registry_name:
-        return RESOLVER(name, context=context)
+    takes none). note False: a name it can't place isn't recorded (UNMATCHED), for a lookup that isn't a sighting."""
+    if RESOLVER is registry_name and (context or not note):
+        return RESOLVER(name, context=context, note=note)
     return RESOLVER(name)
 
 
 def unmatched_report(here=None):
     """Write the names this run couldn't place (UNMATCHED) to the league's unmatched-names.json (outside D3
-    women's; each with how often it was seen, and whether league.json lists it as a known outside name).
+    women's). Each with "lookups" (how many times the run looked it up: every step re-reads the same games, so this
+    is no count of games), "games" (the games in this season's box-score cache, CACHE, that name it: each game once,
+    however many schools' sites list it) and whether league.json lists it as a known outside name.
     Returns the path, or None for D3 women's (canon places every name)."""
     if paths.legacy(_L):
         return None
     path = paths.repo_data(here or HERE, "unmatched-names.json", league=_L)
     known = set(_L.get("known_outside") or [])
+    games = {}
+    try:
+        with open(CACHE) as f:
+            cached = json.load(f).get("games") or {}
+    except (OSError, ValueError, AttributeError):
+        cached = {}
+    for g in cached.values():
+        names = [" ".join(str(n).split()) for n in (g.get("names") or []) if n]
+        for n in set(names):
+            games.setdefault(n, set()).add((g.get("date"), tuple(sorted(names)), g.get("gh"), g.get("ga")))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w") as f:
-        json.dump({"league": _L.id, "names": {n: {"seen": c, "known_outside": n in known or preclean(n) in known}
+        json.dump({"league": _L.id, "names": {n: {"lookups": c, "games": len(games.get(n, ())),
+                                                  "known_outside": n in known or preclean(n) in known}
                                               for n, c in sorted(UNMATCHED.items())}}, f, indent=1, sort_keys=True)
         f.write("\n")
     os.replace(path + ".tmp", path)
@@ -280,10 +300,11 @@ def registry_sites():
 def team_sites():
     """{canonical team: site root} from Cortland's schedule (it links every opponent); in a league without a build team
     (every league but D3 women's), from its registry: no one team's page is fetched first."""
-    if not BUILD_TEAM:
+    build = build_team()
+    if not build:
         return registry_sites()
     page = get(CORTLAND_SITE + PATHS[0].format(s=SEASON))
-    sites = {BUILD_TEAM: CORTLAND_SITE}
+    sites = {build: CORTLAND_SITE}
     for li in re.findall(r'<li[^>]*class="[^"]*sidearm-schedule-game [^"]*"[^>]*>.*?</li>\s*(?=<li|</ul>)', page, re.S):
         opp = re.search(r'sidearm-schedule-game-opponent-name[^>]*>(.*?)</div>', li, re.S)
         link = re.search(r'href="(https?://(?!cortlandreddragons)[^"/]+)', li)
@@ -421,8 +442,9 @@ def crawl(verbose=True, depth=2, max_sites=140):
     cache = load_cache()
     sites = team_sites()
     level = {t: 1 for t in sites}
-    if BUILD_TEAM:
-        level[BUILD_TEAM] = 0
+    build = build_team()
+    if build:
+        level[build] = 0
     # every Division III team (ncaa.py finds their sites), so the national projection has ratings for all
     d3 = paths.repo_data(HERE, "d3-sites.json", league=_L)
     if os.path.exists(d3):
@@ -463,13 +485,16 @@ def crawl(verbose=True, depth=2, max_sites=140):
             except Exception as e:             # network trouble: try again next crawl
                 print(f"    {url}: {e}")
                 continue
+            ctx = [t for t in [_team_id(team)] if t]
             try:
-                g = parse_box(page, context=[t for t in [_team_id(team)] if t])
+                g = parse_box(page, context=ctx)
             except Exception as e:             # a page we can't read: don't download it again every crawl
                 print(f"    {url}: unreadable box score, skipped ({e})")
                 g = None
             time.sleep(0.8)
             if g:
+                if ctx and not paths.legacy(_L):   # what placed its names (a code two teams share), for each re-read
+                    g["context"] = ctx
                 cache["games"][key] = g
                 new += 1
             else:
@@ -479,7 +504,7 @@ def crawl(verbose=True, depth=2, max_sites=140):
     for key, g in cache["games"].items():
         if (g.get("sh") is None or g.get("sa") is None) and not g.get("shots_retried"):
             try:
-                g2 = parse_box(get("https://" + key))
+                g2 = parse_box(get("https://" + key), context=g.get("context"))
                 time.sleep(0.8)
             except Exception:
                 g2 = None
@@ -497,8 +522,9 @@ def unique_games(cache):
     """The same game appears on both teams' sites: keep one copy."""
     seen, out = set(), []
     for g in sorted(cache["games"].values(), key=lambda g: g["date"]):
-        if g.get("names"):          # names are re-read so alias fixes apply to games cached earlier
-            g = dict(g, home=resolve(g["names"][0]), away=resolve(g["names"][1]))
+        if g.get("names"):          # names are re-read so alias fixes apply to games cached earlier (with the context
+            g = dict(g, home=resolve(g["names"][0], g.get("context")),          # the crawl placed them by, if any)
+                     away=resolve(g["names"][1], g.get("context")))
         if g["home"] is None or g["away"] is None:      # a name no registry team has (outside D3 women's): left out
             continue
         k = (g["date"], frozenset((g["home"], g["away"])), frozenset((g["gh"], g["ga"])))

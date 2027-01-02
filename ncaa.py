@@ -83,9 +83,16 @@ FINALS_HOST = _L.season_value("finals_host", ratings.SEASON)     # this season's
 # the finals venue as the bracket names it, and the NCAA page's sentence on it: never carried over (None: not recorded)
 FINALS_SITE = _L.season_value("finals_site", ratings.SEASON)
 FINALS_TEXT = _L.season_value("finals_text", ratings.SEASON)
-# the build team (league.json build_team, DESIGN 12.2): D3 women's focus.json team, whose what_matters the projection
-# carries and whose site seeds the crawl; None in every other league (no team has a privilege there)
-BUILD_TEAM = focus.TEAM if _L.build_team else None
+# whether the league has a build team (league.json build_team, DESIGN 12.2): D3 women's does, focus.json's team (read
+# when used, build_team()), whose what_matters the projection carries and whose site seeds the crawl; no other league
+# has one (no team has a privilege there)
+HAS_BUILD_TEAM = bool(_L.build_team)
+
+
+def build_team():
+    """The build team now: focus.TEAM in a league that has one (HAS_BUILD_TEAM), else None."""
+    return focus.TEAM if HAS_BUILD_TEAM else None
+
 
 # The committee's NPI settings ("NPI dials"; D3 women's: the 2025-26 manual section 2.4)
 NPI = _L.season_value("npi", ratings.SEASON)
@@ -137,8 +144,9 @@ def rows(page):
 def discover_sites(verbose=True):
     """{team: site root} for every team in TEAMS, found by walking schedule pages' opponent links."""
     sites = json.load(open(SITES)) if os.path.exists(SITES) else {}
-    if BUILD_TEAM:
-        sites.setdefault(BUILD_TEAM, ratings.CORTLAND_SITE)
+    build = build_team()
+    if build:
+        sites.setdefault(build, ratings.CORTLAND_SITE)
     seen, queue = set(), list(sites.values())
     while queue and len([t for t in TEAMS if t in sites]) < len(TEAMS):
         site = queue.pop(0)
@@ -409,7 +417,7 @@ def season_games(season, sites=None, verbose=False):
     if _REUSE is not None and not given and season in _REUSE:
         return copy.deepcopy(_REUSE[season])
     # the league's schedule sites (ncaa.discover_sites); a league that has none found yet reads its registry's sites
-    sites = sites or (json.load(open(SITES)) if os.path.exists(SITES) or BUILD_TEAM else ratings.registry_sites())
+    sites = sites or (json.load(open(SITES)) if os.path.exists(SITES) or build_team() else ratings.registry_sites())
     copies = []
     exhib = set()          # (date, pair) any school's page calls an exhibition: it isn't a result, whoever else lists it
     UNREAD.clear()
@@ -1613,13 +1621,21 @@ def _season_rules_text(text, season, finals_text):
     return out
 
 
+# every season's rules text: the field line, then league.json rules_text as recorded (npi, bracket, approximations, checks,
+# sources: every season's and season-tagged ones). rules() makes this season's from it when used, so FINALS_TEXT and
+# RULES are each read at call time (DESIGN 12.1 module-globals rule)
 RULES = {
     "field": (lambda f: f"{len(f['aq']) + f['at_large']} teams: the champions of the {len(f['aq'])} automatic-qualifier "
               f"conferences ({', '.join(f['aq'])}) plus {f['at_large']} at-large teams, the highest in the NCAA Power Index "
               f"(NPI) after the conference tournaments. From {f['note']}.")(field_rules(ratings.SEASON)),
-    # npi, bracket, approximations, checks, sources (league.json rules_text, this season's: _season_rules_text)
-    **_season_rules_text(_L.rules_text, ratings.SEASON, FINALS_TEXT),
+    **_L.rules_text,
 }
+
+
+def rules():
+    """This season's rules text (RULES with _season_rules_text: the finals sentence FINALS_TEXT on the bracket line, and
+    only this season's sources, as [name, link] pairs)."""
+    return _season_rules_text(RULES, ratings.SEASON, FINALS_TEXT)
 
 
 def ncaa_spread():
@@ -1650,7 +1666,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
     ruled = [c for c in aq_confs if c in CONF_RULES]
     by_record = [c for c in aq_confs if c not in CONF_RULES]
     champs = {c: Counter() for c in aq_confs}
-    FOCUS = BUILD_TEAM
+    FOCUS = build_team()
     # every team's season in every simulation, one byte per simulation (SimCounts): made the NCAA field,
     # won its conference's automatic bid, its conference finish (0: not ranked, outside the AQ
     # conferences), its wins in the games left; and each remaining game's result (0 home win, 1 tie, 2 away)
@@ -1772,7 +1788,7 @@ def simulate(played, remaining, R, sims=SIMS, seed=11, today=None, per_team=Fals
     return {"sims": sims, "games_played": len(played), "games_left": len(todo), "table": table, "bracket": bracket,
             **({"what_matters": counts.matters(FOCUS, today, byes=byes_of(CONF.get(FOCUS)), key="top2")} if FOCUS else {}),
             "conference_champions": {c: {t: round(n / sims, 3) for t, n in champs[c].most_common(5)} for c in aq_confs},
-            "rules": RULES, "conference_rules": {c: r["verified"] for c, r in CONF_RULES.items()},
+            "rules": rules(), "conference_rules": {c: r["verified"] for c, r in CONF_RULES.items()},
             **({"matters": {t: counts.matters(t, today, byes=byes_of(CONF[t]), key="bye", show=None) for t in TEAMS},
                 "races": {c: race(c, place[c], pts_sum, champs[c], sims) for c in ruled}} if per_team else {})}
 
@@ -1827,7 +1843,7 @@ FORMAT_TEXT = {
 def recorded_sources():
     """{name: url} for every source link recorded in the code (RULES, and standings.RULES in the league whose race
     standings.py simulates: OWN_RACE_CONF)."""
-    return dict(RULES["sources"] + (standings.RULES["sources"] if OWN_RACE_CONF else []))
+    return dict(rules()["sources"] + (standings.RULES["sources"] if OWN_RACE_CONF else []))
 
 
 def source_url(name):
@@ -2242,7 +2258,8 @@ def disclose_gaps(out, gaps):
     gaps themselves ("schedule_gaps": {conference: {"missing", "games", "exact", "withheld", "teams": {team:
     {"missing", "text"}}, "text"}}), and no automatic-bid chance (aq null) for the teams of a conference whose gap is too big to
     trust one (GAP_WITHHOLD)."""
-    out["rules"] = dict(RULES, checks=rules_checks(), approximations=RULES["approximations"] + [gaps_approximation(gaps)])
+    text = rules()
+    out["rules"] = dict(text, checks=rules_checks(), approximations=text["approximations"] + [gaps_approximation(gaps)])
     out["schedule_gaps"] = {c: {"missing": g["missing"], "games": g["games"], "exact": g["exact"], "withheld": g["withheld"],
                                 "teams": {t: {"missing": n, "text": gap_sentence(c, g, t)} for t, n in g["teams"].items()},
                                 "text": gap_sentence(c, g)} for c, g in gaps.items()}
@@ -2294,6 +2311,6 @@ if __name__ == "__main__":
     for g in b["first_round"]:
         print(f"  {g['away']} at {g['home']} ({g['home_win']:.0%})")
     print("first four out:", b["first_out"])
-    c = next((r for r in out["table"] if r["team"] == BUILD_TEAM), None)
+    c = next((r for r in out["table"] if r["team"] == build_team()), None)
     if c:
-        print(f"{BUILD_TEAM}:", c)
+        print(f"{build_team()}:", c)

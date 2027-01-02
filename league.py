@@ -131,13 +131,7 @@ class League:
         blocks = self._data.get("seasons", {})
         return {s: copy.deepcopy(blocks[s][key]) for s in sorted(blocks) if key in blocks[s]}
 
-    # -- paths (per call: from the calling module's own folder, which tests may point elsewhere)
-    def data_path(self, here, *parts):
-        """A path in this league's tracked data under the repo folder `here` (paths.repo_data: D3 women's
-        here/data/..., others here/data/leagues/<league>/...)."""
-        import paths
-        return paths.repo_data(here, *parts, league=self)
-
+    # -- paths: a league's data paths are paths.py's (repo_data, site_data, ...), per call from the calling module's folder
     def registry_path(self, *parts):
         """A file in this league's registry folder (teams.json)."""
         return os.path.join(self.folder, *parts)

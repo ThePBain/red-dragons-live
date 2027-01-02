@@ -43,7 +43,8 @@ UNPLACED = {"Zulu State", "Outside Tech", "ASU"}
 # The network, answered at the fetch layer only (ratings.get: every page the crawl, the schedule reader, NCAA.com's
 # scoreboards and Sidearm's game list ask for; boxscore.get: play-by-play), from pages made here: each of six teams'
 # schedule page lists its one game on Dec 12 (Golf and Hotel have none: NCAA.com's upcoming list is read for them),
-# NCAA.com's days have no games, Sidearm's list is empty. Everything else fails as offline. ASKED: every URL asked.
+# NCAA.com's days have no games, Sidearm's list has one game on Dec 4 (Charlie against Zulu State, outside the league).
+# Everything else fails as offline. ASKED: every URL asked.
 # Also the NCAA bracket, fence_bracket/fence_play: the made-up league's 4-team field has no bracket of its own until
 # the bracket templates (R3); only the bracket is stubbed, ncaa.build/simulate run.
 FETCH = r"""
@@ -71,8 +72,12 @@ def schedule_html(team):
 def fake_get(url, tries=3):
     ASKED.append(url)
     host = _re.sub(r"^https?://", "", url).split("/")[0]
-    if host == "aggregation-service.sidearmsports.com":
-        return _json.dumps({"data": []})
+    if host == "aggregation-service.sidearmsports.com":      # Dec 4 (the build's day): one game against an outside team
+        return _json.dumps({"data": [{"id": 9001, "sport": {"shortname": "mhockey"}, "division": {"name": "TEST"},
+                                      "home_team": {"name": "#3 Charlie University"}, "away_team": {"name": "Zulu State"},
+                                      "media": {"livestats": ""}, "date_info": {"datetime_utc": "2026-12-05T00:00:00Z",
+                                                                                "time": "7:00 PM"}}]
+                                     if "start_date=2026-12-04T05" in url else []})
     if host == "www.ncaa.com":
         return "<html><body>no games</body></html>"
     team = next((h.title() for h in ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot") if host == h + ".example"), None)
@@ -211,6 +216,17 @@ def digest(root):
     return out
 
 
+def guarded_placeholders():
+    """{rel: placeholder text} for D3 women's site data files the fence copy must hold: every site/data/ file in the golden
+    manifest (fixtures/golden/d3w.json), each with its recorded entry, and site/data/leagues.json and today.json."""
+    with open(os.path.join(HERE, "fixtures", "golden", "d3w.json")) as f:
+        files = json.load(f)["files"]
+    out = {rel: json.dumps({"fence_placeholder": v}, sort_keys=True) for rel, v in files.items() if rel.startswith("site/data/")}
+    for rel in ("site/data/leagues.json", "site/data/today.json"):
+        out.setdefault(rel, json.dumps({"fence_placeholder": rel}))
+    return out
+
+
 def own(rel):
     return rel.startswith(OWN)
 
@@ -263,6 +279,15 @@ class Build(unittest.TestCase):
         golden.copy_tree(HERE, cls.root)
         site_data = os.path.join(cls.root, "site", "data")
         shutil.copytree(os.path.join(HERE, "fixtures", "site", "data"), site_data)   # D3 women's site data to guard
+        # every other D3 women's site data file the golden manifest lists (season.json, teams.json, players.json,
+        # scoreboard.json, health.json, games/...) and the index files update.py writes (leagues.json, today.json): a
+        # placeholder where the fixtures have none, so the build deleting or editing one shows, not only creating one
+        for rel, text in guarded_placeholders().items():
+            p = os.path.join(cls.root, rel)
+            if not os.path.exists(p):
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    f.write(text)
         for top in ("index.html", "sw.js", "manifest.json"):
             with open(os.path.join(cls.root, "site", top), "w") as f:
                 f.write("<!-- the fence's stand-in for the built app -->\n")
@@ -291,6 +316,15 @@ class Build(unittest.TestCase):
     def setUp(self):
         self.assertEqual(self.code, 0, self.out[-3000:])
         self.assertIsNotNone(self.report, self.out[-3000:])
+
+    def test_the_guarded_set_is_whole(self):
+        # the D3 women's site files a league build must never touch are all in the 'before' snapshot (deleting one
+        # would show), and the set can't shrink unnoticed
+        for name in ("season", "teams", "players", "scoreboard", "health", "league", "leagues", "today"):
+            self.assertIn(f"site/data/{name}.json", self.before, name)
+        self.assertTrue([rel for rel in self.before if rel.startswith("site/data/games/")])
+        self.assertTrue([rel for rel in self.before if rel.startswith("site/data/matters/")])
+        self.assertLessEqual(set(guarded_placeholders()), set(self.before))
 
     def test_nothing_outside_the_league_changes(self):
         for when, snap in (("the writers' run", self.mid), ("the whole build", self.after)):
@@ -345,9 +379,27 @@ class Build(unittest.TestCase):
         with open(os.path.join(self.root, "site", "data", LEAGUE, "conferences", "tfa.json")) as f:
             self.assertEqual(json.load(f)["id"], "tf--tfa")
 
+    def test_scoreboard_ids_are_qualified_strings(self):
+        # DESIGN 12.3: every scoreboard row id outside D3 women's is a string "<date>-<code>--..." (a game against a team
+        # outside the league: "<date>-<code>--x-...", ids.outside_record_id), never Sidearm's number
+        with open(os.path.join(self.root, "site", "data", LEAGUE, "scoreboard.json")) as f:
+            sb = json.load(f)
+        seen = 0
+        for block in (sb, sb["prev"], sb["next"]):
+            for x in block["games"]:
+                seen += 1
+                self.assertIsInstance(x["id"], str, x)
+                self.assertTrue(x["id"].startswith(block["date"] + "-tf--"), x)
+                if not (x["home_id"] and x["away_id"]):
+                    self.assertTrue(x["id"].startswith(block["date"] + "-tf--x-"), x)
+        self.assertTrue(seen)
+        self.assertEqual([(x["id"], x["home_id"], x["home_name"], x["away_name"]) for x in sb["games"]],
+                         [("2026-12-04-tf--x-charlie-zulu-state", "tf--charlie", "Charlie University", "Zulu State")])
+
     def test_every_game_record_names_two_league_teams(self):
-        # games against a team outside the league are not game records until R3 (ids.outside_record_id is its id then);
-        # every record there is has two qualified team ids and a qualified id (DESIGN 12.3)
+        # the season's game records (team pages) are league games only; a game against a team outside the league shows
+        # on the scoreboard with an ids.outside_record_id id (test_scoreboard_ids_are_qualified_strings). Every record
+        # there is has two qualified team ids and a qualified id (DESIGN 12.3)
         d = os.path.join(self.root, "site", "data", LEAGUE, "teams")
         seen = 0
         for name in os.listdir(d):

@@ -41,9 +41,9 @@ DISPLAY = _L.display_names
 CONFERENCE_NAMES = {c: tuple(v) for c, v in _L.conference_names.items()}
 # the conference whose race standings.py simulates (league.json own_race_conf; None: no such race)
 OWN_RACE_CONF = _L.own_race_conf
-# the build team (league.json build_team): D3 women's focus.json team, whose games each team page lists (vs_cortland);
-# None in every other league
-BUILD_TEAM = focus.TEAM if _L.build_team else None
+# whether the league has a build team (league.json build_team): D3 women's does, focus.json's team (read when used),
+# whose games each team page lists (vs_cortland); no other league has one
+HAS_BUILD_TEAM = bool(_L.build_team)
 # ids outside the registry: D3 women's makes one from the name, as its ids were first made; other leagues
 # leave them null (not linkable), never a bare slug (DESIGN 12.3)
 FALLBACK_IDS = paths.legacy(_L)
@@ -134,7 +134,7 @@ def box_lines(team, feeds):
             continue
         k = len(seen) + 1
         opp = f["Game"][feedread.other(us)]["Name"]
-        seen.append((feedread.date_of(f), slug(ratings.resolve(opp)), k, opp))
+        seen.append((feedread.date_of(f), slug(ratings.resolve(opp, feedread.context_of(f))), k, opp))
         groups = f["Stats"][us]["PlayerGroups"]
         for r in groups["Skaters"]["Values"]:
             rows["skaters"].setdefault((r["Name"], r["Uni"]), []).append(
@@ -562,6 +562,7 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
     conf_tables = {c: [table_row({"team": t, "slug": slug(t), "pts": p, "rec": rec}, n) for t, p, rec, n in conf_table(c, played)]
                    for c in ncaa.CONFERENCES if c != "Independent"}
 
+    build = focus.TEAM if HAS_BUILD_TEAM else None     # the build team (vs_cortland), None in a league without one
     os.makedirs(paths.site_data(out_dir, "teams", league=_L), exist_ok=True)
     index, people = [], []
     for team in ncaa.TEAMS:
@@ -599,7 +600,7 @@ def build(out_dir, played=None, remaining=None, R=None, ncaa_out=None, feeds=Non
             "conference": conf_tables.get(conf, []),
             "stats": stats,
             # vs the build team (D3 women's focus team); no such list in a league without one (league.json build_team)
-            **({"vs_cortland": [g for g in mine if g["opp"] == BUILD_TEAM] if team != BUILD_TEAM else []} if BUILD_TEAM else {}),
+            **({"vs_cortland": [g for g in mine if g["opp"] == build] if team != build else []} if build else {}),
             "games": records.get(slug(team), []),     # neutral game records, the same in every file listing the game
             "roster": roster_rows,
             "lines": lines,           # every player's line in each box score (season_players)

@@ -43,16 +43,15 @@ def ratings_fixture():
 
 def run(team=None, sims=SIMS, per_team=True):
     """ncaa.simulate on the fixture season, with `team` as the build team (default: focus.json's)."""
-    saved, build_team, minis = focus.TEAM, ncaa.BUILD_TEAM, list(ncaa.MINIS)
+    saved, minis = focus.TEAM, list(ncaa.MINIS)
     ncaa.MINIS[:] = []
     try:
         if team:
             focus.TEAM = team
-            ncaa.BUILD_TEAM = team          # simulate's build team (league.json build_team, read at import)
         played, remaining = season()
         return ncaa.simulate(played, remaining, ratings_fixture(), sims=sims, seed=11, today=CUT, per_team=per_team)
     finally:
-        focus.TEAM, ncaa.BUILD_TEAM = saved, build_team
+        focus.TEAM = saved
         ncaa.MINIS[:] = minis
 
 

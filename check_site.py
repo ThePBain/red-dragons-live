@@ -263,9 +263,12 @@ def check(site, refs=False):
 
 def index_problems(site):
     """The league index files export_site.write_index writes last (docs/data-contracts.md sections 10 and 11), when the
-    site has them: leagues.json with its app, legacy and leagues blocks (each league with an id and a data folder);
-    today.json with a rows list, each row naming its league, game and both teams."""
+    site has them: leagues.json with its app, legacy and leagues blocks (each league with an id and a data folder, and
+    every league but the legacy one with its live_params: null is the legacy league's, odds.js's own settings);
+    today.json with a rows list, each row naming its league, game and both teams, a game id outside the legacy league a
+    string "<date>-<league code>--..." (DESIGN 12.3)."""
     P = []
+    ix = {}
     if os.path.exists(paths.site_data(site, "leagues.json", league=_L)):
         ix = load(site, paths.site_rel("leagues.json", league=_L), P) or {}
         for k in ("app", "legacy", "leagues"):
@@ -277,6 +280,10 @@ def index_problems(site):
         for r in rows if isinstance(rows, list) else []:
             if not (isinstance(r, dict) and r.get("id") and r.get("root")):
                 P.append(f"leagues.json: a league without an id or a data folder: {r!r}"[:200])
+            elif r["id"] != (ix.get("legacy") or {}).get("league") and not isinstance(r.get("live_params"), dict):
+                P.append(f"leagues.json: {r['id']} has no live_params (league.json live_params)")
+    legacy = (ix.get("legacy") or {}).get("league")
+    codes = {r.get("id"): r.get("code") for r in ix.get("leagues") or [] if isinstance(r, dict)}
     if os.path.exists(paths.site_data(site, "today.json", league=_L)):
         td = load(site, paths.site_rel("today.json", league=_L), P) or {}
         if not isinstance(td.get("rows"), list):
@@ -284,6 +291,9 @@ def index_problems(site):
         for r in td.get("rows") if isinstance(td.get("rows"), list) else []:
             if not (isinstance(r, dict) and all(k in r for k in ("l", "id", "h", "a"))):
                 P.append(f"today.json: a row without its league, game or teams: {r!r}"[:200])
+                break
+            if r["l"] != legacy and not (isinstance(r["id"], str) and r["id"].startswith(f"{td.get('date')}-{codes.get(r['l'])}--")):
+                P.append(f"today.json: a {r['l']} game id that isn't its own qualified one: {r['id']!r}"[:200])
                 break
     return P
 

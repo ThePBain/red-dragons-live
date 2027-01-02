@@ -45,7 +45,7 @@ def team_stats(team, feeds, skaters=False):
             if t in sog and (p["Type"] == "Goal" or (p["Type"] == "Shot" and "save " in (p.get("Narrative") or ""))):
                 sog[t] += 1
         sog_for, sog_against = sog[us], sog[them]
-        games.append({"date": feed.get("Meta", {}).get("date") or "", "opp": ratings.resolve(g[them]["Name"]),
+        games.append({"date": feed.get("Meta", {}).get("date") or "", "opp": ratings.resolve(g[them]["Name"], feedread.context_of(feed)),
                       "gf": gf, "ga": ga, "sf": sog_for, "sa": sog_against, "home": us == "HomeTeam"})
         score, first, at2 = [0, 0], None, None
         for p in feed["Plays"]:
@@ -142,7 +142,7 @@ def load_feeds(extra_paths=(), season=None):
         try:
             g = feed["Game"]
             key = ((feed.get("Meta") or {}).get("date") or g.get("Date"),
-                   frozenset(ratings.resolve(g[s]["Name"]) for s in ("HomeTeam", "VisitingTeam")),
+                   frozenset(ratings.resolve(g[s]["Name"], feedread.context_of(feed)) for s in ("HomeTeam", "VisitingTeam")),
                    frozenset((str(g["HomeTeam"].get("Score")), str(g["VisitingTeam"].get("Score")))))
         except (KeyError, TypeError):
             key = None

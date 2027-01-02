@@ -45,7 +45,7 @@ def main():
     seen, wanted = set(), []
     for key, g in sorted(cache["games"].items(), key=lambda kv: kv[1]["date"]):
         names = g.get("names") or [g["home"], g["away"]]
-        home, away = ratings.resolve(names[0]), ratings.resolve(names[1])
+        home, away = ratings.resolve(names[0], g.get("context")), ratings.resolve(names[1], g.get("context"))
         k = (g["date"], frozenset((home, away)), frozenset((g["gh"], g["ga"])))
         if k in seen or home == away:
             continue
@@ -61,6 +61,8 @@ def main():
             m, d, y = g["date"][5:7], g["date"][8:10], g["date"][:4]
             feed = boxscore.parse(page, f"{int(m)}/{int(d)}/{y}")
             feed["Meta"] = {"key": key, "date": g["date"], "home": g["home"], "away": g["away"]}
+            if g.get("context"):      # the ids the crawl placed its names by (outside D3 women's): feedread.context_of
+                feed["Meta"]["context"] = g["context"]
             text = json.dumps(feed, separators=(",", ":"))
             try:
                 with open(path) as f:

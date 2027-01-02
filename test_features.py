@@ -160,6 +160,44 @@ class Published(unittest.TestCase):
             shutil.rmtree(d)
 
 
+class Lint(unittest.TestCase):
+    """lint.py feature_problems (DESIGN 12.7): the alert kinds and the gated UI sections go through features."""
+
+    def test_the_tree_passes(self):
+        import lint
+        self.assertEqual(lint.feature_problems(), [])
+
+    def test_a_new_ungated_section_fails_and_a_gated_one_passes(self):
+        import lint
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        p = os.path.join(d, "x.js")
+        with open(p, "w") as f:
+            f.write("// O.prob( in a comment doesn't count\nconst p = O.prob(pre, st);\nconst m = S.ncaa.what_matters;\n")
+        got = lint.feature_problems([p], baseline={})
+        self.assertEqual(len(got), 2, got)
+        self.assertTrue(any('Features.allowed("odds.live")' in x and "lines 2)" in x for x in got), got)
+        rel = os.path.relpath(p, HERE).replace(os.sep, "/")
+        self.assertEqual(lint.feature_problems([p], baseline={rel: {"odds.live": 1, "stats.whatmatters": 1}}), [])
+        with open(p, "w") as f:
+            f.write('if (Features.allowed("odds.live", ctx)) {\n  const p = O.prob(pre, st);\n}\n'
+                    'const m = Features.allowed("stats.whatmatters", ctx) ? S.ncaa.what_matters : null;\n')
+        self.assertEqual(lint.feature_problems([p], baseline={}), [])
+
+    def test_a_tracker_kind_without_a_feature_fails(self):
+        import lint
+        with open(os.path.join(HERE, "alerts", "tracker.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertEqual(lint.feature_problems([], tracker_src=src), [])
+        bad = src.replace("def _process(feed, gs, team_match, now):\n",
+                          'def _process(feed, gs, team_match, now):\n    yield ("penalty", {"title": "x"})\n', 1)
+        self.assertNotEqual(bad, src)
+        self.assertEqual(lint.feature_problems([], tracker_src=bad),
+                         ["alerts/tracker.py: _process sends 'penalty' alerts with no feature in KIND_FEATURE"])
+        unfiltered = src.replace("feature_on(KIND_FEATURE[kind], ctx)", "True")
+        self.assertTrue(lint.feature_problems([], tracker_src=unfiltered))
+
+
 class TrackerKinds(unittest.TestCase):
     def test_every_kind_the_tracker_sends_has_a_feature(self):
         with open(os.path.join(HERE, "alerts", "tracker.py"), encoding="utf-8") as f:
@@ -246,6 +284,34 @@ class TrackerKinds(unittest.TestCase):
         self.assertIn("Win chance", on[0]["push"]["message"])
         self.assertNotIn("Win chance", off[0]["push"]["message"])
         self.assertNotIn("Win odds", off[0]["message"])
+
+    def test_an_app_alert_pick_carries_its_league(self):
+        # R1 review: AppAlertGames._follow built the game without the pick's league, so alert_ctx always answered D3
+        # women's and a league's switch never applied to its own picks
+        from datetime import datetime, timedelta
+        feed = sample("cortland-potsdam-2026-02-25.json")
+        now = datetime(2026, 2, 25, 18, 0, tzinfo=tracker.TZ)
+        seen = []
+
+        def follow(cfg, game, st, notifier, **k):
+            seen.append((cfg, game))
+            return True
+        apps = tracker.AppAlertGames({}, {}, {}, now + timedelta(hours=4), lambda: {}, dry_run=True,
+                                     push=lambda team, skip: None, follow=follow)
+        pick = {"key": "2026-02-25-m3--oswego", "date": "2026-02-25", "name": "Oswego", "folder": "oswego",
+                "start": "2026-02-25T19:00:00-05:00", "tba": False, "venue": "home", "opponent": "Potsdam", "pre": None,
+                "playoff": False, "feed_names": [], "us_names": [], "team": "m3--oswego", "skip": set(),
+                "window": [now, now + timedelta(hours=3)]}
+        for p in (dict(pick, league="d3-mens-hockey"), pick):
+            apps._follow(p)
+        (cfg_m, men), (cfg_w, women) = seen
+        self.assertEqual((men["league"], women["league"]), ("d3-mens-hockey", "d3-womens-hockey"))
+        kind_goal = lambda alerts: [a for a in alerts if "goal" in a["title"].lower() and not a["title"].startswith(("FINAL", "End of", "Live:"))]
+        with Switches({"alert.goal": {"on": True, "leagues": {"d3-mens-hockey": False}}}):
+            off, _ = run_game(feed, ctx=tracker.alert_ctx(men, cfg_m))
+            on, _ = run_game(feed, ctx=tracker.alert_ctx(women, cfg_w))
+        self.assertFalse(kind_goal(off))
+        self.assertTrue(kind_goal(on))
 
     def test_the_switches_come_from_the_published_leagues_json(self):
         d = tempfile.mkdtemp()
