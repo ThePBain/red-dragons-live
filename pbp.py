@@ -16,8 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import boxscore  # noqa: E402
 import ratings   # noqa: E402
+import league    # noqa: E402
 
-OUT = os.path.join(HERE, "data", "pbp")
+OUT = league.current().data_path(HERE, "pbp")
 
 
 REFRESH_DAYS = 3        # scorers fix box scores for a day or two after a game (as the stat sheets: update.py)

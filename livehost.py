@@ -35,9 +35,11 @@ import urllib.request
 from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PATH = os.path.join(HERE, "data", "live-folders.json")
-SITES = os.path.join(HERE, "data", "d3-sites.json")
-SPORT = "whockey"
+import league  # noqa: E402
+_L = league.current()               # read once, here (registry/<league>/league.json)
+PATH = _L.data_path(HERE, "live-folders.json")
+SITES = _L.data_path(HERE, "d3-sites.json")
+SPORT = _L.sport
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1", "Accept": "*/*"}
 TTL_OK = 30          # days before an "ok" entry is checked again
 TTL_RETRY = 7        # days before a "none" or "error" entry is checked again
@@ -47,10 +49,8 @@ PAUSE = 1.0          # seconds between requests: at most one a second
 NEVER_FETCH = ("stats.ncaa.org", "sunyacsports.com", "goamcats.com", "prestosports.com")
 # Schools whose own athletics site runs on PrestoSports (their home pages say so: "/landing/index", PrestoSports
 # markup; checked Dec 4, 2026). They're never fetched either: PrestoSports sites turn automated reads away
-# (several answer with a bot check), and they have no Sidearm live stats to find. Curry, Endicott, Suffolk,
-# MCLA, Worcester State, Saint Joseph (Conn.).
-PRESTO_SCHOOLS = ("curryathletics.com", "ecgulls.com", "gosuffolkrams.com", "athletics.mcla.edu", "wsulancers.com",
-                  "usjbluejays.com")
+# (several answer with a bot check), and they have no Sidearm live stats to find (league.json presto_schools).
+PRESTO_SCHOOLS = tuple(_L.presto_schools)
 PRESTO_NOTE = "a PrestoSports site: no Sidearm live stats, and not read automatically"
 FOLDER_RE = re.compile(r'livestats_foldername\s*=\s*"([^"]+)"')
 FEED_URL_RE = re.compile(r"sidearmstats\.com/([A-Za-z0-9_.-]+)/")
@@ -102,12 +102,13 @@ def fetch_text(url, timeout=20):
         return r.read().decode("utf-8", "replace"), r.geturl()
 
 
-def summary_url(site, sport=SPORT):
+def summary_url(site, sport=None):
+    sport = SPORT if sport is None else sport
     parsed = urllib.parse.urlparse(site if "//" in site else "https://" + site)
     return f"https://{parsed.netloc}/sidearmstats/{sport}/summary"
 
 
-def check(site, fetch=None, sport=SPORT):
+def check(site, fetch=None, sport=None):
     """One look at a school's live stats page: (status, folder, note). Never raises. For "ok" the note
     is the host the page redirected to, if it did ("via <host>")."""
     fetch = fetch or fetch_text
@@ -141,7 +142,7 @@ def check(site, fetch=None, sport=SPORT):
     return "none", None, (f"redirects to {moved}, no live stats folder there" if moved else "page names no live stats folder")
 
 
-def discover_folder(site, fetch=None, sport=SPORT):
+def discover_folder(site, fetch=None, sport=None):
     """A Sidearm school's live stats folder name, read from its live stats page; None if there's none
     or the page can't be read (the alert tracker's discover_folder, with an injectable fetcher)."""
     return check(site, fetch, sport)[1]

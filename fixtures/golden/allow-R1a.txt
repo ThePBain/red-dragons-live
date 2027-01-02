@@ -1,0 +1,1 @@
+registry/d3-womens-hockey/league.json   # R1a: the new D3 women's league file (DESIGN 3.1: a pure move of the constants the code had; DESIGN 12.1 manifest covers registry/d3-womens-hockey/). It is an input: every built file and every request is unchanged. Added to fixtures/golden/d3w.json and d3w-replay.json as this one entry

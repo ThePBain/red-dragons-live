@@ -29,6 +29,9 @@ SITE_BRANCH = "gh-pages"     # the published site: this repo's GitHub Pages bran
 LOG = os.path.join(HERE, "update.log")
 HOLD = os.path.join(HERE, "HOLD")      # while this file exists (it's committed, so the cloud sees it too), nothing publishes
 os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")
+# this process builds D3 women's: a stray RDL_LEAGUE in the environment never changes it (league.py; another
+# league builds in its own process, which is given its RDL_LEAGUE)
+os.environ.pop("RDL_LEAGUE", None)
 sys.path.insert(0, HERE)
 
 

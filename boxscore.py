@@ -16,12 +16,13 @@ import re
 import sys
 
 import feedread
+import league
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHEETS = os.path.join(HERE, "sheets")
 SITE = "https://cortlandreddragons.com"
-SCHEDULE = SITE + "/sports/womens-ice-hockey/schedule/{season}"
+SCHEDULE = SITE + "/sports/" + league.current().sidearm_path + "/schedule/{season}"
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
 
 

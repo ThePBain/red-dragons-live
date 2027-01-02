@@ -29,8 +29,10 @@ from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-PATH = os.path.join(HERE, "data", "rosters.json")
-PATHS = ("/sports/womens-ice-hockey/roster", "/sports/whockey/roster", "/sports/womens-hockey/roster")
+import league  # noqa: E402
+_L = league.current()               # read once, here (registry/<league>/league.json)
+PATH = _L.data_path(HERE, "rosters.json")
+PATHS = tuple(_L.roster_paths)      # tried in order; a path's place is part of its cached page's name
 TTL = 7              # days before a team's roster is read again
 PAUSE = 1.0          # seconds between requests
 

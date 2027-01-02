@@ -19,7 +19,8 @@ from datetime import date, datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-LOG = os.path.join(HERE, "data", "predlog.json")
+import league  # noqa: E402
+LOG = league.current().data_path(HERE, "predlog.json")
 
 
 def rates(R, g):

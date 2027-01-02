@@ -32,54 +32,31 @@ import netcache    # noqa: E402
 import ratings
 import focus     # noqa: E402
 import standings   # noqa: E402
+import league      # noqa: E402
+
+# The league's constants (registry/<league>/league.json, where each one's notes say where it comes from),
+# read once, here, into the names the code reads when it runs. Per-season ones are this season's.
+_L = league.current()
 
 SIMS = 6000
-SITES = os.path.join(HERE, "data", "d3-sites.json")
-# checked by hand: links on other schools' pages pointed these at the wrong school
-# (Worcester State and Saint Joseph: Rivier's 2026-27 schedule links them, Dec 4, 2026; both are PrestoSports
-# sites, which are never read: livehost.PRESTO_SCHOOLS)
-SITE_FIXES = {"Endicott": "https://ecgulls.com", "Worcester St": "https://wsulancers.com", "Saint Joseph": "https://www.usjbluejays.com"}
+SITES = _L.data_path(HERE, "d3-sites.json")
+# checked by hand: links on other schools' pages pointed these at the wrong school (league.json site_fixes)
+SITE_FIXES = _L.site_fixes
 
-# 2025-26 regional alignment (pre-championship manual, Appendix B): every eligible team; plus the programs
-# that began varsity play in 2026-27, each in the conference its own or its rivals' schedule pages mark
-# (Dec 2026): Roger Williams in the CNE (rwuhawks.com: "the eighth institutional sponsor" of CNE women's
-# hockey; UNE's schedule marks their games "CNE *"), Western Connecticut State in the LEC (its schedule
-# marks its LEC games), Saint Joseph (Conn.) in the MASCAC (Rivier's schedule marks their games MASCAC) and
-# Hiram as an independent (its schedule has no conference games). Teams are appended, never reordered.
-CONFERENCES = {
-    "CNE": ["Curry", "Endicott", "Jwu", "Nichols", "Suffolk", "New England", "Western New Eng", "Roger Williams"],
-    "UCHC": ["Albertus Magnus", "Chatham", "Elmira", "Hilbert", "Manhattanville", "Nazareth", "St. John Fisher", "Utica"],
-    "MAC": ["Alvernia", "Arcadia", "Hood", "King's", "Lebanon Valley", "Neumann", "Stevenson", "Wilkes"],
-    "NESCAC": ["Amherst", "Bowdoin", "Colby", "Connecticut Col", "Hamilton", "Middlebury", "Trinity", "Wesleyan", "Williams"],
-    "LEC": ["Keene St", "New England College", "Norwich", "Plymouth St", "Umass Boston", "Southern Maine", "Vermont St Castleton",
-            "Westconn"],
-    "MASCAC": ["Anna Maria", "Framingham St", "Mass Liberal Arts", "Rivier", "Salem St", "Worcester St", "Saint Joseph"],
-    "SUNYAC": standings.MEMBERS,
-    "Independent": ["Salve Regina", "Hiram"],
-    "MIAC": ["Augsburg", "Bethel", "Saint Benedict", "Concordia Moorhead", "Gustavus Adolphus", "Hamline",
-             "Saint Mary's", "St. Catherine", "St. Olaf", "St. Scholastica"],
-    "NCHA": ["Adrian", "Aurora", "Concordia Wisconsin", "Dubuque", "Lake Forest", "Lawrence", "Marian",
-             "Msoe", "St. Norbert", "Trine"],
-    "WIAC": ["Beloit", "Wisconsin-Eau Claire", "Wisconsin-River Falls", "Wisconsin-Stevens Point", "Wisconsin-Superior"],
-}
-WEST = {"MIAC", "NCHA", "WIAC"}
+# Conferences and their members, in order (league.json seasons' "conferences"; D3 women's: the 2025-26
+# regional alignment plus 2026-27's new programs). Teams are appended, never reordered: the order is the
+# simulations' random-number order. The build team's own race conference (standings.py's) is the very list
+# standings.MEMBERS.
+CONFERENCES = {c: (standings.MEMBERS if c == _L.own_race_conf else ts)
+               for c, ts in _L.season_value("conferences", ratings.SEASON).items()}
+WEST = set(_L.west_conferences)
 CONF = {t: c for c, ts in CONFERENCES.items() for t in ts}
 TEAMS = list(CONF)
 
 # The NCAA field by season: whose conference champions get automatic bids (AQ) and how many at-large teams
-# (the highest NPI among the rest). 2025-26: the pre-championship manual (2026 championship) and the 2026
-# field. 2026-27: the NCAA's D3 women's ice hockey Coaches Connect minutes (Sept. 16, 2026): "13-team
-# bracket: 9 AQs, 4 at-large. Two new AQs in 2026-27 for Little East and MASCAC." (the 2026-27 manual
-# isn't out). A season not listed uses the latest one before it.
-FIELDS = {
-    "2025-26": {"aq": ["CNE", "MAC", "MIAC", "NESCAC", "SUNYAC", "NCHA", "UCHC"], "at_large": 6,
-                "source": "NCAA 2025-26 D3 women's ice hockey pre-championship manual",
-                "note": "the 2025-26 manual and the 2026 field"},
-    "2026-27": {"aq": ["CNE", "MAC", "MIAC", "NESCAC", "SUNYAC", "NCHA", "UCHC", "LEC", "MASCAC"], "at_large": 4,
-                "source": "NCAA D3 women's ice hockey Coaches Connect minutes",
-                "note": "the NCAA's minutes of its Sept. 16, 2026 call with the coaches: 9 automatic bids (the Little East "
-                        "and MASCAC are new this season) and 4 at-large (the 2026-27 manual isn't out yet)"},
-}
+# (the highest NPI among the rest), with each season's source (league.json seasons' "field"). A season not
+# listed uses the latest one before it.
+FIELDS = _L.by_season("field")
 
 
 def season_of(day):
@@ -97,12 +74,16 @@ def field_rules(season):
 
 AQ_CONFERENCES = field_rules(ratings.SEASON)["aq"]     # this season's
 AT_LARGE = field_rules(ratings.SEASON)["at_large"]
-NCAA_BYES = 3                   # the top 3 seeds skip the first round and host quarterfinals (2026 bracket; RULES)
-FINALS_HOST = "Plattsburgh"     # 2027 finals, awarded in the NCAA's 2024 site selection
+NCAA_BYES = _L.season_value("ncaa_byes", ratings.SEASON)         # the top seeds skip the first round and host quarterfinals
+FINALS_HOST = _L.season_value("finals_host", ratings.SEASON)     # this season's finals host (None: not recorded, neutral)
 
-# The committee's NPI settings ("NPI dials"), 2025-26 manual section 2.4
-NPI = {"win_pct": 0.25, "sos": 0.75, "home_win": 0.9, "road_win": 1.1, "home_loss": 1.1, "road_loss": 0.9,
-       "qwb": 53.0, "qwb_mult": 0.5, "ot_regular": (67, 33), "min_wins": 9}
+# The committee's NPI settings ("NPI dials"; D3 women's: the 2025-26 manual section 2.4)
+NPI = _L.season_value("npi", ratings.SEASON)
+NPI["ot_regular"] = tuple(NPI["ot_regular"])
+# the league's NCAA.com scoreboard (its path under ncaa.com/scoreboard/)
+NCAA_COM = _L.ncaa_com
+# selection Sunday, when no source gives the day: a rule (selection_day)
+SELECTION = _L.selection_day
 
 def name(raw):
     """A schedule-page opponent name -> one of TEAMS (or canon() of it)."""
@@ -190,12 +171,7 @@ MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", 
 # A schedule page writes its times in its own school's time zone, without saying which (checked Dec 2026:
 # Adrian and Trine list every game with a Central-time school an hour later than their opponents' pages
 # do). Everyone else is on Eastern time.
-CENTRAL = {"Augsburg", "Bethel", "Saint Benedict", "Concordia Moorhead", "Gustavus Adolphus", "Hamline",   # MIAC (Minn.)
-           "Saint Mary's", "St. Catherine", "St. Olaf", "St. Scholastica",
-           "Aurora", "Lake Forest",                                                  # NCHA, Illinois
-           "Concordia Wisconsin", "Lawrence", "Marian", "Msoe", "St. Norbert",       # NCHA, Wisconsin
-           "Dubuque",                                                                # NCHA, Iowa
-           "Beloit", "Wisconsin-Eau Claire", "Wisconsin-River Falls", "Wisconsin-Stevens Point", "Wisconsin-Superior"}   # WIAC
+CENTRAL = set(_L.central_teams)     # the teams on Central time (league.json central_teams)
 
 
 def tz_of(team):
@@ -205,8 +181,9 @@ def tz_of(team):
 
 # the opponent cell: a ranking ("<span>#3</span>") can come before the name or its link
 _OPP = r'opponent-name[^>]*>\s*(?:<span[^>]*>[^<]*</span>\s*)*'
-# a row's link to the host's live stats: the school's /sidearmstats/whockey/ page, or sidearmstats.com/<folder>/whockey/
-_LIVE = re.compile(r'href="\s*([^"]*(?:/sidearmstats/whockey\b|sidearmstats\.com/[^/"]+/whockey\b)[^"]*)"', re.I)
+# a row's link to the host's live stats: the school's /sidearmstats/<sport>/ page, or sidearmstats.com/<folder>/<sport>/
+_LIVE = re.compile(r'href="\s*([^"]*(?:/sidearmstats/' + re.escape(_L.sport) + r'\b|sidearmstats\.com/[^/"]+/'
+                   + re.escape(_L.sport) + r'\b)[^"]*)"', re.I)
 
 
 def _events(page):
@@ -829,12 +806,7 @@ def gaps_approximation(gaps):
     return base + ". Games between two such schools are missing until NCAA.com lists them: " + listed + "."
 # Programs in CONFERENCES that play no games in a season, with why (a source for the reason): their team page says
 # so, and they take no place in that season's conference table, tournament or race.
-NOT_PLAYING = {
-    "Anna Maria": {"from": "2026-27",
-                   "text": "Anna Maria College closed at the end of its spring 2026 semester, so its women's hockey team "
-                           "has no 2026-27 season. Its last games were in the 2026 MASCAC tournament.",
-                   "source": "https://thehockeynews.com/womens/college/ncaas-anna-maria-college-to-close-leaving-womens-hockey-players-without-a-school-or-team"},
-}
+NOT_PLAYING = _L.not_playing      # {team: {"from": season, "text", "source"}} (league.json not_playing)
 KNOWN_NO_GAMES = set(NOT_PLAYING)   # the health check expects no games from these
 
 
@@ -982,7 +954,7 @@ def ncaa_results(first, last, verbose=False):
             out += _games_from(key, saved, unknown)
             day += timedelta(days=1)
             continue
-        url = f"https://www.ncaa.com/scoreboard/icehockey-women/d3/{day:%Y/%m/%d}/all-conf"
+        url = f"https://www.ncaa.com/scoreboard/{NCAA_COM}/{day:%Y/%m/%d}/all-conf"
         recent = (_d.today() - day).days < 4
         try:
             page = netcache.cached(f"ncaa-sb-{day.isoformat()}.html", lambda u=url: ratings.get(u),
@@ -1062,7 +1034,7 @@ def ncaa_upcoming(first, last, fetch=None, today=None, pause=1.0, verbose=False)
         age = (today - _d.fromisoformat(saved["read"])).days if saved and saved.get("read") else None
         due = age is None or age >= (1 if (day - today).days < UPCOMING_NEAR else 7)
         if due:
-            url = f"https://www.ncaa.com/scoreboard/icehockey-women/d3/{day:%Y/%m/%d}/all-conf"
+            url = f"https://www.ncaa.com/scoreboard/{NCAA_COM}/{day:%Y/%m/%d}/all-conf"
             try:
                 if asked and pause:
                     time.sleep(pause)
@@ -1087,8 +1059,8 @@ def ncaa_upcoming(first, last, fetch=None, today=None, pause=1.0, verbose=False)
 
 
 UNMATCHED = set()                     # names seen on NCAA.com that match no eligible team (this run)
-# names that show up on the D3 scoreboard but aren't teams here: Westfield State (no varsity games in 2026-27)
-KNOWN_OUTSIDE = {"Westfield St."}
+# names that show up on the scoreboard but aren't teams here (league.json known_outside says who and why)
+KNOWN_OUTSIDE = set(_L.known_outside)
 
 
 # ---------------------------------------------------------------- NPI
@@ -1160,22 +1132,7 @@ def npi(games, iters=40, init=None):
 # comes from, which parts no source states, which rest on a source whose link isn't recorded, and which
 # published rules are followed only in part (see RULES and RULE_SOURCES, whose labels it must agree with:
 # "sourced" only where a recorded link backs exactly what the code does).
-CONF_RULES = {
-    "SUNYAC": {"points": (2, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
-               "verified": "points and format (standings.py; checked against USCHO's 2025-26 table)"},
-    "UCHC": {"points": (3, 2, 1, 1), "shootout": False, "format": "six_byes2_reseed",
-             "verified": "format checked against the 2026 UCHC releases, whose link isn't recorded (top 6, seeds 1-2 bye and host semis, final at higher seed); tiebreakers only in part (UCHC women's tiebreakers, 2020-21, the latest published: head-to-head, league wins and regulation wins are used; the record against the top seeds, which comes before regulation wins, and every step after regulation wins are left out). Points aren't stated anywhere: these add up to the 2025-26 table"},
-    "CNE": {"points": (3, 2, 1, None), "shootout": True, "format": "five_byes3",
-            "verified": "format checked against the 2026 bracket, whose link isn't recorded (5 at 4, then 1 hosts that winner and 2 hosts 3, final at the top seed); points (CNE standings legend, 2025-26: 3 regulation win, 2 overtime or shootout win, 1 overtime or shootout loss). Tiebreaker not published"},
-    "MIAC": {"points": (3, 2, 1, None), "shootout": True, "format": "five_byes3",
-             "verified": "points and format (MIAC policy book, revised June 2026, bylaws 6.1.2 and 7.2); tiebreakers only in part (bylaw 7.2.1.1: its first 4 of 10 steps)"},
-    "MAC": {"points": (3, 2, 1, None), "shootout": True, "format": "four",
-            "verified": "format checked against the MAC's 2026 field release, whose link isn't recorded (top 4, 1v4 and 2v3, final at the highest remaining seed); points (MAC standings legend, 2026-27: 3 / 2 / 1, a shootout as overtime); tiebreakers only in part and adapted (MAC tie-breaking procedures, all sports: standings points are compared where it compares won-loss records, and its 4th step is left out)"},
-    "NESCAC": {"points": (3, 2, 1, 1.5), "shootout": False, "format": "eight_one_site",
-               "verified": "format checked against the NESCAC's 2026 releases, whose link isn't recorded (top 8, quarterfinals at higher seeds, semis and final hosted by the highest remaining seed); a tie after the shootout is 1.5 points each (school reports, 2025 and 2026). The win and overtime points have no published women's legend, and no link to its tiebreaker is recorded"},
-    "NCHA": {"points": (3, 2, 1, None), "shootout": True, "format": "eight_series",
-             "verified": "format checked against the NCHA's 2026 releases, whose link isn't recorded (top 8, two-game quarterfinal series at the higher seed, then single games); points (NCHA standings legend, 2026-27: 3 win, 2 overtime or shootout win, 1 overtime or shootout loss); tiebreakers only in part (NCHA tiebreaker criteria: its 1st step and the win counts under its 2nd; the later steps are left out)"},
-}
+CONF_RULES = {c: dict(r, points=tuple(r["points"])) for c, r in _L.season_value("conf_rules", ratings.SEASON).items()}
 
 
 # each tournament format in numbers: teams that qualify, and how many of them skip the first round
@@ -1188,14 +1145,7 @@ FORMATS = {"six_byes2_reseed": {"teams": 6, "byes": 2}, "five_byes3": {"teams": 
 # CONF_RULES entry and no standings points): their tournament, as last played, decides the bid in the
 # simulations, seeded by conference record (most wins, then fewest losses, then at random): an assumption,
 # since the real seeds come from points we don't have.
-AQ_FORMATS = {
-    "LEC": {"format": "six_byes2_reseed",
-            "verified": "format checked against the 2026 LEC tournament, its first (littleeast.com, Feb. 26 and Mar. 1, 2026): "
-                        "6 teams; 3 hosted 6 and 4 hosted 5; 1 hosted 4 and 2 hosted 3 in the semifinals; 1 hosted the final"},
-    "MASCAC": {"format": "five_byes3",
-               "verified": "format checked against the 2026 MASCAC tournament (Rivier's preview, Feb. 27, 2026): 1 met the 4-5 "
-                           "winner (5 seed Framingham State) and 2 hosted 3 in the semifinals; the final at the highest seed left"},
-}
+AQ_FORMATS = _L.season_value("aq_formats", ratings.SEASON)       # {conference: {"format", "verified"}}
 
 
 def byes_of(conf):
@@ -1293,17 +1243,8 @@ class Season:
 # Tiebreakers for teams level on points, in order (conference games only; see RULES for sources).
 #  h2h: head-to-head points among the tied teams; h2h_reg / h2h_regot / h2h_wins: head-to-head
 #  regulation / regulation+OT / all wins; reg, regot, wins: those wins in all conference games.
-TIEBREAKS = {
-    "MIAC": ["h2h", "reg", "regot", "wins"],             # MIAC policy book (June 2026) 7.2.1.1, first 4 of 10 steps
-    "NESCAC": ["h2h_reg", "h2h_regot", "h2h_wins", "wins"],   # not sourced: no link to the NESCAC rules is recorded (RULES)
-    "NCHA": ["h2h", "reg", "regot", "wins"],             # NCHA tiebreaker criteria page: step 1, step 2's win counts
-    "UCHC": ["h2h", "wins", "reg"],                      # UCHC women's tiebreakers (2020-21, latest found), in part
-    # MAC's tie-breaking procedures (all sports): head-to-head among the tied teams, then record against
-    # the conference's teams from the top down, then goal differential among the tied teams (its 4th
-    # step, goal differential against teams from the top down, is left out)
-    "MAC": ["h2h", "vs_order", "gd_tied"],
-}
-DEFAULT_TIEBREAK = ["h2h", "wins"]                     # SUNYAC, CNE: not published anywhere reachable
+TIEBREAKS = _L.season_value("tiebreaks", ratings.SEASON)         # where each comes from: league.json notes
+DEFAULT_TIEBREAK = _L.default_tiebreak                          # SUNYAC, CNE: not published anywhere reachable
 
 
 def conference_table(conf, games, rule=None, unknown=None):
@@ -1420,13 +1361,17 @@ def postseason(home, away, day, games=None):
 
 
 def selection_day(any_date):
-    """NCAA selection Sunday for the season containing `any_date`: three weeks before the last Sunday
-    of March (the championship weekend). Matches 2024-2026, and the 2027 first round on Cortland's
-    schedule (Mar 13); "the second Sunday of March" said Mar 14, a week late, for 2027."""
+    """NCAA selection Sunday for the season containing `any_date`, by the league's rule (SELECTION,
+    "weeks_before_last_sunday": that many weeks before the last Sunday of its month). D3 women's: three
+    weeks before the last Sunday of March (the championship weekend). Matches 2024-2026, and the 2027 first
+    round on Cortland's schedule (Mar 13); "the second Sunday of March" said Mar 14, a week late, for 2027."""
+    if SELECTION["rule"] != "weeks_before_last_sunday":
+        raise ValueError(f"unknown selection-day rule {SELECTION['rule']!r}")
     d = date.fromisoformat(any_date)
     y = d.year + 1 if d.month >= 8 else d.year
-    last = date(y, 3, 31)
-    return (last - timedelta(days=(last.weekday() + 1) % 7 + 21)).isoformat()
+    m = SELECTION["month"]
+    last = (date(y, m + 1, 1) if m < 12 else date(y + 1, 1, 1)) - timedelta(days=1)
+    return (last - timedelta(days=(last.weekday() + 1) % 7 + 7 * SELECTION["weeks"])).isoformat()
 
 
 def conference_tournament(conf, seeds, S, real=(), fmt=None):
@@ -1527,7 +1472,7 @@ _PAIRINGS = {}                         # pairings already worked out for a given
 _QUARTERS = {}
 
 
-def build_bracket(field_npi, conf_of=CONF):
+def build_bracket(field_npi, conf_of=None):
     """Seeds 1-3 (byes) and the first-round games from end-of-season NPI.
 
     What the committee did in 2024-2026: first-round games stay within the East or the West
@@ -1537,6 +1482,7 @@ def build_bracket(field_npi, conf_of=CONF):
     regions. Each seed then gets a first-round winner from its own region where possible, the
     top seed the weakest game."""
     import itertools
+    conf_of = CONF if conf_of is None else conf_of
     order = sorted(field_npi, key=lambda t: -field_npi[t])
     seeds, rest = order[:NCAA_BYES], order[NCAA_BYES:]
     region = lambda t: "W" if conf_of.get(t) in WEST else "E"
@@ -1597,8 +1543,10 @@ def build_bracket(field_npi, conf_of=CONF):
     return {"seeds": seeds, "first_round": first, "quarters": quarters}
 
 
-def play_ncaa(br, nv, S, host=FINALS_HOST):
-    """Simulate one bracket; returns {team: furthest round reached} (1 first round .. 5 champion)."""
+def play_ncaa(br, nv, S, host=None):
+    """Simulate one bracket; returns {team: furthest round reached} (1 first round .. 5 champion). The
+    semifinals and final are at `host`'s rink (default FINALS_HOST; neutral when there's none)."""
+    host = FINALS_HOST if host is None else host
     reach = {}
     for t in br["seeds"]:
         reach[t] = 2
@@ -1638,56 +1586,8 @@ RULES = {
     "field": (lambda f: f"{len(f['aq']) + f['at_large']} teams: the champions of the {len(f['aq'])} automatic-qualifier "
               f"conferences ({', '.join(f['aq'])}) plus {f['at_large']} at-large teams, the highest in the NCAA Power Index "
               f"(NPI) after the conference tournaments. From {f['note']}.")(field_rules(ratings.SEASON)),
-    "npi": "25% winning percentage, 75% strength of schedule (opponents' NPI); road win / home loss weighted 1.1, "
-           "home win / road loss 0.9; a quality-win bonus of 0.5 x (opponent NPI - 53); regular-season overtime "
-           "win 0.67, loss 0.33 (full credit in the postseason); shootouts are ties; wins that would lower a "
-           "team's NPI are dropped as long as 9 wins remain.",
-    "bracket": "The top 3 get byes and host quarterfinals. Five first-round games at the higher-ranked team, four "
-               "quarterfinals. The semifinals and final (Mar. 2027) are at Plattsburgh's Stafford Ice Arena.",
-    "approximations": [
-        "Pairings: the committee groups teams by geography (within 500 miles) and keeps conference rivals apart; "
-        "the projection pairs the 5 best unseeded teams at home with the 5 lowest, as the 2026 bracket roughly did.",
-        "Seeds: the top 3 in NPI. Selection uses NPI only, as the manual says.",
-        "Conference standings points: MIAC from its policy book; CNE, MAC and NCHA from their standings legends; "
-        "SUNYAC checked against USCHO's 2025-26 table. The UCHC states none (its points are the ones that add "
-        "up to the 2025-26 table), and the NESCAC publishes no women's legend for wins and overtime (a tie after "
-        "the shootout is 1.5 points each, from school reports). Tiebreakers follow the MIAC (2026), NCHA, MAC and "
-        "UCHC (2020-21) orders only in part (some steps are left out, and the MAC's won-loss steps compare points "
-        "instead), so they're labelled inferred; each conference's page says which steps. The NESCAC order used (head-to-head regulation wins, then regulation "
-        "and overtime wins, then all wins) is not sourced: no link to its rules is recorded here. SUNYAC and CNE "
-        "publish none we could reach, so head-to-head then wins is assumed.",
-        "The WIAC tournament (no automatic bid) isn't simulated; its games would move NPI a little. The LEC and MASCAC "
-        "have automatic bids from 2026-27 but no points system recorded here: their tournaments are simulated in their "
-        "2026 formats with the seeds in order of conference record, which is our assumption.",
-        # (build adds the schedule-gap line, from this run's schedule_gaps: gaps_approximation)
-    ],
-    "checks": [],
-    "sources": [
-        ["NCAA 2025-26 D3 women's ice hockey pre-championship manual",
-         "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"],
-        ["NCAA D3 women's ice hockey Coaches Connect minutes (Sept. 16, 2026): 9 automatic bids, 4 at-large",
-         "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf"],
-        ["LEC 2026 tournament: quarterfinals and semifinal pairings",
-         "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx"],
-        ["Rivier: 2026 MASCAC semifinals preview",
-         "https://rivierathletics.com/news/2026/2/27/womens-ice-hockey-postseason-preview-womens-ice-hockey-set-to-host-salem-st-in-mascac-semifinals.aspx"],
-        ["NCAA.com: 2026 selections (7 automatic, 6 at-large)",
-         "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced"],
-        ["USCHO: 2027 D3 women's finals at Plattsburgh",
-         "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours"],
-        ["The Ice Garden: first official D3 women's NPI table (Feb. 2025)",
-         "https://www.theixsports.com/the-ice-garden/ncaa-hockey/ncaa-d3/ncaa-d3-womens-hockey-npi-ncaa-power-index-is-here/"],
-        ["MIAC women's hockey policy book (revised June 2026)",
-         "https://miac_ftp.sidearmsports.com/custompages/policy_book/WHOCKEY.pdf"],
-        ["CNE women's standings (points legend)", "https://cnesports.org/standings.aspx?standings=303"],
-        ["MAC women's standings (points legend)", "https://gomacsports.com/standings.aspx?path=whockey"],
-        ["MAC tie-breaking procedures", "https://static.gomacsports.com/custompages/FactBooks/9.%20Tiebreakers.pdf"],
-        ["NCHA women's standings (points legend)", "https://nchahockey.org/standings.aspx?path=whockey"],
-        ["NCHA tiebreaker criteria", "https://nchahockey.org/sports/2023/10/14/tiebreaker_criteria.aspx?path=general"],
-        ["UCHC women's tiebreakers (2020-21)", "https://theuchc.com/sports/2021/3/19/Playoffs2021.aspx"],
-        ["NESCAC shootouts: 1.5 points each (Wesleyan, Jan 2026)",
-         "https://athletics.wesleyan.edu/news/2026/1/18/womens-ice-hockey-amelia-molin-shakes-shootout-as-cardinals-tie-hamilton.aspx"],
-    ],
+    # npi, bracket, approximations, checks, sources (league.json rules_text)
+    **_L.rules_text,
 }
 
 
@@ -1871,83 +1771,7 @@ def race(conf, place, pts_sum, champs, sims):
 # (matched by the start of its name). A note is plain words for the page: no code names. playoff_teams
 # and byes default to the format's entry. Taken from CONF_RULES[c]["verified"], TIEBREAKS' comments
 # and RULES["approximations"]: change them together.
-RULE_SOURCES = {
-    "SUNYAC": {
-        "points": ("inferred", "USCHO SUNYAC standings", "no published legend; every team's points add up in USCHO's 2025-26 table"),
-        "shootout_points": ("inferred", ["USCHO SUNYAC standings", "Cortland report", "Oswego report"],
-                            "USCHO's 2025-26 table: a shootout after a tied overtime doesn't change points. Cortland's and "
-                            "Oswego's game reports: it can break a seeding tie (it settled the 2024-25 1st seed); no SUNYAC "
-                            "rule we could reach says how"),
-        "tiebreak": ("assumed", ["ECAC women's tie-breaking procedure", "USCHO SUNYAC standings", "Cortland 2026 tournament preview"],
-                     "The SUNYAC publishes no tiebreaker we could reach, so this borrows the first two of the ECAC's eight "
-                     "published steps (its later ones, from points against the top four on, are left out) and ends with a "
-                     "coin flip; this table lists teams still level in name order. It can't be the whole SUNYAC rule: in "
-                     "2025-26 Oswego and Cortland were level on all three (18 points, a split, 8 wins; USCHO's table) and "
-                     "Oswego was seeded 2nd (Cortland's tournament preview)"),
-        "format": ("sourced", ["SUNY Canton 2026-27 schedule release", "Cortland 2026 tournament preview"],
-                   "6 teams, byes and semifinal home games for seeds 1 and 2, 3 hosting 6 and 4 hosting 5, and the highest "
-                   "seed left hosting the final: SUNY Canton's 2026-27 schedule release. Reseeding after the first round "
-                   "rests only on Cortland's 2026 tournament preview, a school's page, not a published SUNYAC rule"),
-        "playoff_teams": ("sourced", "SUNY Canton 2026-27 schedule release", "SUNY Canton's 2026-27 schedule release (seeds 1 to 6)"),
-        "byes": ("sourced", "SUNY Canton 2026-27 schedule release", "SUNY Canton's 2026-27 schedule release"),
-    },
-    "UCHC": {
-        "points": ("inferred", None, "points aren't stated anywhere; these add up to the 2025-26 table"),
-        "shootout_points": ("inferred", None, "part of the same fit to the 2025-26 table"),
-        "tiebreak": ("inferred", "UCHC women's tiebreakers",
-                     "From the UCHC's 2020-21 rules, the latest published, in part. They list head-to-head results, league "
-                     "wins, the record against the top seeds in order, regulation wins, fewest goals allowed, goals scored "
-                     "(at most 5 a game), results against common opponents, then a coin toss. Used here: head-to-head, "
-                     "league wins and regulation wins. Left out: the record against the top seeds (which comes before "
-                     "regulation wins) and every step after regulation wins"),
-        "format": ("inferred", None, "checked against the 2026 UCHC releases, whose link isn't recorded"),
-    },
-    "CNE": {
-        "points": ("sourced", "CNE women's standings", "the 2025-26 standings legend"),
-        "shootout_points": ("sourced", "CNE women's standings", "2 for an overtime or shootout win, 1 for an overtime or shootout loss"),
-        "tiebreak": ("assumed", None, "not published anywhere reachable: head-to-head, then wins, is assumed"),
-        "format": ("inferred", None, "checked against the 2026 bracket, whose link isn't recorded"),
-    },
-    "MIAC": {
-        "points": ("sourced", "MIAC women's hockey policy book", "bylaw 6.1.2 (revised June 2026)"),
-        "shootout_points": ("sourced", "MIAC women's hockey policy book", "bylaw 6.1.2 (revised June 2026)"),
-        "tiebreak": ("inferred", "MIAC women's hockey policy book",
-                     "bylaw 7.2.1.1 (revised June 2026), its first 4 of 10 steps: head-to-head points, regulation wins, "
-                     "regulation and overtime wins, then all wins, shootouts included. Its later steps (wins against the top 4, results down "
-                     "the table, three goal-differential steps, a random draw) aren't used here. Teams still level are listed by name, and a tie isn't restarted once one team is separated"),
-        "format": ("sourced", "MIAC women's hockey policy book", "bylaw 7.2 (revised June 2026)"),
-    },
-    "MAC": {
-        "points": ("sourced", "MAC women's standings", "the 2026-27 standings legend"),
-        "shootout_points": ("sourced", "MAC women's standings", "the legend counts a shootout as overtime"),
-        "tiebreak": ("inferred", "MAC tie-breaking procedures",
-                     "Adapted from the MAC's tie-breaking procedures (all sports). Its first two steps compare won-loss "
-                     "records, head-to-head and then against teams from the top of the table down; here both compare "
-                     "standings points instead, so an overtime loss counts. Its 3rd step, goal differential among the tied "
-                     "teams, is used; its 4th, goal differential against teams from the top down, is left out"),
-        "format": ("inferred", None, "checked against the MAC's 2026 field release, whose link isn't recorded"),
-    },
-    "NESCAC": {
-        "points": ("assumed", None, "no published women's legend for wins and overtime; the 1.5 points each for a tie after "
-                   "the shootout comes from a school's game recap"),
-        "shootout_points": ("inferred", "NESCAC shootouts",
-                            "A Wesleyan game recap (January 2026) says a shootout left a team with 1.5 points in the NESCAC "
-                            "standings: here both teams get 1.5 and the shootout picks no winner. No NESCAC rule we could "
-                            "reach says so"),
-        "tiebreak": ("assumed", None, "no link to the NESCAC's rules is recorded"),
-        "format": ("inferred", None, "checked against the NESCAC's 2026 releases, whose link isn't recorded: the highest seed "
-                   "left after the quarterfinals hosts the semifinals and the final"),
-    },
-    "NCHA": {
-        "points": ("sourced", "NCHA women's standings", "the 2026-27 standings legend"),
-        "shootout_points": ("sourced", "NCHA women's standings", "2 for an overtime or shootout win, 1 for an overtime or shootout loss"),
-        "tiebreak": ("inferred", "NCHA tiebreaker criteria",
-                     "Its 1st step (head-to-head) and the win counts listed under its 2nd (regulation wins, then regulation "
-                     "and overtime wins, then shootout wins added). Its later steps (wins against the top four, results "
-                     "down the table, three goal-differential steps, a random draw) aren't used here. Teams still level are listed by name, and a tie isn't restarted once one team is separated"),
-        "format": ("inferred", None, "checked against the NCHA's 2026 releases, whose link isn't recorded"),
-    },
-}
+RULE_SOURCES = {c: {rule: tuple(v) for rule, v in rs.items()} for c, rs in _L.rule_sources.items()}   # league.json rule_sources
 AQ_SOURCE = field_rules(ratings.SEASON)["source"]     # which conferences have an automatic bid this season (FIELDS)
 AQ_NOTE = field_rules(ratings.SEASON)["note"]         # as league.json's field size says
 
@@ -2040,7 +1864,7 @@ def conference_rules(conf):
 
 RULE_LABEL = {"points": "points", "shootout_points": "shootout points", "tiebreak": "tiebreak", "format": "format"}
 # where the tournament formats of AQ_FORMATS come from (names in RULES["sources"])
-AQ_SOURCES = {"LEC": "LEC 2026 tournament", "MASCAC": "Rivier: 2026 MASCAC semifinals"}
+AQ_SOURCES = _L.aq_sources
 
 
 def rule_labels(conf, rules=None):
@@ -2301,12 +2125,11 @@ def what_matters(todo, outcomes, focus, today, days=21, show=8, byes=2):
 # a past season's games: the frozen file the backtests use (data/ncaa-fixtures/<season>.json) plus the games
 # it lacks that the schools' own pages show (fixtures/ncaa/<season>-added.json: 39 for 2025-26, among them
 # Colby at Middlebury on Mar. 7 and the Middlebury-Williams series)
-PAST_GAMES = os.path.join(HERE, "data", "ncaa-fixtures", "{season}.json")
+PAST_GAMES = _L.data_path(HERE, "ncaa-fixtures", "{season}.json")
 PAST_ADDED = os.path.join(HERE, "fixtures", "ncaa", "{season}-added.json")
 # the real fields (NCAA selections) of past seasons
-REAL_FIELDS = {"2025-26": {"aq": {"Endicott", "Wilkes", "Saint Benedict", "Amherst", "Plattsburgh", "Elmira", "Adrian"},
-                           "at_large": {"Augsburg", "Hamline", "Nazareth", "Norwich", "Williams", "Wisconsin-River Falls"},
-                           "selection": "2026-03-08"}}
+REAL_FIELDS = {s: {"aq": set(f["aq"]), "at_large": set(f["at_large"]), "selection": f["selection"]}
+               for s, f in _L.real_fields.items()}
 
 
 def past_games(season):

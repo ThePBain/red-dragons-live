@@ -25,8 +25,10 @@ import urllib.request
 from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.path.join(HERE, "data", "boxscores.json")
-OUT = os.path.join(HERE, "data", "ratings.json")
+import league  # noqa: E402
+_L = league.current()           # read once, here: the code reads the names below (registry/<league>/league.json)
+CACHE = _L.data_path(HERE, "boxscores.json")
+OUT = _L.data_path(HERE, "ratings.json")
 def season_for(d=None):
     """The hockey season a date belongs to: it turns over on August 1 ('2026-27')."""
     d = d or date.today()
@@ -45,8 +47,9 @@ SEASON = os.environ.get("RDL_SEASON", "") if re.fullmatch(r"\d{4}-\d{2}", os.env
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh) rink-tracker/0.1"}
 import focus  # noqa: E402
 CORTLAND_SITE = focus.SITE      # the focus team's site (focus.json)
-PATHS = ("/sports/womens-ice-hockey/schedule/{s}", "/sports/whockey/schedule/{s}",
-         "/sports/womens-hockey/schedule/{s}")
+PATHS = tuple(_L.schedule_paths)     # tried in order; a path's place is part of its cached page's name
+# conference and NCAA sites linked from schedule pages, not schools (opponent_sites)
+SKIP_HOSTS = tuple(_L.crawl_skip_hosts)
 
 
 def get(url, tries=3):
@@ -208,7 +211,7 @@ def opponent_sites(page, own):
         host = link.group(1).replace("http://", "https://")
         # conference and NCAA sites, not schools ("nchahockey" is the NCHA's site; a bare "cha" also
         # matched gochathamcougars.com and norwichathletics.com)
-        if any(x in host for x in ("sunyac", "ncaa.com", "uchc", "nescac", "nchahockey", own)):
+        if any(x in host for x in SKIP_HOSTS + (own,)):
             continue
         name = canon(clean(opp.group(1)))
         if name not in ("Tbd", "Tba") and not re.search(r"round|semifinal|final|tournament|classic|consolation", name, re.I):
@@ -478,7 +481,7 @@ def fit(games, key=("gh", "ga"), prior_sd=0.35, iters=200, few=None, mean=None):
     return base, home, att, dfn
 
 
-LAST_SEASON = os.path.join(HERE, "data", "ncaa-fixtures", f"{prev_season(SEASON)}.json")
+LAST_SEASON = _L.data_path(HERE, "ncaa-fixtures", f"{prev_season(SEASON)}.json")
 _last = None
 
 
@@ -614,11 +617,9 @@ def backtest(games, weights=(1.0, 0.75, 0.5, 0.25, 0.0), prior_sd=0.35, scale=(0
 
 
 PRIOR_SDS = (0.5, 0.7, 1.0, 1.4, 2.0, 2.8)
-# chosen by tools/evaluate.py --tune on two full seasons (both picked these; see cmd_fit)
-SETTINGS = {"prior_sd": 0.5, "few_games": 4, "prior_scale": [1.0, 1.0], "blend_goal_weight": 0.5,
-            # rating uncertainty in season simulations: tested from five dates last season
-            # (tools/evaluate_season.py); it didn't predict final standings better, so it's off
-            "spread": 0.0}
+# chosen by tools/evaluate.py --tune on two full seasons (both picked these; see cmd_fit); "spread" (rating
+# uncertainty in season simulations) is off: league.json ratings_settings and its note
+SETTINGS = _L.ratings_settings
 FEW_GAMES_TRIES = (0, 2, 4)
 SCALE_TRIES = [(g, s) for g in (0, 0.3, 0.5, 0.7, 0.85, 1.0) for s in (0, 0.25, 0.5, 0.75, 1.0) if (g, s) != (0, 0)]   # up to 100% of last season
 

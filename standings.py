@@ -29,10 +29,14 @@ sys.path.insert(0, HERE)
 import netcache  # noqa: E402
 import paths     # noqa: E402
 import ratings   # noqa: E402
+import league    # noqa: E402
 
 sys.path.insert(0, paths.TRACKER)
 
-MEMBERS = ["Buffalo State", "Canton", "Cortland", "Morrisville", "Oswego", "Plattsburgh", "Potsdam", "William Smith"]
+# the build team's conference race (league.json own_race_conf; ncaa.CONFERENCES holds this very list); none
+# in a league without one
+_L = league.current()
+MEMBERS = (_L.season_value("conferences", ratings.SEASON)[_L.own_race_conf] if _L.own_race_conf else [])
 SIMS = 10000
 # Playoff format (sources above): top 6; 1 and 2 get byes; first round 3v6 and 4v5; reseeded each
 # round; higher seed hosts; playoff overtime until a goal.

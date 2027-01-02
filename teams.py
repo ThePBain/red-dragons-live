@@ -29,36 +29,15 @@ import ratings
 import focus     # noqa: E402
 import ids       # noqa: E402
 import scouting   # noqa: E402
+import league     # noqa: E402
 
 
-# how team names read on screen (the canonical names are short keys for matching)
-DISPLAY = {"Jwu": "Johnson & Wales", "Western New Eng": "Western New England", "Connecticut Col": "Connecticut College",
-           "Msoe": "MSOE", "Umass Boston": "UMass Boston", "Keene St": "Keene State", "Plymouth St": "Plymouth State",
-           "Framingham St": "Framingham State", "Salem St": "Salem State", "Worcester St": "Worcester State",
-           "Mass Liberal Arts": "MCLA", "Vermont St Castleton": "Vermont State Castleton", "New England": "New England (UNE)",
-           "Wisconsin-River Falls": "UW-River Falls", "Wisconsin-Eau Claire": "UW-Eau Claire",
-           "Wisconsin-Stevens Point": "UW-Stevens Point", "Wisconsin-Superior": "UW-Superior",
-           "Concordia Moorhead": "Concordia (Minn.)", "Concordia Wisconsin": "Concordia (Wis.)", "Saint Mary's": "Saint Mary's (Minn.)",
-           "Westconn": "Western Connecticut State", "Saint Joseph": "Saint Joseph (Conn.)"}
+# how team names read on screen (the canonical names are short keys for matching; league.json display_names)
+_L = league.current()
+DISPLAY = _L.display_names
 
-# conferences' full names (teams.json conference_names), each from the conference's own site; the two whose
-# sites turn automated reads away (SUNYAC, MASCAC) from their Wikipedia articles, which link those sites.
-# Read Dec 4, 2026.
-CONFERENCE_NAMES = {
-    "CNE": ("Conference of New England", "https://cnesports.org"),
-    "UCHC": ("United Collegiate Hockey Conference", "https://theuchc.com"),
-    "MAC": ("Middle Atlantic Conference", "https://gomacsports.com"),
-    "NESCAC": ("New England Small College Athletic Conference", "https://www.nescac.com"),
-    "LEC": ("Little East Conference", "https://littleeast.com"),
-    "MASCAC": ("Massachusetts State Collegiate Athletic Conference",
-               "https://en.wikipedia.org/wiki/Massachusetts_State_Collegiate_Athletic_Conference"),
-    "SUNYAC": ("State University of New York Athletic Conference",
-               "https://en.wikipedia.org/wiki/State_University_of_New_York_Athletic_Conference"),
-    "MIAC": ("Minnesota Intercollegiate Athletic Conference", "https://miacathletics.com"),
-    "NCHA": ("Northern Collegiate Hockey Association", "https://nchahockey.org"),
-    "WIAC": ("Wisconsin Intercollegiate Athletic Conference", "https://wiacsports.com"),
-    "Independent": ("Independent", None),          # not a conference: teams with none
-}
+# conferences' full names and where each is from (teams.json conference_names; league.json conference_names)
+CONFERENCE_NAMES = {c: tuple(v) for c, v in _L.conference_names.items()}
 
 
 def conference_names():
@@ -75,7 +54,7 @@ def short_names():
     seen = {}
     for tid, s in sorted(out.items()):
         if s in seen:
-            raise ValueError(f"short name {s!r} is used by both {seen[s]} and {tid} (registry/d3-womens-hockey/teams.json)")
+            raise ValueError(f"short name {s!r} is used by both {seen[s]} and {tid} (registry/{ids.LEAGUE}/teams.json)")
         seen[s] = tid
     return out
 

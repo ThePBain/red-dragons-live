@@ -33,6 +33,7 @@ import hudl          # noqa: E402
 
 import focus  # noqa: E402
 import brand  # noqa: E402
+import league  # noqa: E402
 TEAM = focus.FEED_MATCH
 
 
@@ -50,8 +51,8 @@ def us_side(feed):
     return feedread.side_of(feed, focus.TEAM) or feedread.side_of(feed, TEAM, loose=True)
 
 
-# a schedule row whose opponent isn't known yet names its playoff round instead
-ROUND = re.compile(r"SUNYAC|NCAA")
+# a schedule row whose opponent isn't known yet names its playoff round instead (league.json round_regex)
+ROUND = re.compile(league.current().round_regex)
 
 
 def playoff_flag(opponent, team, day, games=None):
@@ -766,7 +767,7 @@ def league_data(R, goalies, pp, updated):
                       f"the day {ncaa.AQ_SOURCE} gives for the selections")
                  if field.get("selection_day") == sel else
                  rule("selection_day", sel, "inferred", picks, "The field is announced on selection Sunday",
-                      "three weeks before the last Sunday of March, as in 2024-2026"))]},
+                      ncaa.SELECTION["note"]))]},
     }
 
 

@@ -62,6 +62,10 @@ more, so a busy computer can't fail a screen).
                                                busy Saturday: within 10% of fixtures/firstload/baseline.json
   old links         python3 test_oldlinks.py   every old address and saved phone state opens what it opened when
                                                recorded (fixtures/oldlinks/expected.json); push rows' team ids
+  league            python3 test_league.py     the league files (league.py, registry/<league>/league.json): the modules'
+                                               names still steer the code, RDL_LEAGUE never reaches a D3 women's run
+  clean data        (a full run, last)         the suites left data/, registry/ and sheets/ as git has them
+                                               (git status --porcelain is empty): no suite writes tracked data
 """
 import os
 import re
@@ -122,6 +126,7 @@ SUITES = [   # (name, command, cwd, quick?: True, False or MAC)
     ("golden replay", [PY, "tools/golden.py", "--replay", "--compare"], HERE, MAC),
     ("first load", [PY, "test_firstload.py"], HERE, True),
     ("old links", [PY, "test_oldlinks.py"], HERE, True),
+    ("league", [PY, "-W", "ignore", "test_league.py"], HERE, True),
 ]
 # checks that read today's real data (saved schedule pages, the box-score cache) and may need the network:
 # useful to look at, never part of the gate (a date, a season turnover or one school's site being down
@@ -143,6 +148,7 @@ def test_env(today=None, offline=True):
     env["NODE_OPTIONS"] = f'--require "{os.path.join(GUARD, "guard.js")}" ' + env.get("NODE_OPTIONS", "")
     env.pop("RDL_TEST_OFFLINE", None)
     env.pop("RDL_TEST_TODAY", None)
+    env.pop("RDL_LEAGUE", None)         # the suites test D3 women's: a stray league choice never reaches them (league.py)
     if offline:
         env["RDL_TEST_OFFLINE"] = "1"
     if today:
@@ -155,7 +161,9 @@ UNITTEST = {"test_publish.py", "test_feeds.py", "test_scoreboard.py", "test_stan
             "test_tools.py", "test_screens.py", "test_tracker.py",
             "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
             "test_icons.py", "test_cloud_health.py", "test_preview_publish.py", "test_update_rollback.py", "test_watch.py",
-            "test_update_messages.py", "test_golden.py", "test_firstload.py", "test_oldlinks.py"}
+            "test_update_messages.py", "test_golden.py", "test_firstload.py", "test_oldlinks.py", "test_league.py"}
+# what a full run checks git still has as committed once the suites are done (DESIGN 12.1, gate cleanliness)
+TRACKED_DATA = ("data/", "registry/", "sheets/")
 
 
 def script_of(cmd):
@@ -205,18 +213,32 @@ def run_suite(cmd, cwd, env, timeout):
         raise
 
 
+def tracked_data_changes(root=HERE):
+    """git status --porcelain of the tracked data (TRACKED_DATA) in root: "" when it's as committed, None when
+    git can't say (not a git folder, no git)."""
+    try:
+        r = subprocess.run(["git", "status", "--porcelain", "--", *TRACKED_DATA], cwd=root, capture_output=True,
+                           text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
 def in_quick(is_quick, cloud=None):
     """Does a suite run in --quick (every publish)? MAC: on the Mac's publish, not the cloud's."""
     cloud = paths.CLOUD if cloud is None else cloud
     return is_quick is True or (is_quick == MAC and not cloud)
 
 
-def run(quick=False, strict=False, today=None, online=False, timeout=None):
+def run(quick=False, strict=False, today=None, online=False, timeout=None, clean=False):
     """strict (every publish): a skipped test or a missing suite is a failure, not a pass. Something
     the publish depends on that couldn't be checked hasn't been checked. Every suite runs offline (see
     test_env); online adds the optional live-data checks after them, which never fail the run. A suite
-    that runs longer than timeout seconds (suite_timeout) is stopped and fails."""
+    that runs longer than timeout seconds (suite_timeout) is stopped and fails. clean (a full run of
+    python3 test.py): after the suites, data/, registry/ and sheets/ must be as git has them committed,
+    or the run fails ("clean data"), saying whether the suites changed them or they were changed before."""
     failed = []
+    before = tracked_data_changes() if clean else None
     env = test_env(today)
     limit = suite_timeout(timeout)
     for name, cmd, cwd, is_quick in SUITES:
@@ -240,6 +262,18 @@ def run(quick=False, strict=False, today=None, online=False, timeout=None):
             failed.append(name if code is not None else f"{name} (timed out)")
             if code != 0:
                 print("       " + out.strip().replace("\n", "\n       ")[-1500:])
+    if clean:
+        after = tracked_data_changes()
+        if after is None:
+            print("  FAIL clean data      (git can't say whether data/, registry/ and sheets/ are as committed)")
+            failed.append("clean data")
+        elif after:
+            why = ("the suites changed them" if after != before else
+                   "changed before the suites ran: commit or undo that, then run the gate again")
+            print(f"  FAIL clean data      ({why})\n       " + after.replace("\n", "\n       ")[:1500])
+            failed.append("clean data")
+        else:
+            print("  ok   clean data      data/, registry/ and sheets/ as committed")
     print("all passed" if not failed else f"FAILED: {', '.join(failed)}")
     if online:
         live_checks(today)
@@ -267,4 +301,5 @@ def _arg(flag):
 
 if __name__ == "__main__":
     sys.exit(0 if run(quick="--quick" in sys.argv, strict="--strict" in sys.argv,
-                      today=_arg("--today"), online="--online" in sys.argv, timeout=_arg("--timeout")) else 1)
+                      today=_arg("--today"), online="--online" in sys.argv, timeout=_arg("--timeout"),
+                      clean="--quick" not in sys.argv) else 1)

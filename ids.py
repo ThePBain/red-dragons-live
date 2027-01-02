@@ -20,7 +20,10 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LEAGUE = "d3-womens-hockey"
+import league  # noqa: E402
+_L = league.current()               # read once, here (registry/<league>/league.json)
+LEAGUE = _L.id
+SPORT = _L.sport
 REGISTRY = os.path.join(HERE, "registry", LEAGUE, "teams.json")
 
 _cache = {}
@@ -264,7 +267,7 @@ def draft():
             if a in taken:
                 raise ValueError(f"alias {a!r} names both {taken[a]} and {t['id']}")
             taken[a] = t["id"]
-    return {"league": LEAGUE, "sport": "whockey", "season": ratings.SEASON, "teams": out}
+    return {"league": LEAGUE, "sport": SPORT, "season": ratings.SEASON, "teams": out}
 
 
 def dumps(reg):

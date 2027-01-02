@@ -34,7 +34,11 @@ sys.path.insert(0, HERE)
 import ids       # noqa: E402
 import livehost  # noqa: E402
 import ratings   # noqa: E402
+import league    # noqa: E402
 
+_L = league.current()               # read once, here (registry/<league>/league.json)
+SPORT = _L.sport                    # Sidearm's sport shortname for the league's games
+DIVISION = _L.scoreboard_division   # and its division name
 ET = ZoneInfo("America/New_York")
 AGG = "https://aggregation-service.sidearmsports.com/services/games.ashx?"
 
@@ -122,11 +126,11 @@ def listed_games(day, known, fetch=None):
     """Sidearm's list for day: the league's games with a live stats link (one copy of each)."""
     out = []
     for g in (fetch or day_games)(day):
-        if (g.get("sport") or {}).get("shortname") != "whockey":
+        if (g.get("sport") or {}).get("shortname") != SPORT:
             continue
         host, listed_away = clean((g.get("home_team") or {}).get("name")), (g.get("away_team") or {}).get("name") or ""
         away, home, site = teams_of(host, listed_away)
-        if (g.get("division") or {}).get("name") != "DIII" or not in_league(home, away):
+        if (g.get("division") or {}).get("name") != DIVISION or not in_league(home, away):
             continue
         link = (g.get("media") or {}).get("livestats") or ""
         folder = folder_for(link, known)

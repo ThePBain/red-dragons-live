@@ -1,0 +1,784 @@
+{
+ "schema": 1,
+ "id": "d3-womens-hockey",
+ "code": "w3",
+ "name": "Division III women's",
+ "sport": "whockey",
+ "gender": "women",
+ "level": "D3",
+ "sidearm_path": "womens-ice-hockey",
+ "ncaa_com": "icehockey-women/d3",
+ "scoreboard_division": "DIII",
+ "data_root": "data",
+ "build_team": "Cortland",
+ "own_race_conf": "SUNYAC",
+ "schedule_paths": [
+  "/sports/womens-ice-hockey/schedule/{s}",
+  "/sports/whockey/schedule/{s}",
+  "/sports/womens-hockey/schedule/{s}"
+ ],
+ "roster_paths": [
+  "/sports/womens-ice-hockey/roster",
+  "/sports/whockey/roster",
+  "/sports/womens-hockey/roster"
+ ],
+ "crawl_skip_hosts": [
+  "sunyac",
+  "ncaa.com",
+  "uchc",
+  "nescac",
+  "nchahockey"
+ ],
+ "site_fixes": {
+  "Endicott": "https://ecgulls.com",
+  "Worcester St": "https://wsulancers.com",
+  "Saint Joseph": "https://www.usjbluejays.com"
+ },
+ "presto_schools": [
+  "curryathletics.com",
+  "ecgulls.com",
+  "gosuffolkrams.com",
+  "athletics.mcla.edu",
+  "wsulancers.com",
+  "usjbluejays.com"
+ ],
+ "round_regex": "SUNYAC|NCAA",
+ "ratings_settings": {
+  "prior_sd": 0.5,
+  "few_games": 4,
+  "prior_scale": [
+   1.0,
+   1.0
+  ],
+  "blend_goal_weight": 0.5,
+  "spread": 0.0
+ },
+ "west_conferences": [
+  "MIAC",
+  "NCHA",
+  "WIAC"
+ ],
+ "central_teams": [
+  "Augsburg",
+  "Bethel",
+  "Saint Benedict",
+  "Concordia Moorhead",
+  "Gustavus Adolphus",
+  "Hamline",
+  "Saint Mary's",
+  "St. Catherine",
+  "St. Olaf",
+  "St. Scholastica",
+  "Aurora",
+  "Lake Forest",
+  "Concordia Wisconsin",
+  "Lawrence",
+  "Marian",
+  "Msoe",
+  "St. Norbert",
+  "Dubuque",
+  "Beloit",
+  "Wisconsin-Eau Claire",
+  "Wisconsin-River Falls",
+  "Wisconsin-Stevens Point",
+  "Wisconsin-Superior"
+ ],
+ "display_names": {
+  "Jwu": "Johnson & Wales",
+  "Western New Eng": "Western New England",
+  "Connecticut Col": "Connecticut College",
+  "Msoe": "MSOE",
+  "Umass Boston": "UMass Boston",
+  "Keene St": "Keene State",
+  "Plymouth St": "Plymouth State",
+  "Framingham St": "Framingham State",
+  "Salem St": "Salem State",
+  "Worcester St": "Worcester State",
+  "Mass Liberal Arts": "MCLA",
+  "Vermont St Castleton": "Vermont State Castleton",
+  "New England": "New England (UNE)",
+  "Wisconsin-River Falls": "UW-River Falls",
+  "Wisconsin-Eau Claire": "UW-Eau Claire",
+  "Wisconsin-Stevens Point": "UW-Stevens Point",
+  "Wisconsin-Superior": "UW-Superior",
+  "Concordia Moorhead": "Concordia (Minn.)",
+  "Concordia Wisconsin": "Concordia (Wis.)",
+  "Saint Mary's": "Saint Mary's (Minn.)",
+  "Westconn": "Western Connecticut State",
+  "Saint Joseph": "Saint Joseph (Conn.)"
+ },
+ "conference_names": {
+  "CNE": [
+   "Conference of New England",
+   "https://cnesports.org"
+  ],
+  "UCHC": [
+   "United Collegiate Hockey Conference",
+   "https://theuchc.com"
+  ],
+  "MAC": [
+   "Middle Atlantic Conference",
+   "https://gomacsports.com"
+  ],
+  "NESCAC": [
+   "New England Small College Athletic Conference",
+   "https://www.nescac.com"
+  ],
+  "LEC": [
+   "Little East Conference",
+   "https://littleeast.com"
+  ],
+  "MASCAC": [
+   "Massachusetts State Collegiate Athletic Conference",
+   "https://en.wikipedia.org/wiki/Massachusetts_State_Collegiate_Athletic_Conference"
+  ],
+  "SUNYAC": [
+   "State University of New York Athletic Conference",
+   "https://en.wikipedia.org/wiki/State_University_of_New_York_Athletic_Conference"
+  ],
+  "MIAC": [
+   "Minnesota Intercollegiate Athletic Conference",
+   "https://miacathletics.com"
+  ],
+  "NCHA": [
+   "Northern Collegiate Hockey Association",
+   "https://nchahockey.org"
+  ],
+  "WIAC": [
+   "Wisconsin Intercollegiate Athletic Conference",
+   "https://wiacsports.com"
+  ],
+  "Independent": [
+   "Independent",
+   null
+  ]
+ },
+ "known_outside": [
+  "Westfield St."
+ ],
+ "not_playing": {
+  "Anna Maria": {
+   "from": "2026-27",
+   "text": "Anna Maria College closed at the end of its spring 2026 semester, so its women's hockey team has no 2026-27 season. Its last games were in the 2026 MASCAC tournament.",
+   "source": "https://thehockeynews.com/womens/college/ncaas-anna-maria-college-to-close-leaving-womens-hockey-players-without-a-school-or-team"
+  }
+ },
+ "default_tiebreak": [
+  "h2h",
+  "wins"
+ ],
+ "aq_sources": {
+  "LEC": "LEC 2026 tournament",
+  "MASCAC": "Rivier: 2026 MASCAC semifinals"
+ },
+ "rule_sources": {
+  "SUNYAC": {
+   "points": [
+    "inferred",
+    "USCHO SUNYAC standings",
+    "no published legend; every team's points add up in USCHO's 2025-26 table"
+   ],
+   "shootout_points": [
+    "inferred",
+    [
+     "USCHO SUNYAC standings",
+     "Cortland report",
+     "Oswego report"
+    ],
+    "USCHO's 2025-26 table: a shootout after a tied overtime doesn't change points. Cortland's and Oswego's game reports: it can break a seeding tie (it settled the 2024-25 1st seed); no SUNYAC rule we could reach says how"
+   ],
+   "tiebreak": [
+    "assumed",
+    [
+     "ECAC women's tie-breaking procedure",
+     "USCHO SUNYAC standings",
+     "Cortland 2026 tournament preview"
+    ],
+    "The SUNYAC publishes no tiebreaker we could reach, so this borrows the first two of the ECAC's eight published steps (its later ones, from points against the top four on, are left out) and ends with a coin flip; this table lists teams still level in name order. It can't be the whole SUNYAC rule: in 2025-26 Oswego and Cortland were level on all three (18 points, a split, 8 wins; USCHO's table) and Oswego was seeded 2nd (Cortland's tournament preview)"
+   ],
+   "format": [
+    "sourced",
+    [
+     "SUNY Canton 2026-27 schedule release",
+     "Cortland 2026 tournament preview"
+    ],
+    "6 teams, byes and semifinal home games for seeds 1 and 2, 3 hosting 6 and 4 hosting 5, and the highest seed left hosting the final: SUNY Canton's 2026-27 schedule release. Reseeding after the first round rests only on Cortland's 2026 tournament preview, a school's page, not a published SUNYAC rule"
+   ],
+   "playoff_teams": [
+    "sourced",
+    "SUNY Canton 2026-27 schedule release",
+    "SUNY Canton's 2026-27 schedule release (seeds 1 to 6)"
+   ],
+   "byes": [
+    "sourced",
+    "SUNY Canton 2026-27 schedule release",
+    "SUNY Canton's 2026-27 schedule release"
+   ]
+  },
+  "UCHC": {
+   "points": [
+    "inferred",
+    null,
+    "points aren't stated anywhere; these add up to the 2025-26 table"
+   ],
+   "shootout_points": [
+    "inferred",
+    null,
+    "part of the same fit to the 2025-26 table"
+   ],
+   "tiebreak": [
+    "inferred",
+    "UCHC women's tiebreakers",
+    "From the UCHC's 2020-21 rules, the latest published, in part. They list head-to-head results, league wins, the record against the top seeds in order, regulation wins, fewest goals allowed, goals scored (at most 5 a game), results against common opponents, then a coin toss. Used here: head-to-head, league wins and regulation wins. Left out: the record against the top seeds (which comes before regulation wins) and every step after regulation wins"
+   ],
+   "format": [
+    "inferred",
+    null,
+    "checked against the 2026 UCHC releases, whose link isn't recorded"
+   ]
+  },
+  "CNE": {
+   "points": [
+    "sourced",
+    "CNE women's standings",
+    "the 2025-26 standings legend"
+   ],
+   "shootout_points": [
+    "sourced",
+    "CNE women's standings",
+    "2 for an overtime or shootout win, 1 for an overtime or shootout loss"
+   ],
+   "tiebreak": [
+    "assumed",
+    null,
+    "not published anywhere reachable: head-to-head, then wins, is assumed"
+   ],
+   "format": [
+    "inferred",
+    null,
+    "checked against the 2026 bracket, whose link isn't recorded"
+   ]
+  },
+  "MIAC": {
+   "points": [
+    "sourced",
+    "MIAC women's hockey policy book",
+    "bylaw 6.1.2 (revised June 2026)"
+   ],
+   "shootout_points": [
+    "sourced",
+    "MIAC women's hockey policy book",
+    "bylaw 6.1.2 (revised June 2026)"
+   ],
+   "tiebreak": [
+    "inferred",
+    "MIAC women's hockey policy book",
+    "bylaw 7.2.1.1 (revised June 2026), its first 4 of 10 steps: head-to-head points, regulation wins, regulation and overtime wins, then all wins, shootouts included. Its later steps (wins against the top 4, results down the table, three goal-differential steps, a random draw) aren't used here. Teams still level are listed by name, and a tie isn't restarted once one team is separated"
+   ],
+   "format": [
+    "sourced",
+    "MIAC women's hockey policy book",
+    "bylaw 7.2 (revised June 2026)"
+   ]
+  },
+  "MAC": {
+   "points": [
+    "sourced",
+    "MAC women's standings",
+    "the 2026-27 standings legend"
+   ],
+   "shootout_points": [
+    "sourced",
+    "MAC women's standings",
+    "the legend counts a shootout as overtime"
+   ],
+   "tiebreak": [
+    "inferred",
+    "MAC tie-breaking procedures",
+    "Adapted from the MAC's tie-breaking procedures (all sports). Its first two steps compare won-loss records, head-to-head and then against teams from the top of the table down; here both compare standings points instead, so an overtime loss counts. Its 3rd step, goal differential among the tied teams, is used; its 4th, goal differential against teams from the top down, is left out"
+   ],
+   "format": [
+    "inferred",
+    null,
+    "checked against the MAC's 2026 field release, whose link isn't recorded"
+   ]
+  },
+  "NESCAC": {
+   "points": [
+    "assumed",
+    null,
+    "no published women's legend for wins and overtime; the 1.5 points each for a tie after the shootout comes from a school's game recap"
+   ],
+   "shootout_points": [
+    "inferred",
+    "NESCAC shootouts",
+    "A Wesleyan game recap (January 2026) says a shootout left a team with 1.5 points in the NESCAC standings: here both teams get 1.5 and the shootout picks no winner. No NESCAC rule we could reach says so"
+   ],
+   "tiebreak": [
+    "assumed",
+    null,
+    "no link to the NESCAC's rules is recorded"
+   ],
+   "format": [
+    "inferred",
+    null,
+    "checked against the NESCAC's 2026 releases, whose link isn't recorded: the highest seed left after the quarterfinals hosts the semifinals and the final"
+   ]
+  },
+  "NCHA": {
+   "points": [
+    "sourced",
+    "NCHA women's standings",
+    "the 2026-27 standings legend"
+   ],
+   "shootout_points": [
+    "sourced",
+    "NCHA women's standings",
+    "2 for an overtime or shootout win, 1 for an overtime or shootout loss"
+   ],
+   "tiebreak": [
+    "inferred",
+    "NCHA tiebreaker criteria",
+    "Its 1st step (head-to-head) and the win counts listed under its 2nd (regulation wins, then regulation and overtime wins, then shootout wins added). Its later steps (wins against the top four, results down the table, three goal-differential steps, a random draw) aren't used here. Teams still level are listed by name, and a tie isn't restarted once one team is separated"
+   ],
+   "format": [
+    "inferred",
+    null,
+    "checked against the NCHA's 2026 releases, whose link isn't recorded"
+   ]
+  }
+ },
+ "rules_text": {
+  "npi": "25% winning percentage, 75% strength of schedule (opponents' NPI); road win / home loss weighted 1.1, home win / road loss 0.9; a quality-win bonus of 0.5 x (opponent NPI - 53); regular-season overtime win 0.67, loss 0.33 (full credit in the postseason); shootouts are ties; wins that would lower a team's NPI are dropped as long as 9 wins remain.",
+  "bracket": "The top 3 get byes and host quarterfinals. Five first-round games at the higher-ranked team, four quarterfinals. The semifinals and final (Mar. 2027) are at Plattsburgh's Stafford Ice Arena.",
+  "approximations": [
+   "Pairings: the committee groups teams by geography (within 500 miles) and keeps conference rivals apart; the projection pairs the 5 best unseeded teams at home with the 5 lowest, as the 2026 bracket roughly did.",
+   "Seeds: the top 3 in NPI. Selection uses NPI only, as the manual says.",
+   "Conference standings points: MIAC from its policy book; CNE, MAC and NCHA from their standings legends; SUNYAC checked against USCHO's 2025-26 table. The UCHC states none (its points are the ones that add up to the 2025-26 table), and the NESCAC publishes no women's legend for wins and overtime (a tie after the shootout is 1.5 points each, from school reports). Tiebreakers follow the MIAC (2026), NCHA, MAC and UCHC (2020-21) orders only in part (some steps are left out, and the MAC's won-loss steps compare points instead), so they're labelled inferred; each conference's page says which steps. The NESCAC order used (head-to-head regulation wins, then regulation and overtime wins, then all wins) is not sourced: no link to its rules is recorded here. SUNYAC and CNE publish none we could reach, so head-to-head then wins is assumed.",
+   "The WIAC tournament (no automatic bid) isn't simulated; its games would move NPI a little. The LEC and MASCAC have automatic bids from 2026-27 but no points system recorded here: their tournaments are simulated in their 2026 formats with the seeds in order of conference record, which is our assumption."
+  ],
+  "checks": [],
+  "sources": [
+   [
+    "NCAA 2025-26 D3 women's ice hockey pre-championship manual",
+    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2025-26D3WIH_PreChampsManual.pdf"
+   ],
+   [
+    "NCAA D3 women's ice hockey Coaches Connect minutes (Sept. 16, 2026): 9 automatic bids, 4 at-large",
+    "https://ncaaorg.s3.amazonaws.com/championships/sports/icehockey/d3/women/2026-27D3WIH_CoachConnectReport.pdf"
+   ],
+   [
+    "LEC 2026 tournament: quarterfinals and semifinal pairings",
+    "https://littleeast.com/news/2026/2/26/no-3-southern-maine-and-no-4-vtsu-castleton-advance-to-2026-lec-womens-ice-hockey-tournament-semifinals-presented-by-townshend-hockey.aspx"
+   ],
+   [
+    "Rivier: 2026 MASCAC semifinals preview",
+    "https://rivierathletics.com/news/2026/2/27/womens-ice-hockey-postseason-preview-womens-ice-hockey-set-to-host-salem-st-in-mascac-semifinals.aspx"
+   ],
+   [
+    "NCAA.com: 2026 selections (7 automatic, 6 at-large)",
+    "https://www.ncaa.com/news/icehockey-women/article/2026-03-08/ncaa-division-iii-womens-ice-hockey-selections-announced"
+   ],
+   [
+    "USCHO: 2027 D3 women's finals at Plattsburgh",
+    "https://www.uscho.com/2024/10/03/washington-dc-chicago-to-host-2027-2028-mens-frozen-fours-duluth-fairfield-get-2027-2028-womens-frozen-fours"
+   ],
+   [
+    "The Ice Garden: first official D3 women's NPI table (Feb. 2025)",
+    "https://www.theixsports.com/the-ice-garden/ncaa-hockey/ncaa-d3/ncaa-d3-womens-hockey-npi-ncaa-power-index-is-here/"
+   ],
+   [
+    "MIAC women's hockey policy book (revised June 2026)",
+    "https://miac_ftp.sidearmsports.com/custompages/policy_book/WHOCKEY.pdf"
+   ],
+   [
+    "CNE women's standings (points legend)",
+    "https://cnesports.org/standings.aspx?standings=303"
+   ],
+   [
+    "MAC women's standings (points legend)",
+    "https://gomacsports.com/standings.aspx?path=whockey"
+   ],
+   [
+    "MAC tie-breaking procedures",
+    "https://static.gomacsports.com/custompages/FactBooks/9.%20Tiebreakers.pdf"
+   ],
+   [
+    "NCHA women's standings (points legend)",
+    "https://nchahockey.org/standings.aspx?path=whockey"
+   ],
+   [
+    "NCHA tiebreaker criteria",
+    "https://nchahockey.org/sports/2023/10/14/tiebreaker_criteria.aspx?path=general"
+   ],
+   [
+    "UCHC women's tiebreakers (2020-21)",
+    "https://theuchc.com/sports/2021/3/19/Playoffs2021.aspx"
+   ],
+   [
+    "NESCAC shootouts: 1.5 points each (Wesleyan, Jan 2026)",
+    "https://athletics.wesleyan.edu/news/2026/1/18/womens-ice-hockey-amelia-molin-shakes-shootout-as-cardinals-tie-hamilton.aspx"
+   ]
+  ]
+ },
+ "real_fields": {
+  "2025-26": {
+   "aq": [
+    "Endicott",
+    "Wilkes",
+    "Saint Benedict",
+    "Amherst",
+    "Plattsburgh",
+    "Elmira",
+    "Adrian"
+   ],
+   "at_large": [
+    "Augsburg",
+    "Hamline",
+    "Nazareth",
+    "Norwich",
+    "Williams",
+    "Wisconsin-River Falls"
+   ],
+   "selection": "2026-03-08"
+  }
+ },
+ "selection_day": {
+  "rule": "weeks_before_last_sunday",
+  "month": 3,
+  "weeks": 3,
+  "status": "inferred",
+  "note": "three weeks before the last Sunday of March, as in 2024-2026"
+ },
+ "season_keys": {
+  "carry_over": [
+   "field",
+   "npi",
+   "ncaa_byes",
+   "conferences",
+   "conf_rules",
+   "aq_formats",
+   "tiebreaks"
+  ],
+  "never_carry": [
+   "finals_host",
+   "selection_day",
+   "venues",
+   "regional_sites",
+   "dates"
+  ]
+ },
+ "seasons": {
+  "2025-26": {
+   "field": {
+    "aq": [
+     "CNE",
+     "MAC",
+     "MIAC",
+     "NESCAC",
+     "SUNYAC",
+     "NCHA",
+     "UCHC"
+    ],
+    "at_large": 6,
+    "source": "NCAA 2025-26 D3 women's ice hockey pre-championship manual",
+    "note": "the 2025-26 manual and the 2026 field"
+   },
+   "npi": {
+    "win_pct": 0.25,
+    "sos": 0.75,
+    "home_win": 0.9,
+    "road_win": 1.1,
+    "home_loss": 1.1,
+    "road_loss": 0.9,
+    "qwb": 53.0,
+    "qwb_mult": 0.5,
+    "ot_regular": [
+     67,
+     33
+    ],
+    "min_wins": 9
+   },
+   "ncaa_byes": 3
+  },
+  "2026-27": {
+   "field": {
+    "aq": [
+     "CNE",
+     "MAC",
+     "MIAC",
+     "NESCAC",
+     "SUNYAC",
+     "NCHA",
+     "UCHC",
+     "LEC",
+     "MASCAC"
+    ],
+    "at_large": 4,
+    "source": "NCAA D3 women's ice hockey Coaches Connect minutes",
+    "note": "the NCAA's minutes of its Sept. 16, 2026 call with the coaches: 9 automatic bids (the Little East and MASCAC are new this season) and 4 at-large (the 2026-27 manual isn't out yet)"
+   },
+   "conferences": {
+    "CNE": [
+     "Curry",
+     "Endicott",
+     "Jwu",
+     "Nichols",
+     "Suffolk",
+     "New England",
+     "Western New Eng",
+     "Roger Williams"
+    ],
+    "UCHC": [
+     "Albertus Magnus",
+     "Chatham",
+     "Elmira",
+     "Hilbert",
+     "Manhattanville",
+     "Nazareth",
+     "St. John Fisher",
+     "Utica"
+    ],
+    "MAC": [
+     "Alvernia",
+     "Arcadia",
+     "Hood",
+     "King's",
+     "Lebanon Valley",
+     "Neumann",
+     "Stevenson",
+     "Wilkes"
+    ],
+    "NESCAC": [
+     "Amherst",
+     "Bowdoin",
+     "Colby",
+     "Connecticut Col",
+     "Hamilton",
+     "Middlebury",
+     "Trinity",
+     "Wesleyan",
+     "Williams"
+    ],
+    "LEC": [
+     "Keene St",
+     "New England College",
+     "Norwich",
+     "Plymouth St",
+     "Umass Boston",
+     "Southern Maine",
+     "Vermont St Castleton",
+     "Westconn"
+    ],
+    "MASCAC": [
+     "Anna Maria",
+     "Framingham St",
+     "Mass Liberal Arts",
+     "Rivier",
+     "Salem St",
+     "Worcester St",
+     "Saint Joseph"
+    ],
+    "SUNYAC": [
+     "Buffalo State",
+     "Canton",
+     "Cortland",
+     "Morrisville",
+     "Oswego",
+     "Plattsburgh",
+     "Potsdam",
+     "William Smith"
+    ],
+    "Independent": [
+     "Salve Regina",
+     "Hiram"
+    ],
+    "MIAC": [
+     "Augsburg",
+     "Bethel",
+     "Saint Benedict",
+     "Concordia Moorhead",
+     "Gustavus Adolphus",
+     "Hamline",
+     "Saint Mary's",
+     "St. Catherine",
+     "St. Olaf",
+     "St. Scholastica"
+    ],
+    "NCHA": [
+     "Adrian",
+     "Aurora",
+     "Concordia Wisconsin",
+     "Dubuque",
+     "Lake Forest",
+     "Lawrence",
+     "Marian",
+     "Msoe",
+     "St. Norbert",
+     "Trine"
+    ],
+    "WIAC": [
+     "Beloit",
+     "Wisconsin-Eau Claire",
+     "Wisconsin-River Falls",
+     "Wisconsin-Stevens Point",
+     "Wisconsin-Superior"
+    ]
+   },
+   "conf_rules": {
+    "SUNYAC": {
+     "points": [
+      2,
+      2,
+      1,
+      1
+     ],
+     "shootout": false,
+     "format": "six_byes2_reseed",
+     "verified": "points and format (standings.py; checked against USCHO's 2025-26 table)"
+    },
+    "UCHC": {
+     "points": [
+      3,
+      2,
+      1,
+      1
+     ],
+     "shootout": false,
+     "format": "six_byes2_reseed",
+     "verified": "format checked against the 2026 UCHC releases, whose link isn't recorded (top 6, seeds 1-2 bye and host semis, final at higher seed); tiebreakers only in part (UCHC women's tiebreakers, 2020-21, the latest published: head-to-head, league wins and regulation wins are used; the record against the top seeds, which comes before regulation wins, and every step after regulation wins are left out). Points aren't stated anywhere: these add up to the 2025-26 table"
+    },
+    "CNE": {
+     "points": [
+      3,
+      2,
+      1,
+      null
+     ],
+     "shootout": true,
+     "format": "five_byes3",
+     "verified": "format checked against the 2026 bracket, whose link isn't recorded (5 at 4, then 1 hosts that winner and 2 hosts 3, final at the top seed); points (CNE standings legend, 2025-26: 3 regulation win, 2 overtime or shootout win, 1 overtime or shootout loss). Tiebreaker not published"
+    },
+    "MIAC": {
+     "points": [
+      3,
+      2,
+      1,
+      null
+     ],
+     "shootout": true,
+     "format": "five_byes3",
+     "verified": "points and format (MIAC policy book, revised June 2026, bylaws 6.1.2 and 7.2); tiebreakers only in part (bylaw 7.2.1.1: its first 4 of 10 steps)"
+    },
+    "MAC": {
+     "points": [
+      3,
+      2,
+      1,
+      null
+     ],
+     "shootout": true,
+     "format": "four",
+     "verified": "format checked against the MAC's 2026 field release, whose link isn't recorded (top 4, 1v4 and 2v3, final at the highest remaining seed); points (MAC standings legend, 2026-27: 3 / 2 / 1, a shootout as overtime); tiebreakers only in part and adapted (MAC tie-breaking procedures, all sports: standings points are compared where it compares won-loss records, and its 4th step is left out)"
+    },
+    "NESCAC": {
+     "points": [
+      3,
+      2,
+      1,
+      1.5
+     ],
+     "shootout": false,
+     "format": "eight_one_site",
+     "verified": "format checked against the NESCAC's 2026 releases, whose link isn't recorded (top 8, quarterfinals at higher seeds, semis and final hosted by the highest remaining seed); a tie after the shootout is 1.5 points each (school reports, 2025 and 2026). The win and overtime points have no published women's legend, and no link to its tiebreaker is recorded"
+    },
+    "NCHA": {
+     "points": [
+      3,
+      2,
+      1,
+      null
+     ],
+     "shootout": true,
+     "format": "eight_series",
+     "verified": "format checked against the NCHA's 2026 releases, whose link isn't recorded (top 8, two-game quarterfinal series at the higher seed, then single games); points (NCHA standings legend, 2026-27: 3 win, 2 overtime or shootout win, 1 overtime or shootout loss); tiebreakers only in part (NCHA tiebreaker criteria: its 1st step and the win counts under its 2nd; the later steps are left out)"
+    }
+   },
+   "aq_formats": {
+    "LEC": {
+     "format": "six_byes2_reseed",
+     "verified": "format checked against the 2026 LEC tournament, its first (littleeast.com, Feb. 26 and Mar. 1, 2026): 6 teams; 3 hosted 6 and 4 hosted 5; 1 hosted 4 and 2 hosted 3 in the semifinals; 1 hosted the final"
+    },
+    "MASCAC": {
+     "format": "five_byes3",
+     "verified": "format checked against the 2026 MASCAC tournament (Rivier's preview, Feb. 27, 2026): 1 met the 4-5 winner (5 seed Framingham State) and 2 hosted 3 in the semifinals; the final at the highest seed left"
+    }
+   },
+   "tiebreaks": {
+    "MIAC": [
+     "h2h",
+     "reg",
+     "regot",
+     "wins"
+    ],
+    "NESCAC": [
+     "h2h_reg",
+     "h2h_regot",
+     "h2h_wins",
+     "wins"
+    ],
+    "NCHA": [
+     "h2h",
+     "reg",
+     "regot",
+     "wins"
+    ],
+    "UCHC": [
+     "h2h",
+     "wins",
+     "reg"
+    ],
+    "MAC": [
+     "h2h",
+     "vs_order",
+     "gd_tied"
+    ]
+   },
+   "finals_host": "Plattsburgh"
+  }
+ },
+ "notes": {
+  "file": "Everything about D3 women's that was a constant in the code (R1a, a pure move: same values, same order; list and member order is the simulations' random-number order). league.py reads it; each module copies what it needs once, at import, into its old names (ncaa.CONF_RULES, ratings.PATHS, ...).",
+  "build_team": "the build team: focus.json's \"team\" (focus.json is unchanged and frozen through R8; test_league.py checks they agree)",
+  "own_race_conf": "the conference whose race standings.py simulates (season.json \"standings\"); its members are standings.MEMBERS",
+  "data_root": "where this league's tracked data lives, under the repo (D3 women's keeps every path it had: data/...)",
+  "schedule_paths": "Sidearm schedule paths, tried in order; a path's place in the list is part of its cached page's name (ncaa.schedule_page)",
+  "roster_paths": "Sidearm roster paths, tried in order; a path's place is part of its cached page's name (rosters.py)",
+  "crawl_skip_hosts": "conference and NCAA sites linked from schedule pages, not schools (ratings.opponent_sites; \"nchahockey\" is the NCHA's site; a bare \"cha\" also matched gochathamcougars.com and norwichathletics.com)",
+  "site_fixes": "checked by hand: links on other schools' pages pointed these at the wrong school (Worcester State and Saint Joseph: Rivier's 2026-27 schedule links them, Dec 4, 2026; both are PrestoSports sites, which are never read)",
+  "presto_schools": "schools whose own athletics site runs on PrestoSports (their home pages say so; checked Dec 4, 2026): Curry, Endicott, Suffolk, MCLA, Worcester State, Saint Joseph (Conn.). Never fetched (livehost.PRESTO_SCHOOLS)",
+  "round_regex": "a schedule row whose opponent isn't known yet names its playoff round instead (export_site.ROUND)",
+  "ratings_settings": "chosen by tools/evaluate.py --tune on two full seasons (both picked these; see ratings.cmd_fit). spread: rating uncertainty in season simulations, tested from five dates last season (tools/evaluate_season.py); it didn't predict final standings better, so it's off",
+  "west_conferences": "the West region in the NCAA bracket's pairing cost (ncaa.WEST)",
+  "central_teams": "a schedule page writes its times in its own school's time zone without saying which (checked Dec 2026: Adrian and Trine list every game with a Central-time school an hour later than their opponents' pages do); these are on Central time (MIAC in Minnesota; NCHA in Illinois, Wisconsin and Iowa; WIAC), everyone else Eastern (ncaa.CENTRAL)",
+  "display_names": "how team names read on screen (the canonical names are short keys for matching; teams.DISPLAY)",
+  "conference_names": "conferences' full names (teams.json conference_names), each from the conference's own site; the two whose sites turn automated reads away (SUNYAC, MASCAC) from their Wikipedia articles, which link those sites. Read Dec 4, 2026",
+  "known_outside": "names that show up on the D3 scoreboard but aren't teams here: Westfield State (no varsity games in 2026-27)",
+  "not_playing": "programs in the conferences that play no games in a season, with why (a source for the reason): their team page says so, and they take no place in that season's conference table, tournament or race",
+  "default_tiebreak": "SUNYAC, CNE: not published anywhere reachable",
+  "aq_sources": "where the tournament formats of aq_formats come from (names in rules_text.sources)",
+  "rule_sources": "rule -> [status, source, note] for each conference's rule labels (see ncaa.py's comment at RULE_SOURCES); each source is recorded in rules_text.sources or standings.RULES sources",
+  "rules_text": "the NCAA page's rule texts (ncaa.RULES; its \"field\" line is written from this season's field)",
+  "real_fields": "the real fields (NCAA selections) of past seasons (ncaa.check)",
+  "selection_day": "NCAA selection Sunday for the season: three weeks before the last Sunday of March (the championship weekend). Matches 2024-2026, and the 2027 first round on Cortland's schedule (Mar 13); no 2026-27 source gives the day, so it's inferred (ncaa.selection_day)",
+  "season_keys": "per-season values. carry_over: a season without its own value uses the latest earlier season's (labelled 'inferred: carried over from <season>'), and a season before the first listed uses the first listed one, as ncaa.field_rules always did. never_carry: only the season's own value, else not recorded (modelled neutral)",
+  "seasons.field": "the NCAA field by season: whose conference champions get automatic bids and how many at-large teams. 2025-26: the pre-championship manual (2026 championship) and the 2026 field. 2026-27: the NCAA's D3 women's ice hockey Coaches Connect minutes (Sept. 16, 2026): 13-team bracket, 9 AQs, 4 at-large (the 2026-27 manual isn't out)",
+  "seasons.npi": "the committee's NPI settings (NPI dials), 2025-26 manual section 2.4; 2026-27 carries them over",
+  "seasons.ncaa_byes": "the top 3 seeds skip the first round and host quarterfinals (the 2026 bracket; rules_text.bracket)",
+  "seasons.finals_host": "2027 finals (the 2026-27 season), awarded in the NCAA's 2024 site selection",
+  "seasons.conferences": "2025-26 regional alignment (pre-championship manual, Appendix B): every eligible team; plus the programs that began varsity play in 2026-27, each in the conference its own or its rivals' schedule pages mark (Dec 2026): Roger Williams in the CNE, Western Connecticut State in the LEC, Saint Joseph (Conn.) in the MASCAC and Hiram as an independent. Teams are appended, never reordered",
+  "seasons.conf_rules": "points (reg win, OT/SO win, OT/SO loss, tie), shootout flag and tournament format; each \"verified\" says where it comes from",
+  "seasons.aq_formats": "conferences with an automatic bid whose points and tiebreakers aren't recorded: their tournament, as last played, decides the bid, seeded by conference record (an assumption)",
+  "seasons.tiebreaks": "MIAC: policy book (June 2026) 7.2.1.1, first 4 of 10 steps. NESCAC: not sourced (no link to its rules is recorded). NCHA: tiebreaker criteria, step 1 and step 2's win counts. UCHC: women's tiebreakers (2020-21, the latest found), in part. MAC: tie-breaking procedures (all sports): head-to-head, record against the conference from the top down, goal differential among the tied teams (its 4th step left out)"
+ }
+}
