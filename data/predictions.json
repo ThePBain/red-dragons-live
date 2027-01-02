@@ -1,12 +1,12 @@
 {
  "12161": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Potsdam",
   "pre": {
-   "them": 1.422,
-   "themShots": 18.0,
-   "us": 3.126,
-   "usShots": 41.73
+   "them": 1.416,
+   "themShots": 17.92,
+   "us": 3.133,
+   "usShots": 42.05
   }
  },
  "12167": {
@@ -30,143 +30,143 @@
   }
  },
  "12169": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Manhattanville",
   "pre": {
-   "them": 1.276,
-   "themShots": 16.47,
-   "us": 3.98,
-   "usShots": 46.33
+   "them": 1.274,
+   "themShots": 16.44,
+   "us": 3.974,
+   "usShots": 46.17
   }
  },
  "12170": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Manhattanville",
   "pre": {
-   "them": 1.276,
-   "themShots": 16.47,
-   "us": 3.98,
-   "usShots": 46.33
+   "them": 1.274,
+   "themShots": 16.44,
+   "us": 3.974,
+   "usShots": 46.17
   }
  },
  "12171": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Albertus Magnus",
   "pre": {
-   "them": 1.347,
-   "themShots": 19.32,
-   "us": 3.772,
-   "usShots": 36.47
+   "them": 1.346,
+   "themShots": 19.31,
+   "us": 3.765,
+   "usShots": 36.31
   }
  },
  "12172": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Albertus Magnus",
   "pre": {
-   "them": 1.347,
-   "themShots": 19.32,
-   "us": 3.772,
-   "usShots": 36.47
+   "them": 1.346,
+   "themShots": 19.31,
+   "us": 3.765,
+   "usShots": 36.31
   }
  },
  "12173": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Oswego",
   "pre": {
-   "them": 2.092,
-   "themShots": 26.61,
-   "us": 2.306,
-   "usShots": 25.7
+   "them": 2.064,
+   "themShots": 25.13,
+   "us": 2.421,
+   "usShots": 26.88
   }
  },
  "12174": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Canton",
   "pre": {
-   "them": 1.551,
-   "themShots": 22.27,
-   "us": 2.594,
-   "usShots": 37.75
+   "them": 1.546,
+   "themShots": 22.13,
+   "us": 2.6,
+   "usShots": 37.82
   }
  },
  "12175": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Morrisville",
   "pre": {
-   "them": 1.047,
-   "themShots": 15.56,
-   "us": 4.919,
-   "usShots": 59.0
+   "them": 1.043,
+   "themShots": 15.46,
+   "us": 4.928,
+   "usShots": 59.01
   }
  },
  "12176": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Morrisville",
   "pre": {
-   "them": 1.101,
-   "themShots": 15.98,
-   "us": 4.679,
-   "usShots": 57.44
+   "them": 1.096,
+   "themShots": 15.87,
+   "us": 4.688,
+   "usShots": 57.48
   }
  },
  "12177": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Buffalo St.",
   "pre": {
-   "them": 1.435,
-   "themShots": 16.53,
-   "us": 3.556,
-   "usShots": 34.75
+   "them": 1.426,
+   "themShots": 16.4,
+   "us": 3.57,
+   "usShots": 35.16
   }
  },
  "12178": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "William Smith",
   "pre": {
-   "them": 1.567,
-   "themShots": 22.75,
-   "us": 3.114,
-   "usShots": 33.93
+   "them": 1.556,
+   "themShots": 22.54,
+   "us": 3.127,
+   "usShots": 34.28
   }
  },
  "12179": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Canton",
   "pre": {
-   "them": 1.63,
-   "themShots": 22.88,
-   "us": 2.467,
-   "usShots": 36.75
+   "them": 1.625,
+   "themShots": 22.72,
+   "us": 2.474,
+   "usShots": 36.84
   }
  },
  "12180": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Oswego",
   "pre": {
-   "them": 2.199,
-   "themShots": 27.34,
-   "us": 2.193,
-   "usShots": 25.02
+   "them": 2.17,
+   "themShots": 25.8,
+   "us": 2.303,
+   "usShots": 26.18
   }
  },
  "12181": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Hamilton",
   "pre": {
-   "them": 2.648,
-   "themShots": 30.81,
-   "us": 1.915,
-   "usShots": 27.9
+   "them": 2.644,
+   "themShots": 30.76,
+   "us": 1.913,
+   "usShots": 27.82
   }
  },
  "12182": {
-  "at": "2027-01-01T20:01",
+  "at": "2027-01-01T21:46",
   "opponent": "Plattsburgh",
   "pre": {
-   "them": 2.693,
-   "themShots": 31.28,
-   "us": 1.829,
-   "usShots": 22.12
+   "them": 2.686,
+   "themShots": 31.39,
+   "us": 1.821,
+   "usShots": 22.07
   }
  }
 }

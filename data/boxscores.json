@@ -11977,6 +11977,38 @@
     "Hood",
     "Hiram"
    ]
+  },
+  "ephsports.williams.edu/sports/womens-ice-hockey/stats/2026-27/oswego-state/boxscore/18730": {
+   "date": "2027-01-01",
+   "home": "Williams",
+   "away": "Oswego",
+   "gh": 4,
+   "ga": 2,
+   "sh": 37,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Oswego St."
+   ]
+  },
+  "oswegolakers.com/sports/womens-ice-hockey/stats/2026-27/williams/boxscore/23359": {
+   "date": "2027-01-01",
+   "home": "Williams",
+   "away": "Oswego",
+   "gh": 4,
+   "ga": 2,
+   "sh": 37,
+   "sa": 13,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Williams",
+    "Oswego St."
+   ]
   }
  },
  "skip": [
