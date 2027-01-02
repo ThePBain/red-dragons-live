@@ -11945,6 +11945,38 @@
     "Amherst",
     "Bowdoin"
    ]
+  },
+  "hoodathletics.com/sports/womens-ice-hockey/stats/2026-27/hiram-college/boxscore/12217": {
+   "date": "2027-01-01",
+   "home": "Hood",
+   "away": "Hiram",
+   "gh": 11,
+   "ga": 0,
+   "sh": 91,
+   "sa": 7,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Hood",
+    "Hiram"
+   ]
+  },
+  "hiramterriers.com/sports/womens-ice-hockey/stats/2026-27/hood-college/boxscore/7348": {
+   "date": "2027-01-01",
+   "home": "Hood",
+   "away": "Hiram",
+   "gh": 11,
+   "ga": 0,
+   "sh": 91,
+   "sa": 7,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "Hood",
+    "Hiram"
+   ]
   }
  },
  "skip": [
