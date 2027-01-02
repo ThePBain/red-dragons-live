@@ -222,19 +222,32 @@ class PublishComparison(unittest.TestCase):
 
 
 class HealthMessage(unittest.TestCase):
-    def run_health(self, checks, today_game=None, manifest=None):
+    def run_health(self, checks, manifest=None, season=None, at=None):
+        """The published copy (site/alerts/health.py) run as the daily check does, in dry-run. season: the
+        published season.json (the game-day note reads today's game from it); at: the moment the check runs
+        (epoch seconds, testenv/fakeclock.py), else now."""
         tmp = tempfile.mkdtemp()
         try:
             os.makedirs(os.path.join(tmp, "data"))
             if manifest is not None:
                 json.dump(manifest, open(os.path.join(tmp, "manifest.json"), "w"))
+            if season is not None:
+                json.dump(season, open(os.path.join(tmp, "data", "season.json"), "w"))
             os.makedirs(os.path.join(tmp, "alerts"))
-            shutil.copy(os.path.join(HERE, "cloud", "health.py"), os.path.join(tmp, "alerts", "health.py"))
+            script = os.path.join(tmp, "alerts", "health.py")
+            shutil.copy(os.path.join(HERE, "cloud", "health.py"), script)
             from datetime import datetime
-            json.dump({"v": "x", "built": datetime.now().isoformat(timespec="seconds")}, open(os.path.join(tmp, "version.json"), "w"))
-            json.dump({"checks": checks, "today_game": today_game}, open(os.path.join(tmp, "data", "health.json"), "w"))
-            env = {k: v for k, v in os.environ.items() if k not in ("NTFY_TOPIC", "GITHUB_TOKEN")} | {"DRY_RUN": "1"}
-            return subprocess.run([sys.executable, os.path.join(tmp, "alerts", "health.py")], capture_output=True, text=True, env=env).stdout
+            built = datetime.fromtimestamp(at) if at is not None else datetime.now()
+            json.dump({"v": "x", "built": built.isoformat(timespec="seconds")}, open(os.path.join(tmp, "version.json"), "w"))
+            json.dump({"checks": checks}, open(os.path.join(tmp, "data", "health.json"), "w"))
+            env = {k: v for k, v in os.environ.items() if k not in ("NTFY_TOPIC", "NTFY_OPS_TOPIC", "GITHUB_TOKEN")} | {"DRY_RUN": "1"}
+            cmd = [sys.executable, script]
+            if at is not None:
+                cmd = [sys.executable, "-c", "import runpy, sys; sys.path.insert(0, sys.argv[1]); import fakeclock; "
+                       "fakeclock.fake_now(float(sys.argv[2])); sys.argv = sys.argv[3:]; "
+                       "runpy.run_path(sys.argv[0], run_name='__main__')",
+                       os.path.join(HERE, "testenv"), str(at), script]
+            return subprocess.run(cmd, capture_output=True, text=True, env=env).stdout
         finally:
             shutil.rmtree(tmp)
 
@@ -261,10 +274,23 @@ class HealthMessage(unittest.TestCase):
         self.assertIn("[would send] The app needs a look", self.run_health(bad, manifest={"name": "%BRAND_NAME%"}))
 
     def test_game_day_message(self):
-        g = {"opponent": "Utica", "start": "2026-12-04T19:00:00-05:00", "folder": "cortland"}
-        out = self.run_health([{"name": "Today's game: odds", "ok": True, "detail": "ready"}], g)
-        self.assertIn("Game day: Utica at 7:00 PM", out)
+        # the game comes from the published season.json (cloud/health.py todays_game), the team as the
+        # schedule names it; the note goes out 88 to 58 minutes before puck drop (GitHub's window)
+        from datetime import datetime
+        season = {"team": "Cortland", "games": [
+            {"id": "g1", "date": "2026-12-04", "start": "2026-12-04T19:00:00-05:00", "opponent": "Utica",
+             "folder": "cortland", "pre": {"us": 2.5, "them": 2.0}},
+            {"id": "g0", "date": "2026-11-20", "start": "2026-11-20T19:00:00-05:00", "opponent": "Elmira",
+             "final": {"us": 3, "them": 1}}]}
+        ok = [{"name": "Team ratings", "ok": True, "detail": "fine"}]
+        at = lambda s: datetime.fromisoformat(s).timestamp()
+        out = self.run_health(ok, season=season, at=at("2026-12-04T17:40:00-05:00"))     # 80 minutes before
+        self.assertIn("[would send] Game day: Cortland vs Utica at 7:00 PM", out)
+        self.assertIn("Live stats feed found, win chances ready.", out)
         self.assertNotIn("needs a look", out)
+        # too early for the note, and a day with no game: nothing is sent
+        self.assertNotIn("[would send]", self.run_health(ok, season=season, at=at("2026-12-04T12:00:00-05:00")))
+        self.assertNotIn("[would send]", self.run_health(ok, season=season, at=at("2026-12-05T17:40:00-05:00")))
 
 
 class PublishGuard(unittest.TestCase):
@@ -783,6 +809,41 @@ class HermeticGate(unittest.TestCase):
             self.assertNotIn(cmd[-1], gate, name)
             self.assertTrue(os.path.exists(os.path.join(HERE, cmd[-1])), cmd[-1])
 
+    def test_a_hung_suite_fails_instead_of_hanging_the_gate(self):
+        # test.py stops a suite that runs past its time limit, with what it started, and fails it by name
+        import contextlib
+        import io
+        import test
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        flag = os.path.join(tmp, "child-alive")
+        with open(os.path.join(tmp, "child.py"), "w") as f:     # what the hung suite started
+            f.write(f"import time\ntime.sleep(3)\nopen({flag!r}, 'w').close()\n")
+        with open(os.path.join(tmp, "hangs.py"), "w") as f:
+            f.write("import subprocess, sys, time\nprint('started', flush=True)\n"
+                    "subprocess.Popen([sys.executable, 'child.py'])\ntime.sleep(60)\n")
+        with open(os.path.join(tmp, "passes.py"), "w") as f:
+            f.write("print('fine')\n")
+        quick = [("hangs", [sys.executable, "hangs.py"], tmp, True), ("passes", [sys.executable, "passes.py"], tmp, True)]
+        saved = test.SUITES
+        test.SUITES = quick
+        self.addCleanup(setattr, test, "SUITES", saved)
+        buf = io.StringIO()
+        t = time.time()
+        with contextlib.redirect_stdout(buf):
+            ok = test.run(timeout=1)
+        out = buf.getvalue()
+        self.assertFalse(ok)
+        self.assertLess(time.time() - t, 30)
+        self.assertRegex(out, r"FAIL hangs .*timed out: still running after 1 s, stopped")
+        self.assertIn("started", out)                       # what it printed before it was stopped
+        self.assertRegex(out, r"ok   passes")                # the rest of the gate still runs
+        self.assertIn("FAILED: hangs (timed out)", out)
+        time.sleep(4)
+        self.assertFalse(os.path.exists(flag), "the hung suite's own child was left running")
+        self.assertEqual(test.suite_timeout(), float(os.environ.get("RDL_SUITE_TIMEOUT") or test.SUITE_TIMEOUT))
+        self.assertEqual(test.suite_timeout("12"), 12.0)
+
     def test_every_test_file_is_in_the_gate(self):
         # a new suite left out of test.SUITES never runs before a publish (screen pages, *_screen.js, are run by
         # test_screens.py; the live-data checks are test.ONLINE)
@@ -1167,7 +1228,7 @@ class LeagueFile(unittest.TestCase):
 class PublishedSettings(unittest.TestCase):
     def test_alert_settings_are_an_allowlist(self):
         import export_site
-        cfg = {"team_name": "T", "team_match": "t", "sport": "whockey", "schedule_url": "https://x/s", "home_folder": "t",
+        cfg = {"team_name": "T", "team_id": "t", "team_match": "t", "sport": "whockey", "schedule_url": "https://x/s", "home_folder": "t",
                "known_folders": {"a": "b"}, "ntfy_server": "https://ntfy.sh", "focus_player": "1",
                "ntfy_topic": "private-1", "ntfy_ops_topic": "private-2", "new_private_key": "private-3", "phone": "private-4"}
         out = export_site.published_alert_settings(cfg)

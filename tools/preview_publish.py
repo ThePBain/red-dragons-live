@@ -192,7 +192,13 @@ def push(out, url, branch):
     work = tempfile.mkdtemp(prefix="rdl-preview-push-")
     try:
         r = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", branch, url, work], capture_output=True, text=True)
-        if r.returncode != 0:                      # a new branch (or a new, empty repository)
+        if r.returncode != 0:
+            # only a branch the repository doesn't have yet (or a new, empty repository) starts afresh: a clone
+            # that failed for any other reason (the repository unreachable, a busy computer) must not become a
+            # new history that the push then can't put over the branch's own
+            ls = subprocess.run(["git", "ls-remote", "--exit-code", "--heads", url, branch], capture_output=True, text=True)
+            if ls.returncode != 2:                 # 0: the branch is there; anything else: couldn't ask
+                raise SystemExit(f"preview: couldn't fetch {url} branch {branch} ({(r.stderr or ls.stderr).strip()[:300]})")
             shutil.rmtree(work, ignore_errors=True)
             os.makedirs(work)
             for a in (("init", "-q"), ("checkout", "-q", "--orphan", branch), ("remote", "add", "origin", url)):

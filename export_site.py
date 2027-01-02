@@ -382,8 +382,9 @@ _hudl_games = None
 # read from it (alerts/tracker.py, export_site.schedule). Anything else in alerts/config.json, such as the
 # alert channels (ntfy_topic, ntfy_ops_topic: repository secrets in the cloud) or a key added later, stays
 # on the Mac. focus_player is here only because the cloud tracker reads it from this file; once the tracker
-# can read it from a secret it should come off this list (TODO.md).
-PUBLISHED_ALERT_KEYS = ("team_name", "team_match", "sport", "schedule_url", "home_folder", "known_folders",
+# can read it from a secret it should come off this list (TODO.md). team_id is the team's public id in the
+# app (its slug, the same one data/teams.json publishes), not a secret.
+PUBLISHED_ALERT_KEYS = ("team_name", "team_id", "team_match", "sport", "schedule_url", "home_folder", "known_folders",
                         "ntfy_server", "focus_player")
 
 

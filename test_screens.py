@@ -598,8 +598,9 @@ class Screens(unittest.TestCase):
         self.assertNotIn("net goals per 60", self.render("#more/ratings"))
         # Goal alerts (alerts.js): one status line, the same as More > Settings. As published (no push key) it says
         # only that alerts from the app aren't available yet, whoever's phone it is; with a key (pushtest's
-        # stand-in), the build team's follower reads that its games have them, another team's follower that its
-        # don't yet, and nobody has one team put in front of them
+        # stand-in), every follower reads that each team they follow can have them (turned on team by team,
+        # web/alerts.js alertsStatus), someone who follows no team that following one brings them, and nobody
+        # has one team put in front of them
         alertsp = lambda dom: (re.search(r'id="alertsp"[^>]*>(.*?)</section>', dom, re.S) or [None, ""])[1]
         status = lambda dom: html.unescape((re.search(r'id="alertstatus"[^>]*>(.*?)</p>', dom, re.S) or [None, ""])[1])
         settings = lambda dom: html.unescape((re.search(r'<h3>Goal alerts</h3>\s*<p class="meta">(.*?)</p>', dom, re.S) or [None, ""])[1])
@@ -612,9 +613,9 @@ class Screens(unittest.TestCase):
                 self.assertNotIn("Alerts are sent for", dom, f)
             self.assertEqual(settings(self.render(f"routes.html?f={f}#more/settings")), status(dom), f"{f}: Settings and the alerts page disagree")
         import tempfile
-        for f, want in (("williams", "Not available yet for Williams games."), ("cortland", "Available for Cortland games."),
-                        ("cortland,williams", "Available for Cortland games. Not yet for Williams games."),
-                        ("", "Not available for most teams yet.")):
+        every = "Available for every team you follow. Turn them on team by team."
+        for f, want in (("williams", every), ("cortland", every), ("cortland,williams", every),
+                        ("", "Follow a team to get alerts for its games.")):
             with tempfile.TemporaryDirectory() as prof:
                 self.render(f"routes.html?f={f}#alerts", profile=prof)
                 dom = self.render("pushtest.html#alerts", profile=prof)

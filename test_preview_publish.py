@@ -123,6 +123,30 @@ class Preview(unittest.TestCase):
         self.assertEqual(len(sh("git", "--git-dir", self.prev, "log", "--format=%s", "gh-pages").splitlines()), 2)
         self.assertEqual(subprocess.run(["git", "--git-dir", self.prod, "branch", "-a"], capture_output=True, text=True).stdout, "")
 
+    def test_a_failed_clone_never_starts_a_new_history(self):
+        # only a branch that isn't there yet starts afresh (above); a clone that fails while the branch exists
+        # (a busy computer) or a repository that can't be reached stops loudly, the branch left as it was
+        code, out = self.run_tool("--out", self.out, "--data", self.data, "--push", self.prev, "--yes")
+        self.assertEqual(code, 0, out)
+        before = sh("git", "--git-dir", self.prev, "rev-parse", "gh-pages")
+        real = subprocess.run
+
+        def clone_fails(cmd, *a, **k):
+            if list(cmd[:2]) == ["git", "clone"]:
+                return subprocess.CompletedProcess(cmd, 128, "", "fatal: the clone broke off")
+            return real(cmd, *a, **k)
+        from unittest import mock
+        with mock.patch.object(pp.subprocess, "run", clone_fails), self.assertRaises(SystemExit) as e:
+            self.run_tool("--out", self.out, "--data", self.data, "--push", self.prev, "--yes")
+        self.assertIn("couldn't fetch", str(e.exception))
+        self.assertIn("the clone broke off", str(e.exception))
+        self.assertEqual(sh("git", "--git-dir", self.prev, "rev-parse", "gh-pages"), before)
+        self.assertEqual(len(sh("git", "--git-dir", self.prev, "log", "--format=%s", "gh-pages").splitlines()), 1)
+        with self.assertRaises(SystemExit) as e:
+            self.run_tool("--out", self.out, "--data", self.data, "--push", os.path.join(self.tmp, "missing.git"), "--yes")
+        self.assertIn("couldn't fetch", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "missing.git")))
+
     def test_its_own_domain_goes_in_cname(self):
         code, out = self.run_tool("--out", self.out, "--data", self.data, "--push", self.prev, "--domain", "Preview.Example.org", "--yes")
         self.assertEqual(code, 0, out)

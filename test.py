@@ -10,6 +10,9 @@ headless Chrome has no network (test_screens.py, testenv/chrome, which also runs
 more, so a busy computer can't fail a screen).
   python3 test.py --today 2027-02-25   run as if it were that day (proves no test depends on the date)
   python3 test.py --online             also run the optional checks of live data (not part of any publish)
+  python3 test.py --timeout 1200       how long one suite may run, in seconds (default 900, or RDL_SUITE_TIMEOUT):
+                                       one that runs longer is stopped (with what it started) and fails, so a
+                                       hung suite can never hang a publish
 
   lint              python3 lint.py            unused imports, Python 3.9 compatibility, every script parses
   leak lint         python3 lint_leaks.py      team-specific words in the app's code may only go down (leaks_baseline.json)
@@ -48,9 +51,12 @@ more, so a busy computer can't fail a screen).
   alerts page       node test_alerts_page.js   web/alerts.js: goal alerts turned on and off team by team, against fakes
   Mac alert backup  python3 test_cloudwatch.py  the Mac's backup for the goal-alert job, on game days of any team with app alerts
   goal alerts       test_tracker.py            alerts/, under the Mac's Python 3.9
+  golden tool       python3 test_golden.py     tools/golden.py's own logic on tiny files (the golden build itself,
+                                               python3 tools/golden.py --compare, takes minutes and isn't in the gate)
 """
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -102,6 +108,7 @@ SUITES = [   # (name, command, cwd, quick?)
     ("alerts page", [NODE, "test_alerts_page.js"], HERE, True),
     ("Mac alert backup", [PY, "-W", "ignore", "test_cloudwatch.py"], HERE, True),
     ("goal alerts", [PY39, "test_tracker.py"], ALERT_TESTS, True),  # goal alerts are published with the site
+    ("golden tool", [PY, "test_golden.py"], HERE, True),
 ]
 # checks that read today's real data (saved schedule pages, the box-score cache) and may need the network:
 # useful to look at, never part of the gate (a date, a season turnover or one school's site being down
@@ -110,6 +117,9 @@ ONLINE = [
     ("standings (live data)", [PY, "test_standings_live.py"], HERE),
 ]
 GUARD = os.path.join(HERE, "testenv")
+# how long one suite may run (seconds) before it's stopped and fails: far over the slowest (screens, a few
+# minutes on a busy Mac), so only a hung suite reaches it. --timeout or RDL_SUITE_TIMEOUT changes it.
+SUITE_TIMEOUT = 900
 
 
 def test_env(today=None, offline=True):
@@ -132,7 +142,7 @@ UNITTEST = {"test_publish.py", "test_feeds.py", "test_scoreboard.py", "test_stan
             "test_tools.py", "test_screens.py", "test_tracker.py",
             "test_design_colors.py", "test_design_tokens.py", "test_alert_contract.py", "test_brand.py",
             "test_icons.py", "test_cloud_health.py", "test_preview_publish.py", "test_update_rollback.py", "test_watch.py",
-            "test_update_messages.py"}
+            "test_update_messages.py", "test_golden.py"}
 
 
 def skipped(out):
@@ -142,12 +152,49 @@ def skipped(out):
     return n, why
 
 
-def run(quick=False, strict=False, today=None, online=False):
+def suite_timeout(timeout=None):
+    """Seconds one suite may run: timeout, else RDL_SUITE_TIMEOUT, else SUITE_TIMEOUT."""
+    return float(timeout or os.environ.get("RDL_SUITE_TIMEOUT") or SUITE_TIMEOUT)
+
+
+def run_suite(cmd, cwd, env, timeout):
+    """Run one suite: (exit code, its output). The exit code is None if it ran past timeout seconds: then it
+    and everything it started (its own process group: headless Chrome, a server) are stopped, and the output
+    is what it printed until then."""
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         start_new_session=True)
+
+    def stop():
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, out + err
+    except subprocess.TimeoutExpired:
+        stop()
+        try:
+            out, err = p.communicate(timeout=30)
+        except subprocess.TimeoutExpired as e:      # something outside its group still holds the output open
+            dec = lambda b: b.decode("utf-8", "replace") if isinstance(b, bytes) else (b or "")
+            out, err = dec(e.output), dec(e.stderr)
+            p.kill()
+            p.wait()
+        return None, (out or "") + (err or "")
+    except BaseException:                           # Ctrl-C: nothing of the suite's is left running
+        stop()
+        raise
+
+
+def run(quick=False, strict=False, today=None, online=False, timeout=None):
     """strict (every publish): a skipped test or a missing suite is a failure, not a pass. Something
     the publish depends on that couldn't be checked hasn't been checked. Every suite runs offline (see
-    test_env); online adds the optional live-data checks after them, which never fail the run."""
+    test_env); online adds the optional live-data checks after them, which never fail the run. A suite
+    that runs longer than timeout seconds (suite_timeout) is stopped and fails."""
     failed = []
     env = test_env(today)
+    limit = suite_timeout(timeout)
     for name, cmd, cwd, is_quick in SUITES:
         if quick and not is_quick:
             continue
@@ -158,15 +205,16 @@ def run(quick=False, strict=False, today=None, online=False):
             continue
         t = time.time()
         verbose = ["-v"] if cmd[-1] in UNITTEST else []        # so skipped tests say why
-        r = subprocess.run(cmd + verbose, cwd=cwd, capture_output=True, text=True, env=env)
-        out = r.stdout + r.stderr
+        code, out = run_suite(cmd + verbose, cwd, env, limit)
         n_skip, why = skipped(out)
-        ok = r.returncode == 0 and not (strict and n_skip)
+        ok = code == 0 and not (strict and n_skip)
         note = f"  ({n_skip} skipped{': ' + '; '.join(why)[:200] if why else ''})" if n_skip else ""
+        if code is None:
+            note = f"  (timed out: still running after {limit:g} s, stopped)"
         print(f"  {'ok  ' if ok else 'FAIL'} {name:14s} {time.time() - t:5.1f}s{note}")
         if not ok:
-            failed.append(name)
-            if r.returncode != 0:
+            failed.append(name if code is not None else f"{name} (timed out)")
+            if code != 0:
                 print("       " + out.strip().replace("\n", "\n       ")[-1500:])
     print("all passed" if not failed else f"FAILED: {', '.join(failed)}")
     if online:
@@ -195,4 +243,4 @@ def _arg(flag):
 
 if __name__ == "__main__":
     sys.exit(0 if run(quick="--quick" in sys.argv, strict="--strict" in sys.argv,
-                      today=_arg("--today"), online="--online" in sys.argv) else 1)
+                      today=_arg("--today"), online="--online" in sys.argv, timeout=_arg("--timeout")) else 1)
