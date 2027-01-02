@@ -19,13 +19,22 @@ played by 2026-03-01, as has the seeded-by-record automatic bid (AQ_FORMATS: LEC
   through), the out-after-a-real-loss rule and simulated games decided. Rounds are counted by replaying
   each simulated tournament from what conference_tournament returned (the simulated games, in the order
   played) and the real games, with the bracket written out here; a tournament that doesn't replay is a failure.
-- 2026-02-28-made-up is the 02-28 cut with two real results changed, for the two paths the real 2025-26
+- 2026-02-28-made-up is the 02-28 cut with three real results changed, for the paths the real 2025-26
   tournaments never take: no real tournament game was tied, and the one real overtime game of an NCHA
   quarterfinal series (Lake Forest v Marian) is 4 v 5 in the real bracket but 4 v 6 in every simulation.
   Utica 1-0 Manhattanville (Feb 25, UCHC quarterfinal, 3 v 6 in every simulation) becomes 1-1 with no
-  shootout winner (the higher seed goes through), and Concordia Wisconsin 5-1 Aurora (Feb 21, game 2 of an
+  shootout winner (the higher seed goes through), Concordia Wisconsin 5-1 Aurora (Feb 21, game 2 of an
   NCHA quarterfinal series, 2 v 7 in every simulation) becomes a 1-2 Aurora overtime win (3 points to 2:
-  Concordia Wisconsin through without the mini-game)."""
+  Concordia Wisconsin through without the mini-game), and Adrian 6-1 Trine (Feb 21, game 2 of the NCHA
+  1 v 8 series) becomes 1-1 with Trine winning the shootout (the shootout winner goes through that game,
+  the series is 2 points to 2 and goes to a mini-game).
+- Known data error, pinned as is: MIAC's real first round, Gustavus Adolphus 2-0 Bethel on 2026-02-25, is
+  flagged post=False, conf=True in data/ncaa-fixtures/2025-26.json, so it counts as a regular-season game.
+  MIAC's real results reach conference_tournament only through the out rule (no real game decides a MIAC
+  matchup in any cut), and Bethel, who really lost that game, reaches simulated MIAC finals (367 of 1000 at
+  2026-03-01). five_byes3 is still covered by CNE's real games. The game is after the January cut, so fixing
+  the flag changes what-matters-head.json and all of these goldens: a separate follow-up (fix the flag, then
+  record the goldens again on purpose), not done here."""
 import json
 import os
 import sys
@@ -46,7 +55,8 @@ CASES = {   # name -> cut (played: games before it; today: the cut), the field's
     "2026-03-01-fields-2026-27": {"cut": "2026-03-01", "fields": "2026-27"},
     "2026-02-28-made-up": {"cut": "2026-02-28", "edits": [
         ("2026-02-25", "Utica", "Manhattanville", {"gh": 1, "ga": 1}),
-        ("2026-02-21", "Concordia Wisconsin", "Aurora", {"gh": 1, "ga": 2, "ot": True})]},
+        ("2026-02-21", "Concordia Wisconsin", "Aurora", {"gh": 1, "ga": 2, "ot": True}),
+        ("2026-02-21", "Adrian", "Trine", {"gh": 1, "ga": 1, "so_winner": "away"})]},
 }
 
 # Each format's bracket, in the order the games are played: rounds of matchups; a slot is a seed (1 = top),
