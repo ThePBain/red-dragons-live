@@ -12009,6 +12009,38 @@
     "Williams",
     "Oswego St."
    ]
+  },
+  "msoeraiders.com/sports/womens-ice-hockey/stats/2026-27/university-of-wisconsin-superior/boxscore/16319": {
+   "date": "2027-01-01",
+   "home": "Msoe",
+   "away": "Wisconsin-Superior",
+   "gh": 2,
+   "ga": 1,
+   "sh": 15,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "MSOE",
+    "Wis.-Superior"
+   ]
+  },
+  "uwsyellowjackets.com/sports/womens-ice-hockey/stats/2026-27/msoe/boxscore/11653": {
+   "date": "2027-01-01",
+   "home": "Msoe",
+   "away": "Wisconsin-Superior",
+   "gh": 2,
+   "ga": 1,
+   "sh": 15,
+   "sa": 24,
+   "ot": false,
+   "so": false,
+   "neutral": false,
+   "names": [
+    "MSOE",
+    "Wis.-Superior"
+   ]
   }
  },
  "skip": [
